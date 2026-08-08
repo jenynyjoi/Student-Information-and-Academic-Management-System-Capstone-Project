@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;900&amp;family=Source+Sans+3:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #E1EFF3; }
+  </style>
+  <script src="./image-slot.js"></script>
+</helmet>
+<div style="font-family: 'Source Sans 3',sans-serif; color: #1c2530; overflow-x: hidden; background-color: #0D4B8E; filter:{{ pageFilter }}; transition:filter .3s ease">
+
+  <!-- HEADER -->
+  
+
+  <!-- ANNOUNCEMENT BANNER -->
+  
+
+  <!-- SECONDARY UTILITY BAR -->
+  <header style="position:sticky;top:0;z-index:50;background:{{ dark.headerBg }};border-bottom:1px solid {{ dark.headerBorder }};display:flex;flex-wrap:wrap;row-gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;transition:background .3s ease">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:44px;height:44px;object-fit:contain">
+      <div>
+        <div style="font-family: 'Source Serif Pro',serif; font-weight: 700; font-size: 16px; line-height: 1.1; color: {{ dark.logoText }}; white-space: nowrap; text-transform: uppercase">My Messiah School of Cavite</div>
+      </div>
+    </div>
+
+    <nav style="display:flex;align-items:center;gap:22px;font-size:15px;font-weight:600;color:{{ dark.navText }};flex-wrap:wrap">
+      <a href="#about" style="color:inherit;text-decoration:none">Home</a>
+      <a href="#programs" style="color:inherit;text-decoration:none">Programs</a>
+      <a href="#mission-vision" style="color:inherit;text-decoration:none">About us</a>
+      <a href="#admission" style="color:inherit;text-decoration:none">Admissions</a>
+      
+    </nav>
+
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        
+        <a href="Portal-Login.dc.html" style="display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1.5px solid #0D4C8F; color: #0D4C8F; font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; width: 117px; height: 19px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#0D4C8F" stroke-width="2"></circle><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="#0D4C8F" stroke-width="2"></path></svg>
+          {{ portalLabel }}
+        </a>
+      </div>
+      <div style="width:1px;height:38px;background:#e7e4dd;flex:none"></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px">
+        
+        <a href="Admission-Portal.dc.html" style="padding: 9px 18px; border-radius: 8px; background: #F29C35; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; box-shadow: 0 4px 10px rgba(217,154,61,.35); width: 80px; height: 20px; text-align: center">Apply Now</a>
+      </div>
+    </div>
+  </header><div style="background:#0D4C8F;padding:10px 48px;display:flex;align-items:center;justify-content:flex-end;gap:32px">
+    
+    <a href="#programs" style="color:#dce6f2;text-decoration:none;font-size:14px;font-weight:600">Enrollment</a><a href="#about" style="color:#dce6f2;text-decoration:none;font-size:14px;font-weight:600">MMSC life</a>
+    
+    <a href="#admission" style="color:#dce6f2;text-decoration:none;font-size:14px;font-weight:600">Calendar</a>
+    <a href="#faq" style="color:#dce6f2;text-decoration:none;font-size:14px;font-weight:600">FAQs</a>
+    <a href="#news" style="color:#dce6f2;text-decoration:none;font-size:14px;font-weight:600">Contact</a><button onClick="{{ toggleDarkMode }}" style="background:none;border:none;color:#dce6f2;cursor:pointer;display:flex;align-items:center;font-size:16px" aria-label="Toggle dark mode">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="{{ darkIconPath }}" fill="#dce6f2"></path></svg>
+    </button>
+    <div style="display: flex; align-items: center; gap: 8px; color: #dce6f2; font-size: 14px; font-weight: 600; cursor: pointer; width: 85px; height: 16px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#dce6f2" stroke-width="2"></circle><path d="M21 21l-4-4" stroke="#dce6f2" stroke-width="2" stroke-linecap="round"></path></svg>
+      Search
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <section style="position:relative;height:620px">
+        <sc-for list="{{ heroSlides }}" as="hs" hint-placeholder-count="3">
+      <image-slot id="{{ hs.id }}" shape="rect" src="{{ hs.src }}" placeholder="Drop a hero photo — students at a school event" style="{{ hs.style }}"></image-slot>
+    </sc-for>
+    <div style="position: absolute; inset: 0; background: linear-gradient(100deg, rgba(13,47,82,.92) 0%, rgba(13,47,82,.72) 42%, rgba(13,47,82,.25) 75%); width: 1253px; height: 619px"></div>
+    <div style="position: relative; height: 563px; max-width: 1280px; margin: 0 auto; padding: 0 48px; display: flex; flex-direction: column; justify-content: center; gap: 22px; color: #fff; width: 1122px">
+      <div style="font-size: 13px; font-weight: 700; letter-spacing: 0.18em; color: #55AFE1; text-transform: uppercase">WELCOME TO MMSC</div>
+      <h1 style="font-family:'Source Serif Pro',serif;font-size:48px;line-height:1.12;font-weight:800;margin:0;max-width:620px">Building Future Leaders with Faith and Excellence</h1>
+      <p style="font-size:18px;line-height:1.6;max-width:520px;color:#dce6f2;margin:0">Empowering young minds through holistic education and strong Christian values, from foundation through graduation.</p>
+      <div style="display:flex;gap:16px;margin-top:8px">
+        <a href="Admission-Portal.dc.html" style="padding:16px 30px;border-radius:9px;background:#F29C35;color:#fff;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 8px 20px rgba(0,0,0,.25)">Apply for Admission</a><a href="#about" style="padding: 16px 30px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,.55); color: #fff; font-weight: 700; font-size: 16px; text-decoration: none; position: relative">Explore more</a>
+        
+      </div>
+    </div>
+  </section>
+
+  <!-- ANNOUNCEMENT CARD -->
+  <div style="position: relative; max-width: 1000px; margin: -46px auto 56px; background: {{ dark.floatCardBg }}; border: {{ dark.floatCardBorder }}; border-radius: 16px; box-shadow: 0 20px 45px rgba(13,47,82,.3); padding: 28px 36px; display: flex; flex-direction: column; gap: 18px; z-index: 5; width: 1018px; height: 91px; transition:background .3s ease">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 946px; height: 24px">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div style="width:40px;height:40px;border-radius:10px;background:{{ dark.sectionTintBg }};display:flex;align-items:center;justify-content:center;flex:none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 10a8 8 0 1116 0c0 5-2 6-2 8H6c0-2-2-3-2-8z" stroke="#F29C35" stroke-width="1.8"></path><path d="M10 20a2 2 0 004 0" stroke="#F29C35" stroke-width="1.8"></path></svg>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:15px;color:{{ dark.cardTitle }}">Enrollment for School Year 2026–2027 is now open</div>
+          <div style="font-size:14px;color:#F2A62C;font-weight:600">Early-bird tuition rates available until August 31.</div>
+        </div>
+      </div>
+      <a href="Admission-Portal.dc.html" style="flex:none;padding:11px 20px;border-radius:8px;color:{{ dark.ghostBtnText }};font-weight:700;font-size:14px;text-decoration:none;background:{{ dark.ghostBtnBg }};border:1.5px solid {{ dark.ghostBtnText }};font-family:Arial">See details</a>
+    </div>
+    <div style="height:1px;background:{{ dark.cardBorder }}"></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 948px; height: 15px">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div style="width:40px;height:40px;border-radius:10px;background:{{ dark.sectionTintBg }};display:flex;align-items:center;justify-content:center;flex:none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2v6m0 0l-3-3m3 3l3-3M5 12h14M5 12a7 7 0 0014 0" stroke="#2081C5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:15px;color:{{ dark.cardTitle }}">General Assembly &amp; Orientation Day — August 15</div>
+          <div style="font-size:14px;color:#2081C5;font-weight:600">Parents and guardians are required to attend.</div>
+        </div>
+      </div>
+      <a href="#news" style="flex:none;padding:11px 20px;border-radius:8px;color:{{ dark.ghostBtnText }};font-weight:700;font-size:14px;text-decoration:none;background:{{ dark.ghostBtnBg }};border:1.5px solid {{ dark.ghostBtnText }};font-family:Arial">See details</a>
+    </div>
+    <div style="height:1px;background:{{ dark.cardBorder }}"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:24px">
+      <div style="display:flex;align-items:center;gap:16px">
+        
+        <div>
+          
+          
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+
+  <!-- ABOUT -->
+  
+
+  <!-- PROGRAMS -->
+  
+
+  <!-- ADMISSION STEPS -->
+  
+  <section id="about" style="margin-top: 0; padding: 110px 48px 90px; background-color: #0D4C8F">
+    
+  <div style="max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center">
+      <div style="color:#fff;display:flex;flex-direction:column;gap:20px">
+        
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#55AFE1;text-transform:uppercase">Our Foundation</div>
+          
+        </div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:34px;font-weight:800;margin:0;line-height:1.2">A School Built on Faith, Excellence &amp; Care</h2><p style="font-size:16px;line-height:1.7;color:#c7d4e3;margin:0;max-width:460px">At My Messiah School of Cavite, we believe every child deserves an education that nurtures the whole person — mind, character, and spirit. Our teachers walk alongside every family, from first steps in Kinder to graduation day.</p>
+        <div style="display:flex;gap:36px;margin-top:12px">
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-size:28px;font-weight:800;color:#fff">25+</div>
+            <div style="font-size:13px;color:#9fb2c7">Years of service</div>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-size:28px;font-weight:800;color:#fff">1,200+</div>
+            <div style="font-size:13px;color:#9fb2c7">Students enrolled</div>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-size:28px;font-weight:800;color:#fff">98%</div>
+            <div style="font-size:13px;color:#9fb2c7">Parent satisfaction</div>
+          </div>
+        </div>
+      </div><image-slot id="about-photo" src="./img6-ms0h608q-ummb.jpg" shape="rounded" radius="18" placeholder="Drop a campus or classroom photo" style="width: 486px; height: 318px; filter:{{ mediaFilter }}"></image-slot>
+      
+    </div></section><section id="why-us" style="padding:100px 48px;background:{{ dark.sectionWhiteBg }};transition:background .3s ease">
+    <div style="max-width:1280px;margin:0 auto">
+      <div style="text-align:center;max-width:640px;margin:0 auto 48px;display:flex;flex-direction:column;gap:12px;align-items:center">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#C97A1F;text-transform:uppercase">Why MMSC</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:0;color:{{ dark.heading }};line-height:1.2">Why Choose Our School?</h2>
+        <p style="font-size:15px;line-height:1.65;color:{{ dark.body }};margin:0">Six reasons families trust MMSC with their children's education.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px">
+        <sc-for list="{{ whyChoose }}" as="w" hint-placeholder-count="6">
+          <div style="display:flex;flex-direction:column;gap:14px;padding:28px;border-radius:14px;background:{{ dark.cardBg }};border:1px solid {{ dark.cardBorder }}">
+            <div style="width:48px;height:48px;border-radius:12px;background:{{ dark.sectionTintBg }};display:flex;align-items:center;justify-content:center;color:{{ dark.heading }};flex:none">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="{{ w.icon }}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </div>
+            <div style="font-weight:700;font-size:16px;color:{{ dark.cardTitle }}">{{ w.title }}</div>
+            <div style="font-size:13.5px;color:{{ dark.cardDesc }};line-height:1.6">{{ w.desc }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section><section id="programs" style="padding:100px 48px;background:#0D2F52;position:relative;overflow:hidden">
+    <image-slot id="programs-bg" shape="rect" src="./hero-photo.jpg" placeholder="Drop a background photo — campus or classroom" style="position:absolute;inset:0;width:100%;height:100%;filter:grayscale(.3) blur(3px) brightness(.55) {{ mediaFilter }}"></image-slot>
+    <div style="position:absolute;inset:0;background:rgba(3,10,20,.55)"></div>
+    <div style="max-width:1280px;margin:0 auto;position:relative">
+      <div style="text-align:center;max-width:640px;margin:0 auto 40px;display:flex;flex-direction:column;gap:12px;align-items:center">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#F29C35;text-transform:uppercase">Academics</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:0;color:#fff;line-height:1.2">Programs Offered</h2>
+        <p style="font-size:15px;line-height:1.65;color:#9fb2c7;margin:0">Academic tracks for every stage, from Kindergarten to Senior High.</p>
+      </div><div style="display: grid; grid-template-columns: repeat(4,1fr); gap: 24px">
+        <sc-for list="{{ programs }}" as="p" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;min-width:0;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.35);background:#F4F6F7;overflow:hidden">
+            <div style="position:relative">
+              <image-slot id="{{ p.slotId }}" src="{{ p.src }}" shape="rect" placeholder="{{ p.placeholder }}" style="width:100%;height:170px;border-radius:0;filter:{{ mediaFilter }}"></image-slot>
+              <div style="position: absolute; left: 20px; bottom: -16px; background: #F29C35; color: #fff; font-weight: 700; font-size: 12px; padding: 10px 18px; border-radius: 6px; box-shadow: 0 6px 14px rgba(0,0,0,.2)">{{ p.ages }}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:16px;padding:32px 20px 24px;flex:1">
+              <div style="font-family: 'Source Serif Pro',serif; font-weight: 800; font-size: 20px; color: #0D2C51">{{ p.title }}</div>
+              <div style="font-size:14px;color:#4a5568;line-height:1.6;flex:1">{{ p.desc }}</div>
+              <a href="#admission" style="color:#0D4C8F;font-weight:700;font-size:14px;text-decoration:none;margin-top:auto">Read more →</a>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      
+    </div>
+  </section>
+
+  <!-- WHY CHOOSE US -->
+  
+
+  <section id="admission" style="padding:90px 48px;background:{{ dark.admissionGradient }};position:relative;overflow:hidden;transition:background .3s ease">
+    <div style="max-width:1280px;margin:0 auto;position:relative">
+      
+
+      <div style="text-align:center;max-width:640px;margin:0 auto 48px;display:flex;flex-direction:column;gap:14px;align-items:center">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#C97A1F;text-transform:uppercase">Admissions</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:0;color:{{ dark.heading }};line-height:1.2">Your Path to Enrollment</h2>
+        <p style="font-size:15px;line-height:1.65;color:{{ dark.body }};margin:0">Eight simple steps — apply and upload online, then complete verification onsite.</p>
+        
+      </div><div style="margin-bottom:14px">
+        <div style="display:inline-block;padding:6px 14px;background:#0D4C8F;color:#fff;font-size:12px;font-weight:800;border-radius:8px;letter-spacing:.05em">ONLINE — STEPS 1–4</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:44px">
+        <sc-for list="{{ onlineSteps }}" as="s" hint-placeholder-count="4">
+          <div style="background:{{ dark.cardBg2 }};padding:24px;border-radius:16px;box-shadow:0 2px 10px rgba(13,47,82,.06);border:1px solid {{ dark.cardBorder }};display:flex;flex-direction:column;gap:12px;position:relative">
+            <div style="width:32px;height:32px;background:#0D4C8F;color:#fff;font-weight:700;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px">{{ s.n }}</div>
+            <h3 style="font-weight:700;color:{{ dark.cardTitle }};font-size:16px;margin:0">{{ s.title }}</h3>
+            <p style="font-size:13px;color:{{ dark.cardDesc }};line-height:1.6;margin:0">{{ s.desc }}</p>
+            <sc-if value="{{ s.showArrow }}">
+              <div style="position: absolute; top: 125px; transform: translateY(-50%); color: #b7c3d6; z-index: 1; left: 261px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="margin-bottom:14px">
+        <div style="display:inline-block;padding:6px 14px;background:#F29C35;color:#fff;font-size:12px;font-weight:800;border-radius:8px;letter-spacing:.05em">ONSITE &amp; FINALIZATION — STEPS 5–8</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+        <sc-for list="{{ onsiteSteps }}" as="s" hint-placeholder-count="4">
+          <div style="background:{{ dark.cardBg2 }};padding:24px;border-radius:16px;box-shadow:0 2px 10px rgba(13,47,82,.06);border:1px solid {{ dark.cardBorder }};display:flex;flex-direction:column;gap:12px;position:relative">
+            <div style="width:32px;height:32px;background:#F29C35;color:#fff;font-weight:700;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px">{{ s.n }}</div>
+            <h3 style="font-weight:700;color:{{ dark.cardTitle }};font-size:16px;margin:0">{{ s.title }}</h3>
+            <p style="font-size:13px;color:{{ dark.cardDesc }};line-height:1.6;margin:0">{{ s.desc }}</p>
+            <sc-if value="{{ s.showArrow }}">
+              <div style="position:absolute;top:50%;right:-30px;transform:translateY(-50%);color:#e0b384;z-index:1">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="width: 40px; height: 24px"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <div style="text-align:center;margin-top:40px">
+        <a href="Admission-Portal.dc.html" style="display:inline-block;padding:16px 34px;border-radius:9px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(13,76,143,.25)">Begin Step 1 — Start Application</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FACILITIES -->
+  
+
+  <!-- LEADERSHIP -->
+  <section id="achievements" style="padding:100px 48px;background:#0D2F52">
+    <div style="max-width:1280px;margin:0 auto">
+      <div style="text-align:center;max-width:640px;margin:0 auto 48px;display:flex;flex-direction:column;gap:12px;align-items:center">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#F29C35;text-transform:uppercase">Recognition</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:0;color:#fff;line-height:1.2">School Achievements</h2>
+        <p style="font-size:15px;line-height:1.65;color:#9fb2c7;margin:0">Milestones our students, teachers, and community have earned together.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:20px">
+        <sc-for list="{{ achievements }}" as="ac" hint-placeholder-count="5">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:22px 18px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)">
+            <div style="width:40px;height:40px;border-radius:10px;background:#F29C35;display:flex;align-items:center;justify-content:center;color:#fff;flex:none">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="{{ ac.icon }}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </div>
+            <div style="font-weight:700;font-size:14.5px;color:#fff">{{ ac.title }}</div>
+            <div style="font-size:12.5px;color:#9fb2c7;line-height:1.55">{{ ac.desc }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACHIEVEMENTS -->
+  
+
+  <section id="gallery" style="padding:90px 48px;background:{{ dark.sectionWhiteBg }};transition:background .3s ease">
+    <div style="max-width:1280px;margin:0 auto">
+      <div style="text-align:center;max-width:640px;margin:0 auto 24px">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.1em;color:#C97A1F;text-transform:uppercase">MMSC Life</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:12px 0 0;color:{{ dark.heading }}">Campus Life</h2>
+        <p style="font-size:15px;color:{{ dark.body }};margin:14px 0 0">Moments from classrooms, events, and everyday school life.</p>
+      
+      
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:32px">
+      <sc-for list="{{ galleryFilters }}" as="f" hint-placeholder-count="5">
+        <button onClick="{{ f.onClick }}" style="padding:9px 20px;border-radius:999px;font-size:13.5px;font-weight:700;cursor:pointer;background:{{ f.bg }};color:{{ f.fg }};border:1.5px solid {{ f.border }}">{{ f.label }}</button>
+      </sc-for>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:170px;gap:18px">
+        <sc-for list="{{ filteredGallery }}" as="g" hint-placeholder-count="8">
+          <div style="position:relative;border-radius:10px;overflow:hidden;grid-column:span {{ g.colSpan }};grid-row:span {{ g.rowSpan }}">
+            <image-slot id="{{ g.id }}" src="{{ g.src }}" shape="rect" placeholder="{{ g.placeholder }}" style="width:100%;height:100%;object-fit:cover;filter:{{ mediaFilter }}"></image-slot>
+            <div style="position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13,47,82,.88) 0%, rgba(13,47,82,.35) 55%, rgba(13,47,82,0) 80%); pointer-events: none"></div>
+            <div style="position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-direction:column;gap:6px">
+              <div style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:14px;color:#fff;line-height:1.25">{{ g.label }}</div>
+              <div style="font-size:12px;color:#dce6f2;line-height:1.4">{{ g.desc }}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="text-align:center;margin-top:40px">
+        
+      <a href="#gallery" style="display:inline-flex;align-items:center;gap:8px;padding:13px 28px;border-radius:9px;border:1.5px solid #0D4C8F;color:#0D4C8F;font-weight:700;font-size:14px;text-decoration:none">See All Photos →</a></div>
+  </div></section>
+
+  
+
+  <!-- FAQ -->
+  
+
+  <!-- FOOTER -->
+  <section id="faq" style="padding: 90px 48px; background-color: {{ dark.faqBg }}; transition:background .3s ease">
+    <div style="max-width:760px;margin:0 auto">
+      <div style="margin-bottom:40px">
+        <div style="font-size: 13px; font-weight: 700; letter-spacing: .35em; color: #C17C38; text-align: center">F A Q</div>
+        <h2 style="font-family:'Source Serif Pro',serif;font-size:38px;font-weight:900;margin:14px 0 0;color:{{ dark.heading }};text-align:center">Frequently Asked Questions</h2>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <sc-for list="{{ faqs }}" as="f" hint-placeholder-count="5">
+          <div style="{{ f.rowWrapStyle }}">
+            <div onClick="{{ f.toggle }}" style="{{ f.rowStyle }}">
+              <div style="font-weight:700;font-size:15px">{{ f.q }}</div>
+              <div style="flex:none;width:16px;height:16px;{{ f.chevronStyle }}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="transform:{{ f.iconRotate }};transition:transform .2s ease"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </div>
+            </div>
+            <sc-if value="{{ f.open }}">
+              <div style="padding:20px 4px 28px;font-size:14px;font-style:italic;color:#697585;line-height:1.7">{{ f.a }}</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </div><section style="display:grid;grid-template-columns:1fr 1fr">
+    
+    
+  </section>
+  </section><footer id="news" style="background:#093A6E;color:#c7d4e3;padding:64px 48px 32px">
+    <div style="max-width:1280px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:40px">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        
+        
+        <div style="display:flex;align-items:center;gap:10px">
+          
+          <img src="./messiah-logo.png" alt="MMSC logo" style="width: 52px; height: 49px; object-fit: contain; filter:{{ mediaFilter }}"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-family: 'Source Serif Pro',serif; font-weight: 700; color: #fff; font-size: 15px; text-transform: uppercase; width: 343px; height: 24px">My Messiah School of Cavite, Inc.</div><div style="display:flex;flex-direction:column;gap:2px;font-size: 14px"><div>mmsc@gmail.com</div><div>NHA Compound, Brgy. Poblacion 4117</div><div>General Mariano Alvarez, Philippines<br><span style="color: #BFCDDE">0946 226 9257</span></div></div></div>
+        </div><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:14px;color:#93a5ba">
+          
+          
+          
+          
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font-weight: 700; color: #fff; font-size: 14px; margin-bottom: 6px">For New Applicants</div>
+        <a href="Admission-Portal.dc.html" style="color:#93a5ba;text-decoration:none;font-size:14px">Apply for Admission</a>
+        <a href="#admission" style="color:#93a5ba;text-decoration:none;font-size:14px">Admission Requirements</a>
+        <a href="#admission" style="color:#93a5ba;text-decoration:none;font-size:14px">Tuition &amp; Fees</a>
+      </div><div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-weight:700;color:#fff;font-size:14px;margin-bottom:6px">About</div>
+        <a href="#about" style="color:#93a5ba;text-decoration:none;font-size:14px">Our Story</a>
+        <a href="#about" style="color:#93a5ba;text-decoration:none;font-size:14px">Mission &amp; Vision</a>
+        <a href="#programs" style="color:#93a5ba;text-decoration:none;font-size:14px">Faculty &amp; Staff</a>
+      </div><div style="display: flex; flex-direction: column; gap: 10px; width: 171px; height: 143px">
+        <div style="font-weight:700;color:#fff;font-size:14px;margin-bottom:6px">For Students &amp; Staff</div>
+        <a href="Portal-Login.dc.html" style="color: #93a5ba; text-decoration: none; font-size: 14px">{{ portalLabel }}</a>
+        <a href="#programs" style="color:#93a5ba;text-decoration:none;font-size:14px">Academic Calendar</a>
+        <a href="#about" style="color:#93a5ba;text-decoration:none;font-size:14px">Staff Resources</a>
+      </div>
+      
+    </div><div style="max-width:1280px;margin:40px auto 0;padding-top:24px;border-top:1px solid #155189;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="font-size:13px;color:#6f849c">© 2026 My Messiah School of Cavite. All rights reserved.</div><div style="display: flex; align-items: center; gap: 14px; width: 144px; height: 17px">
+        <a href="#" aria-label="Facebook" style="display:flex;color:#93a5ba;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M13.5 21v-8h2.7l.4-3.2h-3.1V7.7c0-.9.3-1.6 1.6-1.6h1.7V3.2C16.5 3.1 15.4 3 14.2 3c-2.6 0-4.4 1.6-4.4 4.5v2.3H7v3.2h2.8V21h3.7z" fill="currentColor"></path></svg></a>
+        <a href="#" aria-label="Instagram" style="display:flex;color:#93a5ba;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.6"></rect><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"></circle><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"></circle></svg></a>
+        <a href="#" aria-label="YouTube" style="display:flex;color:#93a5ba;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6" width="19" height="12" rx="3.5" stroke="currentColor" stroke-width="1.6"></rect><path d="M10.5 9.8v4.4l3.8-2.2z" fill="currentColor"></path></svg></a>
+      </div>
+      
+    </div>
+    
+  </footer>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;portalLabel&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;MyMMSC Portal&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Portal&quot;}}">
+class Component extends DCLogic {
+  state = { openFaq: null, heroSlide: 0 };
+  componentDidMount() {
+    this._heroTimer = setInterval(() => {
+      this.setState(s => ({ heroSlide: (s.heroSlide + 1) % 3 }));
+    }, 5000);
+  }
+  componentWillUnmount() {
+    clearInterval(this._heroTimer);
+  }
+  getFaqs() {
+    const data = [
+      { q: 'When does enrollment for SY 2026–2027 open and close?', a: 'Enrollment is open now through August 31, with early-bird tuition rates available until then. Late applications are accepted on a space-available basis.' },
+      { q: 'What documents do I need to apply?', a: 'A completed application form, birth certificate, report card or school records (if transferring), and 2x2 photos. Our admissions office will confirm the full checklist once you submit your inquiry.' },
+      { q: 'Is there an entrance assessment?', a: 'Yes, applicants take a short grade-appropriate assessment and join a family interview as part of the admissions process.' },
+      { q: 'Do current students and staff use the same login page?', a: 'Yes — the Portal Login page serves both. You will choose Student/Parent or Staff/Faculty and sign in with your school credentials.' },
+      { q: 'Who do I contact for admissions questions?', a: 'Reach our admissions office at info@mmsc.edu.ph or (046) 000-0000, or visit us in Panza, Dasmariñas, Cavite.' }
+    ];
+    return data.map((f, i) => {
+      const isOpen = this.state.openFaq === i;
+      return {
+        ...f,
+        open: isOpen,
+        iconRotate: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+        chevronStyle: 'color:' + (isOpen ? '#fff' : (this.state.darkMode ? '#dce6f2' : '#0D4C8F')),
+        rowWrapStyle: i > 0 ? 'border-top:1.5px solid ' + (this.state.darkMode ? 'rgba(255,255,255,.14)' : '#E1EFF3') : '',
+        rowStyle: {
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px',
+          padding: isOpen ? '16px 20px' : '20px 4px', cursor: 'pointer',
+          background: isOpen ? '#0D4C8F' : 'transparent',
+          color: isOpen ? '#fff' : (this.state.darkMode ? '#dce6f2' : '#0D2530'),
+          borderRadius: isOpen ? '8px' : '0'
+        },
+        toggle: () => this.setState(s => ({ openFaq: s.openFaq === i ? null : i }))
+      };
+    });
+  }
+  renderVals() {
+    const galleryItems = [
+      { id: 'gallery-1', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Campus photo', label: 'Front Campus Building', desc: 'A welcoming entrance framed by open skies and quiet mornings.', category: 'Campus', colSpan: 2, rowSpan: 2 },
+      { id: 'gallery-2', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Basketball court photo', label: 'Backyard Under Blue Sky', desc: 'Students unwind and play beneath a clear afternoon sky.', category: 'Sports', colSpan: 1, rowSpan: 1 },
+      { id: 'gallery-3', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Flagpole photo', label: 'Rings and Routines', desc: 'Everyday rituals that mark the rhythm of school life.', category: 'Events', colSpan: 1, rowSpan: 1 },
+      { id: 'gallery-4', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Clock tower photo', label: 'Sky Above the Tower', desc: 'A familiar landmark standing tall over the grounds.', category: 'Campus', colSpan: 1, rowSpan: 2 },
+      { id: 'gallery-5', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Rooftop photo', label: 'Under Evening Sky', desc: 'A quiet moment as the day winds down over campus.', category: 'Campus', colSpan: 1, rowSpan: 1 },
+      { id: 'gallery-7', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Streetlamp photo', label: 'Twilight Glow', desc: 'Campus pathways lit softly as evening settles in.', category: 'Events', colSpan: 1, rowSpan: 1 },
+      { id: 'gallery-8', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Students photo', label: 'Student Life', desc: 'Friendships and memories made in every corner of MMSC.', category: 'Academics', colSpan: 1, rowSpan: 1 },
+      { id: 'gallery-9', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Assembly photo', label: 'Morning Assembly', desc: 'Students gather together to start the day as one community.', category: 'Events', colSpan: 1, rowSpan: 1 }
+    ];
+    const activeFilter = this.state.galleryFilter || 'All';
+    const filteredGallery = activeFilter === 'All' ? galleryItems : galleryItems.filter(g => g.category === activeFilter);
+    const galleryFilters = ['All', 'Academics', 'Events', 'Sports', 'Campus'].map(label => ({
+      label,
+      onClick: () => this.setState({ galleryFilter: label }),
+      bg: activeFilter === label ? '#0D4C8F' : '#fff',
+      fg: activeFilter === label ? '#fff' : '#334153',
+      border: activeFilter === label ? '#0D4C8F' : '#dde3ea'
+    }));
+    const coreValues = [
+      { icon: '✦', name: 'Faith', desc: 'Rooted in Christian values in every lesson.', color: '#0D4C8F' },
+      { icon: '★', name: 'Excellence', desc: 'Pursuing academic distinction, always.', color: '#C97A1F' },
+      { icon: '⚖', name: 'Integrity', desc: 'Honesty and accountability in all things.', color: '#0D4C8F' },
+      { icon: '⛨', name: 'Leadership', desc: 'Raising confident, principled leaders.', color: '#C97A1F' },
+      { icon: '♥', name: 'Service', desc: 'Hearts formed to serve family and community.', color: '#0D4C8F' }
+    ];
+    const whyChoose = [
+      { title: 'Safe Learning Environment', desc: 'Secure campus with trained staff and clear child-protection protocols.', icon: 'M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z M9 12l2 2 4-4' },
+      { title: 'Experienced Teachers', desc: 'Certified educators who bring years of classroom expertise to every grade.', icon: 'M12 4L2 9l10 5 8-4.2V15 M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5' },
+      { title: 'Values-Based Education', desc: 'Christian formation woven into every subject and daily routine.', icon: 'M12 21s-7-4.5-9.5-9C1 8.5 3 5 6.5 5c2 0 3.5 1.2 5.5 3.5C14 6.2 15.5 5 17.5 5 21 5 23 8.5 21.5 12c-2.5 4.5-9.5 9-9.5 9z' },
+      { title: 'Modern Facilities', desc: 'Well-equipped classrooms, labs, and shared spaces built for learning.', icon: 'M4 21V7l8-4 8 4v14 M9 21v-6h6v6 M4 11h16' },
+      { title: 'Student Activities', desc: 'Clubs, sports, and outreach programs that build well-rounded learners.', icon: 'M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5L12 2z' },
+      { title: 'Academic Excellence', desc: 'Consistent strong performance in national assessments and board exams.', icon: 'M8 4h8v3a4 4 0 01-8 0V4z M6 4H4v2a4 4 0 004 4 M18 4h2v2a4 4 0 01-4 4 M12 11v5 M9 19h6 M10 16h4v3h-4z' }
+    ];
+    const facilities = [
+      { slotId: 'fac-classrooms', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Classroom photo', name: 'Classrooms', tagline: 'Bright, well-ventilated rooms sized for focused learning.', n: '01', colSpan: 2, rowSpan: 2, titleSize: '20px', icon: 'M4 6a2 2 0 012-2h6v16H6a2 2 0 01-2-2V6z M12 4h6a2 2 0 012 2v12a2 2 0 01-2 2h-6' },
+      { slotId: 'fac-library', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Library photo', name: 'Library', tagline: 'A quiet home for readers and researchers.', n: '02', colSpan: 1, rowSpan: 1, titleSize: '15px', icon: 'M4 21V5a1 1 0 011-1h2v17 M9 21V4h2v17 M14 21V7h2v14 M19 21V10h2v11' },
+      { slotId: 'fac-scilab', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Science laboratory photo', name: 'Science Laboratory', tagline: 'Hands-on experiments in a fully-equipped lab.', n: '03', colSpan: 1, rowSpan: 2, titleSize: '15px', icon: 'M9 3h6 M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3' },
+      { slotId: 'fac-complab', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Computer laboratory photo', name: 'Computer Laboratory', tagline: 'Digital literacy from Grade 1 onward.', n: '04', colSpan: 1, rowSpan: 1, titleSize: '15px', icon: 'M4 5h16v10H4z M9 20h6 M12 15v5' },
+      { slotId: 'fac-court', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Covered court photo', name: 'Covered Court', tagline: 'Home to assemblies, sports fests, and PE classes.', n: '05', colSpan: 2, rowSpan: 1, titleSize: '17px', icon: 'M4 21V9l8-6 8 6v12 M9 21v-6h6v6' },
+      { slotId: 'fac-chapel', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Chapel photo', name: 'Chapel', tagline: 'A space set apart for prayer and worship.', n: '06', colSpan: 2, rowSpan: 1, titleSize: '17px', icon: 'M4 21V10l8-7 8 7v11 M12 8v9 M9 12h6' },
+      { slotId: 'fac-playground', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Playground photo', name: 'Playground', tagline: 'Room to run, play, and be a kid.', n: '07', colSpan: 1, rowSpan: 1, titleSize: '15px', icon: 'M12 3v4 M6 21l4-8 M18 21l-4-8 M8 13h8' },
+      { slotId: 'fac-clinic', src: './img6-ms0h608q-ummb.jpg', placeholder: 'School clinic photo', name: 'School Clinic', tagline: 'On-site care for every student, every day.', n: '08', colSpan: 1, rowSpan: 1, titleSize: '15px', icon: 'M12 4v16 M4 12h16' }
+    ];
+    const leadership = [
+      { slotId: 'lead-head', src: '', placeholder: 'Photo of the School Head', name: 'Dr. Amelia R. Ferrer', role: 'School Head / Principal' },
+      { slotId: 'lead-assist', src: '', placeholder: "Photo of the Assistant Principal", name: 'Mr. Ramon T. Villaflor', role: 'Assistant Principal' },
+      { slotId: 'lead-registrar', src: '', placeholder: 'Photo of the Registrar', name: 'Ma. Rosario Cruz', role: 'Registrar' },
+      { slotId: 'lead-guidance', src: '', placeholder: 'Photo of the Guidance Counselor', name: 'Ms. Corazon L. Mabini', role: 'Guidance Office' }
+    ];
+    const achievements = [
+      { title: 'Academic Awards', desc: 'Regional and division honors across multiple grade levels.', icon: 'M8 4h8v3a4 4 0 01-8 0V4z M6 4H4v2a4 4 0 004 4 M18 4h2v2a4 4 0 01-4 4 M12 11v5 M9 19h6 M10 16h4v3h-4z' },
+      { title: 'Board Performance', desc: 'Strong passing rates among graduates in licensure examinations.', icon: 'M9 3h6v6a3 3 0 01-6 0V3z M5 21l4-4 M15 21l-4-4 M12 17v-2' },
+      { title: 'Sports Championships', desc: 'Division and regional titles in basketball, volleyball, and athletics.', icon: 'M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5L12 2z' },
+      { title: 'Community Outreach', desc: 'Yearly feeding programs and relief drives led by students and staff.', icon: 'M12 21s-7-4.5-9.5-9C1 8.5 3 5 6.5 5c2 0 3.5 1.2 5.5 3.5C14 6.2 15.5 5 17.5 5 21 5 23 8.5 21.5 12c-2.5 4.5-9.5 9-9.5 9z' },
+      { title: 'School Recognition', desc: 'Certified by DepEd as a Center of Excellence in values education.', icon: 'M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z M9 12l2 2 4-4' }
+    ];
+    const darkMode = !!this.state.darkMode;
+    const dark = {
+      headerBg: darkMode ? '#0A2540' : '#ffffff',
+      headerBorder: darkMode ? '#123a63' : '#e7e4dd',
+      navText: darkMode ? '#c7d4e3' : '#334153',
+      logoText: darkMode ? '#ffffff' : '#0D4C8F',
+      sectionWhiteBg: darkMode ? '#0A2540' : '#ffffff',
+      sectionTintBg: darkMode ? '#0D2F52' : '#E1EFF3',
+      faqBg: darkMode ? '#08213d' : '#ECF4F6',
+      heading: darkMode ? '#ffffff' : '#0D4C8F',
+      body: darkMode ? '#b9c8db' : '#697585',
+      cardTitle: darkMode ? '#e7edf5' : '#0D2C51',
+      cardDesc: darkMode ? '#a9bbd0' : '#5b6675',
+      cardBg: darkMode ? 'rgba(255,255,255,.05)' : '#F4F6F7',
+      cardBg2: darkMode ? 'rgba(255,255,255,.05)' : '#fff',
+      floatCardBg: darkMode ? '#123A63' : '#ffffff',
+      floatCardBorder: darkMode ? '1px solid rgba(255,255,255,.14)' : 'none',
+      ghostBtnBg: darkMode ? 'transparent' : '#FCFCFC',
+      ghostBtnText: darkMode ? '#7fb2e8' : '#3D81C9',
+      cardBorder: darkMode ? 'rgba(255,255,255,.14)' : '#eef1f4',
+      admissionGradient: darkMode ? 'linear-gradient(180deg, #0D2F52 0%, #0A2540 100%)' : 'linear-gradient(180deg, #f0f9ff 0%, #dbeafe 100%)',
+      faqRowText: darkMode ? '#dce6f2' : '#0D2530'
+    };
+    return {
+      dark,
+      galleryItems,
+      filteredGallery,
+      galleryFilters,
+      coreValues,
+      whyChoose,
+      facilities,
+      leadership,
+      achievements,
+      darkMode,
+      toggleDarkMode: () => this.setState(s => ({ darkMode: !s.darkMode })),
+      pageFilter: 'none',
+      mediaFilter: 'none',
+      darkIconPath: darkMode ? 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5L3.6 3.6M20.4 20.4L19 19M5 19l-1.4 1.4M20.4 3.6L19 5M12 7a5 5 0 100 10 5 5 0 000-10z' : 'M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z',
+      portalLabel: this.props.portalLabel ?? 'Explore more\n',
+      heroSlides: [
+        { id: 'hero-photo-1', src: './hero-photo.jpg' },
+        { id: 'hero-photo-2', src: './img6-ms0h608q-ummb.jpg' },
+        { id: 'hero-photo-3', src: './img8-ms0j5mv7-iyk9.jpg' }
+      ].map((s, i) => ({
+        ...s,
+        style: {
+          position: 'absolute', inset: 0, width: '100%', height: '100%',
+          opacity: this.state.heroSlide === i ? 1 : 0,
+          transition: 'opacity 1.2s ease',
+          filter: darkMode ? 'invert(1) hue-rotate(180deg)' : 'none'
+        }
+      })),
+      faqs: this.getFaqs(),
+      programs: [
+        { n: '01', accent: '#C97A1F', slotId: 'prog-kinder', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Kinder classroom photo', title: 'Preschool', desc: 'Play-based learning that builds curiosity, language, and social skills.', ages: 'Nursery – Kindergarten' },
+        { n: '02', accent: '#C97A1F', slotId: 'prog-grade', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Grade school photo', title: 'Elementary', desc: 'A strong academic core paired with values formation, grades 1–6.', ages: 'Grades 1 – 6' },
+        { n: '03', accent: '#C97A1F', slotId: 'prog-junior', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Junior high photo', title: 'Junior High School', desc: 'Deepening subject mastery and leadership through grades 7–10.', ages: 'Grades 7 – 10' },
+        { n: '04', accent: '#C97A1F', slotId: 'prog-senior', src: './img6-ms0h608q-ummb.jpg', placeholder: 'Senior high photo', title: 'Senior High School', desc: 'Track specialization preparing students for college and career.', ages: 'Grades 11 – 12' }
+      ],
+      news: [
+        { slotId: 'news-1', tag: 'Enrollment', title: 'S.Y. 2026–2027 Enrollment Is Open', desc: 'Early registration for returning and new students runs through the end of the quarter.' },
+        { slotId: 'news-2', tag: 'Academics', title: 'First Quarter Examinations', desc: 'Examination schedules per grade level will be released by the Registrar.' },
+        { slotId: 'news-3', tag: 'Community', title: 'Family Fellowship Day', desc: 'Parents and guardians are invited to join our school-wide fellowship and worship.' }
+      ],
+      onlineSteps: [
+        { n: 1, title: 'Click "Apply Now"', desc: 'Click Apply Now on the homepage banner or menu to start your online registration.' },
+        { n: 2, title: 'Login via Gmail', desc: 'Sign in with your Google/Gmail account, linked to your application for tracking and portal security.' },
+        { n: 3, title: 'Fill Out Form & Upload Requirements', desc: 'Complete the form with accurate details, then upload scanned PSA Birth Certificate, Report Card/Form 138, and 2x2 photo.' },
+        { n: 4, title: 'Review & Submit', desc: 'Double-check your details and files, accept the data privacy agreement, and submit your application.' }
+      ].map((s, i, arr) => ({ ...s, showArrow: i < arr.length - 1 })),
+      onsiteSteps: [
+        { n: 5, title: 'Download E-Application Form', desc: 'Download your generated form with your unique Application Reference Code.' },
+        { n: 6, title: 'Hard-Copy Document Submission', desc: 'Visit the MMSC Registrar\'s Office with original documents and your printed E-Application Form.' },
+        { n: 7, title: 'Document Verification', desc: 'The registrar reviews your submission. Track approval status on your portal dashboard.' },
+        { n: 8, title: 'Pay & Complete Enrollment', desc: 'Choose your payment scheme, pay the reservation/down payment, and receive your official Student ID.' }
+      ].map((s, i, arr) => ({ ...s, showArrow: i < arr.length - 1 }))
+    };
+  }
+}
+
+</script>
+</body>
+</html>

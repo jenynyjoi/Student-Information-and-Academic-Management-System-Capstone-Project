@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<style>
+  body { margin: 0; background: #f8fafc; }
+  * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+  a { color: #0d4c8f; text-decoration: none; }
+  a:hover { color: #f29c35; }
+  input, textarea, select, button { font-family: 'Poppins', sans-serif; }
+  .nsb::-webkit-scrollbar { display: none; }
+  .nsb { -ms-overflow-style: none; scrollbar-width: none; }
+  body.dark { background: #0b1224; }
+  body.dark #dc-root { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root img { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] img { filter: none; }
+  #dc-root header input::placeholder { color: #bfdbfe; opacity: 1; }
+</style>
+</helmet>
+<div style="display:flex;height:100vh;overflow:hidden;background:#f8fafc;color:#1e293b">
+
+  <div style="width:{{ railWidth }};flex:none;position:relative;z-index:120;transition:width .2s ease">
+  <aside onMouseEnter="{{ enterAside }}" onMouseLeave="{{ leaveAside }}" style="position:absolute;left:0;top:0;bottom:0;width:{{ asideWidth }};flex:none;display:flex;flex-direction:column;background:#fff;border-right:1px solid #f1f5f9;box-shadow:{{ asideShadow }};transition:width .2s ease, box-shadow .2s ease;overflow:hidden">
+    <div data-brand="" style="flex: none; display: flex; align-items: center; justify-content: {{ brandJustify }}; gap: 10px; padding: {{ brandPadding }}; width: 100%; height: 68px">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:40px;height:40px;border-radius:0;object-fit:contain;background:transparent;flex:none">
+      <div style="display:{{ labelDisplay }};flex-direction:column;line-height:1.15;flex:1;min-width:0">
+        <span style="font-size: 18px; font-weight: 700; color: #0C427D; letter-spacing: -.01em">MMSC</span>
+        <span style="font-size: 11px; font-weight: 600; color: #1E81C3">Library<br><br></span>
+      </div>
+    </div>
+
+    <nav class="nsb" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid #f1f5f9">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:6px">
+          <div style="display:{{ labelDisplay }};align-items:center;gap:8px;padding:10px 12px 6px">
+            <span style="font-size:10px;font-weight:700;letter-spacing:.11em;color:#94a3b8;text-transform:uppercase;white-space:nowrap">{{ g.title }}</span>
+            <span style="flex:1;height:1px;background:#f1f5f9"></span>
+          </div>
+          <div style="display:{{ dividerDisplay }};height:1px;background:#f1f5f9;margin:8px 8px 6px"></div>
+          <sc-for list="{{ g.items }}" as="n" hint-placeholder-count="3">
+            <button onClick="{{ n.onClick }}" onMouseEnter="{{ n.onEnter }}" onMouseLeave="{{ n.onLeave }}" style="display:flex;align-items:center;justify-content:{{ navJustify }};gap:12px;width:100%;height:40px;text-align:left;padding:{{ navPadding }};border-radius:8px;border:none;cursor:pointer;font-size:13.5px;font-weight:500;background:{{ n.bg }};color:{{ n.fg }}">
+              <iconify-icon icon="{{ n.icon }}" width="18" style="flex:none;color:{{ n.iconColor }}"></iconify-icon>
+              <span style="flex:1;display:{{ labelDisplay }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ n.label }}</span>
+              <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ n.badgeBg }};color:{{ n.badgeFg }};display:{{ n.badgeDisplay }}">{{ n.count }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+    <div style="padding:12px;border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;display:flex;justify-content:{{ navJustify }}">
+      <button onClick="{{ toggleCollapse }}" title="{{ collapseTitle }}" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#94a3b8;cursor:pointer;flex:none;transition:background .15s,color .15s,border-color .15s,transform .15s" style-hover="background:#0d4c8f;border-color:#0d4c8f;color:#ffffff;transform:scale(1.06)">
+        <iconify-icon icon="{{ collapseIcon }}" width="16" style="flex:none"></iconify-icon>
+      </button>
+    </div>
+  </aside>
+  </div>
+
+  <sc-if value="{{ navTipOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:{{ navTipLeftPx }};top:{{ navTipTopPx }};z-index:200;background:#fff;color:#0f172a;padding:8px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(15,23,42,.25);display:flex;align-items:center;gap:8px;pointer-events:none">
+      <iconify-icon icon="{{ navTipIcon }}" width="14"></iconify-icon>{{ navTipLabel }}
+      <span style="display:{{ navTipCountDisplay }};background:#0d4c8f;color:#fff;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700">{{ navTipCount }}</span>
+    </div>
+  </sc-if>
+
+  <div style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0">
+    <header style="position:sticky;top:0;z-index:110;height:68px;min-height:68px;flex:none;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:12px 24px;background:linear-gradient(135deg,#0a3a6e 0%,#0d4c8f 100%);border-bottom:1px solid #0a3a6e;width:100%">
+      <div style="flex:1;min-width:0;overflow:hidden">
+        <h1 style="font-size:16px;font-weight:700;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageTitle }}</h1>
+        <p style="font-size:12px;color:#bfdbfe;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageSubtitle }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:flex-end;min-width:0;overflow:hidden">
+        <div style="position:relative;width:220px;max-width:100%;height:38px;flex:none">
+          <iconify-icon icon="solar:magnifer-linear" width="15" style="color:#bfdbfe;position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+          <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name, title, accession.." style="width:100%;height:38px;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:0 12px 0 34px;font-size:12.5px;color:#ffffff;background:rgba(255,255,255,.12);outline:none">
+        </div>
+        <div style="height:36px;display:inline-flex;align-items:center;gap:7px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);padding:0 11px;flex:none">
+          <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex:none"></span>
+          <span style="font-size: 12px; font-weight: 400; color: #ffffff; white-space: nowrap">S.Y. 2026–2027</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px">
+          <button onClick="{{ toggleDark }}" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#e2e8f0;cursor:pointer">
+            <iconify-icon icon="{{ darkIcon }}" width="18"></iconify-icon>
+          </button>
+          <button style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#e2e8f0;cursor:pointer">
+            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
+            <span style="position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#ef4444;border:1.5px solid #fff"></span>
+          </button>
+        </div>
+        <span style="width:1px;height:24px;background:rgba(255,255,255,.3);flex:none"></span>
+        <div style="position:relative">
+          <button onClick="{{ toggleUserMenu }}" style="display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);cursor:pointer">
+            <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">MS</div>
+            <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#e2e8f0;flex:none"></iconify-icon>
+          </button>
+          <sc-if value="{{ userMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:46px;right:0;width:236px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px -6px rgba(15,23,42,.18);padding:6px;z-index:60">
+              <div style="padding:10px 10px 9px;border-bottom:1px solid #f1f5f9;margin-bottom:5px">
+                <div style="font-size:12.5px;font-weight:600;color:#334155">Marilou Salas</div>
+                <div style="font-size:11px;color:#94a3b8">library@mmsc.edu.ph · Library</div>
+              </div>
+              <button onClick="{{ goProfile }}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:#475569;text-align:left">
+                <iconify-icon icon="solar:user-linear" width="15" style="flex:none;color:#475569"></iconify-icon>My profile
+              </button>
+              <button onClick="{{ goSettings }}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:#475569;text-align:left">
+                <iconify-icon icon="solar:settings-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Settings
+              </button>
+              <div style="height:1px;background:#f1f5f9;margin:5px 0"></div>
+              <a href="Registrar-Portal.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#475569">
+                <iconify-icon icon="solar:notebook-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Open Registrar view
+              </a>
+              <a href="Adviser-Portal.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#475569">
+                <iconify-icon icon="solar:user-id-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Open Adviser view
+              </a>
+              <a href="Portal-Login.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#dc2626">
+                <iconify-icon icon="solar:logout-2-linear" width="15" style="flex:none;color:#dc2626"></iconify-icon>Sign out
+              </a>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </header>
+
+    <main class="nsb" style="flex:1;overflow-y:auto;padding:24px">
+
+      <!-- DASHBOARD -->
+      <sc-if value="{{ isDashboard }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+            <sc-for list="{{ statCards }}" as="st" hint-placeholder-count="4">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:18px 20px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:34px;height:34px;border-radius:9px;background:{{ st.tint }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ st.icon }}" width="17" style="color:{{ st.fg }}"></iconify-icon>
+                  </div>
+                  <div style="font-size:11.5px;font-weight:600;color:#64748b">{{ st.label }}</div>
+                </div>
+                <div style="font-size:22px;font-weight:700;color:#0f172a;margin-top:12px">{{ st.value }}</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ st.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a">Books currently out</div>
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Overdue loans block the library clearance</div>
+                </div>
+                <button onClick="{{ goDesk }}" style="height:33px;padding:0 13px;border-radius:8px;border:none;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;flex:none">
+                  <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Issue a book
+                </button>
+              </div>
+              <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:780px;border-collapse:collapse;font-size:12.5px">
+                <thead>
+                  <tr style="background:#f8fafc">
+                    <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Accession</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Title</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Borrower</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Due</th>
+                    <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ outRows }}" as="l" hint-placeholder-count="4">
+                    <tr style="border-top:1px solid #f1f5f9">
+                      <td style="padding:12px 20px;font-weight:600;color:#0f172a">{{ l.acc }}</td>
+                      <td style="padding:12px;color:#334155">{{ l.title }}</td>
+                      <td style="padding:12px;color:#64748b">{{ l.student }}</td>
+                      <td style="padding:12px;color:#64748b">{{ l.due }}</td>
+                      <td style="padding:12px 20px">
+                        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:{{ l.stBg }};color:{{ l.stFg }}">{{ l.status }}</span>
+                      </td>
+                    </tr>
+                  </sc-for>
+                  <sc-if value="{{ noOutRows }}" hint-placeholder-val="{{ false }}">
+                    <tr><td colspan="5" style="padding:26px;text-align:center;color:#94a3b8;font-size:12px">Every book has been returned</td></tr>
+                  </sc-if>
+                </tbody>
+              </table></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+                <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a">Unpaid fines</div>
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Library sign-off stays on hold until settled</div>
+                </div>
+                <div style="padding:8px 20px 16px;display:flex;flex-direction:column">
+                  <sc-for list="{{ fineRows }}" as="b" hint-placeholder-count="3">
+                    <button onClick="{{ b.onClick }}" style="display:flex;align-items:center;gap:12px;padding:11px 0;border:none;border-bottom:1px solid #f8fafc;background:transparent;cursor:pointer;text-align:left;width:100%">
+                      <div style="width:32px;height:32px;border-radius:50%;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ b.ini }}</div>
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ b.name }}</div>
+                        <div style="font-size:11px;color:#94a3b8">{{ b.level }}</div>
+                      </div>
+                      <div style="font-size:13px;font-weight:700;color:#b91c1c;flex:none">{{ b.fine }}</div>
+                    </button>
+                  </sc-for>
+                  <sc-if value="{{ noFineRows }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding:16px 0;text-align:center;font-size:12px;color:#94a3b8">No unpaid fines</div>
+                  </sc-if>
+                </div>
+              </div>
+
+              <div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;overflow:hidden">
+                <div style="padding:16px 20px;border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:10px">
+                  <iconify-icon icon="solar:forbidden-circle-bold" width="17" style="color:#c2410c;flex:none"></iconify-icon>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:13.5px;font-weight:600;color:#9a3412">Withdrawal Clearance Tasks</div>
+                    <div style="font-size:11.5px;color:#a16207;margin-top:2px">{{ wdQueueLabel }}</div>
+                  </div>
+                </div>
+                <div style="padding:8px 20px 14px;display:flex;flex-direction:column">
+                  <sc-for list="{{ wdQueue }}" as="w" hint-placeholder-count="2">
+                    <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #fef3c7">
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ w.name }}</div>
+                        <div style="font-size:11px;color:#94a3b8;margin-top:1px">Effective {{ w.date }}</div>
+                      </div>
+                      <div style="text-align:right;flex:none">
+                        <div style="font-size:12.5px;font-weight:700;color:#9a3412">{{ w.outstanding }}</div>
+                        <div style="font-size:10.5px;font-weight:700;color:{{ w.tagFg }};margin-top:1px">{{ w.dashTag }}</div>
+                      </div>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ wdQueueEmpty }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding:18px 0;text-align:center;font-size:12px;color:#a16207">No withdrawal tasks routed to the Library.</div>
+                  </sc-if>
+                  <button onClick="{{ goClearance }}" style="margin-top:12px;height:34px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#c2410c;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px">
+                    <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon>Open Library Clearance
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+            <sc-for list="{{ progressCards }}" as="p" hint-placeholder-count="2">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">
+                  <div style="font-size:13px;font-weight:600;color:#0f172a">{{ p.label }}</div>
+                  <div style="font-size:12px;font-weight:700;color:{{ p.color }}">{{ p.pct }}</div>
+                </div>
+                <div style="font-size:11.5px;color:#94a3b8;margin:3px 0 12px">{{ p.sub }}</div>
+                <div style="height:8px;border-radius:999px;background:#f1f5f9;overflow:hidden">
+                  <div style="height:100%;width:{{ p.pct }};background:{{ p.color }};border-radius:999px;transition:width .3s"></div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CIRCULATION RECORDS -->
+      <sc-if value="{{ isLoans }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="position:relative;width:240px;max-width:100%;height:34px;flex:none">
+              <iconify-icon icon="solar:magnifer-linear" width="14" style="color:#94a3b8;position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+              <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name, title, accession.." style="width:100%;height:34px;border:1px solid #e2e8f0;border-radius:999px;padding:0 12px 0 32px;font-size:12px;color:#1e293b;background:#fff;outline:none">
+            </div>
+            <sc-for list="{{ loanFilters }}" as="f" hint-placeholder-count="4">
+              <button onClick="{{ f.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:12px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:#94a3b8">{{ loanCountLabel }}</span>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:940px;border-collapse:collapse;font-size:12.5px">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Accession</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Title</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Borrower</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Borrowed</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Due</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Fine</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Status</th>
+                  <th style="padding:11px 20px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ loanRows }}" as="l" hint-placeholder-count="6">
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:12px 20px;font-weight:600;color:#0f172a">{{ l.acc }}</td>
+                    <td style="padding:12px;color:#334155;max-width:240px">{{ l.title }}</td>
+                    <td style="padding:12px">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ l.student }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ l.level }}</div>
+                    </td>
+                    <td style="padding:12px;color:#64748b">{{ l.borrowed }}</td>
+                    <td style="padding:12px;color:{{ l.dueColor }}">{{ l.due }}</td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ l.fineColor }}">{{ l.fine }}</td>
+                    <td style="padding:12px">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:{{ l.stBg }};color:{{ l.stFg }}">
+                        <span style="width:6px;height:6px;border-radius:50%;background:{{ l.stFg }}"></span>{{ l.status }}
+                      </span>
+                    </td>
+                    <td style="padding:12px 20px;text-align:right;white-space:nowrap">
+                      <button onClick="{{ l.onReturn }}" style="height:30px;padding:0 11px;border-radius:7px;border:1px solid {{ l.retBorder }};background:{{ l.retBg }};color:{{ l.retFg }};font-size:11.5px;font-weight:600;cursor:pointer;display:{{ l.retDisplay }}">{{ l.retLabel }}</button>
+                      <button onClick="{{ l.onPayFine }}" style="height:30px;padding:0 11px;border-radius:7px;border:none;background:#0d4c8f;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer;margin-left:6px;display:{{ l.fineBtnDisplay }}">Settle fine</button>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table></div>
+            <sc-if value="{{ noLoanRows }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:40px;text-align:center;font-size:12.5px;color:#94a3b8">No loans match this filter</div>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CIRCULATION DESK -->
+      <sc-if value="{{ isDesk }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:400px 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Issue a book</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Standard loan period is 7 days for circulating titles</div>
+            </div>
+            <div style="padding:18px 20px;display:flex;flex-direction:column;gap:13px">
+              <label style="display:flex;flex-direction:column;gap:6px;position:relative">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Borrower</span>
+                <div style="position:relative">
+                  <iconify-icon icon="solar:magnifer-linear" width="14" style="color:#94a3b8;position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                  <input value="{{ deskInputValue }}" onChange="{{ setDeskQuery }}" onFocus="{{ openDeskDropdown }}" onBlur="{{ closeDeskDropdown }}" placeholder="Search or select a student.." style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 30px 0 32px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#94a3b8;position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                </div>
+                <sc-if value="{{ deskDropdownOpen }}" hint-placeholder-val="{{ false }}">
+                  <div style="position:absolute;top:100%;left:0;right:0;margin-top:4px;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:9px;box-shadow:0 12px 28px -6px rgba(15,23,42,.18);z-index:20;padding:5px">
+                    <sc-for list="{{ deskStudentOptions }}" as="o" hint-placeholder-count="5">
+                      <button onClick="{{ o.onPick }}" style="display:block;width:100%;text-align:left;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;color:#1e293b" style-hover="background:#f1f5f9">{{ o.label }}</button>
+                    </sc-for>
+                    <sc-if value="{{ deskNoMatch }}" hint-placeholder-val="{{ false }}">
+                      <div style="padding:9px 10px;font-size:11.5px;color:#94a3b8">No student matches that search</div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+              </label>
+              <div style="border:1px solid #eef2f7;background:#f8fafc;border-radius:9px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+                <sc-for list="{{ deskBreakdown }}" as="b" hint-placeholder-count="3">
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px">
+                    <span style="color:#64748b">{{ b.label }}</span>
+                    <span style="font-weight:700;color:{{ b.color }}">{{ b.value }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Title</span>
+                <select value="{{ deskTitle }}" onChange="{{ setDeskTitle }}" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <sc-for list="{{ catalogOptions }}" as="c" hint-placeholder-count="4">
+                    <option value="{{ c.value }}">{{ c.label }}</option>
+                  </sc-for>
+                </select>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Loan period</span>
+                <select value="{{ deskDays }}" onChange="{{ setDeskDays }}" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <option value="7">7 days — circulating</option>
+                  <option value="3">3 days — reserve section</option>
+                  <option value="1">Overnight — reference</option>
+                </select>
+              </label>
+              <button onClick="{{ issueLoan }}" style="height:40px;border-radius:9px;border:none;background:{{ issueBtnBg }};color:#fff;font-size:12.5px;font-weight:700;cursor:{{ issueBtnCursor }};display:flex;align-items:center;justify-content:center;gap:8px">
+                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Issue loan
+              </button>
+              <div style="font-size:10.5px;color:#94a3b8;line-height:1.55">{{ issueNote }}</div>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">{{ deskTargetName }}</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">{{ deskTargetLevel }}</div>
+            </div>
+            <div style="padding:8px 20px 16px;display:flex;flex-direction:column">
+              <sc-for list="{{ deskHistory }}" as="h" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f8fafc">
+                  <div style="width:28px;height:28px;border-radius:7px;background:{{ h.iconBg }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ h.icon }}" width="14" style="color:{{ h.iconFg }}"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12px;font-weight:600;color:#0f172a">{{ h.title }}</div>
+                    <div style="font-size:11px;color:#94a3b8">{{ h.acc }} · borrowed {{ h.borrowed }} · due {{ h.due }}</div>
+                  </div>
+                  <span style="font-size:11px;font-weight:700;color:{{ h.stFg }};flex:none">{{ h.status }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ noDeskHistory }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:20px;text-align:center;font-size:12px;color:#94a3b8">No borrowing record yet</div>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- LIBRARY CLEARANCE -->
+      <sc-if value="{{ isClearance }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <iconify-icon icon="solar:verified-check-bold" width="20" style="color:#0d4c8f;flex:none"></iconify-icon>
+            <div style="flex:1;min-width:240px;font-size:11.5px;color:#1e3a5f;line-height:1.6">Library sign-off is one of seven department clearances — Accounting, Registrar, Canteen, Guidance, Librarian, School Head and the Class Adviser — the Registrar needs before releasing report cards or a Certificate of Enrolment each quarter. Toggle a learner to <strong>Cleared</strong> once every borrowed book is returned and any fine is settled.</div>
+            <button onClick="{{ clearAllEligible }}" style="height:34px;padding:0 14px;border-radius:8px;border:none;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;flex:none;display:flex;align-items:center;gap:7px">
+              <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all eligible ({{ eligibleCount }})
+            </button>
+          </div>
+
+          <div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;overflow:hidden">
+            <div style="padding:15px 20px;border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <iconify-icon icon="solar:forbidden-circle-bold" width="19" style="color:#c2410c;flex:none"></iconify-icon>
+              <div style="flex:1;min-width:240px">
+                <div style="font-size:13px;font-weight:700;color:#9a3412">Withdrawal Clearance Tasks</div>
+                <div style="font-size:11.5px;color:#a16207;margin-top:2px;line-height:1.5">Routed by the Registrar when a learner withdraws. The Library is one of five offices — Librarian, Canteen, Guidance, Accounting, School Head — that must sign off before the withdrawal finalizes. All borrowed books and periodicals must be returned first.</div>
+              </div>
+              <span style="font-size:11.5px;font-weight:700;color:#c2410c;flex:none">{{ wdQueueLabel }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column">
+              <sc-for list="{{ wdQueue }}" as="w" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid #fed7aa;background:#fff;flex-wrap:wrap">
+                  <div style="flex:1;min-width:200px">
+                    <div style="font-size:12.5px;font-weight:600;color:#334155">{{ w.name }}</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ w.level }} · {{ w.sid }} · Effective {{ w.date }}</div>
+                    <div style="font-size:11px;color:#a16207;margin-top:3px">{{ w.reason }}{{ w.destSuffix }}</div>
+                  </div>
+                  <div style="flex:none;text-align:right;min-width:150px">
+                    <div style="font-size:10px;font-weight:700;letter-spacing:.05em;color:#94a3b8;text-transform:uppercase">Books out · fines</div>
+                    <div style="font-size:13px;font-weight:700;color:{{ w.balColor }};margin-top:2px">{{ w.outstanding }}</div>
+                  </div>
+                  <button onClick="{{ w.onToggle }}" title="{{ w.btnTitle }}" style="height:34px;padding:0 14px;border-radius:8px;border:1px solid {{ w.btnBorder }};background:{{ w.btnBg }};color:{{ w.btnFg }};font-size:12px;font-weight:600;cursor:{{ w.btnCursor }};flex:none;display:flex;align-items:center;gap:7px">
+                    <iconify-icon icon="{{ w.btnIcon }}" width="14"></iconify-icon>{{ w.btnLabel }}
+                  </button>
+                </div>
+              </sc-for>
+              <sc-if value="{{ wdQueueEmpty }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:26px 20px;text-align:center;background:#fff">
+                  <div style="font-size:12.5px;color:#94a3b8">No withdrawal clearance tasks routed to the Library.</div>
+                </div>
+              </sc-if>
+            </div>
+            <div style="padding:11px 20px;background:#fffbeb;display:flex;gap:9px;align-items:flex-start">
+              <iconify-icon icon="solar:info-circle-linear" width="14" style="color:#a16207;flex:none;margin-top:1px"></iconify-icon>
+              <div style="font-size:10.5px;color:#a16207;line-height:1.5">Lost titles are charged at replacement cost plus processing. Overrides require a documented reason and are visible to the Registrar and the School Head.</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <sc-for list="{{ clearanceFilters }}" as="f" hint-placeholder-count="3">
+              <button onClick="{{ f.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:12px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+            <div style="display:flex;align-items:center;gap:8px;height:34px;border:1px solid #e2e8f0;border-radius:999px;padding:0 14px;background:#fff;min-width:260px;flex:1;max-width:360px">
+              <iconify-icon icon="solar:magnifer-linear" width="15" style="color:#94a3b8;flex:none"></iconify-icon>
+              <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name, student no., or level" style="border:none;outline:none;background:transparent;font-size:12px;color:#334155;width:100%">
+            </div>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:#94a3b8">{{ clearanceProgressLabel }}</span>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:820px;border-collapse:collapse;font-size:12.5px">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Learner</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Books out</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Overdue</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Unpaid fines</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Remarks</th>
+                  <th style="text-align:right;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Library sign-off</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ clearanceRows }}" as="c" hint-placeholder-count="8">
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:12px 20px">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ c.name }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ c.sid }} · {{ c.level }}</div>
+                    </td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ c.outColor }}">{{ c.booksOut }}</td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ c.odColor }}">{{ c.overdue }}</td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ c.fineColor }}">{{ c.fine }}</td>
+                    <td style="padding:12px;color:#94a3b8;font-size:11.5px;max-width:230px">{{ c.remark }}</td>
+                    <td style="padding:12px 20px;text-align:right">
+                      <button onClick="{{ c.onToggle }}" title="{{ c.toggleTitle }}" style="height:32px;min-width:132px;padding:0 13px;border-radius:999px;border:1px solid {{ c.tgBorder }};background:{{ c.tgBg }};color:{{ c.tgFg }};font-size:11.5px;font-weight:700;cursor:{{ c.tgCursor }};display:inline-flex;align-items:center;justify-content:center;gap:7px">
+                        <iconify-icon icon="{{ c.tgIcon }}" width="14"></iconify-icon>{{ c.tgLabel }}
+                      </button>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table></div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- PROFILE & SETTINGS -->
+      <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:24px 20px;text-align:center;border-bottom:1px solid #f1f5f9">
+              <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto">MS</div>
+              <div style="font-size:15px;font-weight:700;color:#0f172a;margin-top:13px">Marilou Salas</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:2px">library@mmsc.edu.ph</div>
+              <div style="display:flex;gap:7px;margin-top:11px;flex-wrap:wrap;justify-content:center">
+                <span style="font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;background:#fef3c7;color:#a16207">Librarian</span>
+                <span style="font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;background:#f0fdf4;color:#15803d">Active</span>
+              </div>
+            </div>
+            <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ profileFields }}" as="f" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px">
+                  <span style="color:#94a3b8">{{ f.label }}</span>
+                  <span style="font-weight:600;color:#334155;text-align:right">{{ f.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a">Notification preferences</div>
+              </div>
+              <div style="padding:6px 20px 12px;display:flex;flex-direction:column">
+                <sc-for list="{{ prefs }}" as="p" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f8fafc">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ p.label }}</div>
+                      <div style="font-size:11px;color:#94a3b8;margin-top:1px">{{ p.sub }}</div>
+                    </div>
+                    <button onClick="{{ p.onToggle }}" style="width:42px;height:24px;border-radius:999px;border:none;background:{{ p.trackBg }};cursor:pointer;flex:none;display:flex;align-items:center;padding:2px;justify-content:{{ p.knobJustify }}">
+                      <span style="width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span>
+                    </button>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a">Circulation rules</div>
+              </div>
+              <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+                <sc-for list="{{ ruleCards }}" as="r" hint-placeholder-count="3">
+                  <div>
+                    <div style="font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">{{ r.label }}</div>
+                    <div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:3px">{{ r.value }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Account security</div>
+              <button onClick="{{ changePassword }}" style="height:38px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left">Change password</button>
+              <button onClick="{{ resetTwoFactor }}" style="height:38px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left">Reset two-factor enrolment</button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+    </main>
+  </div>
+
+  <sc-if value="{{ confirmOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeConfirm }}" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:32px;z-index:95">
+      <div onClick="{{ stop }}" style="width:100%;max-width:440px;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.32);overflow:hidden">
+        <div style="padding:22px 24px 18px;display:flex;gap:14px;align-items:flex-start">
+          <div style="width:40px;height:40px;border-radius:10px;background:{{ confirmIconBg }};display:flex;align-items:center;justify-content:center;flex:none">
+            <iconify-icon icon="{{ confirmIcon }}" width="20" style="color:{{ confirmIconFg }}"></iconify-icon>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14.5px;font-weight:700;color:#0f172a">{{ confirmTitle }}</div>
+            <div style="font-size:12px;color:#334155;margin-top:3px;font-weight:600">{{ confirmSubject }}</div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:1px">{{ confirmMeta }}</div>
+          </div>
+        </div>
+        <div style="padding:0 24px 18px;font-size:12px;color:#475569;line-height:1.65">{{ confirmBody }}</div>
+        <sc-if value="{{ confirmNeedsReason }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:0 24px 18px">
+            <div style="font-size:11.5px;font-weight:700;color:#b91c1c;margin-bottom:8px">Outstanding item override — select a reason:</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ confirmReasonOptions }}" as="ro" hint-placeholder-count="3">
+                <button onClick="{{ ro.onClick }}" style="display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;border:1px solid {{ ro.border }};background:{{ ro.bg }};color:{{ ro.fg }};font-size:12px;font-weight:600;cursor:pointer;text-align:left">
+                  <iconify-icon icon="{{ ro.icon }}" width="14" style="flex:none"></iconify-icon>{{ ro.label }}
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;display:flex;gap:9px;justify-content:flex-end">
+          <button onClick="{{ closeConfirm }}" style="height:36px;padding:0 16px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer">Cancel</button>
+          <button onClick="{{ commitConfirm }}" style="height:36px;padding:0 16px;border-radius:8px;border:none;background:{{ confirmBtnBg }};color:#fff;font-size:12.5px;font-weight:700;cursor:{{ confirmBtnCursor }};opacity:{{ confirmBtnOpacity }}">{{ confirmBtnLabel }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ toastOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 20px;border-radius:10px;font-size:12.5px;font-weight:600;box-shadow:0 12px 32px rgba(15,23,42,.3);z-index:90;display:flex;align-items:center;gap:9px">
+      <iconify-icon icon="solar:check-circle-bold" width="16" style="color:#4ade80"></iconify-icon>{{ toast }}
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;clearanceRequiresAllReturned&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Clearance rules&quot;},&quot;requireOverrideReason&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Clearance rules&quot;}}">
+const ROSTER = [
+  { sid: '2024-0148', name: 'Rafael M. Aguilar', level: 'Grade 7 — St. Francis', remark: '' },
+  { sid: '2023-0091', name: 'Hannah Mae B. Solis', level: 'Grade 11 — STEM B', remark: 'Fine unsettled from Q4 loan' },
+  { sid: '2025-0512', name: 'Precious Anne R. Lim', level: 'Grade 11 — Aquinas', remark: '' },
+  { sid: '2024-0338', name: 'Kyla Marie D. Santos', level: 'Grade 8 — St. Agnes', remark: '1 unreturned book' },
+  { sid: '2023-0271', name: 'Ezekiel J. Domingo', level: 'Grade 10 — St. Dominic', remark: '' },
+  { sid: '2025-0119', name: 'Lorenzo B. Macaraeg', level: 'Grade 11 — STEM A', remark: '' },
+  { sid: '2022-0407', name: 'Miguel Antonio F. Cruz', level: 'Grade 6 — Sto. Niño', remark: '' },
+  { sid: '2025-0388', name: 'Danica Rose L. Mendoza', level: 'Grade 4 — San Lorenzo', remark: '' }
+];
+
+const CATALOG = [
+  { acc: 'MMSC-04412', title: 'Noli Me Tangere — José Rizal' },
+  { acc: 'MMSC-04518', title: 'El Filibusterismo — José Rizal' },
+  { acc: 'MMSC-05120', title: 'General Mathematics (Grade 11)' },
+  { acc: 'MMSC-05233', title: 'Earth and Life Science' },
+  { acc: 'MMSC-06011', title: 'Philippine History and Government' },
+  { acc: 'MMSC-06344', title: 'Florante at Laura — Francisco Balagtas' }
+];
+
+const SEED_LOANS = [
+  { id: 'L-1188', sid: '2024-0338', acc: 'MMSC-04412', title: 'Noli Me Tangere — José Rizal', borrowed: '2026-07-14', due: '2026-07-21', returned: false, finePaid: false },
+  { id: 'L-1191', sid: '2023-0091', acc: 'MMSC-05233', title: 'Earth and Life Science', borrowed: '2026-07-16', due: '2026-07-23', returned: true, finePaid: false, fineFixed: 30 },
+  { id: 'L-1204', sid: '2025-0119', acc: 'MMSC-05120', title: 'General Mathematics (Grade 11)', borrowed: '2026-08-03', due: '2026-08-10', returned: false, finePaid: true },
+  { id: 'L-1206', sid: '2023-0271', acc: 'MMSC-06011', title: 'Philippine History and Government', borrowed: '2026-08-04', due: '2026-08-11', returned: false, finePaid: true },
+  { id: 'L-1179', sid: '2025-0512', acc: 'MMSC-04518', title: 'El Filibusterismo — José Rizal', borrowed: '2026-07-06', due: '2026-07-13', returned: true, finePaid: true },
+  { id: 'L-1172', sid: '2022-0407', acc: 'MMSC-06344', title: 'Florante at Laura — Francisco Balagtas', borrowed: '2026-06-29', due: '2026-07-06', returned: true, finePaid: true }
+];
+
+const TODAY = '2026-08-06';
+const FINE_PER_DAY = 5;
+const peso = (n) => '₱' + Math.round(n).toLocaleString('en-US');
+const fmt = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+const daysLate = (due, from) => Math.max(0, Math.round((new Date(from) - new Date(due)) / 86400000));
+
+class Component extends DCLogic {
+  state = {
+    screen: 'dashboard', collapsed: true, hoverAside: false, navHoverId: null, dark: false, userMenuOpen: false,
+    query: '', loanFilter: 'All', clearanceFilter: 'All',
+    loans: SEED_LOANS.slice(), loanSeq: 1207,
+    clearance: {}, wdCleared: {}, confirm: null, overrideReason: '',
+    deskSid: ROSTER[0].sid, deskQuery: '', deskDropdownOpen: false, deskAcc: CATALOG[0].acc, deskDays: '7',
+    toast: '',
+    wdTasks: [
+      { sid: '2024-0148', date: '2026-08-11', reason: 'Transfer to another school', dest: 'ABC Academy, Dasmariñas City' },
+      { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' }
+    ],
+    prefs: { notifyOverdue: true, notifyRegistrar: true, notifyParent: true, autoFine: true }
+  };
+
+  go = (screen) => this.setState({ screen, userMenuOpen: false });
+  flash = (toast) => { this.setState({ toast }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); };
+  componentWillUnmount() { clearTimeout(this._t); }
+  stop = (e) => e.stopPropagation();
+
+  nav(key, label, icon, count) {
+    const on = this.state.screen === key;
+    return {
+      label, icon, count: count || '', onClick: () => this.go(key),
+      bg: on ? '#eff6ff' : 'transparent', fg: on ? '#0d4c8f' : '#475569',
+      iconColor: on ? '#0d4c8f' : '#94a3b8',
+      badgeDisplay: count && (!this.state.collapsed || this.state.hoverAside) ? 'inline-block' : 'none',
+      badgeBg: on ? '#0d4c8f' : '#f1f5f9', badgeFg: on ? '#fff' : '#64748b',
+      onEnter: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        clearTimeout(this._tipTimer);
+        this._tipTimer = setTimeout(() => this.setState({ navHoverId: key, navTipTop: Math.round(r.top + r.height / 2 - 15), navTipIcon: icon, navTipLabel: label, navTipCount: count }), 150);
+      },
+      onLeave: () => { clearTimeout(this._tipTimer); this.setState({ navHoverId: null }); }
+    };
+  }
+
+  fineOf(l) {
+    if (l.finePaid) return 0;
+    if (l.fineFixed != null) return l.fineFixed;
+    return daysLate(l.due, TODAY) * FINE_PER_DAY;
+  }
+  statusOf(l) {
+    if (l.returned) return this.fineOf(l) > 0 ? 'Fine due' : 'Returned';
+    return daysLate(l.due, TODAY) > 0 ? 'Overdue' : 'On loan';
+  }
+  loansOf(sid) { return this.state.loans.filter(l => l.sid === sid); }
+  booksOut(sid) { return this.loansOf(sid).filter(l => !l.returned).length; }
+  overdueOf(sid) { return this.loansOf(sid).filter(l => !l.returned && daysLate(l.due, TODAY) > 0).length; }
+  fineTotal(sid) { return this.loansOf(sid).reduce((a, l) => a + this.fineOf(l), 0); }
+  blockers(r) { return this.booksOut(r.sid) + (this.fineTotal(r.sid) > 0 ? 1 : 0); }
+
+  isCleared(r) {
+    const manual = this.state.clearance[r.sid];
+    if (manual) return manual === 'Cleared';
+    return this.blockers(r) === 0;
+  }
+
+  strict() { return this.props.clearanceRequiresAllReturned !== false; }
+  needsReason() { return this.props.requireOverrideReason !== false; }
+
+  toggleClearance = (r) => {
+    const cleared = this.isCleared(r);
+    if (!cleared && this.blockers(r) > 0 && this.strict()) {
+      this.flash('Cannot clear ' + r.name.split(' ')[0] + ' — unreturned book or unpaid fine');
+      return;
+    }
+    this.setState({ confirm: { kind: cleared ? 'revert' : 'clear', sid: r.sid }, overrideReason: '' });
+  };
+
+  commitClearance = () => {
+    const c = this.state.confirm;
+    if (!c) return;
+    if (c.kind === 'bulk') {
+      const targets = ROSTER.filter(r => !this.isCleared(r) && this.blockers(r) === 0);
+      const next = { ...this.state.clearance };
+      targets.forEach(r => { next[r.sid] = 'Cleared'; });
+      this.setState({ clearance: next, confirm: null });
+      this.flash(targets.length + ' learners cleared — Registrar notified');
+      return;
+    }
+    const r = ROSTER.find(x => x.sid === c.sid);
+    const to = c.kind === 'revert' ? 'Pending' : 'Cleared';
+    if (to === 'Cleared' && this.blockers(r) > 0 && this.needsReason() && !this.state.overrideReason) return;
+    this.setState(p => ({ clearance: { ...p.clearance, [c.sid]: to }, confirm: null, overrideReason: '' }));
+    this.flash(r.name + ' marked ' + to + (this.state.overrideReason ? ' (override: ' + this.state.overrideReason + ')' : '') + ' — Registrar notified');
+  };
+
+  renderVals() {
+    const s = this.state;
+    const expanded = !s.collapsed || s.hoverAside;
+    const titles = {
+      dashboard: ['Library Dashboard', 'Circulation, overdue loans, and clearance standing for S.Y. 2026–2027'],
+      loans: ['Circulation Records', 'Every loan, return, and fine on file'],
+      desk: ['Circulation Desk', 'Issue a book and review a learner\'s borrowing record'],
+      clearance: ['Library Clearance', 'Toggle each learner Cleared or Pending for the library sign-off'],
+      settings: ['Profile & Settings', 'Your account details and circulation preferences']
+    };
+    const t = titles[s.screen] || titles.dashboard;
+
+    const nameOf = (sid) => (ROSTER.find(r => r.sid === sid) || {}).name || sid;
+    const levelOf = (sid) => (ROSTER.find(r => r.sid === sid) || {}).level || '';
+    const q = s.query.trim().toLowerCase();
+    const matchStudent = (sid) => !q || nameOf(sid).toLowerCase().includes(q) || sid.toLowerCase().includes(q) || levelOf(sid).toLowerCase().includes(q);
+    const matchLoan = (l) => !q || matchStudent(l.sid) || l.title.toLowerCase().includes(q) || l.acc.toLowerCase().includes(q);
+
+    const enriched = ROSTER.map(r => ({ r, out: this.booksOut(r.sid), od: this.overdueOf(r.sid), fine: this.fineTotal(r.sid), cleared: this.isCleared(r) }));
+    const pendingCount = enriched.filter(e => !e.cleared).length;
+    const clearedCount = enriched.length - pendingCount;
+    const chip = (label, active) => ({ label, bg: active ? '#0d4c8f' : '#fff', fg: active ? '#fff' : '#475569', border: active ? '#0d4c8f' : '#e2e8f0' });
+    const ST = {
+      'On loan': ['#eff6ff', '#0d4c8f'],
+      'Overdue': ['#fef2f2', '#b91c1c'],
+      'Fine due': ['#fff7ed', '#c2410c'],
+      'Returned': ['#f0fdf4', '#15803d']
+    };
+
+    const outLoans = s.loans.filter(l => !l.returned);
+    const overdueLoans = outLoans.filter(l => daysLate(l.due, TODAY) > 0);
+    const totalFines = ROSTER.reduce((a, r) => a + this.fineTotal(r.sid), 0);
+
+    const loanVisible = s.loans.filter(l => {
+      if (!matchLoan(l)) return false;
+      const st = this.statusOf(l);
+      if (s.loanFilter === 'On loan') return st === 'On loan';
+      if (s.loanFilter === 'Overdue') return st === 'Overdue';
+      if (s.loanFilter === 'Fines') return this.fineOf(l) > 0;
+      return true;
+    });
+    const clearanceVisible = enriched.filter(e => {
+      if (!matchStudent(e.r.sid)) return false;
+      if (s.clearanceFilter === 'Pending') return !e.cleared;
+      if (s.clearanceFilter === 'Cleared') return e.cleared;
+      return true;
+    });
+
+    const target = ROSTER.find(r => r.sid === s.deskSid) || ROSTER[0];
+    const deskInputValue = s.deskDropdownOpen ? s.deskQuery : (target.name + ' · ' + target.level);
+    const dq = (s.deskQuery || '').trim().toLowerCase();
+    const deskMatches = ROSTER.filter(r => !dq || r.name.toLowerCase().includes(dq) || r.sid.toLowerCase().includes(dq));
+    const deskBlocked = this.overdueOf(target.sid) > 0 || this.fineTotal(target.sid) > 0;
+
+    return {
+      pageTitle: t[0], pageSubtitle: t[1],
+      navTipOpen: s.navHoverId != null && s.collapsed && !s.hoverAside,
+      navTipLeftPx: (s.collapsed ? 86 : 260) + 'px',
+      navTipTopPx: (s.navTipTop || 0) + 'px',
+      navTipIcon: s.navTipIcon, navTipLabel: s.navTipLabel,
+      navTipCount: s.navTipCount ?? '', navTipCountDisplay: s.navTipCount ? 'inline-flex' : 'none',
+      isDashboard: s.screen === 'dashboard', isLoans: s.screen === 'loans', isDesk: s.screen === 'desk',
+      isClearance: s.screen === 'clearance', isSettings: s.screen === 'settings',
+      goProfile: () => this.go('settings'), goSettings: () => this.go('settings'),
+      goClearance: () => this.go('clearance'), goDesk: () => this.go('desk'),
+      query: s.query, setQuery: (e) => this.setState({ query: e.target.value }),
+      toggleUserMenu: () => this.setState(p => ({ userMenuOpen: !p.userMenuOpen })),
+      userMenuOpen: s.userMenuOpen,
+
+      railWidth: s.collapsed ? '76px' : '250px',
+      asideWidth: expanded ? '250px' : '76px',
+      asideShadow: (s.collapsed && s.hoverAside) ? '0 18px 40px -12px rgba(15,23,42,.35)' : 'none',
+      enterAside: () => { if (this.state.collapsed) this.setState({ hoverAside: true }); },
+      leaveAside: () => this.setState({ hoverAside: false, navHoverId: null }),
+      labelDisplay: !expanded ? 'none' : 'flex',
+      dividerDisplay: !expanded ? 'block' : 'none',
+      brandJustify: !expanded ? 'center' : 'flex-start',
+      brandPadding: !expanded ? '0' : '0 16px',
+      navJustify: !expanded ? 'center' : 'flex-start',
+      navPadding: !expanded ? '0' : '0 12px',
+      collapseIcon: s.collapsed ? 'solar:sidebar-minimalistic-linear' : 'solar:sidebar-code-linear',
+      collapseTitle: s.collapsed ? 'Expand sidebar' : 'Collapse sidebar to icons',
+      toggleCollapse: () => this.setState(p => ({ collapsed: !p.collapsed, hoverAside: false })),
+      darkIcon: s.dark ? 'solar:sun-2-linear' : 'solar:moon-linear',
+      toggleDark: () => { document.body.classList.toggle('dark'); this.setState(p => ({ dark: !p.dark })); },
+
+      navGroups: [
+        { title: 'Overview', items: [this.nav('dashboard', 'Dashboard', 'solar:widget-5-bold')] },
+        { title: 'Circulation', items: [
+          this.nav('loans', 'Circulation Records', 'solar:book-2-bold', outLoans.length),
+          this.nav('desk', 'Circulation Desk', 'solar:card-recive-bold')
+        ] },
+        { title: 'Sign-off', items: [
+          this.nav('clearance', 'Library Clearance', 'solar:verified-check-bold', pendingCount)
+        ] }
+      ],
+
+      statCards: [
+        { label: 'Books out', value: outLoans.length, sub: 'Currently borrowed', icon: 'solar:book-2-bold', tint: '#eff6ff', fg: '#0d4c8f' },
+        { label: 'Overdue', value: overdueLoans.length, sub: 'Past the due date', icon: 'solar:danger-triangle-bold', tint: '#fef2f2', fg: '#b91c1c' },
+        { label: 'Unpaid fines', value: peso(totalFines), sub: peso(FINE_PER_DAY) + ' per day overdue', icon: 'solar:wallet-money-bold', tint: '#fff7ed', fg: '#c2410c' },
+        { label: 'Pending clearance', value: pendingCount, sub: 'Awaiting library sign-off', icon: 'solar:hourglass-line-bold', tint: '#fffbeb', fg: '#a16207' }
+      ],
+
+      outRows: outLoans.map(l => {
+        const st = this.statusOf(l);
+        return { acc: l.acc, title: l.title, student: nameOf(l.sid), due: fmt(l.due), status: st, stBg: ST[st][0], stFg: ST[st][1] };
+      }),
+      noOutRows: !outLoans.length,
+
+      fineRows: enriched.filter(e => e.fine > 0).map(e => ({
+        ini: e.r.name.split(' ').map(w => w[0]).slice(0, 2).join(''), name: e.r.name, level: e.r.level,
+        fine: peso(e.fine), onClick: () => this.setState({ screen: 'loans', loanFilter: 'Fines', query: e.r.name })
+      })),
+      noFineRows: !enriched.some(e => e.fine > 0),
+
+      progressCards: [
+        { label: 'Quarterly Clearance', sub: clearedCount + ' cleared · ' + pendingCount + ' pending', pct: Math.round(clearedCount / enriched.length * 100) + '%', color: '#0d4c8f' },
+        { label: 'Withdrawal Sign-offs', sub: (s.wdTasks || []).filter(w => s.wdCleared[w.sid]).length + ' of ' + (s.wdTasks || []).length + ' signed off', pct: (s.wdTasks || []).length ? Math.round((s.wdTasks || []).filter(w => s.wdCleared[w.sid]).length / s.wdTasks.length * 100) + '%' : '0%', color: '#c2410c' }
+      ],
+
+      loanFilters: ['All', 'On loan', 'Overdue', 'Fines'].map(f => ({ ...chip(f, s.loanFilter === f), onClick: () => this.setState({ loanFilter: f }) })),
+      loanCountLabel: loanVisible.length + ' of ' + s.loans.length + ' records',
+      loanRows: loanVisible.map(l => {
+        const st = this.statusOf(l);
+        const fine = this.fineOf(l);
+        const late = !l.returned && daysLate(l.due, TODAY) > 0;
+        return {
+          acc: l.acc, title: l.title, student: nameOf(l.sid), level: levelOf(l.sid),
+          borrowed: fmt(l.borrowed), due: fmt(l.due), dueColor: late ? '#b91c1c' : '#64748b',
+          fine: fine > 0 ? peso(fine) : '—', fineColor: fine > 0 ? '#b91c1c' : '#94a3b8',
+          status: st, stBg: ST[st][0], stFg: ST[st][1],
+          retLabel: l.returned ? 'Returned' : 'Mark returned',
+          retDisplay: 'inline-flex',
+          retBg: l.returned ? '#f8fafc' : '#fff', retFg: l.returned ? '#94a3b8' : '#475569', retBorder: '#e2e8f0',
+          onReturn: () => {
+            if (l.returned) { this.flash('Already returned on file'); return; }
+            const owed = daysLate(l.due, TODAY) * FINE_PER_DAY;
+            this.setState(p => ({ loans: p.loans.map(x => x.id === l.id ? { ...x, returned: true, fineFixed: owed, finePaid: owed === 0 } : x) }));
+            this.flash(l.title.split(' —')[0] + ' returned' + (owed > 0 ? ' — ' + peso(owed) + ' fine posted' : ''));
+          },
+          fineBtnDisplay: fine > 0 ? 'inline-flex' : 'none',
+          onPayFine: () => {
+            this.setState(p => ({ loans: p.loans.map(x => x.id === l.id ? { ...x, finePaid: true } : x) }));
+            this.flash(peso(fine) + ' fine settled for ' + nameOf(l.sid).split(' ')[0]);
+          }
+        };
+      }),
+      noLoanRows: !loanVisible.length,
+
+      deskDropdownOpen: s.deskDropdownOpen, deskInputValue,
+      setDeskQuery: (e) => this.setState({ deskQuery: e.target.value, deskDropdownOpen: true }),
+      openDeskDropdown: () => this.setState({ deskQuery: '', deskDropdownOpen: true }),
+      closeDeskDropdown: () => setTimeout(() => this.setState({ deskDropdownOpen: false }), 120),
+      deskStudentOptions: deskMatches.map(r => ({ label: r.name + ' · ' + r.level, onPick: () => this.setState({ deskSid: r.sid, deskQuery: '', deskDropdownOpen: false }) })),
+      deskNoMatch: !deskMatches.length,
+      deskBreakdown: [
+        { label: 'Books out', value: this.booksOut(target.sid), color: this.booksOut(target.sid) > 0 ? '#0d4c8f' : '#15803d' },
+        { label: 'Overdue', value: this.overdueOf(target.sid), color: this.overdueOf(target.sid) > 0 ? '#b91c1c' : '#15803d' },
+        { label: 'Unpaid fines', value: peso(this.fineTotal(target.sid)), color: this.fineTotal(target.sid) > 0 ? '#b91c1c' : '#15803d' }
+      ],
+      catalogOptions: CATALOG.map(c => ({ value: c.acc, label: c.title + ' · ' + c.acc })),
+      deskTitle: s.deskAcc, setDeskTitle: (e) => this.setState({ deskAcc: e.target.value }),
+      deskDays: s.deskDays, setDeskDays: (e) => this.setState({ deskDays: e.target.value }),
+      issueBtnBg: deskBlocked ? '#94a3b8' : '#0d4c8f',
+      issueBtnCursor: deskBlocked ? 'not-allowed' : 'pointer',
+      issueNote: deskBlocked ? 'Borrowing is suspended while this learner has an overdue book or unpaid fine.' : 'Due date is computed from the loan period and posted to the learner\'s record.',
+      issueLoan: () => {
+        if (deskBlocked) { this.flash('Borrowing suspended — settle the overdue item first'); return; }
+        const book = CATALOG.find(c => c.acc === s.deskAcc) || CATALOG[0];
+        const due = new Date(new Date(TODAY).getTime() + parseInt(s.deskDays, 10) * 86400000).toISOString().slice(0, 10);
+        const entry = { id: 'L-' + s.loanSeq, sid: target.sid, acc: book.acc, title: book.title, borrowed: TODAY, due, returned: false, finePaid: true };
+        this.setState(p => ({ loans: [entry].concat(p.loans), loanSeq: p.loanSeq + 1 }));
+        this.flash(book.title.split(' —')[0] + ' issued to ' + target.name.split(' ')[0] + ' — due ' + fmt(due));
+      },
+      deskTargetName: target.name, deskTargetLevel: target.level + ' · ' + target.sid,
+      deskHistory: this.loansOf(target.sid).map(l => {
+        const st = this.statusOf(l);
+        return { title: l.title, acc: l.acc, borrowed: fmt(l.borrowed), due: fmt(l.due), status: st, stFg: ST[st][1], icon: l.returned ? 'solar:check-circle-bold' : 'solar:book-2-bold', iconBg: ST[st][0], iconFg: ST[st][1] };
+      }),
+      noDeskHistory: !this.loansOf(target.sid).length,
+
+      wdQueueLabel: (s.wdTasks || []).filter(w => !s.wdCleared[w.sid]).length + ' awaiting library sign-off',
+      wdQueueEmpty: !(s.wdTasks || []).length,
+      wdQueue: (s.wdTasks || []).map(w => {
+        const r = ROSTER.find(x => x.sid === w.sid);
+        if (!r) return null;
+        const out = this.booksOut(r.sid);
+        const fine = this.fineTotal(r.sid);
+        const on = !!s.wdCleared[w.sid];
+        const blocked = !on && (out > 0 || fine > 0) && this.strict();
+        return {
+          name: r.name, sid: r.sid, level: r.level, date: fmt(w.date),
+          reason: w.reason, destSuffix: w.dest ? ' → ' + w.dest : '',
+          outstanding: out + ' out · ' + peso(fine),
+          balColor: (out > 0 || fine > 0) ? '#b91c1c' : '#15803d',
+          btnLabel: on ? 'Cleared' : (blocked ? 'Items due' : 'Sign off'),
+          btnIcon: on ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
+          btnBg: on ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
+          btnFg: on ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
+          btnBorder: on ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
+          btnCursor: blocked ? 'not-allowed' : 'pointer',
+          btnTitle: blocked ? 'All borrowed books must be returned and fines settled first' : (on ? 'Revert library sign-off' : 'Sign off library clearance for this withdrawal'),
+          dashTag: on ? 'CLEARED' : (blocked ? 'ITEMS DUE' : 'AWAITING SIGN-OFF'),
+          tagFg: on ? '#15803d' : (blocked ? '#b91c1c' : '#a16207'),
+          onToggle: () => {
+            if (blocked) { this.flash('Books still out — return them before sign-off'); return; }
+            this.setState(p => ({ wdCleared: { ...p.wdCleared, [w.sid]: !p.wdCleared[w.sid] } }));
+            this.flash(r.name + (on ? ' withdrawal clearance reverted' : ' cleared for withdrawal — Registrar notified'));
+          }
+        };
+      }).filter(Boolean),
+
+      clearanceFilters: ['All', 'Pending', 'Cleared'].map(f => ({ ...chip(f, s.clearanceFilter === f), onClick: () => this.setState({ clearanceFilter: f }) })),
+      clearanceProgressLabel: clearedCount + ' cleared · ' + pendingCount + ' pending',
+      eligibleCount: enriched.filter(e => !e.cleared && this.blockers(e.r) === 0).length,
+      clearAllEligible: () => {
+        const targets = enriched.filter(e => !e.cleared && this.blockers(e.r) === 0);
+        if (!targets.length) { this.flash('No eligible learners left to clear'); return; }
+        this.setState({ confirm: { kind: 'bulk' } });
+      },
+      clearanceRows: clearanceVisible.map(e => {
+        const cleared = e.cleared;
+        const blocked = !cleared && this.blockers(e.r) > 0 && this.strict();
+        return {
+          sid: e.r.sid, name: e.r.name, level: e.r.level,
+          booksOut: e.out, outColor: e.out > 0 ? '#b91c1c' : '#15803d',
+          overdue: e.od, odColor: e.od > 0 ? '#b91c1c' : '#94a3b8',
+          fine: e.fine > 0 ? peso(e.fine) : '—', fineColor: e.fine > 0 ? '#b91c1c' : '#94a3b8',
+          remark: e.r.remark || (e.out > 0 ? 'Book still on loan' : ''),
+          tgLabel: cleared ? 'Cleared' : (blocked ? 'Items due' : 'Sign off'),
+          tgIcon: cleared ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
+          tgBg: cleared ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
+          tgFg: cleared ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
+          tgBorder: cleared ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
+          tgCursor: 'pointer',
+          toggleTitle: cleared ? 'Revert library sign-off' : (blocked ? 'Unreturned item or unpaid fine — override available' : 'Sign off library clearance'),
+          onToggle: () => this.toggleClearance(e.r)
+        };
+      }),
+
+      confirmOpen: !!s.confirm,
+      closeConfirm: () => this.setState({ confirm: null }),
+      commitConfirm: this.commitClearance,
+      confirmTitle: (() => {
+        if (!s.confirm) return '';
+        if (s.confirm.kind === 'bulk') return 'Clear all eligible learners?';
+        return s.confirm.kind === 'revert' ? 'Revert this clearance to Pending?' : 'Issue library clearance?';
+      })(),
+      confirmBody: (() => {
+        if (!s.confirm) return '';
+        if (s.confirm.kind === 'bulk') {
+          const n = enriched.filter(e => !e.cleared && this.blockers(e.r) === 0).length;
+          return n + ' learners with no book out and no unpaid fine will be signed off at once. Each sign-off is logged and released to the Registrar immediately.';
+        }
+        const r = ROSTER.find(x => x.sid === s.confirm.sid) || {};
+        if (s.confirm.kind === 'revert') return 'Reverting ' + r.name + ' to Pending will block document release until the library sign-off is issued again. The reversal is logged.';
+        return 'This confirms ' + r.name + ' has returned every borrowed book and settled any fine. The Registrar and the parent portal see the cleared status right away.';
+      })(),
+      confirmSubject: (() => { if (!s.confirm) return ''; if (s.confirm.kind === 'bulk') return 'Bulk library sign-off'; const r = ROSTER.find(x => x.sid === s.confirm.sid) || {}; return r.name + ' · ' + r.sid; })(),
+      confirmMeta: (() => {
+        if (!s.confirm) return 'Marilou Salas · Library';
+        if (s.confirm.kind === 'bulk') return 'Marilou Salas · Library';
+        const r = ROSTER.find(x => x.sid === s.confirm.sid) || {};
+        return r.level + ' · ' + this.booksOut(r.sid) + ' book(s) out · fines ' + peso(this.fineTotal(r.sid));
+      })(),
+      confirmIcon: s.confirm && s.confirm.kind === 'revert' ? 'solar:undo-left-round-bold' : 'solar:verified-check-bold',
+      confirmIconBg: s.confirm && s.confirm.kind === 'revert' ? '#fffbeb' : '#f0fdf4',
+      confirmIconFg: s.confirm && s.confirm.kind === 'revert' ? '#a16207' : '#15803d',
+      confirmBtnLabel: s.confirm && s.confirm.kind === 'revert' ? 'Revert to Pending' : 'Confirm clearance',
+      confirmBtnBg: s.confirm && s.confirm.kind === 'revert' ? '#a16207' : '#15803d',
+      confirmNeedsReason: !!(s.confirm && s.confirm.kind === 'clear' && this.needsReason() && (() => { const r = ROSTER.find(x => x.sid === s.confirm.sid); return r && this.blockers(r) > 0; })()),
+      confirmReasonOptions: ['Replacement Copy Accepted', 'Fine Waived by School Head', 'Special Registrar Exemption'].map(label => ({
+        label, icon: s.overrideReason === label ? 'solar:check-circle-bold' : 'solar:record-circle-linear',
+        bg: s.overrideReason === label ? '#f0fdf4' : '#fff', fg: s.overrideReason === label ? '#15803d' : '#475569',
+        border: s.overrideReason === label ? '#bbf7d0' : '#e2e8f0',
+        onClick: () => this.setState({ overrideReason: label })
+      })),
+      confirmBtnCursor: (() => { const c = s.confirm; if (!c || c.kind !== 'clear') return 'pointer'; const r = ROSTER.find(x => x.sid === c.sid); const needs = r && this.blockers(r) > 0 && this.needsReason(); return (needs && !s.overrideReason) ? 'not-allowed' : 'pointer'; })(),
+      confirmBtnOpacity: (() => { const c = s.confirm; if (!c || c.kind !== 'clear') return '1'; const r = ROSTER.find(x => x.sid === c.sid); const needs = r && this.blockers(r) > 0 && this.needsReason(); return (needs && !s.overrideReason) ? '.5' : '1'; })(),
+      stop: this.stop,
+
+      profileFields: [
+        { label: 'Employee no.', value: 'MMSC-EMP-0107' },
+        { label: 'Office', value: 'Library · Main Reading Room' },
+        { label: 'Role', value: 'Librarian' },
+        { label: 'Reports to', value: 'Dr. Ramon B. Aquino' },
+        { label: 'Contact', value: '0917 220 7741' },
+        { label: 'Last sign-in', value: 'Today, 7:05 AM' }
+      ],
+      prefs: [
+        { key: 'notifyOverdue', label: 'Daily overdue reminder', sub: 'Sends the overdue list to advisers each morning' },
+        { key: 'notifyRegistrar', label: 'Notify Registrar on clearance change', sub: 'Alerts records when a learner is cleared or reverted' },
+        { key: 'notifyParent', label: 'Notify parent on new fine', sub: 'Pushes the fine to the Parent Portal immediately' },
+        { key: 'autoFine', label: 'Auto-compute fines on return', sub: peso(FINE_PER_DAY) + ' per day past the due date' }
+      ].map(p => {
+        const on = s.prefs[p.key];
+        return { label: p.label, sub: p.sub, trackBg: on ? '#0d4c8f' : '#e2e8f0', knobJustify: on ? 'flex-end' : 'flex-start', onToggle: () => this.setState(prev => ({ prefs: { ...prev.prefs, [p.key]: !prev.prefs[p.key] } })) };
+      }),
+      ruleCards: [
+        { label: 'Loan period', value: '7 days' },
+        { label: 'Fine per day', value: peso(FINE_PER_DAY) },
+        { label: 'Max books out', value: '2 titles' }
+      ],
+      changePassword: () => this.flash('Password change link sent to library@mmsc.edu.ph'),
+      resetTwoFactor: () => this.flash('Two-factor re-enrolment requested — Admin will approve'),
+
+      toast: s.toast, toastOpen: !!s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

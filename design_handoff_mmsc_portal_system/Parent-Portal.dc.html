@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<style>
+  body { margin: 0; background: #f8fafc; }
+  header input::placeholder { color:#bfdbfe; opacity:1; }
+  * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+  a { color: #0d4c8f; text-decoration: none; }
+  a:hover { color: #f29c35; }
+  input, textarea, select, button { font-family: 'Poppins', sans-serif; }
+  .nsb::-webkit-scrollbar { display: none; }
+  .nsb { -ms-overflow-style: none; scrollbar-width: none; }
+  body.dark { background: #0b1224; }
+  body.dark #dc-root { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root img { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] img { filter: none; }
+  body.dark #dc-root [data-fixed-theme] { filter: invert(1) hue-rotate(180deg); }
+</style>
+</helmet>
+<div style="display:flex;height:100vh;overflow:hidden;background:#f8fafc;color:#1e293b">
+
+  <div style="width:{{ railWidth }};flex:none;position:relative;z-index:120;transition:width .2s ease">
+  <aside onMouseEnter="{{ enterAside }}" onMouseLeave="{{ leaveAside }}" style="position:absolute;left:0;top:0;bottom:0;width:{{ asideWidth }};flex:none;display:flex;flex-direction:column;background:#fff;box-shadow:{{ asideShadow }};transition:width .2s ease, box-shadow .2s ease;overflow:hidden">
+    <div data-brand="" style="flex: none; display: flex; align-items: center; justify-content: {{ brandJustify }}; gap: 10px; padding: {{ brandPadding }}; width: 100%; height: 68px">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:40px;height:40px;border-radius:0;object-fit:contain;background:transparent;flex:none">
+      <div style="display:{{ labelDisplay }};flex-direction:column;line-height:1.15;flex:1;min-width:0">
+        <span style="font-size: 18px; font-weight: 700; color: #0B417B; letter-spacing: -.01em">MMSC</span>
+<span style="font-size: 11px; font-weight: 600; color: #1F81C2">Parent Portal</span>
+      </div>
+    </div>
+
+    <nav class="nsb" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid #f1f5f9">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:6px">
+          <div style="display:{{ labelDisplay }};align-items:center;gap:8px;padding:10px 12px 6px">
+            <span style="font-size:10px;font-weight:700;letter-spacing:.11em;color:#94a3b8;text-transform:uppercase;white-space:nowrap">{{ g.title }}</span>
+            <span style="flex:1;height:1px;background:#f1f5f9"></span>
+          </div>
+          <div style="display:{{ dividerDisplay }};height:1px;background:#f1f5f9;margin:8px 8px 6px"></div>
+          <sc-for list="{{ g.items }}" as="n" hint-placeholder-count="4">
+            <button onClick="{{ n.onClick }}" onMouseEnter="{{ n.onEnter }}" onMouseLeave="{{ n.onLeave }}" style="display:flex;align-items:center;justify-content:{{ navJustify }};gap:12px;width:100%;height:40px;text-align:left;padding:{{ navPadding }};border-radius:8px;border:none;cursor:pointer;font-size:13.5px;font-weight:500;background:{{ n.bg }};color:{{ n.fg }}">
+              <iconify-icon icon="{{ n.icon }}" width="18" style="flex:none;color:{{ n.iconColor }}"></iconify-icon>
+              <span style="flex:1;display:{{ labelDisplay }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ n.label }}</span>
+              <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ n.badgeBg }};color:{{ n.badgeFg }};display:{{ n.badgeDisplay }}">{{ n.count }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+
+    <div style="padding:12px;border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;display:flex;justify-content:{{ navJustify }}">
+      <button onClick="{{ toggleCollapse }}" title="{{ collapseTitle }}" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#94a3b8;cursor:pointer;flex:none;transition:background .15s,color .15s,border-color .15s,transform .15s" style-hover="background:#0d4c8f;border-color:#0d4c8f;color:#ffffff;transform:scale(1.06)">
+        <iconify-icon icon="{{ collapseIcon }}" width="16" style="flex:none"></iconify-icon>
+      </button>
+    </div>
+  </aside>
+  </div>
+
+  <sc-if value="{{ navTipOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:{{ navTipLeftPx }};top:{{ navTipTopPx }};z-index:200;background:#fff;color:#0f172a;padding:8px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(15,23,42,.25);display:flex;align-items:center;gap:8px;pointer-events:none">
+      <iconify-icon icon="{{ navTipIcon }}" width="14"></iconify-icon>{{ navTipLabel }}
+      <span style="display:{{ navTipCountDisplay }};background:#0d4c8f;color:#fff;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700">{{ navTipCount }}</span>
+    </div>
+  </sc-if>
+
+  <div style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0">
+    <header data-fixed-theme="" style="position:sticky;top:0;z-index:110;height:68px;min-height:68px;flex:none;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:12px 24px;background:linear-gradient(135deg,#0a3a6e 0%,#0d4c8f 100%);border-bottom:1px solid #0a3a6e;width:100%">
+      <div style="flex:1;min-width:0;overflow:hidden">
+        <h1 style="font-size:16px;font-weight:700;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageTitle }}</h1>
+        <p style="font-size:12px;color:#bfdbfe;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageSubtitle }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:nowrap;justify-content:flex-end;flex:none">
+        <div style="position:relative;flex:none">
+          <button onClick="{{ toggleChildMenu }}" title="Switch child" style="height:36px;display:inline-flex;align-items:center;gap:9px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);padding:0 11px;cursor:pointer">
+            <span style="width:22px;height:22px;border-radius:50%;background:#fde047;color:#0c4583;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ activeChild.ini }}</span>
+            <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;min-width:0">
+              <span style="font-size:11.5px;font-weight:600;color:#ffffff;white-space:nowrap">{{ activeChild.first }}</span>
+              <span style="font-size:9.5px;color:#bfdbfe;white-space:nowrap">{{ activeChild.grade }}</span>
+            </span>
+            <iconify-icon icon="solar:alt-arrow-down-linear" width="12" style="color:#bfdbfe;flex:none"></iconify-icon>
+          </button>
+          <sc-if value="{{ childMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:44px;right:0;width:262px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px -8px rgba(15,23,42,.22);padding:6px;z-index:70">
+              <div style="padding:9px 10px 8px;border-bottom:1px solid #f1f5f9;margin-bottom:5px">
+                <div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">Parent account · Mrs. A. Orquiola</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:3px">Switch between your enrolled children</div>
+              </div>
+              <sc-for list="{{ childList }}" as="c" hint-placeholder-count="3">
+                <button onClick="{{ c.onSelect }}" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border:none;background:{{ c.bg }};border-radius:8px;cursor:pointer;text-align:left">
+                  <span style="width:28px;height:28px;border-radius:50%;background:{{ c.avBg }};color:{{ c.avFg }};font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ c.ini }}</span>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:12.5px;font-weight:600;color:#334155">{{ c.name }}</span>
+                    <span style="display:block;font-size:10.5px;color:#94a3b8;margin-top:1px">{{ c.sno }} · {{ c.grade }}</span>
+                  </span>
+                  <span title="{{ c.tagHint }}" style="font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ c.tagBg }};color:{{ c.tagFg }};flex:none">{{ c.tag }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <div style="height:36px;display:inline-flex;align-items:center;gap:8px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);padding:0 12px">
+          <iconify-icon icon="solar:calendar-bold" width="15" style="color:#bfdbfe;flex:none"></iconify-icon>
+          <span style="font-size:12px;font-weight:600;color:#ffffff;white-space:nowrap">S.Y. 2026–2027</span>
+          <span style="padding:1px 7px;border-radius:999px;background:#dcfce7;color:#16a34a;font-size:9.5px;font-weight:700;letter-spacing:.05em">ENROLLED</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px">
+          <button onClick="{{ toggleDark }}" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#bfdbfe;cursor:pointer">
+            <iconify-icon icon="{{ darkIcon }}" width="18"></iconify-icon>
+          </button>
+          <button onClick="{{ goAnnouncements }}" style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#bfdbfe;cursor:pointer">
+            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
+            <span style="position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#ef4444;border:1.5px solid #fff"></span>
+          </button>
+        </div>
+        <span style="width:1px;height:24px;background:rgba(255,255,255,.22);flex:none"></span>
+        <div style="position:relative">
+          <button onClick="{{ toggleUserMenu }}" style="display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);cursor:pointer">
+            <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">AO</div>
+            <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#bfdbfe;flex:none"></iconify-icon>
+          </button>
+          <sc-if value="{{ userMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:46px;right:0;width:226px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px -6px rgba(15,23,42,.18);padding:6px;z-index:60">
+              <div style="padding:10px 10px 9px;border-bottom:1px solid #f1f5f9;margin-bottom:5px">
+                <div style="font-size:12.5px;font-weight:600;color:#334155">Aileen A. Orquiola</div>
+                <div style="font-size:11px;color:#94a3b8">Parent account · 3 children linked</div>
+              </div>
+              <sc-for list="{{ userMenu }}" as="m" hint-placeholder-count="3">
+                <button onClick="{{ m.onClick }}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:{{ m.fg }};text-align:left">
+                  <iconify-icon icon="{{ m.icon }}" width="15" style="flex:none;color:{{ m.fg }}"></iconify-icon>{{ m.label }}
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </header>
+
+    <main class="nsb" style="flex:1;overflow-y:auto;padding:24px">
+
+      <sc-if value="{{ archiveMode }}" hint-placeholder-val="{{ false }}">
+        <div style="border:1px solid #cbd5e1;background:#f1f5f9;border-radius:12px;padding:16px 18px;margin-bottom:20px;display:flex;gap:12px;align-items:flex-start">
+          <iconify-icon icon="solar:archive-minimalistic-bold" width="19" style="color:#475569;flex:none;margin-top:1px"></iconify-icon>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+              <span style="font-size:13.5px;font-weight:700;color:#334155">Read-Only Archive Access</span>
+              <span style="padding:2px 9px;border-radius:999px;font-size:9.5px;font-weight:700;background:#e2e8f0;color:#475569">{{ archiveStatus }}</span>
+            </div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:5px;line-height:1.55;max-width:720px">Your child's enrollment ended on {{ archiveDate }}. You can still view and download past report cards, billing receipts, and certificates. Class schedules, LMS features, and active grading panels are disabled. Form 137 / SF10 is transmitted school-to-school on official request from the receiving school.</div>
+          </div>
+        </div>
+      </sc-if>
+
+
+      <!-- DASHBOARD -->
+      <sc-if value="{{ isDashboard }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+
+          <div style="display:grid;grid-template-columns:1.55fr 1fr;gap:20px">
+            
+
+            <div style="padding: 26px 28px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; min-width: 0; background: linear-gradient(180deg, #E1EEFF, #FFFFFF); border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 2px 10px -3px rgba(6,81,237,.08)">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <h2 style="margin: 0; font-size: 32px; font-weight: 600; color: #0f172a; letter-spacing: -.02em; line-height: 1.25; white-space: normal; overflow-wrap: break-word; text-wrap: pretty">Good morning, Aileen! Here's <span style="font-weight:700;color:#0d4c8f">{{ activeChild.first }}</span>'s status.</h2>
+                <p style="margin:0;font-size:13px;color:#64748b;max-width:430px;line-height:1.6;text-wrap:pretty">Your enrollment for S.Y. 2026–2027 is confirmed.</p>
+              </div>
+              
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 20px;padding-top:18px;border-top:1px solid #f1f5f9">
+                <sc-for list="{{ recordStrip }}" as="r" hint-placeholder-count="4">
+                  <div style="min-width:0">
+                    <div style="font-size:9.5px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">{{ r.label }}</div>
+                    <div style="font-size:13px;font-weight:600;color:#334155;margin-top:5px;text-wrap:pretty">{{ r.value }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div><div style="padding: 24px 26px; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; min-width: 0; background: #ffffff; border: 1px solid #e2e8f0">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:7px">
+                    <iconify-icon icon="solar:danger-triangle-bold" width="14" style="color:#dc2626;flex:none"></iconify-icon>
+                    <span style="font-size: 10.5px; font-weight: 700; letter-spacing: .12em; color: #dc2626; text-transform: uppercase">Needs your action</span>
+                  </div>
+                  <h3 style="margin: 9px 0 0; font-size: 17px; font-weight: 600; color: #0f172a; letter-spacing: -.015em">Clearance incomplete</h3>
+                  <p style="margin:3px 0 0;font-size:11.5px;color:#64748b">Blocking 1 request and re-enrollment</p>
+                </div>
+                <div style="flex:none;text-align:right">
+                  <div style="font-size: 22px; font-weight: 700; color: #0f172a; letter-spacing: -.02em; line-height: 1">4<span style="font-size:13px;font-weight:600;color:#94a3b8">/7</span></div>
+                  <div style="font-size:9.5px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase;margin-top:2px">cleared</div>
+                  <div style="display:flex;gap:3px;margin-top:7px">
+                    <sc-for list="{{ clearanceBar }}" as="b" hint-placeholder-count="7">
+                      <span style="width:10px;height:5px;border-radius:999px;background:{{ b.color }}"></span>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <button onClick="{{ goCashier }}" style="display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 9px; border: 1px solid #e2e8f0; cursor: pointer; text-align: left; transition: border-color .15s; background-color: #f8fafc" style-hover="border-color:#bfdbfe">
+                  <span style="width:28px;height:28px;border-radius:8px;background:#fef2f2;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:wallet-bold" width="15" style="color:#dc2626"></iconify-icon>
+                  </span>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:12px;font-weight:600;color:#0f172a">Accounting</span>
+                    <span style="display: block; font-size: 11px; color: #64748b">₱2,400 balance · due 15 Aug</span>
+                  </span>
+                  <iconify-icon icon="solar:arrow-right-linear" width="13" style="color:#0d4c8f;flex:none"></iconify-icon>
+                </button>
+                <button onClick="{{ goLibrary }}" style="display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 9px; border: 1px solid #e2e8f0; cursor: pointer; text-align: left; transition: border-color .15s; background-color: #f8fafc" style-hover="border-color:#bfdbfe">
+                  <span style="width:28px;height:28px;border-radius:8px;background:#fef2f2;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:book-bold" width="15" style="color:#dc2626"></iconify-icon>
+                  </span>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:12px;font-weight:600;color:#0f172a">Library</span>
+                    <span style="display: block; font-size: 11px; color: #64748b">1 unreturned book · 15 days overdue</span>
+                  </span>
+                  <iconify-icon icon="solar:arrow-right-linear" width="13" style="color:#0d4c8f;flex:none"></iconify-icon>
+                </button>
+              </div>
+
+              <button onClick="{{ goClearance }}" style="margin-top: auto; height: 36px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 9px; border: 1px solid #e2e8f0; color: #0d4c8f; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s; background-color: #f8fafc" style-hover="background:#eff6ff">
+                Open clearance monitor <iconify-icon icon="solar:arrow-right-linear" width="13"></iconify-icon>
+              </button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+            <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+              <button onClick="{{ s.onClick }}" style="text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px -3px rgba(6,81,237,.08);cursor:pointer;transition:border-color .15s,transform .15s" style-hover="border-color:#bfdbfe;transform:translateY(-1px)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+                  <div style="width:40px;height:40px;border-radius:8px;background:{{ s.tileBg }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ s.icon }}" width="21" style="color:{{ s.tileFg }}"></iconify-icon>
+                  </div>
+                  <h3 style="font-size:{{ s.size }};font-weight:700;color:#0f172a;margin:0;letter-spacing:-.02em;line-height:1">{{ s.value }}</h3>
+                </div>
+                <p style="font-size:13.5px;font-weight:500;color:#334155;margin:0">{{ s.label }}</p>
+                <p style="font-size:11.5px;color:#94a3b8;margin:2px 0 0">{{ s.sub }}</p>
+              </button>
+            </sc-for>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:start">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+              <div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">
+                <iconify-icon icon="solar:checklist-minimalistic-linear" width="18" style="color:#334155"></iconify-icon>
+                <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">What I need to do</h3>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                <sc-for list="{{ todo }}" as="a" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:flex-start;gap:11px;padding:13px 14px;border:1px solid {{ a.border }};background:{{ a.bg }};border-radius:10px">
+                    <iconify-icon icon="{{ a.icon }}" width="17" style="color:{{ a.fg }};flex:none;margin-top:1px"></iconify-icon>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12.5px;font-weight:600;color:#334155;text-wrap:pretty">{{ a.text }}</div>
+                      <div style="font-size:11px;color:{{ a.fg }};margin-top:2px">{{ a.meta }}</div>
+                    </div>
+                    <button onClick="{{ a.onClick }}" style="height:28px;flex:none;display:flex;align-items:center;gap:5px;padding:0 11px;border-radius:7px;border:1px solid #e2e8f0;background:#fff;font-size:11px;font-weight:600;color:#475569;cursor:pointer">
+                      {{ a.action }} <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon>
+                    </button>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:20px">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 14px">Quick actions</h3>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ quickActions }}" as="q" hint-placeholder-count="4">
+                    <button onClick="{{ q.onClick }}" style="display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border-radius:9px;border:1px solid {{ q.border }};background:#fff;cursor:pointer;font-size:12.5px;font-weight:500;color:#334155;text-align:left;transition:background .15s" style-hover="background:#f8fafc">
+                      <iconify-icon icon="{{ q.icon }}" width="17" style="color:{{ q.fg }};flex:none"></iconify-icon>
+                      <span style="flex:1">{{ q.label }}</span>
+                      <iconify-icon icon="solar:arrow-right-linear" width="13" style="color:#cbd5e1;flex:none"></iconify-icon>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+                  <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">Latest announcements</h3>
+                  <button onClick="{{ goAnnouncements }}" style="border:none;background:transparent;font-size:11px;font-weight:600;color:#0d4c8f;cursor:pointer;padding:0">See all</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:11px">
+                  <sc-for list="{{ latestNotices }}" as="n" hint-placeholder-count="3">
+                    <div style="display:flex;flex-direction:column;gap:4px;padding-bottom:11px;border-bottom:1px solid #f1f5f9">
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <span style="padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:700;letter-spacing:.05em;background:{{ n.tagBg }};color:{{ n.tagFg }};text-transform:uppercase">{{ n.tag }}</span>
+                        <span style="font-size:10.5px;color:#94a3b8">{{ n.date }}</span>
+                      </div>
+                      <div style="font-size:12.5px;font-weight:500;color:#334155;text-wrap:pretty">{{ n.title }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- MY INFORMATION -->
+      <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:22px;display:flex;flex-wrap:wrap;gap:20px;align-items:center">
+            <div style="width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ activeChild.ini }}</div>
+            <div style="flex:1;min-width:160px;overflow:hidden">
+              <h2 style="margin:0;font-size:19px;font-weight:700;color:#0f172a;letter-spacing:-.01em">{{ activeChild.name }}</h2>
+              <p style="margin:4px 0 0;font-size:12.5px;color:#64748b">Student No. {{ activeChild.sno }} · LRN {{ activeChild.lrn }} · {{ activeChild.grade }}</p>
+              <div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap">
+                <span style="padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:600;background:#dcfce7;color:#16a34a">Officially Enrolled</span>
+                <span style="padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:600;background:#eff6ff;color:#2563eb">{{ activeChild.level }}</span>
+                <sc-if value="{{ hasPendingTransfer }}" hint-placeholder-val="{{ false }}">
+                  <span style="padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:600;background:#fef3c7;color:#b45309">Transfer Pending</span>
+                </sc-if>
+              </div>
+            </div>
+            <button onClick="{{ openCorrectionModal }}" style="height:36px;display:flex;align-items:center;gap:7px;padding:0 14px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:12px;font-weight:500;cursor:pointer">
+              <iconify-icon icon="solar:pen-linear" width="15"></iconify-icon>Request a correction
+            </button>
+            <button onClick="{{ openTransferModal }}" title="{{ transferBtnTitle }}" disabled="{{ hasPendingTransfer }}" style="height:36px;display:flex;align-items:center;gap:7px;padding:0 14px;border-radius:9px;border:none;background:{{ transferBtnBg }};color:#fff;font-size:12px;font-weight:600;cursor:{{ transferBtnCursor }}">
+              <iconify-icon icon="solar:transfer-horizontal-linear" width="15"></iconify-icon>{{ transferBtnLabel }}
+            </button>
+          </div>
+
+          <sc-if value="{{ transferModalOpen }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeTransferModal }}" style="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px">
+              <div onClick="{{ stopTransferBubble }}" style="width:460px;max-width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px -12px rgba(15,23,42,.4)">
+                <div style="padding:18px 22px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px">
+                  <div style="width:36px;height:36px;border-radius:9px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:transfer-horizontal-bold" width="18" style="color:#0d4c8f"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:14px;font-weight:700;color:#0f172a">Request section transfer</div>
+                    <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">{{ activeChild.name }} · currently {{ activeChild.grade }}</div>
+                  </div>
+                  <button onClick="{{ closeTransferModal }}" style="width:28px;height:28px;border-radius:7px;border:1px solid #e2e8f0;background:#fff;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
+                  </button>
+                </div>
+                <div style="padding:20px 22px;display:flex;flex-direction:column;gap:16px">
+                  <div>
+                    <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">Target section</label>
+                    <select value="{{ transferTarget }}" onChange="{{ onTransferTarget }}" style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#334155;background:#fff">
+                      <option value="">Choose a section…</option>
+                      <sc-for list="{{ transferOptions }}" as="o" hint-placeholder-count="2">
+                        <option value="{{ o.value }}" disabled="{{ o.full }}">{{ o.label }}</option>
+                      </sc-for>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">Reason for the transfer</label>
+                    <textarea value="{{ transferReason }}" onChange="{{ onTransferReason }}" rows="3" placeholder="e.g. Transportation conflict, sibling in target section…" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#334155;resize:vertical"></textarea>
+                  </div>
+                  <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:10px;padding:12px 14px;display:flex;gap:11px">
+                    <iconify-icon icon="solar:info-circle-bold" width="16" style="color:#0d4c8f;flex:none;margin-top:1px"></iconify-icon>
+                    <p style="margin:0;font-size:11px;color:#475569;line-height:1.55">The Registrar reviews every transfer request. You’ll be notified once it’s approved or if it needs a different section.</p>
+                  </div>
+                </div>
+                <div style="padding:14px 22px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:9px">
+                  <button onClick="{{ closeTransferModal }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:12.5px;font-weight:600;color:#64748b;cursor:pointer">Cancel</button>
+                  <button onClick="{{ submitTransfer }}" disabled="{{ transferSubmitDisabled }}" style="height:36px;padding:0 14px;border-radius:8px;border:none;background:{{ transferSubmitBg }};color:#fff;font-size:12.5px;font-weight:600;cursor:{{ transferSubmitCursor }};display:flex;align-items:center;gap:7px">
+                    <iconify-icon icon="solar:paper-plane-bold" width="14"></iconify-icon>Submit request
+                  </button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ correctionModalOpen }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeCorrectionModal }}" style="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px">
+              <div onClick="{{ stopTransferBubble }}" style="width:460px;max-width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px -12px rgba(15,23,42,.4)">
+                <div style="padding:18px 22px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px">
+                  <div style="width:36px;height:36px;border-radius:9px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:pen-bold" width="18" style="color:#0d4c8f"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:14px;font-weight:700;color:#0f172a">Request a record correction</div>
+                    <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">{{ activeChild.name }} · LRN {{ activeChild.lrn }}</div>
+                  </div>
+                  <button onClick="{{ closeCorrectionModal }}" style="width:28px;height:28px;border-radius:7px;border:1px solid #e2e8f0;background:#fff;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
+                  </button>
+                </div>
+                <div style="padding:20px 22px;display:flex;flex-direction:column;gap:16px">
+                  <div>
+                    <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">Field to correct</label>
+                    <select value="{{ correctionField }}" onChange="{{ onCorrectionField }}" style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#334155;background:#fff">
+                      <option value="">Choose a field…</option>
+                      <option value="Full name">Full name</option>
+                      <option value="Birth date">Birth date</option>
+                      <option value="LRN">LRN</option>
+                      <option value="Gender">Gender</option>
+                      <option value="Guardian information">Guardian information</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">What should it say instead?</label>
+                    <input value="{{ correctionValue }}" onChange="{{ onCorrectionValue }}" placeholder="Correct value" style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 12px;font-size:12.5px;color:#334155">
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">Explain the discrepancy</label>
+                    <textarea value="{{ correctionNote }}" onChange="{{ onCorrectionNote }}" rows="3" placeholder="e.g. Birth certificate shows a different middle name…" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#334155;resize:vertical"></textarea>
+                  </div>
+                  <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:10px;padding:12px 14px;display:flex;gap:11px">
+                    <iconify-icon icon="solar:info-circle-bold" width="16" style="color:#0d4c8f;flex:none;margin-top:1px"></iconify-icon>
+                    <p style="margin:0;font-size:11px;color:#475569;line-height:1.55">The Registrar's Office reviews corrections against a supporting document (birth certificate, SF10). You may be asked to upload one before it's applied.</p>
+                  </div>
+                </div>
+                <div style="padding:14px 22px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:9px">
+                  <button onClick="{{ closeCorrectionModal }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:12.5px;font-weight:600;color:#64748b;cursor:pointer">Cancel</button>
+                  <button onClick="{{ submitCorrection }}" disabled="{{ correctionSubmitDisabled }}" style="height:36px;padding:0 14px;border-radius:8px;border:none;background:{{ correctionSubmitBg }};color:#fff;font-size:12.5px;font-weight:600;cursor:{{ correctionSubmitCursor }};display:flex;align-items:center;gap:7px">
+                    <iconify-icon icon="solar:paper-plane-bold" width="14"></iconify-icon>Submit request
+                  </button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+          <div style="display:flex;align-items:flex-start;gap:11px;padding:13px 16px;border:1px solid #dbeafe;background:#eff6ff;border-radius:10px">
+            <iconify-icon icon="solar:shield-check-bold" width="17" style="color:#0d4c8f;flex:none;margin-top:1px"></iconify-icon>
+            <p style="margin:0;font-size:11.5px;color:#475569;line-height:1.6;text-wrap:pretty">This record is maintained by the Registrar’s Office and is read-only here. Corrections to your name, birth date or LRN require a supporting document — file a correction request and the registrar will review it.</p>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:start">
+            <sc-for list="{{ profileCards }}" as="p" hint-placeholder-count="3">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+                  <iconify-icon icon="{{ p.icon }}" width="17" style="color:#0d4c8f"></iconify-icon>
+                  <h3 style="font-size:13px;font-weight:600;color:#0f172a;margin:0">{{ p.title }}</h3>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:11px">
+                  <sc-for list="{{ p.rows }}" as="r" hint-placeholder-count="5">
+                    <div style="display:flex;flex-direction:column;gap:2px;padding-bottom:9px;border-bottom:1px solid #f1f5f9">
+                      <span style="font-size:10.5px;font-weight:600;letter-spacing:.05em;color:#94a3b8;text-transform:uppercase">{{ r.label }}</span>
+                      <span style="font-size:12.5px;font-weight:500;color:#334155">{{ r.value }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CLEARANCE -->
+      <sc-if value="{{ isClearance }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:22px">
+            <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-size:11px;font-weight:600;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">Clearance progress · S.Y. 2026–2027</div>
+                <div style="display:flex;align-items:baseline;gap:9px;margin-top:7px">
+                  <span style="font-size:32px;font-weight:700;color:#0f172a;letter-spacing:-.02em;line-height:1">4 of 7</span>
+                  <span style="font-size:12.5px;font-weight:600;color:#64748b">offices cleared</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:22px;flex-wrap:wrap">
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:#16a34a"></span><span style="font-size:11.5px;color:#64748b">4 cleared</span></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:#f59e0b"></span><span style="font-size:11.5px;color:#64748b">1 awaiting sign-off</span></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:#dc2626"></span><span style="font-size:11.5px;color:#64748b">2 on hold</span></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;margin-top:18px">
+              <sc-for list="{{ clearanceBar }}" as="b" hint-placeholder-count="6">
+                <span style="flex:1;height:8px;border-radius:999px;background:{{ b.color }}"></span>
+              </sc-for>
+            </div>
+            <p style="margin:14px 0 0;font-size:11.5px;color:#94a3b8;line-height:1.6;text-wrap:pretty">Each office signs off in the Registrar system — this page reflects that change immediately. Documents that require clearance are released only once every gating office is green.</p>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Department clearance</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Tap a row to see the exact reason and how to settle it</div>
+            </div>
+            <sc-for list="{{ depts }}" as="d" hint-placeholder-count="6">
+              <div style="border-bottom:1px solid #f1f5f9">
+                <button onClick="{{ d.onClick }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:15px 20px;border:none;background:{{ d.rowBg }};cursor:pointer;text-align:left">
+                  <div style="width:36px;height:36px;border-radius:9px;background:{{ d.tileBg }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ d.icon }}" width="18" style="color:{{ d.tileFg }}"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:13px;font-weight:600;color:#334155">{{ d.label }}</div>
+                    <div style="font-size:11px;color:#94a3b8">{{ d.officer }}</div>
+                  </div>
+                  <div style="font-size:11px;color:#94a3b8;flex:none;text-align:right;min-width:130px">{{ d.updated }}</div>
+                  <span style="padding:4px 11px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.03em;background:{{ d.chipBg }};color:{{ d.chipFg }};flex:none">{{ d.status }}</span>
+                  <iconify-icon icon="{{ d.caret }}" width="15" style="color:#cbd5e1;flex:none"></iconify-icon>
+                </button>
+                <div style="display:{{ d.detailDisplay }};padding:0 20px 18px 70px;background:{{ d.rowBg }}">
+                  <div style="border:1px solid {{ d.detailBorder }};background:{{ d.detailBg }};border-radius:10px;padding:15px 17px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+                    <sc-for list="{{ d.detail }}" as="x" hint-placeholder-count="3">
+                      <div>
+                        <div style="font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">{{ x.label }}</div>
+                        <div style="font-size:12.5px;font-weight:500;color:#334155;margin-top:4px;text-wrap:pretty">{{ x.value }}</div>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="display:{{ d.howDisplay }};align-items:center;gap:9px;margin-top:11px">
+                    <iconify-icon icon="solar:info-circle-bold" width="14" style="color:#94a3b8;flex:none"></iconify-icon>
+                    <span style="font-size:11.5px;color:#64748b;text-wrap:pretty">{{ d.how }}</span>
+                  </div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- DOCUMENTS -->
+      <sc-if value="{{ isDocuments }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;gap:6px;background:#f1f5f9;padding:4px;border-radius:10px;width:fit-content">
+            <sc-for list="{{ docTabs }}" as="t" hint-placeholder-count="3">
+              <button onClick="{{ t.onClick }}" style="display:flex;align-items:center;gap:7px;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:12.5px;font-weight:600;background:{{ t.bg }};color:{{ t.fg }}">
+                <iconify-icon icon="{{ t.icon }}" width="15"></iconify-icon>{{ t.label }}
+                <span style="display:{{ t.badgeDisplay }};padding:1px 7px;border-radius:999px;background:{{ t.badgeBg }};color:{{ t.badgeFg }};font-size:10px;font-weight:700">{{ t.count }}</span>
+              </button>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{ isDocRequest }}" hint-placeholder-val="{{ true }}">
+            <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <div style="display:flex;align-items:center;gap:8px;margin:0 0 16px;position:relative">
+                  <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">Choose a document</h3>
+                  <button onClick="{{ toggleDocHelp }}" onMouseEnter="{{ onDocHelpHover }}" onMouseLeave="{{ onDocHelpUnhover }}" title="Which documents can be requested here?" style="width:24px;height:24px;border-radius:7px;border:1px solid #e2e8f0;background:#fff;color:#0d4c8f;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:question-circle-bold" width="14"></iconify-icon>
+                  </button>
+                  <sc-if value="{{ docHelpOpen }}" hint-placeholder-val="{{ false }}">
+                    <div onMouseEnter="{{ onDocHelpHover }}" onMouseLeave="{{ onDocHelpUnhover }}" style="position:absolute;top:calc(100% + 8px);left:0;width:360px;max-width:calc(100vw - 60px);background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 18px 40px -12px rgba(15,23,42,.3);padding:14px;z-index:20;box-sizing:border-box">
+                      <p style="font-size:11.5px;color:#64748b;margin:0;line-height:1.6;text-wrap:pretty">Only documents the Registrar’s Office issues to enrolled learners are listed. Items marked <strong style="color:#d97706">clearance-gated</strong> will be logged but released only after the listed offices clear you. Items marked <strong style="color:#b91c1c">restricted</strong> cannot be requested here — DepEd rules require those to transmit school-to-school only.</p>
+                    </div>
+                  </sc-if>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:9px">
+                  <sc-for list="{{ catalog }}" as="c" hint-placeholder-count="6">
+                    <button onClick="{{ c.onClick }}" style="display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px 15px;border-radius:10px;border:1.5px solid {{ c.border }};background:{{ c.bg }};cursor:{{ c.cursor }};text-align:left">
+                      <span style="width:17px;height:17px;border-radius:50%;border:2px solid {{ c.dotRing }};background:{{ c.dotBg }};flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center">
+                        <span style="width:7px;height:7px;border-radius:50%;background:{{ c.dotInner }}"></span>
+                      </span>
+                      <div style="flex:1;min-width:0">
+                        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+                          <span style="font-size:13px;font-weight:600;color:#334155">{{ c.label }}</span>
+                          <span style="display:{{ c.gateDisplay }};padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:700;letter-spacing:.04em;background:#fef9c3;color:#a16207;text-transform:uppercase">Clearance-gated</span>
+                          <span style="display:{{ c.restrictedDisplay }};padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:700;letter-spacing:.04em;background:#fee2e2;color:#b91c1c;text-transform:uppercase">School-to-school only</span>
+                        </div>
+                        <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;text-wrap:pretty">{{ c.note }}</div>
+                      </div>
+                      <span style="font-size:11.5px;font-weight:600;color:{{ c.daysColor }};flex:none">{{ c.days }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 16px">Request details</h3>
+                <div style="display:flex;flex-direction:column;gap:14px">
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <label style="font-size:12px;font-weight:600;color:#475569">Selected document</label>
+                    <div style="min-height:40px;display:flex;align-items:center;border:1px solid #e2e8f0;border-radius:9px;padding:9px 11px;font-size:12.5px;font-weight:500;color:#334155;background:#f8fafc">{{ selectedDoc }}</div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <label style="font-size:12px;font-weight:600;color:#475569">Purpose</label>
+                    <select style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+                      <option>Transferring to another school</option>
+                      <option>Scholarship application</option>
+                      <option>Personal file / requirement</option>
+                      <option>Employment of parent or guardian</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <label style="font-size:12px;font-weight:600;color:#475569">Number of copies</label>
+                    <input value="1" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <label style="font-size:12px;font-weight:600;color:#475569">Note to the registrar</label>
+                    <textarea rows="3" placeholder="Optional" style="border:1px solid #e2e8f0;border-radius:9px;padding:10px 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none;resize:vertical"></textarea>
+                  </div>
+                  <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 13px;border:1px solid #fecaca;background:#fef2f2;border-radius:9px">
+                    <iconify-icon icon="solar:danger-triangle-bold" width="16" style="color:#dc2626;flex:none;margin-top:1px"></iconify-icon>
+                    <span style="font-size:11.5px;color:#991b1b;line-height:1.55;text-wrap:pretty">You have holds at the <strong>Accounting</strong> and <strong>Library</strong>. This request will be logged and tagged <strong>On hold — clearance pending</strong> until both offices clear you.</span>
+                  </div>
+                  <button style="height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;border:none;background:#0d4c8f;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer">
+                    <iconify-icon icon="solar:file-send-bold" width="16"></iconify-icon>Submit request
+                  </button>
+                  <p style="margin:0;font-size:11px;color:#94a3b8;text-align:center">Appears instantly in the registrar’s <em>Learner requests</em> queue</p>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isDocActive }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <sc-for list="{{ activeRequests }}" as="r" hint-placeholder-count="2">
+                <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px 22px">
+                  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between">
+                    <div style="min-width:0">
+                      <div style="font-size:14px;font-weight:600;color:#0f172a">{{ r.doc }}</div>
+                      <div style="font-size:11.5px;color:#94a3b8;margin-top:3px">{{ r.ref }} · {{ r.copies }} · {{ r.purpose }} · Filed {{ r.date }}</div>
+                    </div>
+                    <span style="padding:4px 11px;border-radius:999px;font-size:10.5px;font-weight:700;background:{{ r.chipBg }};color:{{ r.chipFg }}">{{ r.status }}</span>
+                  </div>
+
+                  <div style="margin-top:18px;display:flex;align-items:flex-start">
+                    <sc-for list="{{ r.track }}" as="t" hint-placeholder-count="4">
+                      <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">
+                        <div style="display:flex;align-items:center">
+                          <span style="width:26px;height:26px;border-radius:50%;background:{{ t.dotBg }};border:2px solid {{ t.ring }};flex:none;display:flex;align-items:center;justify-content:center">
+                            <iconify-icon icon="{{ t.icon }}" width="13" style="color:{{ t.iconFg }}"></iconify-icon>
+                          </span>
+                          <span style="flex:1;height:2px;background:{{ t.line }};display:{{ t.lineDisplay }}"></span>
+                        </div>
+                        <div style="padding-right:14px">
+                          <div style="font-size:11.5px;font-weight:600;color:{{ t.fg }}">{{ t.label }}</div>
+                          <div style="font-size:10.5px;color:#94a3b8;margin-top:1px">{{ t.when }}</div>
+                        </div>
+                      </div>
+                    </sc-for>
+                  </div>
+
+                  <div style="margin-top:16px;padding-top:15px;border-top:1px solid #f1f5f9;display:grid;grid-template-columns:1.3fr 1fr;gap:18px">
+                    <div>
+                      <div style="font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase;margin-bottom:8px">Activity</div>
+                      <div style="display:flex;flex-direction:column;gap:7px">
+                        <sc-for list="{{ r.log }}" as="l" hint-placeholder-count="3">
+                          <div style="display:flex;gap:10px;align-items:baseline">
+                            <span style="font-size:10.5px;color:#94a3b8;flex:none;width:58px">{{ l.date }}</span>
+                            <span style="font-size:11.5px;color:#475569;text-wrap:pretty">{{ l.text }}</span>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </div>
+                    <div style="display:{{ r.blockDisplay }};flex-direction:column;gap:8px;border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:13px 15px">
+                      <div style="font-size:11px;font-weight:700;letter-spacing:.05em;color:#991b1b;text-transform:uppercase">Blocked by clearance</div>
+                      <sc-for list="{{ r.blockers }}" as="b" hint-placeholder-count="2">
+                        <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#991b1b">
+                          <iconify-icon icon="{{ b.icon }}" width="14" style="flex:none"></iconify-icon>{{ b.text }}
+                        </div>
+                      </sc-for>
+                      <button onClick="{{ goClearance }}" style="margin-top:4px;height:30px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;border:1px solid #fecaca;background:#fff;color:#991b1b;font-size:11px;font-weight:600;cursor:pointer">
+                        Open clearance <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon>
+                      </button>
+                    </div>
+                    <div style="display:{{ r.readyDisplay }};flex-direction:column;gap:8px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:13px 15px">
+                      <div style="font-size:11px;font-weight:700;letter-spacing:.05em;color:#166534;text-transform:uppercase">Ready for release</div>
+                      <div style="font-size:11.5px;color:#15803d;line-height:1.55;text-wrap:pretty">Claim at the Registrar’s Office, Ground Floor — Mon to Fri, 8:00 AM to 4:00 PM. Bring your school ID.</div>
+                    </div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isDocHistory }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 14px">All registrar transactions</h3>
+              <table style="width:100%;text-align:left;font-size:12.5px;border-collapse:collapse">
+                <thead>
+                  <tr style="border-bottom:1px solid #f1f5f9">
+                    <th style="padding-bottom:10px;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Reference</th>
+                    <th style="padding-bottom:10px;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Transaction</th>
+                    <th style="padding-bottom:10px;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Filed</th>
+                    <th style="padding-bottom:10px;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Closed</th>
+                    <th style="padding-bottom:10px;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;text-align:right">Outcome</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ history }}" as="h" hint-placeholder-count="6">
+                    <tr style="border-bottom:1px solid #f1f5f9">
+                      <td style="padding:11px 8px 11px 0;font-weight:600;color:#334155">{{ h.ref }}</td>
+                      <td style="padding:11px 8px 11px 0;color:#475569">{{ h.item }}</td>
+                      <td style="padding:11px 8px 11px 0;color:#64748b">{{ h.filed }}</td>
+                      <td style="padding:11px 8px 11px 0;color:#64748b">{{ h.closed }}</td>
+                      <td style="padding:11px 0;text-align:right">
+                        <span style="padding:2px 9px;border-radius:999px;font-size:10px;font-weight:600;background:{{ h.chipBg }};color:{{ h.chipFg }}">{{ h.outcome }}</span>
+                      </td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- RE-ENROLLMENT -->
+      <sc-if value="{{ isReenroll }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:24px;display:flex;flex-wrap:wrap;gap:22px;align-items:center;justify-content:space-between">
+            <div style="min-width:280px">
+              <div style="font-size:11px;font-weight:600;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">Incoming school year</div>
+              <h2 style="margin:7px 0 0;font-size:26px;font-weight:700;color:#0f172a;letter-spacing:-.02em">S.Y. 2027–2028</h2>
+              <p style="margin:7px 0 0;font-size:12.5px;color:#64748b">{{ activeChild.nextGrade }} · Continuing learner</p>
+              <p style="margin:8px 0 0;font-size:11px;color:#94a3b8">Same re-enrollment process for Junior High School (JHS) and Senior High School (SHS) learners</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+              <span style="padding:5px 13px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;background:#fef9c3;color:#a16207;text-transform:uppercase">Reservation open · blocked</span>
+              <button style="height:38px;display:flex;align-items:center;gap:8px;padding:0 18px;border-radius:9px;border:none;background:#e2e8f0;color:#94a3b8;font-size:12.5px;font-weight:600;cursor:not-allowed">
+                <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="16"></iconify-icon>Proceed to re-enroll
+              </button>
+              <span style="font-size:11px;color:#94a3b8">Unlocks when clearance reaches 7 of 7</span>
+            </div>
+          </div>
+
+          <div style="border:1px solid #fecaca;background:#fef2f2;border-radius:12px;padding:20px 22px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+              <iconify-icon icon="solar:shield-cross-bold" width="19" style="color:#dc2626"></iconify-icon>
+              <h3 style="margin:0;font-size:14px;font-weight:700;color:#991b1b">You cannot continue yet</h3>
+            </div>
+            <p style="margin:0 0 14px;font-size:12.5px;color:#991b1b;line-height:1.6;max-width:640px;text-wrap:pretty">Re-enrollment requires a complete clearance. Settle the following, then this page unlocks automatically — no need to visit the Registrar to have it lifted.</p>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:11px;max-width:760px">
+              <sc-for list="{{ blockers }}" as="b" hint-placeholder-count="2">
+                <div style="display:flex;align-items:flex-start;gap:11px;padding:13px 15px;background:#fff;border:1px solid #fecaca;border-radius:10px">
+                  <iconify-icon icon="{{ b.icon }}" width="17" style="color:#dc2626;flex:none;margin-top:1px"></iconify-icon>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;font-weight:600;color:#334155">{{ b.office }}</div>
+                    <div style="font-size:11.5px;color:#64748b;margin-top:2px;text-wrap:pretty">{{ b.text }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+            <button onClick="{{ goClearance }}" style="margin-top:15px;height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;border-radius:8px;border:1px solid #fecaca;background:#fff;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer">
+              Open clearance monitor <iconify-icon icon="solar:arrow-right-linear" width="12"></iconify-icon>
+            </button>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:22px">
+            <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 20px">Re-enrollment progress</h3>
+            <div style="display:flex;align-items:flex-start">
+              <sc-for list="{{ steps }}" as="st" hint-placeholder-count="5">
+                <div style="flex:1;display:flex;flex-direction:column;gap:10px;min-width:0">
+                  <div style="display:flex;align-items:center">
+                    <div style="width:32px;height:32px;border-radius:50%;background:{{ st.dotBg }};display:flex;align-items:center;justify-content:center;flex:none;border:2px solid {{ st.ring }}">
+                      <iconify-icon icon="{{ st.icon }}" width="16" style="color:{{ st.dotFg }}"></iconify-icon>
+                    </div>
+                    <span style="flex:1;height:2px;background:{{ st.lineBg }};display:{{ st.lineDisplay }}"></span>
+                  </div>
+                  <div style="padding-right:16px">
+                    <div style="font-size:12.5px;font-weight:600;color:{{ st.titleFg }};text-wrap:pretty">{{ st.title }}</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:3px;text-wrap:pretty">{{ st.note }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 14px">Confirm before you proceed</h3>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ confirmItems }}" as="c" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid #f1f5f9;border-radius:10px">
+                    <iconify-icon icon="{{ c.icon }}" width="17" style="color:{{ c.fg }};flex:none"></iconify-icon>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12.5px;font-weight:500;color:#334155">{{ c.label }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ c.value }}</div>
+                    </div>
+                    <span style="padding:2px 9px;border-radius:999px;font-size:10px;font-weight:600;background:{{ c.chipBg }};color:{{ c.chipFg }}">{{ c.status }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 14px">Key dates</h3>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ keyDates }}" as="k" hint-placeholder-count="4">
+                  <div style="display:flex;gap:12px;align-items:center;padding:11px 12px;border:1px solid #f1f5f9;border-radius:10px">
+                    <div style="width:46px;flex:none;text-align:center;background:{{ k.bg }};border-radius:8px;padding:6px 0">
+                      <div style="font-size:9.5px;font-weight:700;letter-spacing:.06em;color:{{ k.fg }};text-transform:uppercase">{{ k.mon }}</div>
+                      <div style="font-size:16px;font-weight:700;color:{{ k.fg }};line-height:1.1">{{ k.day }}</div>
+                    </div>
+                    <div style="min-width:0">
+                      <div style="font-size:12.5px;font-weight:500;color:#334155;text-wrap:pretty">{{ k.title }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ k.meta }}</div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ANNOUNCEMENTS -->
+      <sc-if value="{{ isAnnouncements }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <sc-for list="{{ annFilters }}" as="f" hint-placeholder-count="5">
+              <button onClick="{{ f.onClick }}" style="padding:8px 15px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:12px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <sc-for list="{{ notices }}" as="a" hint-placeholder-count="5">
+              <div style="border:1px solid {{ a.cardBorder }};background:#fff;border-radius:12px;padding:18px 20px">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                  <div style="display:flex;align-items:center;gap:9px">
+                    <span style="padding:3px 10px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.05em;background:{{ a.tagBg }};color:{{ a.tagFg }};text-transform:uppercase">{{ a.tag }}</span>
+                    <span style="display:{{ a.pinDisplay }};align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.05em;color:#a16207;text-transform:uppercase">
+                      <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>Pinned
+                    </span>
+                    <span style="font-size:11px;color:#94a3b8">{{ a.date }}</span>
+                  </div>
+                  <span style="font-size:11px;color:#94a3b8">{{ a.author }}</span>
+                </div>
+                <h3 style="font-size:14.5px;font-weight:600;color:#0f172a;margin:11px 0 5px;text-wrap:pretty">{{ a.title }}</h3>
+                <p style="font-size:12.5px;color:#64748b;margin:0;line-height:1.6;text-wrap:pretty">{{ a.body }}</p>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- SETTINGS -->
+      <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;max-width:1100px">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+            <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 4px">Contact details</h3>
+            <p style="font-size:11.5px;color:#94a3b8;margin:0 0 16px;text-wrap:pretty">Used for release notices and enrollment reminders. Changes take effect immediately.</p>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:12px;font-weight:600;color:#475569">Email address</label>
+                <input value="kyla.santos2023@mmsc.edu.ph" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:12px;font-weight:600;color:#475569">Mobile number</label>
+                <input value="0917 845 2210" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+              </div>
+              <button style="height:38px;align-self:flex-start;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:9px;border:none;background:#0d4c8f;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer">
+                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Save contact details
+              </button>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+            <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0 0 16px">Change password</h3>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:12px;font-weight:600;color:#475569">Current password</label>
+                <input type="password" value="........" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:12px;font-weight:600;color:#475569">New password</label>
+                <input type="password" placeholder="At least 8 characters" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:12px;font-weight:600;color:#475569">Confirm new password</label>
+                <input type="password" style="height:40px;border:1px solid #e2e8f0;border-radius:9px;padding:0 11px;font-size:12.5px;color:#334155;background:#f8fafc;outline:none">
+              </div>
+              <button style="height:38px;align-self:flex-start;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer">
+                <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="15"></iconify-icon>Update password
+              </button>
+            </div>
+          </div>
+
+          <div style="border:1px solid #fecaca;background:#fef2f2;border-radius:12px;padding:20px;grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div>
+              <h3 style="font-size:13.5px;font-weight:600;color:#991b1b;margin:0 0 3px">Log out</h3>
+              <p style="margin:0;font-size:11.5px;color:#b91c1c;text-wrap:pretty">Sign out of the Parent Portal on this device.</p>
+            </div>
+<a href="Portal-Login.dc.html" style="height:38px;flex:none;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:9px;border:none;background:#dc2626;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none">
+              <iconify-icon icon="solar:logout-2-bold" width="15"></iconify-icon>Log out
+            </a>
+          </div>
+        </div>
+      </sc-if>
+
+    </main>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900},&quot;archiveMode&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Withdrawal&quot;},&quot;archiveStatus&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;TRANSFERRED OUT&quot;,&quot;WITHDRAWN&quot;,&quot;GRADUATED&quot;],&quot;default&quot;:&quot;TRANSFERRED OUT&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Withdrawal&quot;},&quot;archiveDate&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;August 15, 2026&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Withdrawal&quot;}}">
+const DEPTS = [
+  { key: 'cashier', label: 'Accounting', icon: 'solar:wallet-bold', officer: 'Arnel P. Batac', state: 'hold', updated: 'Updated 27 Jul 2026',
+    detail: [
+      { label: 'Reason', value: 'Unsettled tuition balance' },
+      { label: 'Amount', value: '₱2,400.00 — 2nd quarter' },
+      { label: 'Due', value: '15 August 2026' }
+    ],
+    how: 'Settle over the counter at the Accounting window (Ground Floor, 8:00 AM–4:00 PM). The hold lifts once Accounting posts your payment.' },
+  { key: 'registrar', label: 'Registrar', icon: 'solar:folder-bold', officer: "Ma. Rosario Cruz", state: 'pend', updated: 'Awaiting sign-off',
+    detail: [
+      { label: 'Reason', value: 'Permanent record still being validated' },
+      { label: 'Document', value: 'Form 137 / SF10 from previous school' },
+      { label: 'Status', value: 'Follow-up letter sent 22 Jul 2026' }
+    ],
+    how: 'No action needed from you — the Registrar is chasing the record from your previous school and will sign off once it arrives.' },
+  { key: 'canteen', label: 'Canteen', icon: 'solar:chef-hat-bold', officer: 'Teresita M. Gomez', state: 'ok', updated: 'Cleared 22 Jul 2026',
+    detail: [
+      { label: 'Checked', value: 'Canteen charge account balance' },
+      { label: 'Result', value: 'No outstanding balance' },
+      { label: 'Signed by', value: 'Teresita M. Gomez' }
+    ] },
+  { key: 'guidance', label: 'Guidance', icon: 'solar:user-heart-bold', officer: 'Ms. Cherry Ilagan', state: 'ok', updated: 'Cleared 21 Jul 2026',
+    detail: [
+      { label: 'Checked', value: 'Discipline record, community service' },
+      { label: 'Result', value: 'No pending case' },
+      { label: 'Signed by', value: 'Ms. Cherry Ilagan' }
+    ] },
+  { key: 'library', label: 'Librarian', icon: 'solar:book-bold', officer: 'Marilou Salas', state: 'hold', updated: 'Updated 27 Jul 2026',
+    detail: [
+      { label: 'Reason', value: '1 unreturned book' },
+      { label: 'Title', value: 'Science Encyclopedia, Vol. 3' },
+      { label: 'Due', value: '15 July 2026 — 15 days overdue' }
+    ],
+    how: 'Return the book at the Library counter. Overdue fine of ₱5.00 per school day applies and is collected by Accounting.' },
+  { key: 'schoolhead', label: 'School Head', icon: 'solar:medal-star-bold', officer: 'Dr. Ramon B. Aquino', state: 'ok', updated: 'Cleared 26 Jul 2026',
+    detail: [
+      { label: 'Checked', value: 'Final administrative sign-off' },
+      { label: 'Result', value: 'All other offices cleared' },
+      { label: 'Signed by', value: 'Dr. Ramon B. Aquino' }
+    ] },
+  { key: 'adviser', label: 'Class Adviser', icon: 'solar:user-id-bold', officer: 'Mrs. Liwayway Pascual', state: 'ok', updated: 'Cleared 25 Jul 2026',
+    detail: [
+      { label: 'Checked', value: 'Projects and performance tasks per subject' },
+      { label: 'Result', value: 'All subject teachers signed' },
+      { label: 'Signed by', value: 'Mrs. L. Pascual' }
+    ] }
+];
+
+const CATALOG = [
+  { label: 'Certificate of Enrollment', note: 'Proof that you are currently enrolled this school year', days: '2–3 days', gated: false },
+  { label: 'Certificate of Good Moral Character', note: 'Signed by Guidance and the Principal', days: '3–5 days', gated: true },
+  { label: 'Certified Copy of SF9 (Report Card)', note: 'Certified true copy of your latest report card', days: '3–5 days', gated: true },
+  { label: 'Certified Copy of SF10 / Form 137', note: 'Permanent record — DepEd Order No. 54 s. 2016 & No. 11 s. 2018 require this to transmit school-to-school only. Ask your child\'s receiving school to send an official request.', days: '—', gated: false, restricted: true },
+  { label: 'Certificate of Good Standing', note: 'States you have no outstanding obligation', days: '3–5 days', gated: true },
+  { label: 'Certification of Grade Level Completion', note: 'For learners who finished the previous grade level', days: '3–5 days', gated: false }
+];
+
+const NOTICES = [
+  { tag: 'Enrollment', title: 'Re-enrollment for S.Y. 2027–2028 opens April 1', body: 'Reservation slips may be filed at the Registrar\'s Office starting January 15. Continuing learners keep their slots until March 31 — after that, slots are released to new applicants.', date: '28 Jul 2026', author: "Registrar's Office", pin: true },
+  { tag: 'Clearance', title: 'End-of-quarter clearance runs 03–07 August', body: 'Seven offices sign off: Accounting, Registrar, Canteen, Guidance, Librarian, School Head and your Class Adviser. Watch your Clearance page — statuses update the moment an office signs.', date: '27 Jul 2026', author: "Registrar's Office", pin: false },
+  { tag: 'Registrar', title: 'Reminder on incomplete permanent records', body: 'Learners temporarily enrolled pending an SF10 must have the record on file before the end of the first quarter. The Registrar is following up directly with your previous school.', date: '24 Jul 2026', author: 'Ma. Rosario Cruz', pin: false },
+  { tag: 'Deadline', title: 'Document requests for August release close 07 August', body: 'Requests filed after this date are processed in the next release batch. Clearance-gated documents are only counted once your clearance is complete.', date: '22 Jul 2026', author: "Registrar's Office", pin: false },
+  { tag: 'Graduation', title: 'Grade 10 completers: SF10 endorsement schedule', body: 'Completers moving to Senior High School may claim their endorsed permanent record starting 10 August, provided all six clearance offices have signed.', date: '18 Jul 2026', author: "Registrar's Office", pin: false },
+  { tag: 'Registrar', title: 'Office hours during the enrollment period', body: 'The Registrar\'s Office is open 7:30 AM to 5:00 PM on weekdays and 8:00 AM to 12:00 NN on Saturdays until 31 August 2026.', date: '15 Jul 2026', author: "Registrar's Office", pin: false }
+];
+
+const TAG_TONE = {
+  Enrollment: { tagBg: '#eff6ff', tagFg: '#2563eb' },
+  Clearance: { tagBg: '#fffbeb', tagFg: '#d97706' },
+  Registrar: { tagBg: '#f0fdf4', tagFg: '#16a34a' },
+  Deadline: { tagBg: '#fef2f2', tagFg: '#dc2626' },
+  Graduation: { tagBg: '#faf5ff', tagFg: '#9333ea' }
+};
+
+const SECTION_ALTERNATES = {
+  'Grade 11 – STEM A': [{ value: 'Grade 11 — STEM B', label: 'Grade 11 — STEM B (Ms. Karen Villanueva · 2/40)', full: false }],
+  'Grade 8 – St. Agnes': [{ value: 'Grade 8 — St. Dominic', label: 'Grade 8 — St. Dominic (Mr. Enrico Salvador · 40/45)', full: false }],
+  'Grade 3 – Sampaguita': [{ value: 'Grade 3 — Rosal', label: 'Grade 3 — Rosal (Ms. Divina Cortez · 45/45)', full: true }]
+};
+
+const KIDS = [
+  { name: 'Jenny Joy A. Orquiola', first: 'Jenny Joy', ini: 'JO', sno: '2023-00518', lrn: '136218090518', grade: 'Grade 8 – St. Agnes', adviser: 'Mrs. Liwayway Pascual', remark: 'Awaiting SF10', remarkLong: 'Temporarily enrolled — awaiting SF10', dob: '09 September 2012', sex: 'Female', level: 'Junior High School', nextGrade: 'Grade 9 — Junior High School', prevGrade: 'Grade 7', portal: true },
+  { name: 'Joshua M. Orquiola', first: 'Joshua', ini: 'JM', sno: '2025-00711', lrn: '148902337145', grade: 'Grade 3 – Sampaguita', adviser: 'Ms. Rosalie Delfin', remark: 'Complete', remarkLong: 'Officially enrolled — records complete', dob: '22 January 2018', sex: 'Male', level: 'Elementary', nextGrade: 'Grade 4 — Elementary', prevGrade: 'Grade 2', portal: false },
+  { name: 'Mark Angelo A. Orquiola', first: 'Mark Angelo', ini: 'MO', sno: '2021-00298', lrn: '129771044820', grade: 'Grade 11 – STEM A', adviser: 'Mr. Joel Ramirez', remark: 'Complete', remarkLong: 'Officially enrolled — records complete', dob: '14 March 2010', sex: 'Male', level: 'Senior High School', nextGrade: 'Grade 12 — STEM', prevGrade: 'Grade 10', portal: true }
+];
+
+class Component extends DCLogic {
+  state = {
+    screen: 'dashboard', collapsed: true, hoverAside: false, navHoverId: null, dark: false, userMenuOpen: false,
+    openDept: 'cashier', docTab: 'request', selectedDoc: 'Certificate of Good Moral Character',
+    annFilter: 'All', prefs: { release: true, clearance: true, enroll: true, sms: false },
+    correctionModalOpen: false, correctionField: '', correctionValue: '', correctionNote: ''
+  };
+
+  navItem(key, label, icon, count) {
+    const active = this.state.screen === key;
+    return {
+      label, icon, count: count || '',
+      onClick: () => this.setState({ screen: key }),
+      bg: active ? '#eff6ff' : 'transparent',
+      fg: active ? '#0d4c8f' : '#475569',
+      iconColor: active ? '#0d4c8f' : '#94a3b8',
+      badgeDisplay: count && (!this.state.collapsed || this.state.hoverAside) ? 'inline-block' : 'none',
+      badgeBg: active ? '#0d4c8f' : '#f1f5f9',
+      badgeFg: active ? '#ffffff' : '#64748b',
+      onEnter: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        clearTimeout(this._tipTimer);
+        this._tipTimer = setTimeout(() => this.setState({ navHoverId: key, navTipTop: Math.round(r.top + r.height / 2 - 15), navTipIcon: icon, navTipLabel: label, navTipCount: count }), 150);
+      },
+      onLeave: () => { clearTimeout(this._tipTimer); this.setState({ navHoverId: null }); }
+    };
+  }
+
+  componentDidUpdate() {
+    document.body.classList.toggle('dark', !!this.state.dark);
+  }
+
+  go(screen, extra) {
+    return () => this.setState({ screen, ...(extra || {}) });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const expanded = !s.collapsed || s.hoverAside;
+    const kid = KIDS[s.childIdx || 0];
+    const titles = {
+      dashboard: ['My Dashboard', 'Enrollment, clearance and request status at a glance'],
+      profile: ['My Information', "Personal and academic record on file with the Registrar"],
+      clearance: ['Clearance Monitor', 'Seven offices · real-time sign-off status'],
+      documents: ['Document Requests', 'File a request and track it to release'],
+      reenroll: ['Re-enrollment', 'S.Y. 2027–2028 · continuing learner'],
+      announcements: ['Announcements', "Notices from the Registrar's Office"],
+      settings: ['Settings', 'Contact details, password and notifications']
+    };
+    const t = titles[s.screen] || titles.dashboard;
+
+    const tone = {
+      ok: { status: 'CLEARED', chipBg: '#dcfce7', chipFg: '#16a34a', tileBg: '#f0fdf4', tileFg: '#16a34a', bar: '#16a34a', detailBg: '#f8fafc', detailBorder: '#f1f5f9' },
+      pend: { status: 'WAITING', chipBg: '#fef9c3', chipFg: '#a16207', tileBg: '#fffbeb', tileFg: '#d97706', bar: '#f59e0b', detailBg: '#fffbeb', detailBorder: '#fde68a' },
+      hold: { status: 'ON HOLD', chipBg: '#fee2e2', chipFg: '#dc2626', tileBg: '#fef2f2', tileFg: '#dc2626', bar: '#dc2626', detailBg: '#fef2f2', detailBorder: '#fecaca' }
+    };
+
+    const depts = DEPTS.map(d => {
+      const tn = tone[d.state];
+      const open = s.openDept === d.key;
+      return {
+        label: d.label, icon: d.icon, officer: d.key === 'adviser' ? kid.adviser : d.officer, updated: d.updated,
+        status: tn.status, chipBg: tn.chipBg, chipFg: tn.chipFg,
+        tileBg: tn.tileBg, tileFg: tn.tileFg,
+        rowBg: open ? '#fcfdfe' : '#ffffff',
+        caret: open ? 'solar:alt-arrow-up-linear' : 'solar:alt-arrow-down-linear',
+        detailDisplay: open ? 'block' : 'none',
+        detailBg: tn.detailBg, detailBorder: tn.detailBorder,
+        detail: d.key === 'adviser' ? d.detail.map(r => r.label === 'Signed by' ? { ...r, value: kid.adviser } : r) : d.detail,
+        how: d.how || '',
+        howDisplay: d.how ? 'flex' : 'none',
+        onClick: () => this.setState(p => ({ openDept: p.openDept === d.key ? null : d.key }))
+      };
+    });
+
+    const trackStep = (label, when, state, last) => {
+      const done = state === 'done';
+      const now = state === 'now';
+      const block = state === 'block';
+      return {
+        label, when,
+        icon: done ? 'solar:check-circle-bold' : (block ? 'solar:lock-keyhole-minimalistic-bold' : (now ? 'solar:clock-circle-bold' : 'solar:minus-circle-linear')),
+        dotBg: done ? '#0d4c8f' : (block ? '#fee2e2' : (now ? '#fef9c3' : '#ffffff')),
+        iconFg: done ? '#ffffff' : (block ? '#dc2626' : (now ? '#a16207' : '#cbd5e1')),
+        ring: done ? '#bfdbfe' : (block ? '#fecaca' : (now ? '#fde68a' : '#e2e8f0')),
+        line: done ? '#0d4c8f' : '#e2e8f0',
+        lineDisplay: last ? 'none' : 'block',
+        fg: done ? '#334155' : (block ? '#dc2626' : (now ? '#a16207' : '#94a3b8'))
+      };
+    };
+
+    const activeRequests = [
+      {
+        doc: 'Certificate of Good Moral Character', ref: 'REQ-26-0188', copies: '1 copy',
+        purpose: 'Transferring to another school', date: '28 Jul 2026',
+        status: 'On hold — clearance pending', chipBg: '#fee2e2', chipFg: '#dc2626',
+        track: [
+          trackStep('Submitted', 'Jul 28', 'done'),
+          trackStep('Clearance check', 'Blocked', 'block'),
+          trackStep('Processing', 'Waiting', 'todo'),
+          trackStep('Ready to claim', '—', 'todo', true)
+        ],
+        log: [
+          { date: 'Jul 28', text: 'Request received by the Registrar’s Office — logged as REQ-26-0188.' },
+          { date: 'Jul 28', text: 'Automatic clearance check found 2 holds; request tagged On hold.' },
+          { date: 'Jul 27', text: 'Library hold placed — 1 unreturned book (Marilou Salas).' }
+        ],
+        blockDisplay: 'flex', readyDisplay: 'none',
+        blockers: [
+          { icon: 'solar:wallet-bold', text: 'Accounting — ₱2,400 balance' },
+          { icon: 'solar:book-bold', text: 'Library — 1 unreturned book' }
+        ]
+      },
+      {
+        doc: 'Certificate of Enrollment', ref: 'REQ-26-0171', copies: '2 copies',
+        purpose: 'Scholarship application', date: '18 Jul 2026',
+        status: 'Ready to claim', chipBg: '#dcfce7', chipFg: '#16a34a',
+        track: [
+          trackStep('Submitted', 'Jul 18', 'done'),
+          trackStep('Clearance check', 'Not required', 'done'),
+          trackStep('Processing', 'Jul 21', 'done'),
+          trackStep('Ready to claim', 'Jul 22', 'done', true)
+        ],
+        log: [
+          { date: 'Jul 22', text: 'Printed and signed by the Registrar — ready for release.' },
+          { date: 'Jul 21', text: 'Enrollment verified against the current school year record.' },
+          { date: 'Jul 18', text: 'Request received — no clearance gate for this document.' }
+        ],
+        blockDisplay: 'none', readyDisplay: 'flex', blockers: []
+      }
+    ];
+
+    const stepDef = [
+      ['Start Re-enrollment', 'Reservation filed 12 Jul 2026', 'done'],
+      ['Review Student Information', '2 offices still holding clearance', 'block'],
+      ['Confirm Grade Level', 'Registrar confirms next grade & section', 'todo'],
+      ['Review Assessment of Fees', 'Accounting issues after clearance', 'todo'],
+      ['Select Payment Plan', 'Full Payment or Installment', 'todo'],
+      ['Proceed to Payment', 'Pay at School or Online Payment', 'todo'],
+      ['Accounting Confirms Payment', 'O.R. verified against assessment', 'todo'],
+      ['Registrar Finalizes Enrollment', 'Section and schedule assigned', 'todo'],
+      ['Officially Enrolled', 'S.Y. 2027–2028', 'todo']
+    ];
+
+    const filteredNotices = NOTICES.filter(n => s.annFilter === 'All' || n.tag === s.annFilter);
+
+    const pref = (key, label, note) => {
+      const on = !!s.prefs[key];
+      return {
+        label, note,
+        trackBg: on ? '#0d4c8f' : '#e2e8f0',
+        knobPos: on ? 'flex-end' : 'flex-start',
+        onClick: () => this.setState(p => ({ prefs: { ...p.prefs, [key]: !p.prefs[key] } }))
+      };
+    };
+
+    const docTab = (key, label, icon, count) => {
+      const on = s.docTab === key;
+      return {
+        label, icon, count,
+        onClick: () => this.setState({ docTab: key }),
+        bg: on ? '#ffffff' : 'transparent',
+        fg: on ? '#0d4c8f' : '#64748b',
+        badgeDisplay: count ? 'inline-block' : 'none',
+        badgeBg: on ? '#0d4c8f' : '#e2e8f0',
+        badgeFg: on ? '#ffffff' : '#64748b'
+      };
+    };
+
+    return {
+      archiveMode: !!this.props.archiveMode,
+      archiveStatus: this.props.archiveStatus ?? 'TRANSFERRED OUT',
+      archiveDate: this.props.archiveDate ?? 'August 15, 2026',
+      pageTitle: t[0], pageSubtitle: t[1],
+      navTipOpen: s.navHoverId != null && s.collapsed && !s.hoverAside,
+      navTipLeftPx: (s.collapsed ? 82 : 266) + 'px',
+      navTipTopPx: (s.navTipTop || 0) + 'px',
+      navTipIcon: s.navTipIcon, navTipLabel: s.navTipLabel,
+      navTipCount: s.navTipCount ?? '', navTipCountDisplay: s.navTipCount ? 'inline-flex' : 'none',
+      isDashboard: s.screen === 'dashboard',
+      isProfile: s.screen === 'profile',
+      isClearance: s.screen === 'clearance',
+      isDocuments: s.screen === 'documents',
+      isReenroll: s.screen === 'reenroll',
+      isAnnouncements: s.screen === 'announcements',
+      isSettings: s.screen === 'settings',
+
+      railWidth: s.collapsed ? '72px' : '256px',
+      asideWidth: expanded ? '256px' : '72px',
+      asideShadow: (s.collapsed && s.hoverAside) ? '0 18px 40px -12px rgba(15,23,42,.35)' : 'none',
+      enterAside: () => { if (this.state.collapsed) this.setState({ hoverAside: true }); },
+      leaveAside: () => this.setState({ hoverAside: false, navHoverId: null }),
+      labelDisplay: !expanded ? 'none' : 'flex',
+      navJustify: !expanded ? 'center' : 'flex-start',
+      brandJustify: !expanded ? 'center' : 'flex-start',
+      brandPadding: !expanded ? '0' : '0 14px 0 20px',
+      navPadding: !expanded ? '0' : '0 12px',
+      dividerDisplay: !expanded ? 'block' : 'none',
+      collapseIcon: s.collapsed ? 'solar:sidebar-minimalistic-bold' : 'solar:sidebar-code-bold',
+      collapseTitle: s.collapsed ? 'Expand sidebar' : 'Collapse sidebar to icons',
+      toggleCollapse: () => this.setState(p => ({ collapsed: !p.collapsed, hoverAside: false })),
+      darkIcon: s.dark ? 'solar:sun-bold' : 'solar:moon-bold',
+      toggleDark: () => this.setState(p => ({ dark: !p.dark })),
+      userMenuOpen: !!s.userMenuOpen,
+      toggleUserMenu: () => this.setState(p => ({ userMenuOpen: !p.userMenuOpen })),
+
+      ...(() => {
+        const kids = KIDS;
+        const idx = s.childIdx || 0;
+        return {
+          childMenuOpen: !!s.childMenuOpen,
+          toggleChildMenu: () => this.setState(p => ({ childMenuOpen: !p.childMenuOpen })),
+          activeChild: kids[idx],
+          childList: kids.map((k, i) => ({
+            ...k,
+            bg: i === idx ? '#eff6ff' : 'transparent',
+            avBg: i === idx ? '#0d4c8f' : '#e2e8f0',
+            avFg: i === idx ? '#fff' : '#475569',
+            tag: k.portal ? 'STUDENT LOGIN' : 'PARENT ONLY',
+            tagBg: k.portal ? '#dcfce7' : '#f1f5f9',
+            tagFg: k.portal ? '#15803d' : '#64748b',
+            tagHint: k.portal ? 'Has an active Student Portal account' : 'No Student Portal account yet — parent access only',
+            onSelect: () => this.setState({ childIdx: i, childMenuOpen: false })
+          }))
+        };
+      })(),
+      userMenu: [
+        { label: 'My Information', icon: 'solar:user-circle-linear', fg: '#475569', onClick: this.go('profile', { userMenuOpen: false }) },
+        { label: 'Settings', icon: 'solar:settings-linear', fg: '#475569', onClick: this.go('settings', { userMenuOpen: false }) },
+        { label: 'Logout', icon: 'solar:logout-2-linear', fg: '#ef4444', onClick: () => { window.location.href = 'Portal-Login.dc.html'; } }
+      ],
+
+      navGroups: [
+        { title: 'Overview', items: [
+          this.navItem('dashboard', 'Dashboard', 'solar:home-smile-bold'),
+          this.navItem('profile', 'My Information', 'solar:user-id-bold')
+        ] },
+        { title: 'My Transactions', items: [
+          this.navItem('clearance', 'Clearance', 'solar:clipboard-check-bold', 2),
+          this.navItem('documents', 'Documents', 'solar:printer-bold', 1),
+          this.navItem('reenroll', 'Re-enrollment', 'solar:restart-square-bold')
+        ] },
+        { title: 'Information', items: [
+          this.navItem('announcements', 'Announcements', 'solar:notification-unread-lines-bold', 2),
+          this.navItem('settings', 'Settings', 'solar:settings-bold')
+        ] }
+      ],
+
+      openCorrectionModal: () => this.setState({ correctionModalOpen: true, correctionField: '', correctionValue: '', correctionNote: '' }),
+      closeCorrectionModal: () => this.setState({ correctionModalOpen: false }),
+      correctionModalOpen: !!s.correctionModalOpen,
+      correctionField: s.correctionField || '',
+      onCorrectionField: e => this.setState({ correctionField: e.target.value }),
+      correctionValue: s.correctionValue || '',
+      onCorrectionValue: e => this.setState({ correctionValue: e.target.value }),
+      correctionNote: s.correctionNote || '',
+      onCorrectionNote: e => this.setState({ correctionNote: e.target.value }),
+      correctionSubmitDisabled: !(s.correctionField && s.correctionValue && (s.correctionNote || '').trim()),
+      correctionSubmitBg: (s.correctionField && s.correctionValue && (s.correctionNote || '').trim()) ? '#0d4c8f' : '#cbd5e1',
+      correctionSubmitCursor: (s.correctionField && s.correctionValue && (s.correctionNote || '').trim()) ? 'pointer' : 'not-allowed',
+      submitCorrection: () => {
+        if (!(s.correctionField && s.correctionValue && (s.correctionNote || '').trim())) return;
+        this.setState({ correctionModalOpen: false, correctionField: '', correctionValue: '', correctionNote: '' });
+      },
+
+      hasPendingTransfer: (s.myTransferRequests || []).some(r => r.childName === kid.name),
+      transferBtnTitle: (s.myTransferRequests || []).some(r => r.childName === kid.name) ? 'A transfer request is already pending for this child' : 'Request a move to another section',
+      transferBtnBg: (s.myTransferRequests || []).some(r => r.childName === kid.name) ? '#cbd5e1' : '#0d4c8f',
+      transferBtnCursor: (s.myTransferRequests || []).some(r => r.childName === kid.name) ? 'not-allowed' : 'pointer',
+      transferBtnLabel: (s.myTransferRequests || []).some(r => r.childName === kid.name) ? 'Transfer requested' : 'Request Section Transfer',
+      openTransferModal: () => this.setState({ transferModalOpen: true, transferTarget: '', transferReason: '' }),
+      closeTransferModal: () => this.setState({ transferModalOpen: false }),
+      stopTransferBubble: e => e.stopPropagation(),
+      transferModalOpen: !!s.transferModalOpen,
+      transferTarget: s.transferTarget || '',
+      onTransferTarget: e => this.setState({ transferTarget: e.target.value }),
+      transferReason: s.transferReason || '',
+      onTransferReason: e => this.setState({ transferReason: e.target.value }),
+      transferOptions: SECTION_ALTERNATES[kid.grade] || [],
+      transferSubmitDisabled: !(s.transferTarget && (s.transferReason || '').trim()),
+      transferSubmitBg: (s.transferTarget && (s.transferReason || '').trim()) ? '#0d4c8f' : '#cbd5e1',
+      transferSubmitCursor: (s.transferTarget && (s.transferReason || '').trim()) ? 'pointer' : 'not-allowed',
+      submitTransfer: () => {
+        if (!(s.transferTarget && (s.transferReason || '').trim())) return;
+        this.setState(p => ({
+          transferModalOpen: false,
+          myTransferRequests: [...(p.myTransferRequests || []), { childName: kid.name, from: kid.grade, to: p.transferTarget, reason: p.transferReason, date: 'Aug 3, 2026' }],
+          transferTarget: '', transferReason: ''
+        }));
+      },
+
+      recordStrip: [
+        { label: 'School year', value: 'S.Y. 2026–2027', divider: '1px solid #f1f5f9' },
+        { label: 'Grade & section', value: kid.grade, divider: '1px solid #f1f5f9' },
+        { label: 'Class adviser', value: kid.adviser, divider: '1px solid #f1f5f9' },
+        { label: 'Records remark', value: kid.remark, divider: 'none' }
+      ],
+
+      goClearance: this.go('clearance'),
+      goCashier: this.go('clearance', { openDept: 'cashier' }),
+      goLibrary: this.go('clearance', { openDept: 'library' }),
+      goDocuments: this.go('documents', { docTab: 'active' }),
+      goAnnouncements: this.go('announcements'),
+      goReenroll: this.go('reenroll'),
+
+      stats: [
+        { label: 'Enrollment status', sub: 'Confirmed 03 June 2026', value: 'Enrolled', size: '19px', icon: 'solar:verified-check-bold', tileBg: '#f0fdf4', tileFg: '#22c55e', onClick: this.go('profile') },
+        { label: 'Clearance', sub: '2 on hold · 1 awaiting sign-off', value: '4 / 7', size: '26px', icon: 'solar:clipboard-check-bold', tileBg: '#fef2f2', tileFg: '#ef4444', onClick: this.go('clearance') },
+        { label: 'Document requests', sub: '1 on hold · 1 ready to claim', value: '2', size: '28px', icon: 'solar:printer-bold', tileBg: '#eff6ff', tileFg: '#3b82f6', onClick: this.go('documents', { docTab: 'active' }) },
+        { label: 'Re-enrollment', sub: 'S.Y. 2027–2028 · blocked', value: 'Reserved', size: '19px', icon: 'solar:restart-square-bold', tileBg: '#faf5ff', tileFg: '#a855f7', onClick: this.go('reenroll') }
+      ],
+
+      todo: [
+        { text: 'Settle ₱2,400 tuition balance at Accounting', meta: 'Due 15 August 2026 · blocks 1 document request and re-enrollment', icon: 'solar:wallet-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', onClick: this.go('clearance', { openDept: 'cashier' }) },
+        { text: 'Return Science Encyclopedia, Vol. 3 to the Library', meta: '15 days overdue · ₱5.00 per school day fine', icon: 'solar:book-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', onClick: this.go('clearance', { openDept: 'library' }) },
+        { text: 'Certificate of Enrollment is ready to claim', meta: 'REQ-26-0171 · Registrar’s Office, Ground Floor', icon: 'solar:document-text-bold', bg: '#f0fdf4', border: '#bbf7d0', fg: '#16a34a', action: 'Track', onClick: this.go('documents', { docTab: 'active' }) },
+        { text: 'Reserve your Grade 9 slot before 31 March 2027', meta: 'Unlocks once your clearance is complete', icon: 'solar:restart-square-bold', bg: '#fffbeb', border: '#fde68a', fg: '#d97706', action: 'Re-enroll', onClick: this.go('reenroll') }
+      ],
+
+      quickActions: [
+        { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', onClick: this.go('documents', { docTab: 'request' }) },
+        { label: 'View my clearance', icon: 'solar:clipboard-check-bold', border: '#fdba74', fg: '#ea580c', onClick: this.go('clearance') },
+        { label: 'Re-enroll for 2027–2028', icon: 'solar:restart-square-bold', border: '#d8b4fe', fg: '#9333ea', onClick: this.go('reenroll') },
+        { label: 'Update my contact details', icon: 'solar:phone-bold', border: '#86efac', fg: '#16a34a', onClick: this.go('settings') }
+      ],
+
+      latestNotices: NOTICES.slice(0, 3).map(n => ({ tag: n.tag, date: n.date, title: n.title, ...TAG_TONE[n.tag] })),
+
+      profileCards: [
+        { title: 'Personal information', icon: 'solar:user-id-bold', rows: [
+          { label: 'Full name', value: kid.name },
+          { label: 'LRN', value: kid.lrn },
+          { label: 'Student number', value: kid.sno },
+          { label: 'Date of birth', value: kid.dob },
+          { label: 'Sex', value: kid.sex },
+          { label: 'Address', value: 'Blk 7 Lot 12, Sampaguita St., Brgy. San Isidro, Cabuyao, Laguna' }
+        ] },
+        { title: 'Parent / guardian', icon: 'solar:users-group-rounded-bold', rows: [
+          { label: 'Father', value: 'Danilo M. Orquiola' },
+          { label: 'Mother', value: 'Aileen A. Orquiola' },
+          { label: 'Primary guardian', value: 'Aileen A. Orquiola (Mother)' },
+          { label: 'Guardian contact', value: '0917 845 2210' },
+          { label: 'Email on file', value: 'aileen.orquiola@gmail.com' },
+          { label: 'Emergency contact', value: 'Elena Mendoza (Aunt) · 0928 771 4402' }
+        ] },
+        { title: 'Academic information', icon: 'solar:notebook-bold', rows: [
+          { label: 'Current school year', value: 'S.Y. 2026–2027' },
+          { label: 'Grade level', value: kid.grade.split(' – ')[0] },
+          { label: 'Section', value: kid.grade.split(' – ')[1] || '—' },
+          { label: 'Class adviser', value: kid.adviser },
+          { label: 'Academic status', value: 'Promoted from ' + kid.prevGrade },
+          { label: 'Records remark', value: kid.remarkLong }
+        ] }
+      ],
+
+      clearanceBar: DEPTS.map(d => ({ color: tone[d.state].bar })),
+      depts,
+
+      docTabs: [
+        docTab('request', 'Request a document', 'solar:file-send-bold', 0),
+        docTab('active', 'My requests', 'solar:clipboard-list-bold', 2),
+        docTab('history', 'History', 'solar:history-bold', 0)
+      ],
+      docHelpOpen: !!(s.docHelpPinned || s.docHelpHover),
+      toggleDocHelp: () => this.setState(p => ({ docHelpPinned: !p.docHelpPinned })),
+      onDocHelpHover: () => this.setState({ docHelpHover: true }),
+      onDocHelpUnhover: () => this.setState({ docHelpHover: false }),
+      isDocRequest: s.docTab === 'request',
+      isDocActive: s.docTab === 'active',
+      isDocHistory: s.docTab === 'history',
+      selectedDoc: s.selectedDoc,
+      catalog: CATALOG.map(c => {
+        const on = s.selectedDoc === c.label;
+        return {
+          label: c.label, note: c.note, days: c.restricted ? 'Restricted' : c.days,
+          gateDisplay: c.gated ? 'inline-block' : 'none',
+          restrictedDisplay: c.restricted ? 'inline-block' : 'none',
+          border: c.restricted ? '#fecaca' : (on ? '#0d4c8f' : '#f1f5f9'),
+          bg: c.restricted ? '#fef2f2' : (on ? '#eff6ff' : '#ffffff'),
+          dotRing: c.restricted ? '#fca5a5' : (on ? '#0d4c8f' : '#cbd5e1'),
+          dotBg: '#ffffff',
+          dotInner: on && !c.restricted ? '#0d4c8f' : 'transparent',
+          daysColor: c.restricted ? '#b91c1c' : '#64748b',
+          cursor: c.restricted ? 'default' : 'pointer',
+          onClick: c.restricted ? (() => {}) : (() => this.setState({ selectedDoc: c.label }))
+        };
+      }),
+      activeRequests,
+      history: [
+        { ref: 'REQ-26-0188', item: 'Certificate of Good Moral Character', filed: '28 Jul 2026', closed: '—', outcome: 'On hold', chipBg: '#fee2e2', chipFg: '#dc2626' },
+        { ref: 'REQ-26-0171', item: 'Certificate of Enrollment', filed: '18 Jul 2026', closed: '22 Jul 2026', outcome: 'Ready to claim', chipBg: '#dcfce7', chipFg: '#16a34a' },
+        { ref: 'REN-26-0044', item: 'Reservation for S.Y. 2027–2028', filed: '12 Jul 2026', closed: '12 Jul 2026', outcome: 'Reserved', chipBg: '#eff6ff', chipFg: '#2563eb' },
+        { ref: 'REQ-26-0118', item: 'Certified Copy of SF9 (Report Card)', filed: '20 Jun 2026', closed: '26 Jun 2026', outcome: 'Claimed', chipBg: '#f1f5f9', chipFg: '#64748b' },
+        { ref: 'CLR-26-0009', item: 'Year-end clearance S.Y. 2025–2026', filed: '30 Mar 2026', closed: '08 Apr 2026', outcome: 'Completed', chipBg: '#f1f5f9', chipFg: '#64748b' },
+        { ref: 'ENR-26-0311', item: 'Enrollment confirmation S.Y. 2026–2027', filed: '01 Jun 2026', closed: '03 Jun 2026', outcome: 'Confirmed', chipBg: '#f1f5f9', chipFg: '#64748b' }
+      ],
+
+      blockers: [
+        { office: 'Accounting', text: '₱2,400 balance — 2nd quarter tuition, due 15 August 2026', icon: 'solar:wallet-bold' },
+        { office: 'Library', text: '1 unreturned book — Science Encyclopedia, Vol. 3', icon: 'solar:book-bold' }
+      ],
+      steps: stepDef.map((st, i) => {
+        const done = st[2] === 'done';
+        const block = st[2] === 'block';
+        return {
+          title: st[0], note: st[1],
+          icon: done ? 'solar:check-circle-bold' : (block ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:minus-circle-linear'),
+          dotBg: done ? '#0d4c8f' : (block ? '#fee2e2' : '#ffffff'),
+          dotFg: done ? '#ffffff' : (block ? '#dc2626' : '#cbd5e1'),
+          ring: done ? '#bfdbfe' : (block ? '#fecaca' : '#e2e8f0'),
+          lineBg: done ? '#0d4c8f' : '#e2e8f0',
+          lineDisplay: i === stepDef.length - 1 ? 'none' : 'block',
+          titleFg: done ? '#334155' : (block ? '#dc2626' : '#94a3b8')
+        };
+      }),
+      confirmItems: [
+        { label: 'Grade level for next year', value: kid.nextGrade, icon: 'solar:notebook-bold', fg: '#2563eb', status: 'Set by registrar', chipBg: '#eff6ff', chipFg: '#2563eb' },
+        { label: 'Home address', value: 'Blk 7 Lot 12, Sampaguita St., Cabuyao', icon: 'solar:home-2-bold', fg: '#64748b', status: 'Confirm', chipBg: '#fef9c3', chipFg: '#a16207' },
+        { label: 'Guardian and contact number', value: 'Aileen A. Orquiola · 0917 845 2210', icon: 'solar:users-group-rounded-bold', fg: '#64748b', status: 'Confirm', chipBg: '#fef9c3', chipFg: '#a16207' },
+        { label: 'Permanent record (SF10)', value: 'Awaiting copy from previous school', icon: 'solar:folder-bold', fg: '#d97706', status: 'Pending', chipBg: '#fee2e2', chipFg: '#dc2626' }
+      ],
+      keyDates: [
+        { mon: 'Aug', day: '15', title: 'Deadline to settle 2nd quarter balance', meta: 'Accounting · until 4:00 PM', bg: '#fef2f2', fg: '#dc2626' },
+        { mon: 'Jan', day: '15', title: 'Reservation filing opens', meta: "Registrar's Office", bg: '#eff6ff', fg: '#2563eb' },
+        { mon: 'Mar', day: '31', title: 'Last day to keep your slot', meta: 'Unreserved slots are released', bg: '#fffbeb', fg: '#d97706' },
+        { mon: 'Apr', day: '01', title: 'Re-enrollment for S.Y. 2027–2028 opens', meta: 'Online through this portal', bg: '#f0fdf4', fg: '#16a34a' }
+      ],
+
+      annFilters: ['All', 'Registrar', 'Enrollment', 'Clearance', 'Deadline', 'Graduation'].map(label => {
+        const on = s.annFilter === label;
+        return {
+          label,
+          onClick: () => this.setState({ annFilter: label }),
+          bg: on ? '#0d4c8f' : '#ffffff',
+          fg: on ? '#ffffff' : '#64748b',
+          border: on ? '#0d4c8f' : '#e2e8f0'
+        };
+      }),
+      notices: filteredNotices.map(n => ({
+        tag: n.tag, title: n.title, body: n.body, date: n.date, author: n.author,
+        pinDisplay: n.pin ? 'inline-flex' : 'none',
+        cardBorder: n.pin ? '#fde68a' : '#e2e8f0',
+        ...TAG_TONE[n.tag]
+      })),
+
+      prefs: [
+        pref('release', 'Document ready for release', 'Email me the moment a requested document can be claimed'),
+        pref('clearance', 'Clearance status changes', 'Notify me when an office clears or places a hold'),
+        pref('enroll', 'Enrollment and deadline reminders', 'Reservation windows, payment deadlines and re-enrollment opening'),
+        pref('sms', 'Send to my mobile number as SMS', 'Standard carrier rates apply · 0917 845 2210')
+      ]
+    };
+  }
+}
+
+</script>
+</body>
+</html>

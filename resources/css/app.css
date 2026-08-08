@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+[x-cloak] {
+    display: none !important;
+}
+
+.nsb::-webkit-scrollbar {
+    display: none;
+}
+.nsb {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Source Serif Pro', ui-serif, Georgia, serif;
+    --font-body: 'Source Sans 3', ui-sans-serif, system-ui, sans-serif;
+    --font-poppins: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+    --color-mmsc-blue: #0d4c8f;
+    --color-mmsc-blue-deep: #093a6e;
+    --color-mmsc-navy: #0d2f52;
+    --color-mmsc-navy-deep: #0a2540;
+    --color-mmsc-sky: #55afe1;
+    --color-mmsc-orange: #f29c35;
+    --color-mmsc-orange-deep: #c97a1f;
+}

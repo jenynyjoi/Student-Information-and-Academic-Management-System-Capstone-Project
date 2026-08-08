@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<style>
+  body { margin: 0; background: #f8fafc; }
+  * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+  a { color: #0d4c8f; text-decoration: none; }
+  a:hover { color: #f29c35; }
+  input, textarea, select, button { font-family: 'Poppins', sans-serif; }
+  .nsb::-webkit-scrollbar { display: none; }
+  .nsb { -ms-overflow-style: none; scrollbar-width: none; }
+  body.dark { background: #0b1224; }
+  body.dark #dc-root { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root img { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] { filter: invert(1) hue-rotate(180deg); }
+  body.dark #dc-root [data-brand] img { filter: none; }
+</style>
+</helmet>
+<div style="display:flex;height:100vh;overflow:hidden;background:#f8fafc;color:#1e293b">
+
+  <div style="width:{{ railWidth }};flex:none;position:relative;z-index:120;transition:width .2s ease">
+  <aside onMouseEnter="{{ enterAside }}" onMouseLeave="{{ leaveAside }}" style="position:absolute;left:0;top:0;bottom:0;width:{{ asideWidth }};display:flex;flex-direction:column;background:#fff;box-shadow:{{ asideShadow }};transition:width .2s ease, box-shadow .2s ease;overflow:hidden">
+    <div data-brand="" style="flex: none; display: flex; align-items: center; justify-content: {{ brandJustify }}; gap: 10px; padding: {{ brandPadding }}; width: 100%; height: 68px">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:40px;height:40px;border-radius:0;object-fit:contain;background:transparent;flex:none">
+      <div style="display:{{ labelDisplay }};flex-direction:column;line-height:1.15;flex:1;min-width:0">
+        <span style="font-size: 18px; font-weight: 700; color: #0B3F78; letter-spacing: -.01em">MMSC</span>
+        <span style="font-size: 11px; font-weight: 600; color: #1F81C4">Canteen<br><br></span>
+      </div>
+    </div>
+
+    <nav class="nsb" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid #f1f5f9">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="4">
+        <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:6px">
+          <div style="display:{{ labelDisplay }};align-items:center;gap:8px;padding:10px 12px 6px">
+            <span style="font-size:10px;font-weight:700;letter-spacing:.11em;color:#94a3b8;text-transform:uppercase;white-space:nowrap">{{ g.title }}</span>
+            <span style="flex:1;height:1px;background:#f1f5f9"></span>
+          </div>
+          <div style="display:{{ dividerDisplay }};height:1px;background:#f1f5f9;margin:8px 8px 6px"></div>
+          <sc-for list="{{ g.items }}" as="n" hint-placeholder-count="3">
+            <button onClick="{{ n.onClick }}" onMouseEnter="{{ n.onEnter }}" onMouseLeave="{{ n.onLeave }}" style="display:flex;align-items:center;justify-content:{{ navJustify }};gap:12px;width:100%;height:40px;text-align:left;padding:{{ navPadding }};border-radius:8px;border:none;cursor:pointer;font-size:13.5px;font-weight:500;background:{{ n.bg }};color:{{ n.fg }}">
+              <iconify-icon icon="{{ n.icon }}" width="18" style="flex:none;color:{{ n.iconColor }}"></iconify-icon>
+              <span style="flex:1;display:{{ labelDisplay }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ n.label }}</span>
+              <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ n.badgeBg }};color:{{ n.badgeFg }};display:{{ n.badgeDisplay }}">{{ n.count }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+    <div style="padding:12px;border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;display:flex;justify-content:{{ navJustify }}">
+      <button onClick="{{ toggleCollapse }}" title="{{ collapseTitle }}" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#94a3b8;cursor:pointer;flex:none;transition:background .15s,color .15s,border-color .15s,transform .15s" style-hover="background:#0d4c8f;border-color:#0d4c8f;color:#ffffff;transform:scale(1.06)">
+        <iconify-icon icon="{{ collapseIcon }}" width="16" style="flex:none"></iconify-icon>
+      </button>
+    </div>
+  </aside>
+  </div>
+
+  <sc-if value="{{ navTipOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:{{ navTipLeftPx }};top:{{ navTipTopPx }};z-index:200;background:#fff;color:#0f172a;padding:8px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(15,23,42,.25);display:flex;align-items:center;gap:8px;pointer-events:none">
+      <iconify-icon icon="{{ navTipIcon }}" width="14"></iconify-icon>{{ navTipLabel }}
+      <span style="display:{{ navTipCountDisplay }};background:#0d4c8f;color:#fff;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700">{{ navTipCount }}</span>
+    </div>
+  </sc-if>
+
+  <div style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0">
+    <header style="height:68px;min-height:68px; flex: none; display: flex; flex-wrap:nowrap;  align-items: center; justify-content: space-between; padding: 12px 24px; background: linear-gradient(135deg,#0a3a6e 0%,#0d4c8f 100%); border-bottom: 1px solid #0a3a6e; width: 100%; position: sticky; top: 0; z-index: 110">
+      <div style="flex:1;min-width:0;overflow:hidden">
+        <h1 style="font-size:16px;font-weight:700;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageTitle }}</h1>
+        <p style="font-size:12px;color:#bfdbfe;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageSubtitle }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:flex-end;min-width:0;overflow:hidden">
+        <div style="position:relative;width:220px;max-width:100%;height:38px;flex:none">
+          <iconify-icon icon="solar:magnifer-linear" width="15" style="color:#bfdbfe;position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+          <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name, Student no.." style="width:100%;height:38px;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:0 12px 0 34px;font-size:12.5px;color:#ffffff;background:rgba(255,255,255,.12);outline:none">
+        </div>
+        <div style="height:36px;display:inline-flex;align-items:center;gap:7px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);padding:0 11px;flex:none">
+          <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex:none"></span>
+          <span style="font-size:12px;font-weight:600;color:#ffffff;white-space:nowrap">S.Y. 2026–2027</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px">
+          <button onClick="{{ toggleDark }}" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#e2e8f0;cursor:pointer">
+            <iconify-icon icon="{{ darkIcon }}" width="18"></iconify-icon>
+          </button>
+          <button style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:transparent;color:#e2e8f0;cursor:pointer">
+            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
+            <span style="position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#ef4444;border:1.5px solid #fff"></span>
+          </button>
+        </div>
+        <span style="width:1px;height:24px;background:rgba(255,255,255,.3);flex:none"></span>
+        <div style="position:relative">
+          <button onClick="{{ toggleUserMenu }}" style="display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);cursor:pointer">
+            <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">TG</div>
+            <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#e2e8f0;flex:none"></iconify-icon>
+          </button>
+          <sc-if value="{{ userMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:46px;right:0;width:236px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px -6px rgba(15,23,42,.18);padding:6px;z-index:60">
+              <div style="padding:10px 10px 9px;border-bottom:1px solid #f1f5f9;margin-bottom:5px">
+                <div style="font-size:12.5px;font-weight:600;color:#334155">Teresita M. Gomez</div>
+                <div style="font-size:11px;color:#94a3b8">canteen@mmsc.edu.ph · Canteen Office</div>
+              </div>
+              <button onClick="{{ goProfile }}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:#475569;text-align:left">
+                <iconify-icon icon="solar:user-linear" width="15" style="flex:none;color:#475569"></iconify-icon>My profile
+              </button>
+              <button onClick="{{ goSettings }}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:#475569;text-align:left">
+                <iconify-icon icon="solar:settings-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Settings
+              </button>
+              <div style="height:1px;background:#f1f5f9;margin:5px 0"></div>
+              <a href="Registrar-Portal.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#475569">
+                <iconify-icon icon="solar:notebook-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Open Registrar view
+              </a>
+              <a href="Accounting-Portal.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#475569">
+                <iconify-icon icon="solar:wallet-linear" width="15" style="flex:none;color:#475569"></iconify-icon>Open Accounting view
+              </a>
+              <a href="Portal-Login.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:500;color:#dc2626">
+                <iconify-icon icon="solar:logout-2-linear" width="15" style="flex:none;color:#dc2626"></iconify-icon>Sign out
+              </a>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </header>
+
+    <main class="nsb" style="flex:1;overflow-y:auto;padding:24px">
+
+      <!-- DASHBOARD -->
+      <sc-if value="{{ isDashboard }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+            <sc-for list="{{ statCards }}" as="st" hint-placeholder-count="4">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:18px 20px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:34px;height:34px;border-radius:9px;background:{{ st.tint }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ st.icon }}" width="17" style="color:{{ st.fg }}"></iconify-icon>
+                  </div>
+                  <div style="font-size:11.5px;font-weight:600;color:#64748b">{{ st.label }}</div>
+                </div>
+                <div style="font-size:22px;font-weight:700;color:#0f172a;margin-top:12px">{{ st.value }}</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ st.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a">Counter transactions today</div>
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Top-ups and meal charges recorded at the canteen window</div>
+                </div>
+                <button onClick="{{ goPost }}" style="height:33px;padding:0 13px;border-radius:8px;border:none;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;flex:none">
+                  <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Post transaction
+                </button>
+              </div>
+              <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:760px;border-collapse:collapse;font-size:12.5px">
+                <thead>
+                  <tr style="background:#f8fafc">
+                    <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Ticket no.</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Student</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Particular</th>
+                    <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Mode</th>
+                    <th style="text-align:right;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ todayTx }}" as="t" hint-placeholder-count="5">
+                    <tr style="border-top:1px solid #f1f5f9">
+                      <td style="padding:12px 20px;font-weight:600;color:#0f172a">{{ t.ref }}</td>
+                      <td style="padding:12px;color:#334155">{{ t.student }}</td>
+                      <td style="padding:12px;color:#64748b">{{ t.particular }}</td>
+                      <td style="padding:12px;color:#64748b">{{ t.mode }}</td>
+                      <td style="padding:12px 20px;text-align:right;font-weight:700;color:{{ t.amtColor }}">{{ t.amount }}</td>
+                    </tr>
+                  </sc-for>
+                  <sc-if value="{{ noTodayTx }}" hint-placeholder-val="{{ false }}">
+                    <tr><td colspan="5" style="padding:26px;text-align:center;color:#94a3b8;font-size:12px">No transactions posted yet today</td></tr>
+                  </sc-if>
+                </tbody>
+              </table></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+                <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a">Largest outstanding balances</div>
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Canteen sign-off stays on hold until settled</div>
+                </div>
+                <div style="padding:8px 20px 16px;display:flex;flex-direction:column">
+                  <sc-for list="{{ topBalances }}" as="b" hint-placeholder-count="4">
+                    <button onClick="{{ b.onClick }}" style="display:flex;align-items:center;gap:12px;padding:11px 0;border:none;border-bottom:1px solid #f8fafc;background:transparent;cursor:pointer;text-align:left;width:100%">
+                      <div style="width:32px;height:32px;border-radius:50%;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ b.ini }}</div>
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ b.name }}</div>
+                        <div style="font-size:11px;color:#94a3b8">{{ b.level }}</div>
+                      </div>
+                      <div style="font-size:13px;font-weight:700;color:#b91c1c;flex:none">{{ b.balance }}</div>
+                    </button>
+                  </sc-for>
+                  <sc-if value="{{ noTopBalances }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding:16px 0;text-align:center;font-size:12px;color:#94a3b8">Every account is settled</div>
+                  </sc-if>
+                </div>
+              </div>
+
+              <div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;overflow:hidden">
+                <div style="padding:16px 20px;border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:10px">
+                  <iconify-icon icon="solar:forbidden-circle-bold" width="17" style="color:#c2410c;flex:none"></iconify-icon>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:13.5px;font-weight:600;color:#9a3412">Withdrawal Clearance Tasks</div>
+                    <div style="font-size:11.5px;color:#a16207;margin-top:2px">{{ wdQueueLabel }}</div>
+                  </div>
+                </div>
+                <div style="padding:8px 20px 14px;display:flex;flex-direction:column">
+                  <sc-for list="{{ wdQueue }}" as="w" hint-placeholder-count="2">
+                    <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #fef3c7">
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ w.name }}</div>
+                        <div style="font-size:11px;color:#94a3b8;margin-top:1px">Effective {{ w.date }}</div>
+                      </div>
+                      <div style="text-align:right;flex:none">
+                        <div style="font-size:12.5px;font-weight:700;color:#9a3412;font-variant-numeric:tabular-nums">{{ w.balance }}</div>
+                        <div style="font-size:10.5px;font-weight:700;color:{{ w.tagFg }};margin-top:1px">{{ w.dashTag }}</div>
+                      </div>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ wdQueueEmpty }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding:18px 0;text-align:center;font-size:12px;color:#a16207">No withdrawal tasks routed to the Canteen.</div>
+                  </sc-if>
+                  <button onClick="{{ goClearance }}" style="margin-top:12px;height:34px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#c2410c;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px">
+                    <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon>Open Canteen Clearance
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+            <sc-for list="{{ progressCards }}" as="p" hint-placeholder-count="2">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">
+                  <div style="font-size:13px;font-weight:600;color:#0f172a">{{ p.label }}</div>
+                  <div style="font-size:12px;font-weight:700;color:{{ p.color }}">{{ p.pct }}</div>
+                </div>
+                <div style="font-size:11.5px;color:#94a3b8;margin:3px 0 12px">{{ p.sub }}</div>
+                <div style="height:8px;border-radius:999px;background:#f1f5f9;overflow:hidden">
+                  <div style="height:100%;width:{{ p.pct }};background:{{ p.color }};border-radius:999px;transition:width .3s"></div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CHARGE ACCOUNTS -->
+      <sc-if value="{{ isAccounts }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="position:relative;width:240px;max-width:100%;height:34px;flex:none">
+              <iconify-icon icon="solar:magnifer-linear" width="14" style="color:#94a3b8;position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+              <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name or Student no.." style="width:100%;height:34px;border:1px solid #e2e8f0;border-radius:999px;padding:0 12px 0 32px;font-size:12px;color:#1e293b;background:#fff;outline:none">
+            </div>
+            <sc-for list="{{ acctFilters }}" as="f" hint-placeholder-count="3">
+              <button onClick="{{ f.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:12px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:#94a3b8">{{ acctCountLabel }}</span>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:820px;border-collapse:collapse;font-size:12.5px">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Student</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Account type</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Charged</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Paid / topped up</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Balance</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Clearance</th>
+                  <th style="padding:11px 20px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ acctRows }}" as="r" hint-placeholder-count="8">
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:12px 20px">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ r.name }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ r.sid }} · {{ r.level }}</div>
+                    </td>
+                    <td style="padding:12px;color:#64748b">{{ r.plan }}</td>
+                    <td style="padding:12px;text-align:right;color:#64748b">{{ r.charged }}</td>
+                    <td style="padding:12px;text-align:right;color:#15803d;font-weight:600">{{ r.paid }}</td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ r.balColor }}">{{ r.balance }}</td>
+                    <td style="padding:12px">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:{{ r.clrBg }};color:{{ r.clrFg }}">
+                        <span style="width:6px;height:6px;border-radius:50%;background:{{ r.clrFg }}"></span>{{ r.clearance }}
+                      </span>
+                    </td>
+                    <td style="padding:12px 20px;text-align:right;white-space:nowrap">
+                      <button onClick="{{ r.onPost }}" style="height:30px;padding:0 11px;border-radius:7px;border:none;background:#0d4c8f;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer">Post entry</button>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table></div>
+            <sc-if value="{{ noAcctRows }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:40px;text-align:center;font-size:12.5px;color:#94a3b8">No students match this filter</div>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- POST TRANSACTION -->
+      <sc-if value="{{ isPost }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:400px 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Post a canteen transaction</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Top-ups, over-the-counter payments, or meal charges applied to an account</div>
+            </div>
+            <div style="padding:18px 20px;display:flex;flex-direction:column;gap:13px">
+              <label style="display:flex;flex-direction:column;gap:6px;position:relative">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Student</span>
+                <div style="position:relative">
+                  <iconify-icon icon="solar:magnifer-linear" width="14" style="color:#94a3b8;position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                  <input value="{{ payInputValue }}" onChange="{{ setPayQuery }}" onFocus="{{ openPayDropdown }}" onBlur="{{ closePayDropdown }}" placeholder="Search or select a student.." style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 30px 0 32px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#94a3b8;position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                </div>
+                <sc-if value="{{ payDropdownOpen }}" hint-placeholder-val="{{ false }}">
+                  <div style="position:absolute;top:100%;left:0;right:0;margin-top:4px;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:9px;box-shadow:0 12px 28px -6px rgba(15,23,42,.18);z-index:20;padding:5px">
+                    <sc-for list="{{ payStudentOptions }}" as="o" hint-placeholder-count="5">
+                      <button onClick="{{ o.onPick }}" style="display:block;width:100%;text-align:left;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;color:#1e293b" style-hover="background:#f1f5f9">{{ o.label }}</button>
+                    </sc-for>
+                    <sc-if value="{{ payNoMatch }}" hint-placeholder-val="{{ false }}">
+                      <div style="padding:9px 10px;font-size:11.5px;color:#94a3b8">No student matches that search</div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+              </label>
+              <div style="border:1px solid #eef2f7;background:#f8fafc;border-radius:9px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+                <sc-for list="{{ payTargetBreakdown }}" as="b" hint-placeholder-count="3">
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px">
+                    <span style="color:#64748b">{{ b.label }}</span>
+                    <span style="font-weight:700;color:{{ b.color }}">{{ b.value }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Particular</span>
+                <select value="{{ payParticular }}" onChange="{{ setPayParticular }}" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <option value="Top-up">Top-up (adds to balance available)</option>
+                  <option value="Payment">Payment (settles outstanding tab)</option>
+                  <option value="Meal charge">Meal charge (adds to outstanding tab)</option>
+                </select>
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11.5px;font-weight:600;color:#475569">Amount (₱)</span>
+                  <input value="{{ payAmount }}" onChange="{{ setPayAmount }}" placeholder="0.00" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 12px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                </label>
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11.5px;font-weight:600;color:#475569">Mode</span>
+                  <select value="{{ payMode }}" onChange="{{ setPayMode }}" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                    <option value="Cash">Cash</option>
+                    <option value="GCash">GCash</option>
+                    <option value="Parent portal top-up">Parent portal top-up</option>
+                  </select>
+                </label>
+              </div>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Remark (optional)</span>
+                <input value="{{ payRemark }}" onChange="{{ setPayRemark }}" placeholder="e.g. Weekly allowance top-up" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 12px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+              </label>
+              <button onClick="{{ postTransaction }}" style="height:40px;border-radius:9px;border:none;background:{{ postBtnBg }};color:#fff;font-size:12.5px;font-weight:700;cursor:{{ postBtnCursor }};display:flex;align-items:center;justify-content:center;gap:8px">
+                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Post &amp; issue ticket
+              </button>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">{{ payTargetName }}</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">{{ payTargetLevel }}</div>
+            </div>
+            <div style="padding:8px 20px 16px;display:flex;flex-direction:column">
+              <sc-for list="{{ payTargetHistory }}" as="h" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f8fafc">
+                  <div style="width:28px;height:28px;border-radius:7px;background:{{ h.iconBg }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ h.icon }}" width="14" style="color:{{ h.iconFg }}"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12px;font-weight:600;color:#0f172a">{{ h.particular }}</div>
+                    <div style="font-size:11px;color:#94a3b8">{{ h.date }} · {{ h.mode }} · {{ h.ref }}</div>
+                  </div>
+                  <span style="font-size:12.5px;font-weight:700;color:{{ h.amtColor }};flex:none">{{ h.amount }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ noPayHistory }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:20px;text-align:center;font-size:12px;color:#94a3b8">No transactions recorded yet</div>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CANTEEN CLEARANCE -->
+      <sc-if value="{{ isClearance }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <iconify-icon icon="solar:verified-check-bold" width="20" style="color:#0d4c8f;flex:none"></iconify-icon>
+            <div style="flex:1;min-width:240px;font-size:11.5px;color:#1e3a5f;line-height:1.6">Canteen sign-off is one of seven department clearances — Accounting, Registrar, Canteen, Guidance, Librarian, School Head and the Class Adviser — the Registrar needs before releasing report cards or a Certificate of Enrolment each quarter. Toggle a student to <strong>Cleared</strong> once the canteen account carries no outstanding balance.</div>
+            <button onClick="{{ clearAllEligible }}" style="height:34px;padding:0 14px;border-radius:8px;border:none;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;flex:none;display:flex;align-items:center;gap:7px">
+              <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all zero-balance ({{ eligibleCount }})
+            </button>
+          </div>
+
+          <div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;overflow:hidden">
+            <div style="padding:15px 20px;border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <iconify-icon icon="solar:forbidden-circle-bold" width="19" style="color:#c2410c;flex:none"></iconify-icon>
+              <div style="flex:1;min-width:240px">
+                <div style="font-size:13px;font-weight:700;color:#9a3412">Withdrawal Clearance Tasks</div>
+                <div style="font-size:11.5px;color:#a16207;margin-top:2px;line-height:1.5">Routed by the Registrar when a learner withdraws. The Canteen is one of five offices — Librarian, Canteen, Guidance, Accounting, School Head — that must sign off before the withdrawal finalizes. Once all five sign off, the record moves to Withdrawn / Transferred Out.</div>
+              </div>
+              <span style="font-size:11.5px;font-weight:700;color:#c2410c;flex:none">{{ wdQueueLabel }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column">
+              <sc-for list="{{ wdQueue }}" as="w" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid #fed7aa;background:#fff;flex-wrap:wrap">
+                  <div style="flex:1;min-width:200px">
+                    <div style="font-size:12.5px;font-weight:600;color:#334155">{{ w.name }}</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ w.level }} · {{ w.sid }} · Effective {{ w.date }}</div>
+                    <div style="font-size:11px;color:#a16207;margin-top:3px">{{ w.reason }}{{ w.destSuffix }}</div>
+                  </div>
+                  <div style="flex:none;text-align:right;min-width:150px">
+                    <div style="font-size:10px;font-weight:700;letter-spacing:.05em;color:#94a3b8;text-transform:uppercase">Outstanding balance</div>
+                    <div style="font-size:14px;font-weight:700;color:{{ w.balColor }};font-variant-numeric:tabular-nums;margin-top:2px">{{ w.balance }}</div>
+                  </div>
+                  <button onClick="{{ w.onToggle }}" title="{{ w.btnTitle }}" style="height:34px;padding:0 14px;border-radius:8px;border:1px solid {{ w.btnBorder }};background:{{ w.btnBg }};color:{{ w.btnFg }};font-size:12px;font-weight:600;cursor:{{ w.btnCursor }};flex:none;display:flex;align-items:center;gap:7px">
+                    <iconify-icon icon="{{ w.btnIcon }}" width="14"></iconify-icon>{{ w.btnLabel }}
+                  </button>
+                </div>
+              </sc-for>
+              <sc-if value="{{ wdQueueEmpty }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:26px 20px;text-align:center;background:#fff">
+                  <div style="font-size:12.5px;color:#94a3b8">No withdrawal clearance tasks routed to the Canteen.</div>
+                </div>
+              </sc-if>
+            </div>
+            <div style="padding:11px 20px;background:#fffbeb;display:flex;gap:9px;align-items:flex-start">
+              <iconify-icon icon="solar:info-circle-linear" width="14" style="color:#a16207;flex:none;margin-top:1px"></iconify-icon>
+              <div style="font-size:10.5px;color:#a16207;line-height:1.5">The canteen tab must read zero before sign-off. The Canteen may override for a documented reason; overrides are logged and visible to the Registrar and Accounting.</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <sc-for list="{{ clearanceFilters }}" as="f" hint-placeholder-count="3">
+              <button onClick="{{ f.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:12px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+            <div style="display:flex;align-items:center;gap:8px;height:34px;border:1px solid #e2e8f0;border-radius:999px;padding:0 14px;background:#fff;min-width:260px;flex:1;max-width:360px">
+              <iconify-icon icon="solar:magnifer-linear" width="15" style="color:#94a3b8;flex:none"></iconify-icon>
+              <input value="{{ query }}" onChange="{{ setQuery }}" placeholder="Search name, student no., or level" style="border:none;outline:none;background:transparent;font-size:12px;color:#334155;width:100%">
+            </div>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:#94a3b8">{{ clearanceProgressLabel }}</span>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="width:100%;overflow-x:auto"><table style="width:100%;min-width:760px;border-collapse:collapse;font-size:12.5px">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Student</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Charged</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Paid</th>
+                  <th style="text-align:right;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Balance</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Remarks</th>
+                  <th style="text-align:right;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Canteen sign-off</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ clearanceRows }}" as="c" hint-placeholder-count="8">
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:12px 20px">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ c.name }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ c.sid }} · {{ c.level }}</div>
+                    </td>
+                    <td style="padding:12px;text-align:right;color:#64748b">{{ c.charged }}</td>
+                    <td style="padding:12px;text-align:right;color:#15803d;font-weight:600">{{ c.paid }}</td>
+                    <td style="padding:12px;text-align:right;font-weight:700;color:{{ c.balColor }}">{{ c.balance }}</td>
+                    <td style="padding:12px;color:#94a3b8;font-size:11.5px;max-width:230px">{{ c.remark }}</td>
+                    <td style="padding:12px 20px;text-align:right">
+                      <button onClick="{{ c.onToggle }}" title="{{ c.toggleTitle }}" style="height:32px;min-width:132px;padding:0 13px;border-radius:999px;border:1px solid {{ c.tgBorder }};background:{{ c.tgBg }};color:{{ c.tgFg }};font-size:11.5px;font-weight:700;cursor:{{ c.tgCursor }};display:inline-flex;align-items:center;justify-content:center;gap:7px">
+                        <iconify-icon icon="{{ c.tgIcon }}" width="14"></iconify-icon>{{ c.tgLabel }}
+                      </button>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table></div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- CERTIFICATIONS -->
+      <sc-if value="{{ isDocuments }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Issue a canteen certification</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Prints from the encoded charge account — no figures are typed by hand</div>
+            </div>
+            <div style="padding:18px 20px;display:flex;flex-direction:column;gap:13px">
+              <label style="display:flex;flex-direction:column;gap:6px;position:relative">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Student</span>
+                <div style="position:relative">
+                  <iconify-icon icon="solar:magnifer-linear" width="14" style="color:#94a3b8;position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                  <input value="{{ docInputValue }}" onChange="{{ setDocQuery }}" onFocus="{{ openDocDropdown }}" onBlur="{{ closeDocDropdown }}" placeholder="Search or select a student.." style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 30px 0 32px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#94a3b8;position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none"></iconify-icon>
+                </div>
+                <sc-if value="{{ docDropdownOpen }}" hint-placeholder-val="{{ false }}">
+                  <div style="position:absolute;top:100%;left:0;right:0;margin-top:4px;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:9px;box-shadow:0 12px 28px -6px rgba(15,23,42,.18);z-index:20;padding:5px">
+                    <sc-for list="{{ docStudentOptions }}" as="o" hint-placeholder-count="5">
+                      <button onClick="{{ o.onPick }}" style="display:block;width:100%;text-align:left;padding:8px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;color:#1e293b" style-hover="background:#f1f5f9">{{ o.label }}</button>
+                    </sc-for>
+                    <sc-if value="{{ docNoMatch }}" hint-placeholder-val="{{ false }}">
+                      <div style="padding:9px 10px;font-size:11.5px;color:#94a3b8">No student matches that search</div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:11.5px;font-weight:600;color:#475569">Document</span>
+                <select value="{{ docType }}" onChange="{{ setDocType }}" style="height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12.5px;color:#1e293b;background:#f8fafc;outline:none">
+                  <option value="Canteen Account Statement">Canteen Account Statement</option>
+                  <option value="Certificate of No Outstanding Balance">Certificate of No Outstanding Balance</option>
+                </select>
+              </label>
+              <div style="border:1px dashed #e2e8f0;border-radius:11px;padding:18px;background:#fcfdff">
+                <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #f1f5f9">
+                  <img src="./messiah-logo.png" alt="MMSC" style="width:30px;height:30px;object-fit:contain">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#0d4c8f">Messiah Montessori School of Cavite</div>
+                    <div style="font-size:10px;color:#94a3b8">Canteen Office · S.Y. 2026–2027</div>
+                  </div>
+                </div>
+                <div style="font-size:13px;font-weight:700;color:#0f172a;margin:13px 0 3px">{{ docType }}</div>
+                <div style="font-size:11.5px;color:#64748b;margin-bottom:12px">{{ docStudentLine }}</div>
+                <div style="display:flex;flex-direction:column;gap:7px">
+                  <sc-for list="{{ docLines }}" as="l" hint-placeholder-count="4">
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px">
+                      <span style="color:#64748b">{{ l.label }}</span>
+                      <span style="font-weight:700;color:{{ l.color }};font-variant-numeric:tabular-nums">{{ l.value }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="margin-top:14px;padding-top:11px;border-top:1px solid #f1f5f9;font-size:10.5px;color:#94a3b8;line-height:1.6">Issued by Teresita M. Gomez, Canteen Officer. Valid only as a statement of recorded status.</div>
+              </div>
+              <button onClick="{{ issueDoc }}" style="height:40px;border-radius:9px;border:none;background:#0d4c8f;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+                <iconify-icon icon="solar:printer-bold" width="15"></iconify-icon>Generate &amp; log issuance
+              </button>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Recently issued</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Logged automatically for audit</div>
+            </div>
+            <div style="padding:8px 20px 16px;display:flex;flex-direction:column">
+              <sc-for list="{{ docHistory }}" as="d" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f8fafc">
+                  <div style="width:30px;height:30px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="solar:document-text-bold" width="15" style="color:#0d4c8f"></iconify-icon>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12px;font-weight:600;color:#0f172a">{{ d.type }}</div>
+                    <div style="font-size:11px;color:#94a3b8">{{ d.student }} · {{ d.date }}</div>
+                  </div>
+                  <span style="font-size:11px;font-weight:700;color:#94a3b8;flex:none">{{ d.no }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- PROFILE & SETTINGS -->
+      <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+            <div style="padding:24px 20px;text-align:center;border-bottom:1px solid #f1f5f9">
+              <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#0d4c8f,#1a73e8);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto">TG</div>
+              <div style="font-size:15px;font-weight:700;color:#0f172a;margin-top:13px">Teresita M. Gomez</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:2px">canteen@mmsc.edu.ph</div>
+              <div style="display:flex;gap:7px;margin-top:11px;flex-wrap:wrap;justify-content:center">
+                <span style="font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;background:#fef3c7;color:#a16207">Canteen Officer</span>
+                <span style="font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;background:#f0fdf4;color:#15803d">Active</span>
+              </div>
+            </div>
+            <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ profileFields }}" as="f" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px">
+                  <span style="color:#94a3b8">{{ f.label }}</span>
+                  <span style="font-weight:600;color:#334155;text-align:right">{{ f.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a">Notification preferences</div>
+              </div>
+              <div style="padding:6px 20px 12px;display:flex;flex-direction:column">
+                <sc-for list="{{ prefs }}" as="p" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f8fafc">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12.5px;font-weight:600;color:#0f172a">{{ p.label }}</div>
+                      <div style="font-size:11px;color:#94a3b8;margin-top:1px">{{ p.sub }}</div>
+                    </div>
+                    <button onClick="{{ p.onToggle }}" style="width:42px;height:24px;border-radius:999px;border:none;background:{{ p.trackBg }};cursor:pointer;flex:none;display:flex;align-items:center;padding:2px;justify-content:{{ p.knobJustify }}">
+                      <span style="width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span>
+                    </button>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;overflow:hidden">
+              <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9">
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a">Transaction ticket series</div>
+              </div>
+              <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+                <sc-for list="{{ seriesCards }}" as="s" hint-placeholder-count="3">
+                  <div>
+                    <div style="font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">{{ s.label }}</div>
+                    <div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:3px">{{ s.value }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Account security</div>
+              <button onClick="{{ changePassword }}" style="height:38px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left">Change password</button>
+              <button onClick="{{ resetTwoFactor }}" style="height:38px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left">Reset two-factor enrolment</button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+    </main>
+  </div>
+
+  <sc-if value="{{ confirmOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeConfirm }}" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:32px;z-index:95">
+      <div onClick="{{ stop }}" style="width:100%;max-width:440px;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.32);overflow:hidden">
+        <div style="padding:22px 24px 18px;display:flex;gap:14px;align-items:flex-start">
+          <div style="width:40px;height:40px;border-radius:10px;background:{{ confirmIconBg }};display:flex;align-items:center;justify-content:center;flex:none">
+            <iconify-icon icon="{{ confirmIcon }}" width="20" style="color:{{ confirmIconFg }}"></iconify-icon>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14.5px;font-weight:700;color:#0f172a">{{ confirmTitle }}</div>
+            <div style="font-size:12px;color:#334155;margin-top:3px;font-weight:600">{{ confirmSubject }}</div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:1px">{{ confirmMeta }}</div>
+          </div>
+        </div>
+        <div style="padding:0 24px 18px;font-size:12px;color:#475569;line-height:1.65">{{ confirmBody }}</div>
+        <sc-if value="{{ confirmNeedsReason }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:0 24px 18px">
+            <div style="font-size:11.5px;font-weight:700;color:#b91c1c;margin-bottom:8px">Outstanding balance override — select a reason:</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ confirmReasonOptions }}" as="ro" hint-placeholder-count="3">
+                <button onClick="{{ ro.onClick }}" style="display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;border:1px solid {{ ro.border }};background:{{ ro.bg }};color:{{ ro.fg }};font-size:12px;font-weight:600;cursor:pointer;text-align:left">
+                  <iconify-icon icon="{{ ro.icon }}" width="14" style="flex:none"></iconify-icon>{{ ro.label }}
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;display:flex;gap:9px;justify-content:flex-end">
+          <button onClick="{{ closeConfirm }}" style="height:36px;padding:0 16px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer">Cancel</button>
+          <button onClick="{{ commitConfirm }}" style="height:36px;padding:0 16px;border-radius:8px;border:none;background:{{ confirmBtnBg }};color:#fff;font-size:12.5px;font-weight:700;cursor:{{ confirmBtnCursor }};opacity:{{ confirmBtnOpacity }}">{{ confirmBtnLabel }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ toastOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 20px;border-radius:10px;font-size:12.5px;font-weight:600;box-shadow:0 12px 32px rgba(15,23,42,.3);z-index:90;display:flex;align-items:center;gap:9px">
+      <iconify-icon icon="solar:check-circle-bold" width="16" style="color:#4ade80"></iconify-icon>{{ toast }}
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;clearanceRequiresZeroBalance&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Clearance rules&quot;},&quot;requireOverrideReason&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Clearance rules&quot;}}">
+const ROSTER = [
+  { sid: '2024-0148', name: 'Rafael M. Aguilar', level: 'Grade 7 — St. Francis', plan: 'Charge Tab', t: 1850, tp: 1850, remark: 'Settled Jul 15' },
+  { sid: '2023-0091', name: 'Hannah Mae B. Solis', level: 'Grade 11 — STEM B', plan: 'Charge Tab', t: 2600, tp: 1950, remark: 'Outstanding canteen account' },
+  { sid: '2025-0512', name: 'Precious Anne R. Lim', level: 'Grade 11 — Aquinas', plan: 'Prepaid Card', t: 2100, tp: 2100, remark: '' },
+  { sid: '2024-0338', name: 'Kyla Marie D. Santos', level: 'Grade 8 — St. Agnes', plan: 'Charge Tab', t: 1400, tp: 1400, remark: 'Settled Jul 22' },
+  { sid: '2023-0271', name: 'Ezekiel J. Domingo', level: 'Grade 10 — St. Dominic', plan: 'Prepaid Card', t: 1980, tp: 1980, remark: '' },
+  { sid: '2025-0119', name: 'Lorenzo B. Macaraeg', level: 'Grade 11 — STEM A', plan: 'Charge Tab', t: 3100, tp: 2300, remark: 'Outstanding canteen account' },
+  { sid: '2022-0407', name: 'Miguel Antonio F. Cruz', level: 'Grade 6 — Sto. Niño', plan: 'Prepaid Card', t: 1250, tp: 1250, remark: '' },
+  { sid: '2025-0388', name: 'Danica Rose L. Mendoza', level: 'Grade 4 — San Lorenzo', plan: 'Prepaid Card', t: 980, tp: 980, remark: '' }
+];
+
+const SEED_TX = [
+  { ref: 'CT-26-2117', sid: '2025-0512', particular: 'Top-up', mode: 'GCash', amount: 500, date: 'Aug 06, 2026' },
+  { ref: 'CT-26-2116', sid: '2022-0407', particular: 'Top-up', mode: 'Cash', amount: 300, date: 'Aug 06, 2026' },
+  { ref: 'CT-26-2115', sid: '2025-0119', particular: 'Payment', mode: 'Cash', amount: 200, date: 'Aug 06, 2026' },
+  { ref: 'CT-26-2114', sid: '2023-0271', particular: 'Top-up', mode: 'Parent portal top-up', amount: 400, date: 'Aug 05, 2026' },
+  { ref: 'CT-26-2113', sid: '2024-0338', particular: 'Top-up', mode: 'Cash', amount: 350, date: 'Aug 05, 2026' },
+  { ref: 'CT-26-2112', sid: '2023-0091', particular: 'Payment', mode: 'Cash', amount: 150, date: 'Aug 04, 2026' }
+];
+
+const SEED_DOCS = [
+  { type: 'Canteen Account Statement', student: 'Miguel Antonio F. Cruz', date: 'Aug 04, 2026', no: 'CAS-0081' },
+  { type: 'Certificate of No Outstanding Balance', student: 'Precious Anne R. Lim', date: 'Aug 03, 2026', no: 'CNB-0044' },
+  { type: 'Canteen Account Statement', student: 'Danica Rose L. Mendoza', date: 'Jul 30, 2026', no: 'CAS-0080' }
+];
+
+const TODAY = 'Aug 06, 2026';
+const peso = (n) => '₱' + Math.round(n).toLocaleString('en-US');
+
+class Component extends DCLogic {
+  state = {
+    screen: 'dashboard', collapsed: true, hoverAside: false, navHoverId: null, dark: false, userMenuOpen: false,
+    query: '', acctFilter: 'All', clearanceFilter: 'All',
+    tx: SEED_TX.slice(), ticketSeq: 2118,
+    clearance: {}, wdCleared: {}, confirm: null, overrideReason: '',
+    paySid: ROSTER[0].sid, payQuery: '', payDropdownOpen: false, payParticular: 'Top-up', payAmount: '', payMode: 'Cash', payRemark: '',
+    docSid: ROSTER[0].sid, docQuery: '', docDropdownOpen: false, docType: 'Canteen Account Statement', docs: SEED_DOCS.slice(), docSeq: 82,
+    toast: '',
+    wdTasks: [
+      { sid: '2024-0148', date: '2026-08-11', reason: 'Transfer to another school', dest: 'ABC Academy, Dasmariñas City' },
+      { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' }
+    ],
+    prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false }
+  };
+
+  go = (screen) => this.setState({ screen, userMenuOpen: false });
+  flash = (toast) => { this.setState({ toast }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); };
+  componentWillUnmount() { clearTimeout(this._t); }
+  stop = (e) => e.stopPropagation();
+
+  nav(key, label, icon, count) {
+    const on = this.state.screen === key;
+    return {
+      label, icon, count: count || '', onClick: () => this.go(key),
+      bg: on ? '#eff6ff' : 'transparent', fg: on ? '#0d4c8f' : '#475569',
+      iconColor: on ? '#0d4c8f' : '#94a3b8',
+      badgeDisplay: count && (!this.state.collapsed || this.state.hoverAside) ? 'inline-block' : 'none',
+      badgeBg: on ? '#0d4c8f' : '#f1f5f9', badgeFg: on ? '#fff' : '#64748b',
+      onEnter: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        clearTimeout(this._tipTimer);
+        this._tipTimer = setTimeout(() => this.setState({ navHoverId: key, navTipTop: Math.round(r.top + r.height / 2 - 15), navTipIcon: icon, navTipLabel: label, navTipCount: count }), 150);
+      },
+      onLeave: () => { clearTimeout(this._tipTimer); this.setState({ navHoverId: null }); }
+    };
+  }
+
+  extra(sid, particular) { return this.state.tx.filter(t => t.sid === sid && t.particular === particular).reduce((a, b) => a + b.amount, 0); }
+
+  calc(r) {
+    const paid = r.tp + this.extra(r.sid, 'Top-up') + this.extra(r.sid, 'Payment');
+    const charged = r.t + this.extra(r.sid, 'Meal charge');
+    return { charged, paid, balance: Math.max(0, charged - paid) };
+  }
+
+  isCleared(r) {
+    const manual = this.state.clearance[r.sid];
+    if (manual) return manual === 'Cleared';
+    return this.calc(r).balance === 0;
+  }
+
+  strict() { return this.props.clearanceRequiresZeroBalance !== false; }
+  needsReason() { return this.props.requireOverrideReason !== false; }
+
+  toggleClearance = (r) => {
+    const cleared = this.isCleared(r);
+    if (!cleared && this.calc(r).balance > 0 && this.strict()) {
+      this.flash('Cannot clear ' + r.name.split(' ')[0] + ' — balance still outstanding');
+      return;
+    }
+    this.setState({ confirm: { kind: cleared ? 'revert' : 'clear', sid: r.sid }, overrideReason: '' });
+  };
+
+  commitClearance = () => {
+    const c = this.state.confirm;
+    if (!c) return;
+    if (c.kind === 'bulk') {
+      const targets = ROSTER.filter(r => !this.isCleared(r) && this.calc(r).balance === 0);
+      const next = { ...this.state.clearance };
+      targets.forEach(r => { next[r.sid] = 'Cleared'; });
+      this.setState({ clearance: next, confirm: null });
+      this.flash(targets.length + ' accounts cleared — Registrar notified');
+      return;
+    }
+    const r = ROSTER.find(x => x.sid === c.sid);
+    const to = c.kind === 'revert' ? 'Pending' : 'Cleared';
+    if (to === 'Cleared' && this.calc(r).balance > 0 && this.needsReason() && !this.state.overrideReason) return;
+    this.setState(p => ({ clearance: { ...p.clearance, [c.sid]: to }, confirm: null, overrideReason: '' }));
+    this.flash(r.name + ' marked ' + to + (this.state.overrideReason ? ' (override: ' + this.state.overrideReason + ')' : '') + ' — Registrar notified');
+  };
+
+  renderVals() {
+    const s = this.state;
+    const expanded = !s.collapsed || s.hoverAside;
+    const titles = {
+      dashboard: ['Canteen Dashboard', 'Charge accounts, counter transactions, and clearance standing for S.Y. 2026–2027'],
+      accounts: ['Charge Accounts', 'Meal charges, top-ups, and running balances per student'],
+      post: ['Post Transaction', 'Encode counter top-ups, payments, and meal charges'],
+      clearance: ['Canteen Clearance', 'Toggle each student Cleared or Pending for the canteen sign-off'],
+      documents: ['Canteen Certifications', 'Account statements and no-outstanding-balance certificates'],
+      settings: ['Profile & Settings', 'Your account details and canteen office preferences']
+    };
+    const t = titles[s.screen] || titles.dashboard;
+
+    const enriched = ROSTER.map(r => ({ r, c: this.calc(r), cleared: this.isCleared(r) }));
+    const pendingCount = enriched.filter(e => !e.cleared).length;
+    const clearedCount = enriched.length - pendingCount;
+    const q = s.query.trim().toLowerCase();
+    const matches = (e) => !q || e.r.name.toLowerCase().includes(q) || e.r.sid.toLowerCase().includes(q) || e.r.level.toLowerCase().includes(q);
+
+    const chip = (label, active) => ({ label, bg: active ? '#0d4c8f' : '#fff', fg: active ? '#fff' : '#475569', border: active ? '#0d4c8f' : '#e2e8f0' });
+
+    const todayTxAll = s.tx.filter(x => x.date === TODAY);
+    const collectedToday = todayTxAll.filter(x => x.particular !== 'Meal charge').reduce((a, b) => a + b.amount, 0);
+    const heldCount = enriched.filter(e => e.c.balance > 0).length;
+    const outstanding = enriched.reduce((a, e) => a + e.c.balance, 0);
+
+    const acctVisible = enriched.filter(e => {
+      if (!matches(e)) return false;
+      if (s.acctFilter === 'On hold') return e.c.balance > 0;
+      if (s.acctFilter === 'Cleared') return e.c.balance === 0;
+      return true;
+    });
+    const clearanceVisible = enriched.filter(e => {
+      if (!matches(e)) return false;
+      if (s.clearanceFilter === 'Pending') return !e.cleared;
+      if (s.clearanceFilter === 'Cleared') return e.cleared;
+      return true;
+    });
+
+    const target = ROSTER.find(r => r.sid === s.paySid) || ROSTER[0];
+    const targetCalc = this.calc(target);
+    const payInputValue = s.payDropdownOpen ? s.payQuery : (target.name + ' · ' + target.level);
+    const pq = (s.payQuery || '').trim().toLowerCase();
+    const payMatches = ROSTER.filter(r => !pq || r.name.toLowerCase().includes(pq) || r.sid.toLowerCase().includes(pq));
+
+    const docTarget = ROSTER.find(r => r.sid === s.docSid) || ROSTER[0];
+    const docCalc = this.calc(docTarget);
+    const docInputValue = s.docDropdownOpen ? s.docQuery : (docTarget.name + ' · ' + docTarget.level);
+    const dq = (s.docQuery || '').trim().toLowerCase();
+    const docMatches = ROSTER.filter(r => !dq || r.name.toLowerCase().includes(dq) || r.sid.toLowerCase().includes(dq));
+
+    const TX_ICON = {
+      'Top-up': ['solar:card-recive-bold', '#f0fdf4', '#15803d'],
+      'Payment': ['solar:hand-money-bold', '#f0fdf4', '#15803d'],
+      'Meal charge': ['solar:chef-hat-bold', '#fef2f2', '#b91c1c']
+    };
+
+    return {
+      pageTitle: t[0], pageSubtitle: t[1],
+      navTipOpen: s.navHoverId != null && s.collapsed && !s.hoverAside,
+      navTipTopPx: (s.navTipTop || 0) + 'px',
+      navTipLeftPx: (s.collapsed ? 86 : 260) + 'px',
+      navTipIcon: s.navTipIcon, navTipLabel: s.navTipLabel,
+      navTipCount: s.navTipCount ?? '', navTipCountDisplay: s.navTipCount ? 'inline-flex' : 'none',
+      isDashboard: s.screen === 'dashboard', isAccounts: s.screen === 'accounts', isPost: s.screen === 'post',
+      isClearance: s.screen === 'clearance', isDocuments: s.screen === 'documents', isSettings: s.screen === 'settings',
+      goProfile: () => this.go('settings'), goSettings: () => this.go('settings'),
+      goClearance: () => this.go('clearance'), goPost: () => this.go('post'),
+      query: s.query, setQuery: (e) => this.setState({ query: e.target.value }),
+      toggleUserMenu: () => this.setState(p => ({ userMenuOpen: !p.userMenuOpen })),
+      userMenuOpen: s.userMenuOpen,
+
+      railWidth: s.collapsed ? '76px' : '250px',
+      asideWidth: expanded ? '250px' : '76px',
+      asideShadow: (s.collapsed && s.hoverAside) ? '0 18px 40px -12px rgba(15,23,42,.35)' : 'none',
+      enterAside: () => { if (this.state.collapsed) this.setState({ hoverAside: true }); },
+      leaveAside: () => this.setState({ hoverAside: false, navHoverId: null }),
+      labelDisplay: expanded ? 'flex' : 'none',
+      dividerDisplay: expanded ? 'none' : 'block',
+      brandJustify: expanded ? 'flex-start' : 'center',
+      brandPadding: expanded ? '0 16px' : '0',
+      navJustify: expanded ? 'flex-start' : 'center',
+      navPadding: expanded ? '0 12px' : '0',
+      collapseIcon: s.collapsed ? 'solar:sidebar-minimalistic-linear' : 'solar:sidebar-code-linear',
+      collapseTitle: s.collapsed ? 'Expand sidebar' : 'Collapse sidebar to icons',
+      toggleCollapse: () => this.setState(p => ({ collapsed: !p.collapsed, hoverAside: false })),
+      darkIcon: s.dark ? 'solar:sun-2-linear' : 'solar:moon-linear',
+      toggleDark: () => { document.body.classList.toggle('dark'); this.setState(p => ({ dark: !p.dark })); },
+
+      navGroups: [
+        { title: 'Overview', items: [this.nav('dashboard', 'Dashboard', 'solar:widget-5-bold')] },
+        { title: 'Charge Accounts', items: [
+          this.nav('accounts', 'Charge Accounts', 'solar:bill-list-bold', ROSTER.length),
+          this.nav('post', 'Post Transaction', 'solar:card-recive-bold')
+        ] },
+        { title: 'Sign-off', items: [
+          this.nav('clearance', 'Canteen Clearance', 'solar:verified-check-bold', pendingCount)
+        ] }
+      ],
+
+      statCards: [
+        { label: "Today's collections", value: peso(collectedToday), sub: todayTxAll.length + ' tickets posted', icon: 'solar:wallet-money-bold', tint: '#eff6ff', fg: '#0d4c8f' },
+        { label: 'Outstanding balance', value: peso(outstanding), sub: 'Across all charge accounts', icon: 'solar:danger-triangle-bold', tint: '#fef2f2', fg: '#b91c1c' },
+        { label: 'Accounts on hold', value: heldCount, sub: 'Balance greater than zero', icon: 'solar:lock-keyhole-minimalistic-bold', tint: '#fff7ed', fg: '#c2410c' },
+        { label: 'Pending clearance', value: pendingCount, sub: 'Awaiting canteen sign-off', icon: 'solar:hourglass-line-bold', tint: '#fffbeb', fg: '#a16207' }
+      ],
+
+      todayTx: todayTxAll.map(x => ({
+        ref: x.ref, student: (ROSTER.find(r => r.sid === x.sid) || {}).name || x.sid, particular: x.particular, mode: x.mode,
+        amount: (x.particular === 'Meal charge' ? '+' : '−') + peso(x.amount).replace('₱', '₱'),
+        amtColor: x.particular === 'Meal charge' ? '#b91c1c' : '#15803d'
+      })),
+      noTodayTx: !todayTxAll.length,
+
+      topBalances: enriched.filter(e => e.c.balance > 0).sort((a, b) => b.c.balance - a.c.balance).slice(0, 5).map(e => ({
+        ini: e.r.name.split(' ').map(w => w[0]).slice(0, 2).join(''), name: e.r.name, level: e.r.level,
+        balance: peso(e.c.balance), onClick: () => this.setState({ screen: 'accounts', query: e.r.name })
+      })),
+      noTopBalances: !enriched.some(e => e.c.balance > 0),
+
+      progressCards: [
+        { label: 'Quarterly Clearance', sub: clearedCount + ' cleared · ' + pendingCount + ' pending', pct: Math.round(clearedCount / enriched.length * 100) + '%', color: '#0d4c8f' },
+        { label: 'Withdrawal Sign-offs', sub: (s.wdTasks || []).filter(w => s.wdCleared[w.sid]).length + ' of ' + (s.wdTasks || []).length + ' signed off', pct: (s.wdTasks || []).length ? Math.round((s.wdTasks || []).filter(w => s.wdCleared[w.sid]).length / s.wdTasks.length * 100) + '%' : '0%', color: '#c2410c' }
+      ],
+
+      acctFilters: ['All', 'On hold', 'Cleared'].map(f => ({ ...chip(f, s.acctFilter === f), onClick: () => this.setState({ acctFilter: f }) })),
+      acctCountLabel: acctVisible.length + ' of ' + enriched.length + ' accounts',
+      acctRows: acctVisible.map(e => {
+        const cleared = e.cleared;
+        return {
+          sid: e.r.sid, name: e.r.name, level: e.r.level, plan: e.r.plan,
+          charged: peso(e.c.charged), paid: peso(e.c.paid),
+          balance: peso(e.c.balance), balColor: e.c.balance > 0 ? '#b91c1c' : '#15803d',
+          clearance: cleared ? 'Cleared' : 'Pending', clrBg: cleared ? '#f0fdf4' : '#fffbeb', clrFg: cleared ? '#15803d' : '#a16207',
+          onPost: () => this.setState({ screen: 'post', paySid: e.r.sid, payQuery: '', payDropdownOpen: false })
+        };
+      }),
+      noAcctRows: !acctVisible.length,
+
+      payDropdownOpen: s.payDropdownOpen, payInputValue,
+      setPayQuery: (e) => this.setState({ payQuery: e.target.value, payDropdownOpen: true }),
+      openPayDropdown: () => this.setState({ payQuery: '', payDropdownOpen: true }),
+      closePayDropdown: () => setTimeout(() => this.setState({ payDropdownOpen: false }), 120),
+      payStudentOptions: payMatches.map(r => ({ label: r.name + ' · ' + r.level, onPick: () => this.setState({ paySid: r.sid, payQuery: '', payDropdownOpen: false }) })),
+      payNoMatch: !payMatches.length,
+      payTargetBreakdown: [
+        { label: 'Charged this quarter', value: peso(targetCalc.charged), color: '#334155' },
+        { label: 'Paid / topped up', value: peso(targetCalc.paid), color: '#15803d' },
+        { label: 'Current balance', value: peso(targetCalc.balance), color: targetCalc.balance > 0 ? '#b91c1c' : '#15803d' }
+      ],
+      payParticular: s.payParticular, setPayParticular: (e) => this.setState({ payParticular: e.target.value }),
+      payAmount: s.payAmount, setPayAmount: (e) => this.setState({ payAmount: e.target.value.replace(/[^0-9.]/g, '') }),
+      payMode: s.payMode, setPayMode: (e) => this.setState({ payMode: e.target.value }),
+      payRemark: s.payRemark, setPayRemark: (e) => this.setState({ payRemark: e.target.value }),
+      postBtnBg: (parseFloat(s.payAmount) > 0) ? '#0d4c8f' : '#94a3b8',
+      postBtnCursor: (parseFloat(s.payAmount) > 0) ? 'pointer' : 'not-allowed',
+      postTransaction: () => {
+        const amt = parseFloat(s.payAmount);
+        if (!(amt > 0)) return;
+        const ref = 'CT-26-' + s.ticketSeq;
+        const entry = { ref, sid: target.sid, particular: s.payParticular, mode: s.payMode, amount: amt, date: TODAY, remark: s.payRemark };
+        this.setState(p => ({ tx: [entry].concat(p.tx), ticketSeq: p.ticketSeq + 1, payAmount: '', payRemark: '' }));
+        this.flash(target.name.split(' ')[0] + ' · ' + s.payParticular.toLowerCase() + ' of ' + peso(amt) + ' posted');
+      },
+      payTargetName: target.name, payTargetLevel: target.level + ' · ' + target.sid,
+      payTargetHistory: s.tx.filter(x => x.sid === target.sid).map(x => {
+        const ic = TX_ICON[x.particular] || TX_ICON['Top-up'];
+        return { particular: x.particular, date: x.date, mode: x.mode, ref: x.ref, icon: ic[0], iconBg: ic[1], iconFg: ic[2], amount: (x.particular === 'Meal charge' ? '−' : '+') + peso(x.amount), amtColor: x.particular === 'Meal charge' ? '#b91c1c' : '#15803d' };
+      }),
+      noPayHistory: !s.tx.some(x => x.sid === target.sid),
+
+      wdQueueLabel: (s.wdTasks || []).filter(w => !s.wdCleared[w.sid]).length + ' awaiting canteen sign-off',
+      wdQueueEmpty: !(s.wdTasks || []).length,
+      wdQueue: (s.wdTasks || []).map(w => {
+        const r = ROSTER.find(x => x.sid === w.sid);
+        if (!r) return null;
+        const c = this.calc(r);
+        const on = !!s.wdCleared[w.sid];
+        const blocked = !on && c.balance > 0 && this.strict();
+        return {
+          name: r.name, sid: r.sid, level: r.level,
+          date: new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+          reason: w.reason, destSuffix: w.dest ? ' → ' + w.dest : '',
+          balance: peso(c.balance), balColor: c.balance > 0 ? '#b91c1c' : '#15803d',
+          btnLabel: on ? 'Cleared' : (blocked ? 'Balance due' : 'Sign off'),
+          btnIcon: on ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
+          btnBg: on ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
+          btnFg: on ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
+          btnBorder: on ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
+          btnCursor: blocked ? 'not-allowed' : 'pointer',
+          btnTitle: blocked ? 'Settle the outstanding canteen balance first' : (on ? 'Revert canteen sign-off' : 'Sign off canteen clearance for this withdrawal'),
+          dashTag: on ? 'CLEARED' : (blocked ? 'BALANCE DUE' : 'AWAITING SIGN-OFF'),
+          tagFg: on ? '#15803d' : (blocked ? '#b91c1c' : '#a16207'),
+          onToggle: () => {
+            if (blocked) { this.flash('Balance outstanding — settle the canteen tab first'); return; }
+            this.setState(p => ({ wdCleared: { ...p.wdCleared, [w.sid]: !p.wdCleared[w.sid] } }));
+            this.flash(r.name + (on ? ' withdrawal clearance reverted' : ' cleared for withdrawal — Registrar notified'));
+          }
+        };
+      }).filter(Boolean),
+
+      clearanceFilters: ['All', 'Pending', 'Cleared'].map(f => ({ ...chip(f, s.clearanceFilter === f), onClick: () => this.setState({ clearanceFilter: f }) })),
+      clearanceProgressLabel: clearedCount + ' cleared · ' + pendingCount + ' pending',
+      eligibleCount: enriched.filter(e => !e.cleared && e.c.balance === 0).length,
+      clearAllEligible: () => {
+        const targets = enriched.filter(e => !e.cleared && e.c.balance === 0);
+        if (!targets.length) { this.flash('No zero-balance accounts left to clear'); return; }
+        this.setState({ confirm: { kind: 'bulk' } });
+      },
+      clearanceRows: clearanceVisible.map(e => {
+        const cleared = e.cleared;
+        const blocked = !cleared && e.c.balance > 0 && this.strict();
+        return {
+          sid: e.r.sid, name: e.r.name, level: e.r.level,
+          charged: peso(e.c.charged), paid: peso(e.c.paid),
+          balance: peso(e.c.balance), balColor: e.c.balance > 0 ? '#b91c1c' : '#15803d',
+          remark: e.r.remark || (e.c.balance > 0 ? 'Outstanding canteen balance' : ''),
+          tgLabel: cleared ? 'Cleared' : (blocked ? 'Balance due' : 'Sign off'),
+          tgIcon: cleared ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
+          tgBg: cleared ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
+          tgFg: cleared ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
+          tgBorder: cleared ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
+          tgCursor: 'pointer',
+          toggleTitle: cleared ? 'Revert canteen sign-off' : (blocked ? 'Balance outstanding — override available' : 'Sign off canteen clearance'),
+          onToggle: () => this.toggleClearance(e.r)
+        };
+      }),
+
+      confirmOpen: !!s.confirm,
+      closeConfirm: () => this.setState({ confirm: null }),
+      commitConfirm: this.commitClearance,
+      confirmTitle: (() => {
+        if (!s.confirm) return '';
+        if (s.confirm.kind === 'bulk') return 'Clear all zero-balance accounts?';
+        return s.confirm.kind === 'revert' ? 'Revert this clearance to Pending?' : 'Issue canteen clearance?';
+      })(),
+      confirmBody: (() => {
+        if (!s.confirm) return '';
+        if (s.confirm.kind === 'bulk') {
+          const n = enriched.filter(e => !e.cleared && e.c.balance === 0).length;
+          return n + ' accounts with a zero balance will be signed off at once. Each sign-off is logged and released to the Registrar immediately.';
+        }
+        const r = ROSTER.find(x => x.sid === s.confirm.sid) || {};
+        if (s.confirm.kind === 'revert') return 'Reverting ' + r.name + ' to Pending will block document release until the canteen sign-off is issued again. The reversal is logged.';
+        return 'This confirms ' + r.name + '\'s canteen account carries no outstanding balance. The Registrar and the parent portal see the cleared status right away.';
+      })(),
+      confirmSubject: (() => { if (!s.confirm) return ''; if (s.confirm.kind === 'bulk') return 'Bulk canteen sign-off'; const r = ROSTER.find(x => x.sid === s.confirm.sid) || {}; return r.name + ' · ' + r.sid; })(),
+      confirmMeta: (() => {
+        if (!s.confirm) return 'Teresita M. Gomez · Canteen Office';
+        if (s.confirm.kind === 'bulk') return 'Teresita M. Gomez · Canteen Office';
+        const r = ROSTER.find(x => x.sid === s.confirm.sid) || {};
+        return r.level + ' · outstanding ' + peso(this.calc(r).balance);
+      })(),
+      confirmIcon: s.confirm && s.confirm.kind === 'revert' ? 'solar:undo-left-round-bold' : 'solar:verified-check-bold',
+      confirmIconBg: s.confirm && s.confirm.kind === 'revert' ? '#fffbeb' : '#f0fdf4',
+      confirmIconFg: s.confirm && s.confirm.kind === 'revert' ? '#a16207' : '#15803d',
+      confirmBtnLabel: s.confirm && s.confirm.kind === 'revert' ? 'Revert to Pending' : 'Confirm clearance',
+      confirmBtnBg: s.confirm && s.confirm.kind === 'revert' ? '#a16207' : '#15803d',
+      confirmNeedsReason: !!(s.confirm && s.confirm.kind === 'clear' && this.needsReason() && (() => { const r = ROSTER.find(x => x.sid === s.confirm.sid); return r && this.calc(r).balance > 0; })()),
+      confirmReasonOptions: ['Parent Promised Settlement', 'Management Approved Waiver', 'Special Registrar Exemption'].map(label => ({
+        label, icon: s.overrideReason === label ? 'solar:check-circle-bold' : 'solar:record-circle-linear',
+        bg: s.overrideReason === label ? '#f0fdf4' : '#fff', fg: s.overrideReason === label ? '#15803d' : '#475569',
+        border: s.overrideReason === label ? '#bbf7d0' : '#e2e8f0',
+        onClick: () => this.setState({ overrideReason: label })
+      })),
+      confirmBtnCursor: (() => { const c = s.confirm; if (!c || c.kind !== 'clear') return 'pointer'; const r = ROSTER.find(x => x.sid === c.sid); const needs = r && this.calc(r).balance > 0 && this.needsReason(); return (needs && !s.overrideReason) ? 'not-allowed' : 'pointer'; })(),
+      confirmBtnOpacity: (() => { const c = s.confirm; if (!c || c.kind !== 'clear') return '1'; const r = ROSTER.find(x => x.sid === c.sid); const needs = r && this.calc(r).balance > 0 && this.needsReason(); return (needs && !s.overrideReason) ? '.5' : '1'; })(),
+      stop: this.stop,
+
+      docDropdownOpen: s.docDropdownOpen, docInputValue,
+      setDocQuery: (e) => this.setState({ docQuery: e.target.value, docDropdownOpen: true }),
+      openDocDropdown: () => this.setState({ docQuery: '', docDropdownOpen: true }),
+      closeDocDropdown: () => setTimeout(() => this.setState({ docDropdownOpen: false }), 120),
+      docStudentOptions: docMatches.map(r => ({ label: r.name + ' · ' + r.level, onPick: () => this.setState({ docSid: r.sid, docQuery: '', docDropdownOpen: false }) })),
+      docNoMatch: !docMatches.length,
+      docType: s.docType, setDocType: (e) => this.setState({ docType: e.target.value }),
+      docStudentLine: docTarget.name + ' · ' + docTarget.level + ' · ' + docTarget.sid,
+      docLines: [
+        { label: 'Charged this quarter', value: peso(docCalc.charged), color: '#334155' },
+        { label: 'Paid / topped up', value: peso(docCalc.paid), color: '#15803d' },
+        { label: 'Outstanding balance', value: peso(docCalc.balance), color: docCalc.balance > 0 ? '#b91c1c' : '#15803d' },
+        { label: 'Canteen clearance', value: this.isCleared(docTarget) ? 'Cleared' : 'Pending', color: this.isCleared(docTarget) ? '#15803d' : '#a16207' }
+      ],
+      issueDoc: () => {
+        const no = (s.docType === 'Canteen Account Statement' ? 'CAS-' : 'CNB-') + String(s.docSeq).padStart(4, '0');
+        this.setState(p => ({ docs: [{ type: s.docType, student: docTarget.name, date: TODAY, no }].concat(p.docs), docSeq: p.docSeq + 1 }));
+        this.flash(s.docType + ' issued for ' + docTarget.name.split(' ')[0]);
+      },
+      docHistory: s.docs,
+
+      profileFields: [
+        { label: 'Employee no.', value: 'MMSC-EMP-0139' },
+        { label: 'Office', value: 'Canteen / Food Service Office' },
+        { label: 'Role', value: 'Canteen Officer' },
+        { label: 'Reports to', value: 'Fr. Ramon P. Dizon' },
+        { label: 'Contact', value: '0917 662 4410' },
+        { label: 'Last sign-in', value: 'Today, 6:48 AM' }
+      ],
+      prefs: [
+        { key: 'confirmVoid', label: 'Confirm before voiding an entry', sub: 'Voids still require Admin authorisation to take effect' },
+        { key: 'autoPrint', label: 'Auto-print ticket after posting', sub: 'Sends the transaction ticket straight to the counter printer' },
+        { key: 'notifyParent', label: 'Notify parent on balance change', sub: 'Pushes the new balance to the Parent Portal immediately' },
+        { key: 'notifyRegistrar', label: 'Notify Registrar on clearance change', sub: 'Alerts records when an account is cleared or reverted' }
+      ].map(p => {
+        const on = s.prefs[p.key];
+        return { label: p.label, sub: p.sub, trackBg: on ? '#0d4c8f' : '#e2e8f0', knobJustify: on ? 'flex-end' : 'flex-start', onToggle: () => this.setState(prev => ({ prefs: { ...prev.prefs, [p.key]: !prev.prefs[p.key] } })) };
+      }),
+      seriesCards: [
+        { label: 'Current series', value: 'CT-26' },
+        { label: 'Next number', value: 'CT-26-' + s.ticketSeq },
+        { label: 'Booklet ends at', value: 'CT-26-3000' }
+      ],
+      changePassword: () => this.flash('Password change link sent to canteen@mmsc.edu.ph'),
+      resetTwoFactor: () => this.flash('Two-factor re-enrolment requested — Admin will approve'),
+
+      toast: s.toast, toastOpen: !!s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

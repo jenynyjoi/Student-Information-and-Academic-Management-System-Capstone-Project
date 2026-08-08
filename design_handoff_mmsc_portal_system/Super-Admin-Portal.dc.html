@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<style>
+  body { margin: 0; background: #f8fafc; }
+  * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+  a { color: #0d4c8f; text-decoration: none; }
+  a:hover { color: #f29c35; }
+  input, textarea, select, button { font-family: 'Poppins', sans-serif; }
+  .nsb::-webkit-scrollbar { display: none; }
+  .nsb { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</helmet>
+<div style="display:flex;height:100vh;overflow:hidden;background:#f8fafc;color:#1e293b">
+
+  <div style="width:{{ railWidth }};flex:none;position:relative;z-index:120;transition:width .2s ease">
+  <aside onMouseEnter="{{ enterAside }}" onMouseLeave="{{ leaveAside }}" style="position:absolute;left:0;top:0;bottom:0;width:{{ asideWidth }};flex:none;display:flex;flex-direction:column;background:#0b1224;border-right:1px solid #1e293b;box-shadow:{{ asideShadow }};transition:width .2s ease, box-shadow .2s ease;overflow:hidden">
+    <div data-brand="" style="flex:none;display:flex;align-items:center;justify-content:{{ brandJustify }};gap:10px;padding:{{ brandPadding }};background:linear-gradient(135deg,#0b1224 0%,#111827 100%);width:100%;height:68px">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:40px;height:40px;border-radius:0;object-fit:contain;background:transparent;flex:none">
+      <div style="display:{{ labelDisplay }};flex-direction:column;line-height:1.15;flex:1;min-width:0">
+        <span style="font-size:18px;font-weight:700;color:#fff;letter-spacing:-.01em">MMSC</span>
+        <span style="font-size:11px;font-weight:600;color:#fde047">Super Admin</span>
+      </div>
+    </div>
+
+    <nav class="nsb" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid #f1f5f9">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:6px">
+          <div style="display:{{ labelDisplay }};align-items:center;gap:8px;padding:10px 12px 6px">
+            <span style="font-size:10px;font-weight:700;letter-spacing:.11em;color:#64748b;text-transform:uppercase;white-space:nowrap">{{ g.title }}</span>
+            <span style="flex:1;height:1px;background:#1e293b"></span>
+          </div>
+          <div style="display:{{ dividerDisplay }};height:1px;background:#1e293b;margin:8px 8px 6px"></div>
+          <sc-for list="{{ g.items }}" as="n" hint-placeholder-count="4">
+            <button onClick="{{ n.onClick }}" onMouseEnter="{{ n.onEnter }}" onMouseLeave="{{ n.onLeave }}" style="display:flex;align-items:center;justify-content:{{ navJustify }};gap:12px;width:100%;height:40px;text-align:left;padding:{{ navPadding }};border-radius:8px;border:none;cursor:pointer;font-size:13.5px;font-weight:500;background:{{ n.bg }};color:{{ n.fg }}">
+              <iconify-icon icon="{{ n.icon }}" width="18" style="flex:none;color:{{ n.iconColor }}"></iconify-icon>
+              <span style="flex:1;display:{{ labelDisplay }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ n.label }}</span>
+              <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ n.badgeBg }};color:{{ n.badgeFg }};display:{{ n.badgeDisplay }}">{{ n.count }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+    <div style="padding:12px;border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;display:flex;justify-content:{{ navJustify }}">
+      <button onClick="{{ toggleCollapse }}" title="{{ collapseTitle }}" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid #1e293b;background:transparent;color:#64748b;cursor:pointer;flex:none">
+        <iconify-icon icon="{{ collapseIcon }}" width="16" style="flex:none"></iconify-icon>
+      </button>
+    </div>
+  </aside>
+  </div>
+
+  <sc-if value="{{ navTipOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:{{ navTipLeftPx }};top:{{ navTipTopPx }};z-index:200;background:#fff;color:#0f172a;padding:8px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(15,23,42,.25);display:flex;align-items:center;gap:8px;pointer-events:none">
+      <iconify-icon icon="{{ navTipIcon }}" width="14"></iconify-icon>{{ navTipLabel }}
+      <span style="display:{{ navTipCountDisplay }};background:#0d4c8f;color:#fff;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700">{{ navTipCount }}</span>
+    </div>
+  </sc-if>
+
+  <div style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0">
+    <header style="position:sticky;top:0;z-index:110;height:68px;min-height:68px;flex:none;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:12px 24px;background:linear-gradient(135deg,#0b1224 0%,#111827 100%);border-bottom:1px solid #0b1224;width:100%">
+      <div style="flex:1;min-width:220px">
+        <h1 style="font-size:16px;font-weight:700;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageTitle }}</h1>
+        <p style="font-size:12px;color:#bfdbfe;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pageSubtitle }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end">
+        <div style="height:36px;display:inline-flex;align-items:center;gap:8px;border-radius:8px;border:1px solid #dcfce7;background:#f0fdf4;padding:0 12px;flex:none">
+          <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;flex:none"></span>
+          <span style="font-size:12px;font-weight:600;color:#15803d;white-space:nowrap">All systems normal</span>
+        </div>
+        <span style="width:1px;height:24px;background:#e2e8f0;flex:none"></span>
+        <div style="position:relative">
+          <button onClick="{{ toggleUserMenu }}" style="display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;cursor:pointer">
+            <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#0b1224,#334155);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">JD</div>
+            <iconify-icon icon="solar:alt-arrow-down-linear" width="13" style="color:#94a3b8;flex:none"></iconify-icon>
+          </button>
+          <sc-if value="{{ userMenuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;top:46px;right:0;width:220px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px -6px rgba(15,23,42,.18);padding:6px;z-index:60">
+              <div style="padding:10px 10px 9px;border-bottom:1px solid #f1f5f9;margin-bottom:5px">
+                <div style="font-size:12.5px;font-weight:600;color:#334155">Jerome Dela Cruz</div>
+                <div style="font-size:11px;color:#94a3b8">jdelacruz@mmsc.edu.ph · Super Admin (IT Owner)</div>
+              </div>
+              <a href="Portal-Login.dc.html" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:#475569;text-align:left;text-decoration:none">
+                <iconify-icon icon="solar:logout-3-linear" width="15" style="flex:none;color:#dc2626"></iconify-icon>Sign out
+              </a>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </header>
+
+    <main class="nsb" style="flex:1;overflow-y:auto;padding:24px">
+
+      <!-- OVERVIEW -->
+      <sc-if value="{{ isOverview }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+            <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+              <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px -3px rgba(6,81,237,.08)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+                  <div style="width:40px;height:40px;border-radius:8px;background:{{ s.tileBg }};display:flex;align-items:center;justify-content:center;flex:none">
+                    <iconify-icon icon="{{ s.icon }}" width="21" style="color:{{ s.tileFg }}"></iconify-icon>
+                  </div>
+                  <h3 style="font-size:26px;font-weight:700;color:#0f172a;margin:0;letter-spacing:-.02em;line-height:1">{{ s.value }}</h3>
+                </div>
+                <div style="font-size:13px;font-weight:500;color:#334155">{{ s.label }}</div>
+                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px">{{ s.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px">
+              <div style="display:flex;align-items:center;gap:10px">
+                <iconify-icon icon="solar:server-square-bold" width="18" style="color:#334155"></iconify-icon>
+                <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">System Health</h3>
+              </div>
+              <span style="font-size:11px;color:#94a3b8">last checked 2 min ago</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">
+              <sc-for list="{{ health }}" as="h" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid #f1f5f9;border-radius:10px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:{{ h.dot }};flex:none"></span>
+                  <span style="flex:1;min-width:0;font-size:12.5px;font-weight:500;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ h.label }}</span>
+                  <span style="font-size:11.5px;color:#64748b;white-space:nowrap;flex:none">{{ h.detail }}</span>
+                  <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:{{ h.chipBg }};color:{{ h.chipFg }};letter-spacing:.04em">{{ h.chip }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="border:1px dashed #fde68a;background:#fffbeb;border-radius:12px;padding:18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:9px">
+              <iconify-icon icon="solar:danger-triangle-bold" width="17" style="color:#d97706"></iconify-icon>
+              <div style="font-size:12.5px;font-weight:600;color:#0f172a">Locked account needs review</div>
+            </div>
+            <div style="font-size:11.5px;color:#78350f;line-height:1.6">11 failed sign-ins on <strong>cashier@mmsc.edu.ph</strong> auto-locked the account. Unlocking is a Super Admin action.</div>
+            <div style="display:flex;gap:8px;margin-top:13px">
+              <button onClick="{{ goUsers }}" style="height:31px;padding:0 12px;border-radius:8px;border:1px solid #d97706;background:#fff;color:#b45309;font-size:11.5px;font-weight:600;cursor:pointer">Review account</button>
+              <button onClick="{{ unlockCashier }}" style="height:31px;padding:0 12px;border-radius:8px;border:1px solid #0d4c8f;background:#0d4c8f;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer">Unlock &amp; reset</button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- SYSTEM SETUP -->
+      <sc-if value="{{ isSetup }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+              <iconify-icon icon="solar:server-2-bold" width="18" style="color:#334155"></iconify-icon>
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">Server &amp; environment</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:11px">
+              <sc-for list="{{ serverFields }}" as="f" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+                  <span style="font-size:12px;color:#64748b">{{ f.label }}</span>
+                  <span style="font-size:12.5px;font-weight:600;color:#0f172a;text-align:right">{{ f.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+              <iconify-icon icon="solar:database-bold" width="18" style="color:#334155"></iconify-icon>
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">Database configuration</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:11px">
+              <sc-for list="{{ dbFields }}" as="f" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+                  <span style="font-size:12px;color:#64748b">{{ f.label }}</span>
+                  <span style="font-size:12.5px;font-weight:600;color:#0f172a;text-align:right">{{ f.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <button onClick="{{ testConnection }}" style="margin-top:15px;height:34px;width:100%;border-radius:8px;border:1px solid #0d4c8f;background:#fff;color:#0d4c8f;font-size:12px;font-weight:600;cursor:pointer">Test connection</button>
+          </div>
+
+          <div style="grid-column:1 / -1;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+              <iconify-icon icon="solar:shield-keyhole-bold" width="18" style="color:#334155"></iconify-icon>
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">System-wide security policy</h3>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 24px">
+              <sc-for list="{{ sysPolicies }}" as="p" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;font-weight:500;color:#334155">{{ p.label }}</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ p.sub }}</div>
+                  </div>
+                  <button onClick="{{ p.onToggle }}" style="width:42px;height:24px;border-radius:999px;border:none;background:{{ p.track }};cursor:pointer;padding:3px;display:flex;justify-content:{{ p.justify }};flex:none">
+                    <span style="width:18px;height:18px;border-radius:50%;background:#fff;display:block"></span>
+                  </button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ADMIN ACCOUNTS -->
+      <sc-if value="{{ isUsers }}" hint-placeholder-val="{{ false }}">
+        <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Admin accounts &amp; account unlocks</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Super Admin creates Admin accounts and unlocks any account school-wide</div>
+            </div>
+            <button onClick="{{ openNewAdmin }}" style="height:34px;padding:0 13px;border-radius:8px;border:1px solid #0d4c8f;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;flex:none">
+              <iconify-icon icon="solar:user-plus-bold" width="14"></iconify-icon>New Admin account
+            </button>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+            <thead>
+              <tr style="background:#f8fafc">
+                <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">User</th>
+                <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Role</th>
+                <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Status</th>
+                <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Last sign-in</th>
+                <th style="text-align:right;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ accountRows }}" as="u" hint-placeholder-count="6">
+                <tr style="border-top:1px solid #f1f5f9">
+                  <td style="padding:12px 20px">
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <span style="width:32px;height:32px;border-radius:50%;background:{{ u.avBg }};color:{{ u.avFg }};font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ u.ini }}</span>
+                      <span style="min-width:0">
+                        <span style="display:block;font-weight:600;color:#0f172a">{{ u.name }}</span>
+                        <span style="display:block;font-size:11px;color:#94a3b8">{{ u.email }}</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td style="padding:12px">
+                    <span style="padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;background:{{ u.roleBg }};color:{{ u.roleFg }}">{{ u.role }}</span>
+                  </td>
+                  <td style="padding:12px">
+                    <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:{{ u.stFg }}">
+                      <span style="width:7px;height:7px;border-radius:50%;background:{{ u.stFg }}"></span>{{ u.status }}
+                    </span>
+                  </td>
+                  <td style="padding:12px;color:#64748b">{{ u.last }}</td>
+                  <td style="padding:12px 20px;text-align:right">
+                    <button onClick="{{ u.onToggle }}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid {{ u.toggleBorder }};background:#fff;color:{{ u.toggleFg }};cursor:pointer;font-size:11.5px;font-weight:600">{{ u.toggleLabel }}</button>
+                  </td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+      <!-- BACKUPS -->
+      <sc-if value="{{ isBackups }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="border:1px solid {{ rolloverCardBorder }};background:{{ rolloverCardBg }};border-radius:12px;padding:20px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+              <iconify-icon icon="solar:restart-square-bold" width="18" style="color:#0d4c8f"></iconify-icon>
+              <h3 style="font-size:13.5px;font-weight:600;color:#0f172a;margin:0">Year-End Rollover — backup authority</h3>
+            </div>
+            <div style="font-size:11.5px;color:#475569;line-height:1.6;margin-bottom:14px">Registrar cancels an unconfirmed candidate batch directly within the 72-hour, pre-payment window — that's their standard operation, not yours. Superadmin only force-rolls-back if that window has closed, or a hard database rollback is needed for a technical reason.</div>
+            <sc-if value="{{ rolloverBatchActiveSA }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;align-items:center;gap:14px;border:1px solid #fed7aa;background:#fff7ed;border-radius:10px;padding:14px 16px">
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:12.5px;font-weight:600;color:#0f172a">445 candidate records · S.Y. 2027–2028</div>
+                  <div style="font-size:11px;color:#9a6b3f;margin-top:3px">{{ rolloverWindowLabel }}</div>
+                </div>
+                <button onClick="{{ openForceRollback }}" style="height:34px;padding:0 14px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#dc2626;font-size:11.5px;font-weight:700;cursor:pointer;flex:none">Force rollback</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{ !rolloverBatchActiveSA }}" hint-placeholder-val="{{ true }}">
+              <div style="font-size:11.5px;color:#94a3b8">No active candidate batch right now.</div>
+            </sc-if>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+              <span style="width:46px;height:46px;border-radius:12px;background:#dcfce7;display:flex;align-items:center;justify-content:center;flex:none">
+                <iconify-icon icon="solar:cloud-check-bold" width="24" style="color:#15803d"></iconify-icon>
+              </span>
+              <div style="flex:1;min-width:180px">
+                <div style="font-size:14px;font-weight:700;color:#0f172a">Last backup completed</div>
+                <div style="font-size:12px;color:#64748b;margin-top:3px">28 July 2026, 11:00 PM · 1,842 records · 214 MB · verified</div>
+              </div>
+              <button onClick="{{ runBackup }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #0d4c8f;background:#0d4c8f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px;flex:none">
+                <iconify-icon icon="solar:refresh-circle-bold" width="15"></iconify-icon>Back up now
+              </button>
+            </div>
+            <div style="height:1px;background:#f1f5f9;margin:18px 0"></div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+              <sc-for list="{{ backupStats }}" as="b" hint-placeholder-count="3">
+                <div style="border:1px solid #f1f5f9;border-radius:10px;padding:14px">
+                  <div style="font-size:10px;font-weight:700;letter-spacing:.06em;color:#94a3b8;text-transform:uppercase">{{ b.label }}</div>
+                  <div style="font-size:18px;font-weight:700;color:#0f172a;margin-top:7px">{{ b.value }}</div>
+                  <div style="font-size:11px;color:#94a3b8;margin-top:2px">{{ b.sub }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden">
+            <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;color:#0f172a">Restore points</div>
+                <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Nightly snapshots kept for 30 days · restoring is logged</div>
+              </div>
+              <span style="font-size:11px;color:#94a3b8">Retention: 30 days</span>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="text-align:left;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Snapshot</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Type</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Size</th>
+                  <th style="text-align:left;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Integrity</th>
+                  <th style="text-align:right;padding:11px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ restorePoints }}" as="r" hint-placeholder-count="5">
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:12px 20px">
+                      <div style="font-weight:600;color:#0f172a">{{ r.when }}</div>
+                      <div style="font-size:11px;color:#94a3b8">{{ r.id }}</div>
+                    </td>
+                    <td style="padding:12px;color:#64748b">{{ r.type }}</td>
+                    <td style="padding:12px;color:#64748b">{{ r.size }}</td>
+                    <td style="padding:12px">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:{{ r.fg }}">
+                        <iconify-icon icon="{{ r.icon }}" width="14"></iconify-icon>{{ r.integrity }}
+                      </span>
+                    </td>
+                    <td style="padding:12px 20px;text-align:right">
+                      <button onClick="{{ r.onRestore }}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:11.5px;font-weight:600;color:#0d4c8f;cursor:pointer">Restore</button>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- SECURITY LOGS -->
+      <sc-if value="{{ isLogs }}" hint-placeholder-val="{{ false }}">
+        <div style="border:1px solid #e2e8f0;background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px">
+              <div style="font-size:13.5px;font-weight:600;color:#0f172a">Raw security &amp; system log</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Append-only · {{ logCountLabel }} · every account and server event</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <sc-for list="{{ logFilters }}" as="f" hint-placeholder-count="4">
+                <button onClick="{{ f.onClick }}" style="height:32px;padding:0 12px;border-radius:8px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};font-size:11.5px;font-weight:600;cursor:pointer">{{ f.label }}</button>
+              </sc-for>
+            </div>
+            <button style="height:32px;padding:0 12px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:11.5px;font-weight:600;color:#0d4c8f;cursor:pointer;display:flex;align-items:center;gap:6px">
+              <iconify-icon icon="solar:download-minimalistic-linear" width="14"></iconify-icon>Export CSV
+            </button>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr style="background:#f8fafc">
+                <th style="text-align:left;padding:10px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Timestamp</th>
+                <th style="text-align:left;padding:10px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Severity</th>
+                <th style="text-align:left;padding:10px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Event</th>
+                <th style="text-align:left;padding:10px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Actor</th>
+                <th style="text-align:left;padding:10px 12px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Source IP</th>
+                <th style="text-align:left;padding:10px 20px;font-size:10px;font-weight:700;letter-spacing:.07em;color:#94a3b8;text-transform:uppercase">Raw detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ logRows }}" as="l" hint-placeholder-count="12">
+                <tr style="border-top:1px solid #f1f5f9;background:{{ l.rowBg }}">
+                  <td style="padding:10px 20px;color:#94a3b8;white-space:nowrap">{{ l.time }}</td>
+                  <td style="padding:10px 12px">
+                    <span style="padding:2px 8px;border-radius:5px;font-size:9.5px;font-weight:700;letter-spacing:.05em;background:{{ l.sevBg }};color:{{ l.sevFg }}">{{ l.sev }}</span>
+                  </td>
+                  <td style="padding:10px 12px;font-weight:600;color:#0f172a;white-space:nowrap">{{ l.event }}</td>
+                  <td style="padding:10px 12px;color:#475569;white-space:nowrap">{{ l.actor }}</td>
+                  <td style="padding:10px 12px;color:#94a3b8;white-space:nowrap">{{ l.ip }}</td>
+                  <td style="padding:10px 20px;color:#64748b;font-family:ui-monospace,monospace;font-size:11px">{{ l.detail }}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+    </main>
+  </div>
+
+  <!-- NEW ADMIN MODAL -->
+  <sc-if value="{{ newAdminOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeNewAdmin }}" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:80;padding:24px">
+      <div onClick="{{ stopBubble }}" style="background:#fff;border-radius:14px;width:480px;max-width:100%;overflow:hidden;box-shadow:0 24px 60px -12px rgba(0,0,0,.4)">
+        <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#0f172a">Create an Admin / School Director account</div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Only the Super Admin can grant this level of access.</div>
+          </div>
+          <button onClick="{{ closeNewAdmin }}" style="width:28px;height:28px;border-radius:7px;border:1px solid #e2e8f0;background:#fff;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none">
+            <iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon>
+          </button>
+        </div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:14px">
+          <div>
+            <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:5px">Full name</label>
+            <input placeholder="Fr. Juan D. Santos" style="width:100%;height:36px;border:1px solid #e2e8f0;border-radius:8px;padding:0 11px;font-size:12.5px;background:#f8fafc;outline:none">
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:5px">School email</label>
+            <input placeholder="name@mmsc.edu.ph" style="width:100%;height:36px;border:1px solid #e2e8f0;border-radius:8px;padding:0 11px;font-size:12.5px;background:#f8fafc;outline:none">
+          </div>
+          <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:10px;padding:13px 14px;display:flex;gap:11px">
+            <iconify-icon icon="solar:shield-check-bold" width="17" style="color:#0d4c8f;flex:none"></iconify-icon>
+            <div style="font-size:11.5px;color:#1e3a5f;line-height:1.55">Two-factor authentication is mandatory for this role and will be required on first sign-in.</div>
+          </div>
+        </div>
+        <div style="padding:14px 20px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:9px">
+          <button onClick="{{ closeNewAdmin }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:12.5px;font-weight:600;color:#64748b;cursor:pointer">Cancel</button>
+          <button onClick="{{ closeNewAdmin }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #0d4c8f;background:#0d4c8f;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px">
+            <iconify-icon icon="solar:user-plus-bold" width="15"></iconify-icon>Create account
+          </button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- FORCE ROLLBACK MODAL -->
+  <sc-if value="{{ forceRollbackOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeForceRollback }}" style="position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:24px">
+      <div onClick="{{ stopBubble }}" style="background:#fff;border-radius:14px;width:480px;max-width:100%;overflow:hidden;box-shadow:0 24px 60px -12px rgba(0,0,0,.45)">
+        <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;gap:12px;align-items:flex-start">
+          <span style="width:34px;height:34px;border-radius:10px;background:#fee2e2;display:flex;align-items:center;justify-content:center;flex:none">
+            <iconify-icon icon="solar:danger-triangle-bold" width="19" style="color:#dc2626"></iconify-icon>
+          </span>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#0f172a">Force rollback — Year-End Rollover</div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Hard database rollback · not the standard cancel</div>
+          </div>
+        </div>
+        <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:12.5px;color:#475569;line-height:1.6">This directly deletes the 445 candidate records for S.Y. 2027–2028 and restores S.Y. 2026–2027 to open status, bypassing the normal Registrar cancel. Use this only because the 72-hour window has closed or a technical rollback is required.</div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px">Type CONFIRM to proceed</label>
+            <input value="{{ forceRollbackText }}" onChange="{{ onForceRollbackText }}" placeholder="CONFIRM" style="width:100%;height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:0 12px;font-size:12.5px;background:#f8fafc;outline:none">
+          </div>
+        </div>
+        <div style="padding:14px 20px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:9px">
+          <button onClick="{{ closeForceRollback }}" style="height:36px;padding:0 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:12.5px;font-weight:600;color:#64748b;cursor:pointer">Cancel</button>
+          <button onClick="{{ confirmForceRollback }}" disabled="{{ !forceRollbackCan }}" style="height:36px;padding:0 14px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;opacity:{{ forceRollbackOpacity }}">Force rollback</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- TOAST -->
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:10px;font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:9px;box-shadow:0 18px 40px -12px rgba(0,0,0,.5);z-index:90">
+      <iconify-icon icon="solar:check-circle-bold" width="16" style="color:#4ade80"></iconify-icon>{{ toast }}
+    </div>
+  </sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:940}}">
+const ACCOUNTS = [
+  ['Fr. Ramon P. Dizon', 'director@mmsc.edu.ph', 'Admin', 'Active', 'Today, 7:42 AM'],
+  ['Annalyn P. Reyes', 'cashier@mmsc.edu.ph', 'Cashier', 'Locked', 'Yesterday, 9:02 AM'],
+  ['Ma. Rosario Cruz', 'registrar@mmsc.edu.ph', 'Registrar', 'Active', 'Today, 7:10 AM']
+];
+
+const ROLE_CHIP = { Admin: ['#ede9fe', '#6d28d9'], Cashier: ['#fef3c7', '#a16207'], Registrar: ['#dbeafe', '#1d4ed8'] };
+
+const SEV = { high: ['#fee2e2', '#b91c1c', 'CRITICAL'], med: ['#fef3c7', '#a16207', 'NOTICE'], low: ['#f1f5f9', '#475569', 'INFO'] };
+
+const LOGS = [
+  ['high', '2026-07-28 11:52 PM', 'Account locked', 'system', '203.177.12.9', "auth_fail_count=10 user='cashier@mmsc.edu.ph' action=AUTO_LOCK"],
+  ['med', '2026-07-28 11:00 PM', 'Backup completed', 'scheduler', 'internal', "job=nightly_backup snapshot='SNP-20260728-2300' size=214MB checksum=OK"],
+  ['high', '2026-07-28 9:41 PM', 'Permission changed', 'Fr. Ramon P. Dizon', '192.168.1.10', "role='Guidance' capability='clearance.sign_off' old=view new=full"],
+  ['med', '2026-07-28 7:10 AM', 'Admin account created', 'Jerome Dela Cruz', '192.168.1.24', "new_user='director@mmsc.edu.ph' role=Admin mfa_required=true"],
+  ['low', '2026-07-28 6:58 AM', 'Sign-in success', 'Mark Anthony Sy', '112.204.8.77', "mfa=false ua='Chrome/124 Windows'"],
+  ['high', '2026-07-26 4:47 PM', 'Export downloaded', 'Ma. Rosario Cruz', '192.168.1.33', "dataset=master_registry rows=441 reason='DepEd submission'"],
+  ['low', '2026-07-25 6:15 PM', 'Config changed', 'Jerome Dela Cruz', '192.168.1.24', "setting=session_timeout old=60min new=30min"],
+  ['high', '2026-07-24 1:14 PM', 'Restore rehearsal', 'Jerome Dela Cruz', '192.168.1.24', "snapshot='SNP-20260723-2300' target=sandbox production_impact=none"],
+  ['med', '2026-07-23 8:02 AM', 'Server restart', 'Jerome Dela Cruz', '192.168.1.24', "reason='PHP version upgrade 8.1 to 8.3' downtime=4min"],
+  ['low', '2026-07-22 5:30 PM', 'Failed sign-in', 'unknown', '77.91.4.201', "user='admin@mmsc.edu.ph' result=blocked_geo_mismatch"]
+];
+
+class Component extends DCLogic {
+  state = {
+    screen: 'overview', collapsed: false, userMenuOpen: false, toast: '', newAdminOpen: false,
+    accountState: {}, sysPolicy: { mfaAdmin: true, geoBlock: true, autoLock: true, ipAllowlist: false },
+    logFilter: 'All'
+  };
+
+  go = (screen) => this.setState({ screen, userMenuOpen: false });
+  flash = (toast) => { this.setState({ toast }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); };
+  componentWillUnmount() { clearTimeout(this._t); }
+
+  nav(key, label, icon, count) {
+    const on = this.state.screen === key;
+    return {
+      label, icon, count: count || '', onClick: () => this.go(key),
+      bg: on ? '#1e293b' : 'transparent', fg: on ? '#fff' : '#94a3b8',
+      iconColor: on ? '#fde047' : '#64748b',
+      badgeDisplay: count && (!this.state.collapsed || this.state.hoverAside) ? 'inline-block' : 'none',
+      badgeBg: on ? '#fde047' : '#334155', badgeFg: on ? '#0b1224' : '#cbd5e1',
+      onEnter: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        clearTimeout(this._tipTimer);
+        this._tipTimer = setTimeout(() => this.setState({ navHoverId: key, navTipTop: Math.round(r.top + r.height / 2 - 15), navTipIcon: icon, navTipLabel: label, navTipCount: count }), 150);
+      },
+      onLeave: () => { clearTimeout(this._tipTimer); this.setState({ navHoverId: null }); }
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const expanded = !s.collapsed || s.hoverAside;
+    const titles = {
+      overview: ['Super Admin Overview', 'System health and the one thing that needs Super Admin attention'],
+      setup: ['System Setup', 'Server, database, and school-wide security policy'],
+      users: ['Admin Accounts & Unlocks', 'Create Admin accounts and unlock any locked account'],
+      backups: ['Database Backups', 'Snapshots, restore points, and manual backups'],
+      logs: ['Security Logs', 'Raw, append-only server and account events']
+    };
+    const t = titles[s.screen] || titles.overview;
+    const ini = (n) => n.split(' ').filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join('');
+    const stFg = (st) => st === 'Active' ? '#16a34a' : '#dc2626';
+
+    const accounts = ACCOUNTS.map(a => ({ name: a[0], email: a[1], role: a[2], status: s.accountState[a[1]] || a[3], last: a[4] }));
+    const lockedCount = accounts.filter(a => a.status === 'Locked').length;
+
+    return {
+      pageTitle: t[0], pageSubtitle: t[1],
+      navTipOpen: s.navHoverId != null && s.collapsed && !s.hoverAside,
+      navTipLeftPx: (s.collapsed ? 86 : 260) + 'px',
+      navTipTopPx: (s.navTipTop || 0) + 'px',
+      navTipIcon: s.navTipIcon, navTipLabel: s.navTipLabel,
+      navTipCount: s.navTipCount ?? '', navTipCountDisplay: s.navTipCount ? 'inline-flex' : 'none',
+      isOverview: s.screen === 'overview', isSetup: s.screen === 'setup', isUsers: s.screen === 'users',
+      isBackups: s.screen === 'backups', isLogs: s.screen === 'logs',
+
+      railWidth: s.collapsed ? '76px' : '250px',
+      asideWidth: expanded ? '250px' : '76px',
+      asideShadow: (s.collapsed && s.hoverAside) ? '0 18px 40px -12px rgba(15,23,42,.35)' : 'none',
+      enterAside: () => { if (this.state.collapsed) this.setState({ hoverAside: true }); },
+      leaveAside: () => this.setState({ hoverAside: false, navHoverId: null }),
+      labelDisplay: !expanded ? 'none' : 'flex',
+      dividerDisplay: !expanded ? 'block' : 'none',
+      brandJustify: !expanded ? 'center' : 'flex-start',
+      brandPadding: !expanded ? '0' : '0 16px',
+      navJustify: !expanded ? 'center' : 'flex-start',
+      navPadding: !expanded ? '0' : '0 12px',
+      collapseIcon: s.collapsed ? 'solar:sidebar-minimalistic-linear' : 'solar:sidebar-code-linear',
+      collapseTitle: s.collapsed ? 'Expand sidebar' : 'Collapse sidebar to icons',
+      toggleCollapse: () => this.setState(p => ({ collapsed: !p.collapsed, hoverAside: false })),
+      userMenuOpen: s.userMenuOpen,
+      toggleUserMenu: () => this.setState(p => ({ userMenuOpen: !p.userMenuOpen })),
+
+      navGroups: [
+        { title: 'Overview', items: [this.nav('overview', 'Overview', 'solar:widget-5-bold')] },
+        { title: 'Infrastructure', items: [
+          this.nav('setup', 'System Setup', 'solar:server-2-bold'),
+          this.nav('backups', 'Database Backups', 'solar:database-bold')
+        ] },
+        { title: 'Access & security', items: [
+          this.nav('users', 'Admin Accounts', 'solar:shield-user-bold', lockedCount),
+          this.nav('logs', 'Security Logs', 'solar:document-text-bold')
+        ] }
+      ],
+
+      stats: [
+        { label: 'System uptime (30d)', value: '99.94%', sub: 'no unplanned outages', icon: 'solar:server-square-bold', tileBg: '#eff6ff', tileFg: '#0d4c8f' },
+        { label: 'Database size', value: '214 MB', sub: '1,842 records', icon: 'solar:database-bold', tileBg: '#f0fdf4', tileFg: '#15803d' },
+        { label: 'Locked accounts', value: String(lockedCount), sub: 'awaiting Super Admin unlock', icon: 'solar:lock-keyhole-bold', tileBg: '#fef2f2', tileFg: '#b91c1c' },
+        { label: 'Admin accounts', value: String(accounts.filter(a => a.role === 'Admin').length), sub: 'granted School Director access', icon: 'solar:shield-user-bold', tileBg: '#f5f3ff', tileFg: '#6d28d9' }
+      ],
+      health: [
+        { label: 'Application server', detail: 'v2.4.1 · Manila DC', dot: '#22c55e', chip: 'HEALTHY', chipBg: '#dcfce7', chipFg: '#15803d' },
+        { label: 'Database (MySQL 8.0)', detail: '214 MB · 4 connections', dot: '#22c55e', chip: 'HEALTHY', chipBg: '#dcfce7', chipFg: '#15803d' },
+        { label: 'Document storage', detail: '4.2 GB of 10 GB', dot: '#22c55e', chip: '42%', chipBg: '#dcfce7', chipFg: '#15803d' },
+        { label: 'Nightly backup job', detail: 'last run 11:00 PM', dot: '#22c55e', chip: 'ON TIME', chipBg: '#dcfce7', chipFg: '#15803d' },
+        { label: 'Email delivery', detail: '3 bounced yesterday', dot: '#f29c35', chip: 'DEGRADED', chipBg: '#fef3c7', chipFg: '#a16207' },
+        { label: 'SSL certificate', detail: 'expires 14 Mar 2027', dot: '#22c55e', chip: 'VALID', chipBg: '#dcfce7', chipFg: '#15803d' }
+      ],
+      goUsers: () => this.go('users'),
+      unlockCashier: () => { this.setState(p => ({ accountState: { ...p.accountState, 'cashier@mmsc.edu.ph': 'Active' } })); this.flash('cashier@mmsc.edu.ph unlocked and password reset'); },
+
+      serverFields: [
+        ['Environment', 'Production'], ['App version', 'v2.4.1'], ['PHP version', '8.3.6'],
+        ['Region', 'Manila, PH'], ['Domain', 'portal.mmsc.edu.ph'], ['TLS', 'Valid — expires 14 Mar 2027']
+      ].map(f => ({ label: f[0], value: f[1] })),
+      dbFields: [
+        ['Engine', 'MySQL 8.0'], ['Host', 'db-prod-01.internal'], ['Size', '214 MB'],
+        ['Connections', '4 active / 50 max'], ['Last migration', '18 Jul 2026']
+      ].map(f => ({ label: f[0], value: f[1] })),
+      testConnection: () => this.flash('Database connection OK — 12ms round-trip'),
+      sysPolicies: [
+        { key: 'mfaAdmin', label: 'Require 2FA for Admin & Registrar roles', sub: 'Enforced school-wide' },
+        { key: 'geoBlock', label: 'Block sign-ins from outside the Philippines', sub: 'Flags and blocks anomalous IPs' },
+        { key: 'autoLock', label: 'Auto-lock after 10 failed attempts', sub: 'Only Super Admin can unlock' },
+        { key: 'ipAllowlist', label: 'Restrict Cashier login to office IPs', sub: 'Whitelist: 192.168.1.0/24' }
+      ].map(p => {
+        const on = !!s.sysPolicy[p.key];
+        return { label: p.label, sub: p.sub, track: on ? '#16a34a' : '#cbd5e1', justify: on ? 'flex-end' : 'flex-start', onToggle: () => this.setState(p2 => ({ sysPolicy: { ...p2.sysPolicy, [p.key]: !p2.sysPolicy[p.key] } })) };
+      }),
+
+      accountRows: accounts.map(a => {
+        const c = ROLE_CHIP[a.role] || ['#f1f5f9', '#475569'];
+        const locked = a.status === 'Locked';
+        return {
+          name: a.name, email: a.email, role: a.role, status: a.status, last: a.last,
+          ini: ini(a.name), avBg: c[0], avFg: c[1], roleBg: c[0], roleFg: c[1], stFg: stFg(a.status),
+          toggleLabel: locked ? 'Unlock account' : 'Lock account',
+          toggleFg: locked ? '#16a34a' : '#dc2626', toggleBorder: locked ? '#bbf7d0' : '#fecaca',
+          onToggle: () => { this.setState(p => ({ accountState: { ...p.accountState, [a.email]: locked ? 'Active' : 'Locked' } })); this.flash(locked ? a.name + ' unlocked' : a.name + ' locked out'); }
+        };
+      }),
+      openNewAdmin: () => this.setState({ newAdminOpen: true }),
+      closeNewAdmin: () => this.setState({ newAdminOpen: false }),
+      newAdminOpen: s.newAdminOpen,
+      stopBubble: (e) => e.stopPropagation(),
+      toast: s.toast,
+
+      backupStats: [
+        { label: 'Schedule', value: '11:00 PM', sub: 'nightly, automatic' },
+        { label: 'Retention', value: '30 days', sub: '30 snapshots kept' },
+        { label: 'Storage used', value: '4.2 GB', sub: 'of 10 GB allotted' }
+      ],
+      runBackup: () => this.flash('Manual backup started — you will be notified when it verifies'),
+
+      rolloverCardBorder: '#dbeafe', rolloverCardBg: '#eff6ff',
+      rolloverBatchActiveSA: !s.rolloverBatchRolledBack,
+      rolloverWindowLabel: 'Reversible by Registrar until 29 Jul 2026, 4:15 PM · zero payments received',
+      forceRollbackOpen: !!s.forceRollbackOpen,
+      forceRollbackText: s.forceRollbackText || '',
+      onForceRollbackText: (e) => this.setState({ forceRollbackText: e.target.value }),
+      forceRollbackCan: (s.forceRollbackText || '').trim().toUpperCase() === 'CONFIRM',
+      forceRollbackOpacity: (s.forceRollbackText || '').trim().toUpperCase() === 'CONFIRM' ? 1 : 0.5,
+      openForceRollback: () => this.setState({ forceRollbackOpen: true, forceRollbackText: '' }),
+      closeForceRollback: () => this.setState({ forceRollbackOpen: false, forceRollbackText: '' }),
+      confirmForceRollback: () => {
+        if ((s.forceRollbackText || '').trim().toUpperCase() !== 'CONFIRM') return;
+        this.setState({ forceRollbackOpen: false, forceRollbackText: '', rolloverBatchRolledBack: true });
+        this.flash('Rollback forced — candidate records deleted, S.Y. 2026–2027 reopened');
+      },
+      restorePoints: [
+        ['28 Jul 2026, 11:00 PM', 'SNP-20260728-2300', 'Automatic', '214 MB', 'Verified'],
+        ['27 Jul 2026, 11:00 PM', 'SNP-20260727-2300', 'Automatic', '213 MB', 'Verified'],
+        ['26 Jul 2026, 4:15 PM', 'SNP-20260726-1615', 'Manual — pre-rollover', '212 MB', 'Verified'],
+        ['25 Jul 2026, 11:00 PM', 'SNP-20260725-2300', 'Automatic', '210 MB', 'Checksum warning']
+      ].map(r => ({
+        when: r[0], id: r[1], type: r[2], size: r[3], integrity: r[4],
+        fg: r[4] === 'Verified' ? '#16a34a' : '#a16207',
+        icon: r[4] === 'Verified' ? 'solar:check-circle-bold' : 'solar:danger-triangle-bold',
+        onRestore: () => this.flash(r[1] + ' restore started')
+      })),
+
+      logFilters: ['All', 'Critical', 'Notice', 'Info'].map(label => {
+        const on = s.logFilter === label;
+        return { label, onClick: () => this.setState({ logFilter: label }), bg: on ? '#0b1224' : '#fff', fg: on ? '#fff' : '#64748b', border: on ? '#0b1224' : '#e2e8f0' };
+      }),
+      logCountLabel: LOGS.length + ' events in the last 7 days',
+      logRows: LOGS.filter(l => s.logFilter === 'All' || SEV[l[0]][2] === s.logFilter.toUpperCase()).map(l => {
+        const sv = SEV[l[0]];
+        return { time: l[1], sev: sv[2], sevBg: sv[0], sevFg: sv[1], event: l[2], actor: l[3], ip: l[4], detail: l[5], rowBg: l[0] === 'high' ? '#fffbfb' : '#fff' };
+      })
+    };
+  }
+}
+
+</script>
+</body>
+</html>

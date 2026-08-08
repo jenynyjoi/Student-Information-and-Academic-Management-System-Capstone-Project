@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+<template id="__bundler_thumbnail" data-bg-color="#0D4C8F">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="800" fill="#0D4C8F"/>
+    <circle cx="600" cy="360" r="140" fill="#ffffff"/>
+    <text x="600" y="390" font-family="sans-serif" font-size="90" font-weight="700" fill="#0D4C8F" text-anchor="middle">M</text>
+    <text x="600" y="560" font-family="sans-serif" font-size="44" font-weight="700" fill="#ffffff" text-anchor="middle">Apply Now</text>
+  </svg>
+</template>
+</head>
+<body>
+<x-dc>
+
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;900&amp;family=Source+Sans+3:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>body { margin: 0; } select,input{outline:none} select:focus,input:focus{border-color:#0D4C8F}</style>
+</helmet>
+<div style="font-family:'Source Sans 3',sans-serif;min-height:100vh;color:#1c2530;background:#E1EFF3">
+  <header style="position:sticky;top:0;z-index:50;background:#ffffff;border-bottom:1px solid #e7e4dd;display:flex;flex-wrap:wrap;row-gap:12px;align-items:center;justify-content:space-between;padding:14px 24px">
+    <a href="School-Landing.dc.html" style="display:flex;align-items:center;gap:12px;text-decoration:none">
+      <img src="./messiah-logo.png" alt="MMSC logo" style="width:36px;height:36px;object-fit:contain">
+      <div>
+        <div style="font-size: 9.5px; font-weight: 600; letter-spacing: .12em; color: #8a95a3; text-transform: uppercase">My Messiah School of Cavite</div>
+        <div style="font-family: 'Source Serif Pro',serif; font-weight: 700; font-size: 15px; color: #0D2530; width: 160px; height: 22px">Online Admissions</div>
+      </div>
+    </a>
+    <sc-if value="{{ showProfileChip }}">
+    <div style="position:relative">
+      <button onClick="{{ toggleProfileMenu }}" style="display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:999px;border:1.5px solid #e0e2e6;background:#fff;cursor:pointer">
+        <div style="width:32px;height:32px;border-radius:50%;background:#0D4C8F;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center">{{ userInitials }}</div>
+        <div style="text-align:left">
+          <div style="font-size:13px;font-weight:700;color:#0D2530;line-height:1.2">{{ userName }}</div>
+          <div style="font-size:11.5px;color:#8a95a3;line-height:1.2">{{ userEmail }}</div>
+        </div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="transform:{{ profileChevron }}"><path d="M6 9l6 6 6-6" stroke="#697585" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+      <sc-if value="{{ profileMenuOpen }}">
+        <div style="position:absolute;top:calc(100% + 8px);right:0;width:220px;background:#fff;border-radius:12px;box-shadow:0 12px 30px rgba(13,47,82,.18);border:1px solid #eef1f4;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:60">
+          <div style="padding:10px 12px;font-size:12px;color:#8a95a3;border-bottom:1px solid #f0f2f4;margin-bottom:4px">Signed in as<br><strong style="color:#0D2530">{{ userEmail }}</strong></div>
+          <a href="Portal-Login.dc.html" style="padding:10px 12px;border-radius:8px;font-size:13.5px;color:#334153;text-decoration:none">Portal Dashboard</a>
+          <a href="#" style="padding:10px 12px;border-radius:8px;font-size:13.5px;color:#334153;text-decoration:none">My Application Status</a>
+          <a href="School-Landing.dc.html" style="padding:10px 12px;border-radius:8px;font-size:13.5px;color:#d64545;text-decoration:none">Sign Out</a>
+        </div>
+      </sc-if>
+    </div>
+    </sc-if>
+  </header>
+
+  <sc-if value="{{ isGateLogin }}">
+    <div style="min-height:calc(100vh - 74px);display:flex;align-items:center;justify-content:center;padding:40px 24px">
+      <div style="display:flex;flex-direction:column;gap:22px;max-width:520px;width:100%">
+        
+
+        <div style="background:#fff;border-radius:10px;border:1px solid #e3e7eb;padding:44px 40px">
+          <div style="text-align:center;margin-bottom:30px">
+            <img src="./messiah-logo.png" alt="MMSC logo" style="width:38px;height:50px;object-fit:contain;margin-bottom:14px">
+            <div style="font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#8a95a3;text-transform:uppercase">My Messiah School of Cavite</div>
+            <h2 style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:22px;color:#0D2530;margin:10px 0 0">MMSC Online Admissions</h2>
+            <p style="font-size:13.5px;color:#697585;line-height:1.65;margin:12px auto 0;max-width:360px">Sign in with your Google account to start a new application or continue an existing one.</p>
+          </div>
+
+          <button onClick="{{ signInGoogle }}" style="width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 20px;border-radius:7px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer">
+            <span style="width:22px;height:22px;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><svg width="14" height="14" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"></path><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"></path><path fill="#FBBC05" d="M3.964 10.71c-.18-.54-.282-1.117-.282-1.71s.102-1.17.282-1.71V4.958H.957C.348 6.173 0 7.548 0 9s.348 2.827.957 4.042l3.007-2.332z"></path><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 6.29C4.672 4.163 6.656 2.58 9 2.58z"></path></svg></span>
+            Continue with Google
+          </button>
+
+          <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px">
+            
+            <div style="font-size:12.5px;color:#697585;line-height:1.55;text-align:center">Already applied? We'll automatically open your saved application and current status.</div>
+          </div>
+
+          
+
+          <div style="text-align:center;margin-top:24px;padding-top:20px;border-top:1px solid #eef1f4">
+            <div style="font-size:12.5px;font-weight:700;color:#334153">Need help?</div>
+            <div style="font-size:12.5px;color:#697585;line-height:1.6;margin-top:4px">Questions about admissions? Contact the Registrar's Office at <a href="mailto:admissions@mmsc.edu.ph" style="color:#0D4C8F;font-weight:600;text-decoration:none">admissions@mmsc.edu.ph</a> or (046) 000-0000.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isGateIntake }}">
+    <div style="min-height:calc(100vh - 74px);display:flex;align-items:center;justify-content:center;padding:40px 24px">
+      <div style="display:flex;flex-direction:column;gap:22px;max-width:520px;width:100%">
+        <div style="background:#fff;border-radius:10px;border:1px solid #e3e7eb;padding:40px">
+          <div style="text-align:center;margin-bottom:28px">
+            <div style="font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#8a95a3;text-transform:uppercase">My Messiah School of Cavite</div>
+            <h2 style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:22px;color:#0D2530;margin:10px 0 0">Before You Begin</h2>
+            <p style="font-size:13px;color:#8a95a3;margin:8px 0 0">Signed in as <strong style="color:#0D4C8F">{{ loggedInEmail }}</strong></p>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;padding-top:24px;border-top:1px solid #eef1f4">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">1. Who is filling out this form?</div>
+            <sc-for list="{{ fillerOptions }}" as="fo" hint-placeholder-count="2">
+              <label onClick="{{ fo.select }}" style="{{ fo.cardStyle }}">
+                <div style="{{ fo.radioStyle }}"></div>
+                <span style="font-size:14px">{{ fo.label }}</span>
+              </label>
+            </sc-for>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:24px;padding-top:24px;border-top:1px solid #eef1f4">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">2. Have you or your child enrolled at MMSC before?</div>
+            <sc-for list="{{ priorOptions }}" as="po" hint-placeholder-count="2">
+              <label onClick="{{ po.select }}" style="{{ po.cardStyle }}">
+                <div style="{{ po.radioStyle }}"></div>
+                <span style="font-size:14px">{{ po.label }}</span>
+              </label>
+            </sc-for>
+          </div>
+
+          <div style="text-align:center;margin-top:28px">
+            <button onClick="{{ continueToApplication }}" disabled="{{ !canContinueGate }}" style="{{ continueGateBtnStyle }}">Continue to Application →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isGateBA }}">
+    <div style="min-height:calc(100vh - 74px);display:flex;align-items:center;justify-content:center;padding:40px 24px">
+      <div style="display:flex;flex-direction:column;gap:22px;max-width:520px;width:100%">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:48px;height:48px;flex:none;border-radius:12px;background:#0D4C8F;display:flex;align-items:center;justify-content:center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M11 4a7 7 0 100 14 7 7 0 000-14z" stroke="#fff" stroke-width="1.8"></path><path d="M20 20l-4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:19px;color:#0D2530">Balik-Aral / Returning Student</div>
+            <div style="font-size:14px;color:#697585">Verify your existing MMSC record</div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:20px">
+        <p style="font-size:13.5px;color:#697585;margin:0;line-height:1.6">Enter your 12-digit DepEd LRN or Old MMSC Student ID with your birthdate to find your existing record.</p>
+
+        <sc-if value="{{ !returningVerified }}">
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label style="font-size:12px;font-weight:600;color:#334153">LRN / Old MMSC Student ID</label>
+              <input type="text" value="{{ lookupId }}" onChange="{{ setLookupId }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label style="font-size:12px;font-weight:600;color:#334153">Birthdate</label>
+              <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px">
+                <select value="{{ lookupDobMonth }}" onChange="{{ setLookupDobMonth }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153">
+                  <option value="">Month</option>
+                  <sc-for list="{{ monthOptions }}" as="mo" hint-placeholder-count="12">
+                    <option value="{{ mo.value }}">{{ mo.label }}</option>
+                  </sc-for>
+                </select>
+                <select value="{{ lookupDobDay }}" onChange="{{ setLookupDobDay }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153">
+                  <option value="">Day</option>
+                  <sc-for list="{{ dayOptions }}" as="d" hint-placeholder-count="31">
+                    <option value="{{ d }}">{{ d }}</option>
+                  </sc-for>
+                </select>
+                <select value="{{ lookupDobYear }}" onChange="{{ setLookupDobYear }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153">
+                  <option value="">Year</option>
+                  <sc-for list="{{ yearOptions }}" as="y" hint-placeholder-count="10">
+                    <option value="{{ y }}">{{ y }}</option>
+                  </sc-for>
+                </select>
+              </div>
+            </div>
+            <button onClick="{{ verifyReturning }}" disabled="{{ !canVerify }}" style="{{ verifyBtnStyle }}">Verify Record</button>
+            <div style="font-size:13px;color:#697585;text-align:center">&nbsp;Don't know your old Student ID or LRN? <a href="School-Landing.dc.html#news" style="color: rgb(13, 76, 143); font-weight: 700; text-decoration: none;">Contact the Registrar's Office</a></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ returningVerified }}">
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:#2f9e58;font-weight:700">
+              <span>✓</span><span>Record found</span>
+            </div>
+            <div style="background:#f5f8fb;border:1px solid #e5edf4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8a95a3">Name</span><strong style="color:#0D2530">{{ returningRecord.name }}</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8a95a3">LRN</span><strong style="color:#0D2530">{{ lookupId }}</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:#8a95a3">Last Grade Level Completed</span><strong style="color:#0D2530">{{ returningRecord.firstEnrolled }}</strong></div>
+            </div>
+            <a href="Portal-Login.dc.html" style="text-align:center;padding:15px;border-radius:9px;background:#F29C35;color:#fff;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 4px 10px rgba(217,154,61,.35)">Proceed to Log In (MyMMSC Portal) →</a>
+            <p style="font-size:12.5px;color:#8a95a3;margin:0;text-align:center;line-height:1.6">Log in to update your contact details, and apply for enrollment.</p>
+          </div>
+        </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isFormStage }}">
+  <div style="background:linear-gradient(115deg,#0A2A50 0%,#0D4C8F 55%,#2081C5 100%);padding:56px 24px 48px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px">
+    <div style="font-size:13px;font-weight:700;letter-spacing:.15em;color:#7fc4ee;text-transform:uppercase">My Messiah School of Cavite</div>
+    <h1 style="font-family:'Source Serif Pro',serif;font-size:32px;font-weight:800;margin:6px 0 0;color:#fff">Online Admission Application</h1>
+    <p style="font-size:15px;color:#c7d4e3;margin:6px 0 28px">Academic Year 2026–2027</p>
+    <div style="display:flex;align-items:flex-start;max-width:640px;width:100%">
+      <sc-for list="{{ progressSteps }}" as="ps" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;flex:1;cursor:pointer" onClick="{{ ps.goTo }}">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none">
+            <div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;{{ ps.circleStyle }}">{{ ps.icon }}</div>
+            <div style="font-size:12px;font-weight:700;text-align:center;max-width:90px;{{ ps.labelStyle }}">{{ ps.label }}</div>
+          </div>
+          <sc-if value="{{ ps.showLine }}">
+            <div style="flex:1;height:1px;{{ ps.lineStyle }};margin:0 4px;position:relative;top:-14px"></div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="max-width:760px;margin:0 auto;padding:40px 24px 90px;display:flex;flex-direction:column;gap:28px">
+
+    <!-- STEP 1: Program Selection -->
+    <sc-if value="{{ isStep1 }}">
+      <div style="display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;margin:0 auto;padding:0 24px;box-sizing:border-box">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:48px;height:48px;flex:none;border-radius:12px;background:#0D4C8F;display:flex;align-items:center;justify-content:center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 4h6a1 1 0 011 1v1h1a2 2 0 012 2v11a2 2 0 01-2 2H7a2 2 0 01-2-2V8a2 2 0 012-2h1V5a1 1 0 011-1z" stroke="#fff" stroke-width="1.6"></path><rect x="9" y="3" width="6" height="4" rx="1" stroke="#fff" stroke-width="1.6"></rect></svg>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:19px;color:#0D2530">Program Selection &amp; Education Background</div>
+            <div style="font-size:14px;color:#697585">Grade level, applicant type, and subsidy eligibility</div>
+          </div>
+        </div>
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:22px">
+
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:8px">
+            <label style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">Program Level <span style="color:#d64545">*</span></label>
+            <select value="{{ gradeLevel }}" onChange="{{ setGradeLevel }}" style="padding:13px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153">
+              <option value="">— Select Program Level —</option>
+              <option value="elem">Elementary (Grade 1)</option>
+              <option value="jhs">Junior High School (Grade 7)</option>
+              <option value="shs">Senior High School (Grade 11)</option>
+            </select>
+            <p style="font-size: 12.5px; color: #8a95a3; margin: 0; line-height: 1.5"><strong data-start="1669" data-end="1678">Note:</strong> New students apply only to the entry grades (Grade 1, Grade 7, or Grade 11). Applicants entering Grades 2–6, 8–10, or 12 should select <strong data-start="1814" data-end="1828">Transferee</strong>.</p>
+          </div>
+
+          <sc-if value="{{ isSHS }}">
+            <div style="display:flex;flex-direction:column;gap:14px;padding:20px;background:#f5f8fb;border-radius:10px;border:1px solid #e5edf4">
+              <div>
+                <label style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">SHS Track &amp; Strand <span style="color:#d64545">*</span></label>
+                <p style="font-size:12.5px;color:#8a95a3;margin:4px 0 0;line-height:1.5">Choose one strand under the Academic or TechVoc track offered at My Messiah School of Cavite.</p>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <label style="font-size:12px;font-weight:600;color:#334153">Track <span style="color:#d64545">*</span></label>
+                  <select value="{{ shsTrack }}" onChange="{{ setShsTrack }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153">
+                    <option value="">— Select Track —</option>
+                    <option value="academic">Academic Strand</option>
+                    <option value="techvoc">TechPro (TVL)</option>
+                  </select>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <label style="font-size:12px;font-weight:600;color:#334153">Strand / Specialization <span style="color:#d64545">*</span></label>
+                  <select value="{{ shsStrand }}" onChange="{{ setShsStrand }}" disabled="{{ strandDisabled }}" style="{{ strandSelectStyle }}">
+                    <option value="">— Select Strand —</option>
+                    <sc-for list="{{ strandOptions }}" as="so" hint-placeholder-count="3">
+                      <option value="{{ so.value }}">{{ so.label }}</option>
+                    </sc-for>
+                  </select>
+                </div>
+              </div>
+              <sc-if value="{{ strandNote }}">
+                <div style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;background:#eaf2fa;border-radius:8px;font-size:12.5px;color:#0D4C8F;line-height:1.5">
+                  <span style="font-weight:700">ⓘ</span><span>{{ strandNote }}</span>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px">
+            <label style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">Applicant Type <span style="color:#d64545">*</span></label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+              <sc-for list="{{ applicantTypes }}" as="at" hint-placeholder-count="3">
+                <div onClick="{{ at.select }}" style="{{ at.cardStyle }}">
+                  <div style="font-weight:700;font-size:14px">{{ at.label }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <sc-if value="{{ applicantType }}">
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:16px">
+            <label style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">Educational Background</label>
+            <sc-if value="{{ isTransferee }}">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Last Grade/Level Completed <span style="color:#d64545">*</span></label><select value="{{ lastGradeCompleted }}" onChange="{{ setLastGradeCompleted }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select Grade Level —</option><option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option></select></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Last School Year Attended <span style="color:#d64545">*</span></label><select value="{{ schoolYearCompleted }}" onChange="{{ setSchoolYearCompleted }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><sc-for list="{{ schoolYearOptions }}" as="sy" hint-placeholder-count="5"><option value="{{ sy }}">{{ sy }}</option></sc-for></select></div>
+                <div style="display:flex;flex-direction:column;gap:6px;grid-column:1/-1"><label style="font-size:12px;font-weight:600;color:#334153">School Last Attended <span style="color:#d64545">*</span></label><input type="text" placeholder="Full official school name" value="{{ prevSchoolName }}" onChange="{{ setPrevSchoolName }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">School Type <span style="color:#d64545">*</span></label><select value="{{ prevSchoolType }}" onChange="{{ setPrevSchoolType }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option></select></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Learner Reference Number (LRN)</label><input type="text" placeholder="12-digit LRN" value="{{ transfereeLrn }}" onChange="{{ setTransfereeLrn }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+                <div style="display:flex;flex-direction:column;gap:6px;grid-column:1/-1"><label style="font-size:12px;font-weight:600;color:#334153">Reason for Transfer <span style="font-weight:500;color:#8a95a3">(optional)</span></label><select value="{{ transferReason }}" onChange="{{ setTransferReason }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Relocation</option><option>School Preference</option><option>Academic Program</option><option>Financial</option><option>Others</option></select></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isNewApplicant }}">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div style="display:flex;flex-direction:column;gap:6px;grid-column:1/-1"><label style="font-size:12px;font-weight:600;color:#334153">School Graduated From <span style="color:#d64545">*</span></label><input type="text" placeholder="Full official school name" value="{{ prevSchoolName }}" onChange="{{ setPrevSchoolName }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Last School Year Completed <span style="color:#d64545">*</span></label><select value="{{ schoolYearCompleted }}" onChange="{{ setSchoolYearCompleted }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><sc-for list="{{ schoolYearOptions }}" as="sy" hint-placeholder-count="5"><option value="{{ sy }}">{{ sy }}</option></sc-for></select></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">School Type <span style="color:#d64545">*</span></label><select value="{{ prevSchoolType }}" onChange="{{ setPrevSchoolType }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option></select></div>
+                <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Learner Reference Number (LRN) <span style="font-weight:500;color:#8a95a3">(if available)</span></label><input type="text" placeholder="12-digit LRN" value="{{ transfereeLrn }}" onChange="{{ setTransfereeLrn }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+              </div>
+            </sc-if>
+          </div>
+          </sc-if>
+
+          <sc-if value="{{ showVoucherSection }}">
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px">
+            <label style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#334153;text-transform:uppercase">Subsidy &amp; Voucher Application</label>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label style="font-size:13px;font-weight:600;color:#334153">Is the student an ESC / QVR Voucher Recipient?</label>
+              <select value="{{ voucherStatus }}" onChange="{{ setVoucher }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+                
+              </select>
+            </div>
+            <sc-if value="{{ showVoucherType }}">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <label style="font-size:13px;font-weight:600;color:#334153">Voucher Type / Status</label>
+                <select style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit">
+                  <option>PEAC ESC Grantee</option>
+                  <option>Public JHS Graduate</option>
+                  <option>Private JHS Non-ESC Graduate (QVR Applicant)</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:10px;background:#eaf3fb;border:1px solid #bfe0f5;border-radius:9px;padding:14px 16px;font-size:13px;color:#0D4C8F;line-height:1.6">
+                <span style="font-weight:700">ⓘ</span><span><strong>Voucher Document Notice:</strong> Submit your original ESC Certificate or QVR Voucher Certificate onsite at the Registrar's Office during document verification.</span>
+              </div>
+            </sc-if>
+          </div>
+          </sc-if>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:8px">
+            <div style="flex:none;width:90px"></div>
+            <div style="font-size:13px;font-weight:600;color:#8a95a3;flex:1;text-align:center">{{ stepHint }}</div>
+            <button onClick="{{ goNext }}" style="flex:none;padding:15px 30px;border-radius:9px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer;box-shadow:0 4px 10px rgba(13,76,143,.35)">Continue to Personal Information →</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- STEP 2: Personal & Family Info -->
+    <sc-if value="{{ isStep2 }}">
+      <div style="display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;margin:0 auto;padding:0 24px;box-sizing:border-box">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:48px;height:48px;flex:none;border-radius:12px;background:#0D4C8F;display:flex;align-items:center;justify-content:center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#fff" stroke-width="1.8"></circle><path d="M4 20c0-4.4 4.5-6.5 8-6.5s8 2.1 8 6.5" stroke="#fff" stroke-width="1.8"></path></svg>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:19px;color:#0D2530">Personal &amp; Family Information</div>
+            <div style="font-size:14px;color:#697585">Student profile and parent/guardian details</div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;flex-direction:column;gap:4px"><div style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:16px;color:#0D4C8F">Student Personal Information</div><div style="font-size:13px;color:#8a95a3">Enter names exactly as they appear on the PSA Birth Certificate.</div></div>
+          
+          <div style="display:grid;grid-template-columns:4fr 3fr 3fr 2fr;gap:16px">
+            
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">First Name <span style="color:#d64545">*</span></label><input type="text" placeholder="First Name" value="{{ firstName }}" onChange="{{ setFirstName }}" style="padding: 12px 14px; border-radius: 9px; border: 1.5px solid #e0e2e6; font-size: 14px; font-family: inherit; min-width: 0; width: 130px; height: 20px"></div><div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Middle Name</label><input type="text" placeholder="Middle Name" value="{{ middleName }}" onChange="{{ setMiddleName }}" disabled="{{ noMiddleName }}" style="padding: 12px 14px; border-radius: 9px; border: 1.5px solid #e0e2e6; font-size: 14px; font-family: inherit; min-width: 0; width: 146px; height: 21px"><label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#697585;margin-top:2px"><input type="checkbox" checked="{{ noMiddleName }}" onChange="{{ toggleNoMiddleName }}" style="width:14px;height:14px">No middle name</label></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Last Name <span style="color:#d64545">*</span></label><input type="text" placeholder="Last Name" value="{{ lastName }}" onChange="{{ setLastName }}" style="padding: 12px 14px; border-radius: 9px; border: 1.5px solid #e0e2e6; font-size: 14px; font-family: inherit; min-width: 0; width: 149px; height: 20px"></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Suffix / Ext.</label><select style="padding: 12px 14px; border-radius: 9px; border: 1.5px solid #e0e2e6; font-size: 14px; font-family: inherit; min-width: 0; width: 83px; height: 46px"><option value="">None</option><option>Jr.</option><option>Sr.</option><option>II</option><option>III</option><option>IV</option><option>V</option></select></div>
+          </div><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Date of Birth <span style="color:#d64545">*</span></label><input type="date" value="{{ dob }}" onChange="{{ setDob }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Gender at Birth <span style="color:#d64545">*</span></label><select style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Male</option><option>Female</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Place of Birth <span style="color:#d64545">*</span></label><input type="text" placeholder="e.g. Dasmariñas, Cavite" value="{{ placeOfBirthCity }}" onChange="{{ setPlaceOfBirthCity }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Nationality <span style="color:#d64545">*</span></label><select value="{{ nationality }}" onChange="{{ setNationality }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153"><option>Filipino</option><option>American</option><option>Australian</option><option>Canadian</option><option>Chinese</option><option>Indian</option><option>Japanese</option><option>Korean</option><option>Singaporean</option><option>Other</option></select>
+              <sc-if value="{{ nationalityOther }}"><input type="text" placeholder="Please specify" value="{{ nationalityCustom }}" onChange="{{ setNationalityCustom }}" style="margin-top:6px;padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></sc-if>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Religion</label><select style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Roman Catholic</option><option>Christian / Born Again</option><option>Iglesia ni Cristo</option><option>Islam</option><option>Other</option></select></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Mother tongue</label><select style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"><option value="">— Select —</option><option>Tagalog</option><option>English</option><option>Cebuano / Bisaya</option><option>Ilocano</option><option>Hiligaynon</option><option>Bicolano</option><option>Waray</option><option>Kapampangan</option><option>Pangasinan</option><option>Other</option></select></div>
+          </div>
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px">
+            <div style="font-weight:700;font-size:13px;color:#0D2530">Current Home Address <span style="color:#d64545">*</span></div>
+            <div style="display:grid;grid-template-columns:1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">House No. / Street / Subdivision <span style="color:#d64545">*</span></label><input type="text" placeholder="e.g. 123 Mabini St., Green Meadows Subd." style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Barangay <span style="color:#d64545">*</span></label><input type="text" placeholder="e.g. Barangay San Isidro" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Province <span style="color:#d64545">*</span></label><input type="text" placeholder="e.g. Cavite" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">City / Municipality <span style="color:#d64545">*</span></label><input type="text" placeholder="e.g. Dasmariñas" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Zip Code</label><input type="text" placeholder="e.g. 4114" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Telephone No. <span style="font-weight:500;color:#8a95a3">(optional)</span></label><input type="tel" placeholder="e.g. (046) 000-0000" value="{{ telNo }}" onChange="{{ setTelNo }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;max-width:280px"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:14px">
+          <div style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:16px;color:#0D4C8F">Siblings at MMSC <span style="font-weight:500;color:#8a95a3;font-family:'Source Sans 3',sans-serif;font-size:13px">(Optional)</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label style="font-size:13px;font-weight:600;color:#334153">Does the applicant have a sibling currently enrolled at MMSC?</label>
+            <div style="display:flex;gap:18px;margin-top:2px">
+              <label style="display:flex;align-items:center;gap:7px;font-size:14px;color:#334153;cursor:pointer"><input type="radio" name="hasSibling" value="no" checked="{{ noSiblingChecked }}" onChange="{{ setNoSibling }}">No</label>
+              <label style="display:flex;align-items:center;gap:7px;font-size:14px;color:#334153;cursor:pointer"><input type="radio" name="hasSibling" value="yes" checked="{{ hasSiblingChecked }}" onChange="{{ setHasSibling }}">Yes</label>
+            </div>
+          </div>
+          <sc-if value="{{ hasSiblingChecked }}">
+            <div style="display:flex;flex-direction:column;gap:14px;padding-top:4px">
+              <sc-for list="{{ siblings }}" as="sib" hint-placeholder-count="1">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#f7f9fb;border:1px solid #eef1f4;border-radius:9px;padding:14px;position:relative">
+                  <sc-if value="{{ sib.canRemove }}">
+                    <button onClick="{{ sib.onRemove }}" title="Remove sibling" style="position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:6px;border:1px solid #e0e2e6;background:#fff;color:#8a95a3;font-size:13px;line-height:1;cursor:pointer">×</button>
+                  </sc-if>
+                  <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Sibling Name</label><input type="text" placeholder="Full name" value="{{ sib.name }}" onChange="{{ sib.setName }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+                  <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Current Grade Level</label><input type="text" placeholder="e.g. Grade 8" value="{{ sib.grade }}" onChange="{{ sib.setGrade }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit"></div>
+                </div>
+              </sc-for>
+              <button onClick="{{ addSibling }}" style="align-self:flex-start;padding:9px 14px;border-radius:8px;border:1.5px dashed #b9c6d6;background:transparent;color:#0D4C8F;font-size:12.5px;font-weight:700;cursor:pointer">+ Add another sibling</button>
+            </div>
+          </sc-if>
+        </div>
+
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:20px">
+          <div style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:16px;color:#0D4C8F">Parent &amp; Guardian Details</div>
+
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#8a95a3;text-transform:uppercase">Father</div>
+            <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Full Name</label><input type="text" placeholder="Father's Full Name" value="{{ fatherName }}" onChange="{{ setFatherName }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Occupation</label><input type="text" placeholder="e.g. Accountant" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Mobile No.</label><input type="tel" inputmode="numeric" maxlength="13" placeholder="09XX XXX XXXX" value="{{ fatherMobile }}" onChange="{{ setFatherMobile }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+            </div>
+          </div>
+
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#8a95a3;text-transform:uppercase">Mother</div>
+            <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px">
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Full Maiden Name</label><input type="text" placeholder="Mother's Maiden Name" value="{{ motherName }}" onChange="{{ setMotherName }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Occupation</label><input type="text" placeholder="e.g. Teacher" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Mobile No.</label><input type="tel" inputmode="numeric" maxlength="13" placeholder="09XX XXX XXXX" value="{{ motherMobile }}" onChange="{{ setMotherMobile }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"></div>
+            </div>
+          </div>
+
+          <div style="background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#8a95a3;text-transform:uppercase">Primary Guardian</div><div style="font-size:12px;color:#8a95a3">— main contact for billing, report cards, and portal access</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <sc-for list="{{ guardianQuickFill }}" as="qf" hint-placeholder-count="3">
+                <button type="button" onClick="{{ qf.apply }}" style="{{ qf.style }}">{{ qf.label }}</button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ guardianLinkedLabel }}">
+              <div style="font-size:12px;color:#0D4C8F;background:#eaf3fb;border-radius:7px;padding:8px 12px">Synced from {{ guardianLinkedLabel }} — edit any field below to customize.</div>
+            </sc-if>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Full Name <span style="color:#d64545">*</span></label><input type="text" placeholder="Guardian's Full Name" value="{{ guardianName }}" onChange="{{ setGuardianName }}" style="{{ guardianFieldStyle }}"></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Relationship to Student <span style="color:#d64545">*</span></label><select value="{{ guardianRelation }}" onChange="{{ setGuardianRelation }}" style="{{ guardianFieldStyle }}"><option value="">— Select —</option><option>Mother</option><option>Father</option><option>Grandparent</option><option>Sibling</option><option>Legal Guardian</option><option>Other</option></select></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Active Email Address <span style="color:#d64545">*</span></label><input type="email" placeholder="Linked to your Parent Portal" value="{{ guardianEmail }}" onChange="{{ setGuardianEmail }}" style="padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0"><div style="font-size:11.5px;color:#8a95a3">Auto-filled from your Google sign-in — editable if different.</div></div>
+            <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:12px;font-weight:600;color:#334153">Primary Contact Number <span style="color:#d64545">*</span></label><input type="tel" inputmode="numeric" maxlength="13" placeholder="09XX XXX XXXX" value="{{ guardianMobile }}" onChange="{{ setGuardianMobile }}" style="{{ guardianFieldStyle }}"></div>
+            </div>
+          </div>
+        </div>
+
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+          <button onClick="{{ goBack }}" style="flex:none;display:flex;align-items:center;gap:8px;padding:14px 22px;border-radius:9px;background:transparent;color:#697585;font-weight:700;font-size:15px;border:1.5px solid #d5dde6;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Back</button>
+          <div style="font-size:13px;font-weight:600;color:#8a95a3;flex:1;text-align:center">{{ stepHint }}</div>
+          <button onClick="{{ goNext }}" style="flex:none;padding:15px 30px;border-radius:9px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer;box-shadow:0 4px 10px rgba(13,76,143,.35)">Continue to Documents →</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- STEP 3: Documents -->
+    <sc-if value="{{ isStep3 }}">
+      <div style="display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;margin:0 auto;padding:0 24px;box-sizing:border-box">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:48px;height:48px;flex:none;border-radius:12px;background:#0D4C8F;display:flex;align-items:center;justify-content:center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 4v11M12 15l-4-4M12 15l4-4M5 19h14" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </div>
+          <div>
+            <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:19px;color:#0D2530">Document Upload</div>
+            <div style="font-size:14px;color:#697585">Clear scans of your required documents</div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:32px;display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;gap:10px;background:#fff4e2;border:1px solid #f2d9ad;border-radius:10px;padding:16px 18px;font-size:13px;color:#7a5417;line-height:1.7">
+            <span>⚠️</span>
+            <span><strong>Document Upload Guidelines:</strong> Supported formats: JPG, PNG, or PDF. Maximum file size: 5&nbsp;MB per file. Ensure all documents are clear, fully uncropped, flat, and well-lit — blurry or cut-off uploads will delay your verification status.</span>
+          </div>
+          <sc-for list="{{ documents }}" as="doc" hint-placeholder-count="5">
+            <label onDragOver="{{ doc.onDragOver }}" onDrop="{{ doc.onDrop }}" style="{{ doc.zoneStyle }}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+                <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <div style="font-weight:700;font-size:14px;color:#0D2530">{{ doc.name }}</div>
+                    <div style="{{ doc.badgeStyle }}">{{ doc.badgeLabel }}</div>
+                  </div>
+                  <div style="font-size:12.5px;color:#8a95a3">{{ doc.note }}</div>
+                </div>
+                <sc-if value="{{ !doc.file }}">
+                  <sc-if value="{{ !doc.toFollow }}">
+                  <div style="flex:none;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;background:#eaf3fb;color:#0D4C8F;font-weight:700;font-size:13px;white-space:nowrap">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 16V5M12 5L8 9M12 5l4 4M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    Choose file
+                  </div>
+                  </sc-if>
+                </sc-if>
+              </div>
+              <sc-if value="{{ doc.showToFollowToggle }}">
+                <button onClick="{{ doc.onToggleToFollow }}" style="align-self:flex-start;padding:6px 12px;border-radius:7px;border:1px solid #e0e2e6;background:#fff;color:#556170;font-weight:600;font-size:12px;cursor:pointer">{{ doc.toFollowBtnLabel }}</button>
+              </sc-if>
+              <sc-if value="{{ doc.file }}">
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;background:#eaf7ee;border:1px solid #c6e6d1">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex:none"><path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  <div style="flex:1;min-width:0;font-size:13px;font-weight:600;color:#1e6b3c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ doc.file }}</div>
+                  <button onClick="{{ doc.onRemove }}" aria-label="Remove file" style="flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;border:none;background:#fdecec;color:#d64545;cursor:pointer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                </div>
+              </sc-if>
+              <input type="file" accept=".jpg,.jpeg,.png,.pdf" onChange="{{ doc.onUpload }}" style="display:none">
+            </label>
+          </sc-for>
+        </div>
+
+        <div style="display:flex;gap:14px;align-items:flex-start;background:#f7f9fb;border:1px solid #eef1f4;border-radius:12px;padding:18px 20px">
+          <div style="flex:none;width:34px;height:34px;border-radius:50%;background:#eaf3fb;display:flex;align-items:center;justify-content:center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 16.5h.01" stroke="#0D4C8F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="12" cy="12" r="9" stroke="#0D4C8F" stroke-width="1.6"></circle></svg>
+          </div>
+          <div style="font-size:13px;color:#556170;line-height:1.65">Original documents will still be verified during your scheduled on-site enrollment. Uploading scanned copies only allows the Registrar to perform an initial review before your campus visit.</div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+          <button onClick="{{ goBack }}" style="flex:none;display:flex;align-items:center;gap:8px;padding:14px 22px;border-radius:9px;background:transparent;color:#697585;font-weight:700;font-size:15px;border:1.5px solid #d5dde6;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Back</button>
+          <div style="font-size:13px;font-weight:600;color:#8a95a3;flex:1;text-align:center">{{ stepHint }}</div>
+          <button onClick="{{ goNext }}" style="flex:none;padding:15px 30px;border-radius:9px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer;box-shadow:0 4px 10px rgba(13,76,143,.35)">Continue to Review →</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- STEP 4: Review & Submit -->
+    <sc-if value="{{ isStep4 }}">
+      <sc-if value="{{ !submitted }}">
+        <div style="display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;margin:0 auto;padding:0 24px;box-sizing:border-box">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:48px;height:48px;flex:none;border-radius:12px;background:#0D4C8F;display:flex;align-items:center;justify-content:center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="1.8"></circle></svg>
+            </div>
+            <div>
+              <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:19px;color:#0D2530">Review &amp; Submit</div>
+              <div style="font-size:14px;color:#697585">Confirm your details before final submission</div>
+            </div>
+          </div>
+
+          <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);overflow:hidden;display:flex;flex-direction:column">
+            <sc-for list="{{ reviewSections }}" as="rs" hint-placeholder-count="3">
+              <div style="padding:24px 32px;border-bottom:1px solid #f0f2f4">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+                  <div style="font-weight:700;font-size:15px;color:#0D2530;flex:1;min-width:0">{{ rs.title }}</div>
+                  <button onClick="{{ rs.edit }}" style="flex:none;white-space:nowrap;padding:8px 16px;border-radius:7px;border:1.5px solid #0D4C8F;background:#fff;color:#0D4C8F;font-weight:700;font-size:13px;cursor:pointer">Edit Section</button>
+                </div>
+                <table style="width:100%;border-collapse:collapse">
+                  <tbody>
+                    <sc-for list="{{ rs.rows }}" as="row" hint-placeholder-count="3">
+                      <tr>
+                        <td style="padding:6px 0;font-size:13px;color:#8a95a3;font-weight:600;width:180px;vertical-align:top">{{ row.label }}</td>
+                        <td style="padding:6px 0;font-size:13.5px;color:#0D2530">{{ row.value }}</td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:28px;display:flex;flex-direction:column;gap:16px">
+            <div style="font-family:'Source Serif Pro',serif;font-weight:700;font-size:16px;color:#0D4C8F">Data Privacy &amp; Collection Consent</div>
+            <p style="font-size:13.5px;color:#5b6675;line-height:1.7;margin:0">Under the Philippine Data Privacy Act of 2012 (R.A. 10173): by checking this box, I declare that all information provided in this application is true and accurate. I authorize My Messiah School of Cavite (MMSC) to collect, store, and process the personal and educational records of the applicant in accordance with the Data Privacy Act of 2012 for the purpose of school admission, enrollment, and academic administration.</p>
+            <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+              <input type="checkbox" checked="{{ consent }}" onChange="{{ toggleConsent }}" style="margin-top:3px;width:17px;height:17px;flex:none">
+              <span style="font-size:14px;font-weight:700;color:#0D2530">I agree to the Data Privacy Terms and Conditions</span>
+            </label>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+            <button onClick="{{ goBack }}" style="flex:none;display:flex;align-items:center;gap:8px;padding:14px 22px;border-radius:9px;background:transparent;color:#697585;font-weight:700;font-size:15px;border:1.5px solid #d5dde6;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Back</button>
+            <div style="font-size:13px;font-weight:600;color:#8a95a3;flex:1;text-align:center">{{ stepHint }}</div>
+            <button onClick="{{ submit }}" disabled="{{ !consent }}" style="{{ submitBtnStyle }}">Submit Application</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ submitted }}">
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(13,47,82,.07);padding:44px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;width:100%;max-width:760px;margin:0 auto;box-sizing:border-box">
+          <div style="width:64px;height:64px;border-radius:50%;background:#e6f5ea;display:flex;align-items:center;justify-content:center">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </div>
+          <h2 style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:24px;color:#0D2530;margin:0">Application Submitted!</h2>
+          <p style="font-size:14px;color:#697585;margin:0">Your Application Reference Code:</p>
+          <div style="display:flex;align-items:center;gap:10px;background:#eaf3fb;padding:12px 20px 12px 24px;border-radius:10px">
+            <div style="font-family:'Source Serif Pro',serif;font-weight:800;font-size:22px;color:#0D4C8F;letter-spacing:.03em">{{ refCode }}</div>
+            <button onClick="{{ copyRefCode }}" aria-label="Copy reference code" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:7px;border:none;background:transparent;color:#0D4C8F;cursor:pointer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"></rect><path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="1.8"></path></svg>
+            </button>
+          </div>
+          <sc-if value="{{ refCodeCopied }}"><div style="font-size:12px;color:#2f9e58;font-weight:600;margin-top:-8px">Code copied!</div></sc-if>
+          <div style="font-size:12.5px;color:#8a95a3;margin-top:-6px">A copy of your submission details and reference code has been sent to <strong style="color:#697585">{{ guardianEmail }}</strong>.</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+          <button style="margin-top:6px;padding:14px 28px;border-radius:9px;background:#0D4C8F;color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer">Download E-Application Form (PDF)</button>
+          <a href="Admission-Portal.dc.html" style="margin-top:6px;padding:14px 28px;border-radius:9px;background:#fff;color:#0D4C8F;font-weight:700;font-size:15px;border:1.5px solid #0D4C8F;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center">Track My Application →</a>
+          </div>
+
+          <div style="text-align:left;width:100%;margin-top:20px;padding-top:20px;border-top:1px solid #eef1f4;display:flex;flex-direction:column;gap:14px">
+            <div style="font-weight:700;font-size:15px;color:#0D2530">What Happens Next</div>
+            <div style="display:flex;gap:12px">
+              <div style="flex:none;width:26px;height:26px;border-radius:50%;background:#0D4C8F;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">A</div>
+              <div style="font-size:13.5px;color:#5b6675;line-height:1.6"><strong>Online:</strong> Keep an eye on your registered Gmail account or portal dashboard for real-time status updates from the Registrar.</div>
+            </div>
+            <div style="display:flex;gap:12px">
+              <div style="flex:none;width:26px;height:26px;border-radius:50%;background:#F29C35;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">B</div>
+              <div style="font-size:13.5px;color:#5b6675;line-height:1.6"><strong>Onsite:</strong> Print your downloaded E-Application Form and present it with your original physical documents (PSA, Form 138, Voucher Certificates) to the MMSC Registrar's Office for official verification.</div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </sc-if>
+
+  </div>
+  
+
+  <footer style="background:#fff;border-top:1px solid #e3e7eb;color:#8a95a3;padding:28px 48px;margin-top:20px;font-size:12px">
+    <div style="max-width:1146px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <img src="./messiah-logo.png" alt="MMSC logo" style="width:26px;height:34px;object-fit:contain">
+        <div style="font-size:12px;color:#697585">My Messiah School of Cavite, Inc.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <a href="#" aria-label="Facebook" style="display:flex;color:#8a95a3;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13.5 21v-8h2.7l.4-3.2h-3.1V7.7c0-.9.3-1.6 1.6-1.6h1.7V3.2C16.5 3.1 15.4 3 14.2 3c-2.6 0-4.4 1.6-4.4 4.5v2.3H7v3.2h2.8V21h3.7z" fill="currentColor"></path></svg></a>
+        <a href="#" aria-label="Instagram" style="display:flex;color:#8a95a3;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.6"></rect><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"></circle><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"></circle></svg></a>
+        <a href="#" aria-label="YouTube" style="display:flex;color:#8a95a3;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6" width="19" height="12" rx="3.5" stroke="currentColor" stroke-width="1.6"></rect><path d="M10.5 9.8v4.4l3.8-2.2z" fill="currentColor"></path></svg></a>
+      </div>
+    </div>
+  </footer>
+
+
+</sc-if></div></x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    step: 0,
+    gradeLevel: '',
+    shsGradeYear: '11',
+    shsTrack: '',
+    shsStrand: '',
+    applicantType: '',
+    voucherStatus: 'no',
+    consent: false,
+    submitted: false,
+    firstName: '', middleName: '', lastName: '', dob: '',
+    guardianEmail: '',
+    fatherName: '', fatherMobile: '',
+    motherName: '', motherMobile: '',
+    guardianName: '', guardianRelation: '', guardianMobile: '',
+    uploaded: {},
+    noMiddleName: false,
+    lookupId: '', lookupDob: '', lookupDobMonth: '', lookupDobDay: '', lookupDobYear: '', returningVerified: false,
+    placeOfBirth: '', placeOfBirthCity: '', placeOfBirthCustom: '', guardianLinkedFrom: null, nationality: 'Filipino',
+    transfereeLrn: '', prevSchoolType: '', prevSchoolName: '', lastGradeCompleted: '', schoolYearCompleted: '', transferReason: '', currentEnrollmentStatus: '', telNo: '',
+    hasSibling: false, siblings: [{ name: '', grade: '', studentNo: '' }],
+    reasonForReturn: '', gapYearFile: '',
+    profileMenuOpen: false, refCodeCopied: false,
+    gate: 'login', loggedInEmail: '', fillerType: '', priorEnrollment: ''
+  };
+
+  signInGoogle = () => this.setState({ gate: 'intake', loggedInEmail: 'maria.santos@gmail.com' });
+  selectFiller = (v) => this.setState({ fillerType: v });
+  selectPrior = (v) => this.setState({ priorEnrollment: v });
+  continueToApplication = () => {
+    const s = this.state;
+    if (!s.fillerType || !s.priorEnrollment) return;
+    this.setState({
+      gate: s.priorEnrollment === 'returning' ? 'ba' : 'form',
+      guardianEmail: s.loggedInEmail
+    });
+  };
+
+  setGradeLevel = (e) => this.setState({ gradeLevel: e.target.value });
+  setShsGradeYear = (e) => this.setState({ shsGradeYear: e.target.value });
+  setShsTrack = (e) => this.setState({ shsTrack: e.target.value, shsStrand: '' });
+  setShsStrand = (e) => this.setState({ shsStrand: e.target.value });
+  setVoucher = (e) => this.setState({ voucherStatus: e.target.value });
+  selectApplicantType = (t) => this.setState(s => ({ applicantType: t, shsGradeYear: t === 'new' ? '11' : s.shsGradeYear }));
+  setFirstName = (e) => this.setState({ firstName: e.target.value });
+  setMiddleName = (e) => this.setState({ middleName: e.target.value });
+  toggleNoMiddleName = () => this.setState(s => ({ noMiddleName: !s.noMiddleName, middleName: !s.noMiddleName ? '' : s.middleName }));
+  setLastName = (e) => this.setState({ lastName: e.target.value });
+  setDob = (e) => this.setState({ dob: e.target.value });
+  setGuardianEmail = (e) => this.setState({ guardianEmail: e.target.value });
+  setFatherName = (e) => this.setState({ fatherName: e.target.value });
+  formatMobile(v) {
+    const digits = (v || '').replace(/\D/g, '').slice(0, 11);
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 7) return digits.slice(0, 4) + ' ' + digits.slice(4);
+    return digits.slice(0, 4) + ' ' + digits.slice(4, 7) + ' ' + digits.slice(7);
+  }
+  setFatherMobile = (e) => this.setState({ fatherMobile: this.formatMobile(e.target.value) });
+  setMotherName = (e) => this.setState({ motherName: e.target.value });
+  setMotherMobile = (e) => this.setState({ motherMobile: this.formatMobile(e.target.value) });
+  setGuardianName = (e) => this.setState({ guardianName: e.target.value, guardianLinkedFrom: null });
+  setGuardianRelation = (e) => this.setState({ guardianRelation: e.target.value, guardianLinkedFrom: null });
+  setGuardianMobile = (e) => this.setState({ guardianMobile: this.formatMobile(e.target.value), guardianLinkedFrom: null });
+  fillGuardianFrom = (who) => {
+    const s = this.state;
+    if (who === 'father') this.setState({ guardianName: s.fatherName, guardianMobile: s.fatherMobile, guardianRelation: 'Father', guardianLinkedFrom: 'father' });
+    else if (who === 'mother') this.setState({ guardianName: s.motherName, guardianMobile: s.motherMobile, guardianRelation: 'Mother', guardianLinkedFrom: 'mother' });
+    else this.setState({ guardianName: '', guardianMobile: '', guardianRelation: '', guardianLinkedFrom: null });
+  };
+  markUploaded = (key, file) => this.setState(s => ({ uploaded: { ...s.uploaded, [key]: file && file.name } }));
+  setLookupId = (e) => this.setState({ lookupId: e.target.value });
+  setLookupDob = (e) => this.setState({ lookupDob: e.target.value });
+  setLookupDobMonth = (e) => this.setState(s => ({ lookupDobMonth: e.target.value, lookupDob: this.composeDob(e.target.value, s.lookupDobDay, s.lookupDobYear) }));
+  setLookupDobDay = (e) => this.setState(s => ({ lookupDobDay: e.target.value, lookupDob: this.composeDob(s.lookupDobMonth, e.target.value, s.lookupDobYear) }));
+  setLookupDobYear = (e) => this.setState(s => ({ lookupDobYear: e.target.value, lookupDob: this.composeDob(s.lookupDobMonth, s.lookupDobDay, e.target.value) }));
+  composeDob(m, d, y) { return (m && d && y) ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : ''; }
+  setPlaceOfBirth = (e) => this.setState({ placeOfBirth: e.target.value });
+  setPlaceOfBirthCity = (e) => this.setState({ placeOfBirthCity: e.target.value });
+  setNationality = (e) => this.setState({ nationality: e.target.value });
+  setNationalityCustom = (e) => this.setState({ nationalityCustom: e.target.value });
+  setPlaceOfBirthCustom = (e) => this.setState({ placeOfBirthCustom: e.target.value });
+  setTransfereeLrn = (e) => this.setState({ transfereeLrn: e.target.value });
+  setCurrentEnrollmentStatus = (e) => this.setState({ currentEnrollmentStatus: e.target.value });
+  setNoSibling = () => this.setState({ hasSibling: false });
+  setHasSibling = () => this.setState({ hasSibling: true });
+  addSibling = () => this.setState(s => ({ siblings: [...s.siblings, { name: '', grade: '', studentNo: '' }] }));
+  removeSibling = (i) => this.setState(s => ({ siblings: s.siblings.filter((_, idx) => idx !== i) }));
+  setSiblingField = (i, field, value) => this.setState(s => ({ siblings: s.siblings.map((sib, idx) => idx === i ? { ...sib, [field]: value } : sib) }));
+  setPrevSchoolType = (e) => this.setState({ prevSchoolType: e.target.value });
+  setPrevSchoolName = (e) => this.setState({ prevSchoolName: e.target.value });
+  setLastGradeCompleted = (e) => this.setState({ lastGradeCompleted: e.target.value });
+  setSchoolYearCompleted = (e) => this.setState({ schoolYearCompleted: e.target.value });
+  setTransferReason = (e) => this.setState({ transferReason: e.target.value });
+  setTelNo = (e) => this.setState({ telNo: e.target.value });
+  verifyReturning = () => this.setState({ returningVerified: true });
+  setReasonForReturn = (e) => this.setState({ reasonForReturn: e.target.value });
+  setGapYearFile = (e) => this.setState({ gapYearFile: (e.target.files && e.target.files[0] && e.target.files[0].name) || '' });
+  toggleProfileMenu = () => this.setState(s => ({ profileMenuOpen: !s.profileMenuOpen }));
+  copyRefCode = () => {
+    try { navigator.clipboard.writeText('MMSC-2026-00842'); } catch (e) {}
+    this.setState({ refCodeCopied: true });
+    setTimeout(() => this.setState({ refCodeCopied: false }), 2000);
+  };
+  cardStyleFor(active) { return `display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:9px;border:1.5px solid ${active ? '#0D4C8F' : '#e0e2e6'};background:${active ? '#eaf3fb' : '#fff'};cursor:pointer`; }
+  radioStyleFor(active) { return `width:16px;height:16px;border-radius:50%;flex:none;border:2px solid ${active ? '#0D4C8F' : '#c7cdd6'};background:${active ? 'radial-gradient(circle,#0D4C8F 40%,transparent 44%)' : '#fff'}`; }
+  toggleConsent = () => this.setState(s => ({ consent: !s.consent }));
+  goNext = () => this.setState(s => ({ step: Math.min(s.step + 1, 3) }));
+  goBack = () => this.setState(s => ({ step: Math.max(s.step - 1, 0) }));
+  goToStep = (n) => this.setState({ step: n });
+  submit = () => {
+    if (!this.state.consent) return;
+    this.setState({ submitted: true });
+    try {
+      const s = this.state;
+      const fullName = [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ');
+      localStorage.setItem('mmsc_application', JSON.stringify({
+        refCode: 'MMSC-2026-00842',
+        name: fullName,
+        email: s.guardianEmail || '',
+        gradeLevel: s.gradeLevel,
+        applicantType: s.applicantType,
+        portalChoice: s.studentPortal || (['jhs', 'shs'].includes(s.gradeLevel) ? 'create' : 'none'),
+        status: 'pending_review',
+        flaggedNote: '', paid: false, sf10Missing: false,
+        submittedAt: new Date().toISOString()
+      }));
+    } catch (e) {}
+  };
+
+  renderVals() {
+    const s = this.state;
+    const labels = ['Program Selection', 'Personal Info', 'Documents', 'Review & Submit'];
+    const isSHS = s.gradeLevel === 'shs';
+    const strandsByTrack = {
+      academic: [
+        { value: 'stem', label: 'STEM — Science, Technology, Engineering & Math' },
+        { value: 'abm', label: 'ABM — Accountancy, Business & Management' },
+        { value: 'humss', label: 'HUMSS — Humanities & Social Sciences' }
+      ],
+      techvoc: [
+        { value: 'ict', label: 'ICT — Information & Communications Technology' },
+        { value: 'tourism', label: 'Tourism' },
+        { value: 'cookery', label: 'Cookery' },
+        { value: 'industrial-arts', label: 'Industrial Arts' },
+        { value: 'bread-pastry', label: 'Bread & Pastry Production' }
+      ]
+    };
+    const strandOptions = strandsByTrack[s.shsTrack] || [];
+    const strandLabel = (strandOptions.find(o => o.value === s.shsStrand) || {}).label || '';
+    const trackLabels = { academic: 'Academic Strand', techvoc: 'TechPro (TVL)' };
+    const strandNotes = {
+      academic: 'Academic strands prepare students for college degrees in business, sciences, or the humanities.',
+      techvoc: 'TechPro (TVL) strands develop job-ready skills with TESDA-aligned specializations in ICT, Tourism, Cookery, Industrial Arts, and Bread & Pastry Production.'
+    };
+    const applicantTypeOptions = [
+      { key: 'new', label: 'New Student' },
+      { key: 'transferee', label: 'Transferee' }
+    ];
+    const gradeLabels = { nursery: 'Nursery (Preschool)', kinder: 'Kindergarten (Preschool)', elem: 'Elementary (Grades 1–6)', jhs: 'Junior High School (Grades 7–10)', shs: 'Senior High School — Grade ' + s.shsGradeYear };
+    const gradeSequence = ['Nursery', 'Kindergarten', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
+    const nextGradeFrom = (last) => {
+      const i = gradeSequence.indexOf(last);
+      return i >= 0 && i < gradeSequence.length - 1 ? gradeSequence[i + 1] : '';
+    };
+    const currentYear = new Date().getFullYear();
+    const schoolYearOptions = Array.from({ length: 5 }, (_, i) => `SY ${currentYear - i - 1}–${currentYear - i}`);
+    const incomingGradeLevel = s.lastGradeCompleted
+      ? nextGradeFrom(s.lastGradeCompleted)
+      : (gradeLabels[s.gradeLevel] || '');
+    const olderLearner = ['jhs', 'shs'].includes(s.gradeLevel);
+    const portalDefault = olderLearner ? 'create' : 'none';
+    const portalChoice = s.studentPortal || portalDefault;
+    const portalDefaultNote = !s.gradeLevel
+      ? 'Pick a grade level in Step 1 and we will preselect the usual setup for that level.'
+      : olderLearner
+        ? incomingGradeLevel + ' learners normally get their own login — preselected for you, since they handle their own document requests and clearance.'
+        : incomingGradeLevel + ' learners are normally supervised through the Parent Portal only — no student login is created by default.';
+    const portalChoices = [
+      { key: 'none', label: 'Parent Portal only', sub: 'No student login is created. The parent handles enrollment, clearance, payments, and document requests.' },
+      { key: 'create', label: 'Create a Student Portal after enrollment', sub: 'Once officially enrolled, the student gets their own login for clearance, documents, and announcements. Parents keep full access.' }
+    ].map(o => {
+      const on = portalChoice === o.key;
+      return {
+        ...o,
+        select: () => this.setState({ studentPortal: o.key }),
+        wrapStyle: 'display:flex;gap:12px;align-items:flex-start;padding:15px 17px;border-radius:11px;border:1.5px solid ' + (on ? '#0D4C8F' : '#e0e2e6') + ';background:' + (on ? '#f5f9fe' : '#fff') + ';cursor:pointer;font-family:inherit',
+        dotStyle: 'width:16px;height:16px;border-radius:50%;flex:none;margin-top:2px;border:2px solid ' + (on ? '#0D4C8F' : '#c7cdd6') + ';background:' + (on ? 'radial-gradient(circle,#0D4C8F 40%,transparent 45%)' : '#fff')
+      };
+    });
+    const applicantLabels = { new: 'New Student', transferee: 'Transferee', returning: 'Balik-Aral / Returning Learner' };
+    const fullName = [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ');
+    const docDefs = {
+      psa: { name: 'NSO/PSA Birth Certificate', note: 'Required for all applicants' },
+      photo: { name: '2x2 ID Photo', note: 'Recent photo, white background, formal attire' },
+      moral: { name: 'Certificate of Good Moral Character', note: 'Required from Grade 7 onward' },
+      voucher: { name: 'ESC / Voucher Certificate', note: 'If applicable for subsidy verification', required: false },
+      form137: { name: 'Form 137 / SF10', note: 'Or a school-to-school request submitted after enrollment. If unavailable, applicant may be flagged as "to follow" or enrolled temporarily', allowToFollow: true }
+    };
+    const gradeDocKeys = {
+      nursery: ['psa'],
+      kinder: ['psa'],
+      elem: ['psa', 'photo'],
+      jhs: ['psa', 'moral', 'photo'],
+      shs: ['psa', 'moral', 'photo', 'voucher']
+    };
+    let docKeys = gradeDocKeys[s.gradeLevel] || ['psa', 'photo'];
+    if (s.applicantType === 'transferee') {
+      docKeys = docKeys.concat(docKeys.includes('moral') ? [] : ['moral']);
+      docKeys = docKeys.concat(['form137']);
+    }
+    const docList = docKeys.map(k => ({ key: k, name: docDefs[k].name, note: docDefs[k].note, required: docDefs[k].required !== false, allowToFollow: !!docDefs[k].allowToFollow }));
+    const uploadedCount = docList.filter(d => s.uploaded[d.key]).length;
+
+    return {
+      portalChoices, portalDefaultNote,
+      isStep1: s.step === 0,
+      isStep2: s.step === 1,
+      isStep3: s.step === 2,
+      isStep4: s.step === 3,
+      gradeLevel: s.gradeLevel,
+      setGradeLevel: this.setGradeLevel,
+      isSHS,
+      shsGradeYear: s.shsGradeYear,
+      setShsGradeYear: this.setShsGradeYear,
+      grade12Disabled: s.applicantType === 'new',
+      shsTrack: s.shsTrack,
+      shsStrand: s.shsStrand,
+      setShsTrack: this.setShsTrack,
+      setShsStrand: this.setShsStrand,
+      strandOptions,
+      strandDisabled: !s.shsTrack,
+      strandSelectStyle: 'padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;color:#334153;' + (!s.shsTrack ? 'background:#eef1f4;cursor:not-allowed' : 'background:#fff'),
+      strandNote: strandNotes[s.shsTrack] || '',
+      voucherStatus: s.voucherStatus,
+      setVoucher: this.setVoucher,
+      showVoucherSection: s.gradeLevel === 'jhs' || s.gradeLevel === 'shs',
+      showVoucherType: s.voucherStatus !== 'no',
+      applicantType: s.applicantType,
+      isTransferee: s.applicantType === 'transferee',
+      isNewApplicant: s.applicantType !== 'transferee',
+      telNo: s.telNo, setTelNo: this.setTelNo,
+      stepHint: 'Step ' + (s.step + 1) + ' of 4',
+      incomingGradeLevel,
+      isGateLogin: s.gate === 'login',
+      isGateIntake: s.gate === 'intake',
+      isGateBA: s.gate === 'ba',
+      isFormStage: s.gate === 'form',
+      signInGoogle: this.signInGoogle,
+      loggedInEmail: s.loggedInEmail,
+      fillerOptions: [
+        { key: 'parent', label: 'I am a Parent / Legal Guardian' },
+        { key: 'student', label: 'I am the Student (For High School / Senior High applicants)' }
+      ].map(o => ({ label: o.label, select: () => this.selectFiller(o.key), cardStyle: this.cardStyleFor(s.fillerType === o.key), radioStyle: this.radioStyleFor(s.fillerType === o.key) })),
+      priorOptions: [
+        { key: 'new', label: 'No, this is a NEW / TRANSFEREE application.' },
+        { key: 'returning', label: 'Yes, a RETURNING / BALIK-ARAL MMSC student.' }
+      ].map(o => ({ label: o.label, select: () => this.selectPrior(o.key), cardStyle: this.cardStyleFor(s.priorEnrollment === o.key), radioStyle: this.radioStyleFor(s.priorEnrollment === o.key) })),
+      canContinueGate: !!(s.fillerType && s.priorEnrollment),
+      continueToApplication: this.continueToApplication,
+      continueGateBtnStyle: `margin-top:8px;padding:15px;border-radius:9px;background:${(s.fillerType && s.priorEnrollment) ? '#0D4C8F' : '#d8dde3'};color:#fff;font-weight:700;font-size:15px;border:none;cursor:${(s.fillerType && s.priorEnrollment) ? 'pointer' : 'not-allowed'}`,
+      showProfileChip: s.gate !== 'login',
+      userName: s.loggedInEmail ? s.loggedInEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '',
+      userEmail: s.loggedInEmail,
+      userInitials: s.loggedInEmail ? s.loggedInEmail.slice(0, 2).toUpperCase() : '',
+      profileMenuOpen: s.profileMenuOpen, toggleProfileMenu: this.toggleProfileMenu,
+      profileChevron: s.profileMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+      lookupId: s.lookupId, setLookupId: this.setLookupId,
+      lookupDob: s.lookupDob, setLookupDob: this.setLookupDob,
+      lookupDobMonth: s.lookupDobMonth, setLookupDobMonth: this.setLookupDobMonth,
+      lookupDobDay: s.lookupDobDay, setLookupDobDay: this.setLookupDobDay,
+      lookupDobYear: s.lookupDobYear, setLookupDobYear: this.setLookupDobYear,
+      transfereeLrn: s.transfereeLrn, setTransfereeLrn: this.setTransfereeLrn,
+      currentEnrollmentStatus: s.currentEnrollmentStatus, setCurrentEnrollmentStatus: this.setCurrentEnrollmentStatus,
+      noSiblingChecked: !s.hasSibling, hasSiblingChecked: !!s.hasSibling,
+      setNoSibling: this.setNoSibling, setHasSibling: this.setHasSibling,
+      addSibling: this.addSibling,
+      siblings: (s.siblings || []).map((sib, i) => ({
+        name: sib.name, grade: sib.grade, studentNo: sib.studentNo,
+        canRemove: (s.siblings || []).length > 1,
+        setName: (e) => this.setSiblingField(i, 'name', e.target.value),
+        setGrade: (e) => this.setSiblingField(i, 'grade', e.target.value),
+        setStudentNo: (e) => this.setSiblingField(i, 'studentNo', e.target.value),
+        onRemove: () => this.removeSibling(i)
+      })),
+      prevSchoolType: s.prevSchoolType, setPrevSchoolType: this.setPrevSchoolType,
+      prevSchoolName: s.prevSchoolName, setPrevSchoolName: this.setPrevSchoolName,
+      lastGradeCompleted: s.lastGradeCompleted, setLastGradeCompleted: this.setLastGradeCompleted,
+      schoolYearCompleted: s.schoolYearCompleted, setSchoolYearCompleted: this.setSchoolYearCompleted,
+      schoolYearOptions,
+      transferReason: s.transferReason, setTransferReason: this.setTransferReason,
+      placeOfBirth: s.placeOfBirth, setPlaceOfBirth: this.setPlaceOfBirth,
+      placeOfBirthCity: s.placeOfBirthCity, setPlaceOfBirthCity: this.setPlaceOfBirthCity,
+      nationality: s.nationality, setNationality: this.setNationality,
+      nationalityOther: s.nationality === 'Other', nationalityCustom: s.nationalityCustom, setNationalityCustom: this.setNationalityCustom,
+      placeOfBirthOther: s.placeOfBirth === 'Other',
+      placeOfBirthCustom: s.placeOfBirthCustom, setPlaceOfBirthCustom: this.setPlaceOfBirthCustom,
+      monthOptions: ['January','February','March','April','May','June','July','August','September','October','November','December'].map((label, i) => ({ value: String(i + 1), label })),
+      dayOptions: Array.from({ length: 31 }, (_, i) => i + 1),
+      yearOptions: Array.from({ length: 60 }, (_, i) => new Date().getFullYear() - i),
+      canVerify: !!(s.lookupId && s.lookupDob),
+      verifyBtnStyle: `padding:12px 20px;border-radius:9px;border:none;font-weight:700;font-size:14px;cursor:${(s.lookupId && s.lookupDob) ? 'pointer' : 'not-allowed'};background:${(s.lookupId && s.lookupDob) ? '#0D4C8F' : '#d8dde3'};color:#fff`,
+      returningVerified: s.returningVerified,
+      verifyReturning: this.verifyReturning,
+      returningRecord: { name: 'Dela Cruz, Juan M.', dobGender: 'March 14, 2013 · Male', firstEnrolled: 'SY 2019–2020' },
+      reasonForReturn: s.reasonForReturn, setReasonForReturn: this.setReasonForReturn,
+      gapYearFileLabel: s.gapYearFile || 'Upload file (optional)',
+      setGapYearFile: this.setGapYearFile,
+      firstName: s.firstName, setFirstName: this.setFirstName,
+      middleName: s.noMiddleName ? '' : s.middleName, setMiddleName: this.setMiddleName,
+      noMiddleName: s.noMiddleName, toggleNoMiddleName: this.toggleNoMiddleName,
+      middleNameInputStyle: s.noMiddleName ? 'background:#eef1f4;color:#8a95a3' : '',
+      lastName: s.lastName, setLastName: this.setLastName,
+      dob: s.dob, setDob: this.setDob,
+      guardianEmail: s.guardianEmail, setGuardianEmail: this.setGuardianEmail,
+      fatherName: s.fatherName, setFatherName: this.setFatherName,
+      fatherMobile: s.fatherMobile, setFatherMobile: this.setFatherMobile,
+      motherName: s.motherName, setMotherName: this.setMotherName,
+      motherMobile: s.motherMobile, setMotherMobile: this.setMotherMobile,
+      guardianName: s.guardianName, setGuardianName: this.setGuardianName,
+      guardianRelation: s.guardianRelation, setGuardianRelation: this.setGuardianRelation,
+      guardianMobile: s.guardianMobile, setGuardianMobile: this.setGuardianMobile,
+      guardianLinkedLabel: s.guardianLinkedFrom === 'father' ? 'Father' : s.guardianLinkedFrom === 'mother' ? 'Mother' : '',
+      guardianFieldStyle: 'padding:12px 14px;border-radius:9px;border:1.5px solid #e0e2e6;font-size:14px;font-family:inherit;min-width:0;' + (s.guardianLinkedFrom ? 'background:#f7f9fb' : 'background:#fff'),
+      guardianQuickFill: [
+        { key: 'father', label: 'Same as Father' },
+        { key: 'mother', label: 'Same as Mother' },
+        { key: 'other', label: 'Other / Legal Guardian' }
+      ].map(o => ({ label: o.label, apply: () => this.fillGuardianFrom(o.key), style: 'padding:7px 14px;border-radius:20px;border:1.5px solid #d5dde6;background:#fff;color:#334153;font-weight:600;font-size:12.5px;cursor:pointer' })),
+      applicantTypes: applicantTypeOptions.map(o => ({
+        label: o.label,
+        select: () => this.selectApplicantType(o.key),
+        cardStyle: `padding:14px;border-radius:9px;border:1.5px solid ${s.applicantType === o.key ? '#0D4C8F' : '#e0e2e6'};background:${s.applicantType === o.key ? '#eaf3fb' : '#fff'};color:${s.applicantType === o.key ? '#0D4C8F' : '#334153'};cursor:pointer;text-align:center`
+      })),
+      documents: docList.map(d => {
+        const toFollow = !!(s.toFollow || {})[d.key];
+        return {
+        name: d.name,
+        note: toFollow ? 'Marked "To Follow" — submit after enrollment' : d.note,
+        file: s.uploaded[d.key] || '',
+        toFollow,
+        showToFollowToggle: d.allowToFollow && !s.uploaded[d.key],
+        toFollowBtnLabel: toFollow ? 'Undo' : 'Mark as To Follow',
+        onToggleToFollow: (e) => { e.preventDefault(); e.stopPropagation(); this.setState(st => ({ toFollow: { ...(st.toFollow || {}), [d.key]: !(st.toFollow || {})[d.key] } })); },
+        badgeLabel: toFollow ? 'TO FOLLOW' : (d.required ? 'REQUIRED' : 'OPTIONAL'),
+        badgeStyle: toFollow
+          ? 'flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#fff4e2;color:#a16207'
+          : (d.required
+          ? 'flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#fdecec;color:#c23434'
+          : 'flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#eef1f4;color:#8a95a3'),
+        zoneStyle: `display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1.5px dashed ${s.uploaded[d.key] ? '#c6e6d1' : '#d5dde6'};border-radius:12px;background:${s.uploaded[d.key] ? '#fbfefc' : '#fafbfc'};cursor:pointer;opacity:${toFollow ? '.6' : '1'}`,
+        onUpload: (e) => this.markUploaded(d.key, e.target.files && e.target.files[0]),
+        onDragOver: (e) => e.preventDefault(),
+        onDrop: (e) => { e.preventDefault(); this.markUploaded(d.key, e.dataTransfer.files && e.dataTransfer.files[0]); },
+        onRemove: (e) => { e.preventDefault(); e.stopPropagation(); this.setState(st => { const u = { ...st.uploaded }; delete u[d.key]; return { uploaded: u }; }); }
+        };
+      }),
+      reviewSections: [
+        { title: 'Program Selection & Student Type', edit: () => this.goToStep(0), rows: [
+          { label: 'Program:', value: gradeLabels[s.gradeLevel] || '—' },
+          ...(isSHS ? [{ label: 'SHS Track & Strand:', value: s.shsTrack ? (trackLabels[s.shsTrack] + (strandLabel ? ' — ' + strandLabel : '')) : '—' }] : []),
+          { label: 'Applicant Type:', value: applicantLabels[s.applicantType] || '—' },
+          { label: 'Voucher Status:', value: s.voucherStatus === 'no' ? 'Not applicable' : (s.voucherStatus === 'yes' ? 'Recipient' : 'Applying') }
+        ] },
+        { title: 'Personal & Family Information', edit: () => this.goToStep(1), rows: [
+          { label: 'Name:', value: fullName || '—' },
+          { label: 'Date of Birth:', value: s.dob || '—' },
+          { label: 'Guardian Email:', value: s.guardianEmail || '—' },
+          { label: 'Portal Access:', value: portalChoice === 'create' ? 'Parent Portal + Student Portal (issued after enrollment)' : 'Parent Portal only' }
+        ] },
+        { title: 'Document Upload', edit: () => this.goToStep(2), rows: [
+          { label: 'Documents Uploaded:', value: uploadedCount + ' of ' + docList.length }
+        ] }
+      ],
+      consent: s.consent,
+      toggleConsent: this.toggleConsent,
+      submitBtnStyle: `flex:none;padding:15px 30px;border-radius:9px;background:${s.consent ? '#0D4C8F' : '#d8dde3'};color:#fff;font-weight:700;font-size:15px;border:none;cursor:${s.consent ? 'pointer' : 'not-allowed'};box-shadow:${s.consent ? '0 4px 10px rgba(13,76,143,.35)' : 'none'}`,
+      submitted: s.submitted,
+      submit: this.submit,
+      refCode: 'MMSC-2026-00842',
+      goNext: this.goNext,
+      goBack: this.goBack,
+      progressSteps: labels.map((label, i) => ({
+        n: i + 1,
+        label,
+        icon: (i < s.step || (i === s.step && s.submitted)) ? '✓' : (i + 1),
+        showLine: i < labels.length - 1,
+        goTo: () => this.goToStep(i),
+        circleStyle: (i < s.step || (i === s.step && s.submitted))
+          ? 'background:#F29C35;color:#fff'
+          : i === s.step ? 'background:#fff;color:#0D4C8F' : 'background:transparent;color:#c7d4e3;border:1.5px solid rgba(255,255,255,.4)',
+        labelStyle: (i < s.step || (i === s.step && s.submitted)) ? 'color:#fbd9ac' : i === s.step ? 'color:#fff' : 'color:#8fb0d4;font-weight:600',
+        lineStyle: i < s.step ? 'background:#F29C35' : 'background:rgba(255,255,255,.3)'
+      })),
+      copyRefCode: this.copyRefCode,
+      refCodeCopied: s.refCodeCopied
+    };
+  }
+}
+
+</script>
+</body>
+</html>
