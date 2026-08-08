@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdmissionApplicant;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\PreventBackForwardCache;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'admission' => EnsureAdmissionApplicant::class,
         ]);
 
         $middleware->web(append: [

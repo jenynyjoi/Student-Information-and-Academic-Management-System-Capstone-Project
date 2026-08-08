@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SISAM — a Laravel 12 + Alpine.js school information/portal system for "My Messiah School of Cavite" (MMSC). A public marketing site (`school-landing`) plus role-gated portals — Admin, Registrar, Student, Accounting, Parent, Class Adviser, Guidance, Library, Canteen, and Super Admin — all built out, behind a single unified login page.
+SISAM — a Laravel 12 + Alpine.js school information/portal system for "My Messiah School of Cavite" (MMSC).
+
+Two halves:
+
+- **Public** — the marketing site (`school-landing`), the unified login page (`portal-login`), password reset, and the **Online Admission** application (`apply-now`, Google sign-in + real persistence). These are fully wired.
+- **Role-gated portals** — Admin, Registrar, Student, Accounting, Parent, Class Adviser, Guidance, Library, Canteen, Super Admin. All built out behind the single login page, but only the Admin Portal is backed by real data; the rest are static mockups (see below).
 
 ## Commands
 
@@ -40,6 +45,12 @@ Seeded users (see `database/seeders/DatabaseSeeder.php`) all use password `passw
 
 **DB connectivity**: `DB_CONNECTION=pgsql` against Supabase. This machine cannot reach IPv6-only direct hosts (`db.<ref>.supabase.co`) — `.env` must point at the Supabase **session pooler** host instead, or `migrate`/`serve` will fail with an "Unknown host" error that looks like a config problem but is a network-layer one.
 
+Supabase is remote, so every query is a network round-trip — a single request can take a second or more. Don't mistake that latency for a hang when testing.
+
+**Row Level Security**: Supabase auto-exposes every `public` table through its Data API, so its linter flags any table without RLS. `2026_08_08_103649_enable_row_level_security_on_public_tables` turns RLS on for all existing tables, and each new migration should do the same for the tables it creates (see the admission migrations for the pattern). There are deliberately **no policies** — the app connects as `postgres`, which owns the tables and bypasses RLS entirely, so this only closes off the public Data API. If the project ever starts using Supabase's client SDK directly, real policies become necessary.
+
+**Env that must be set for full functionality** (beyond the Laravel defaults): `MAIL_*` for password-reset email, and `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` for Online Admission. Both degrade gracefully — mail falls back to the `log` driver, and the admission page renders a "not configured" notice instead of the sign-in button.
+
 ## Architecture
 
 ### Roles and routing (`config/mmsc.php`)
@@ -51,6 +62,18 @@ Every `User.role` value (`student`, `parent`, `registrar`, `admin`, `super_admin
 Route protection: `bootstrap/app.php` registers `role` as an alias for `EnsureUserHasRole` (`App\Http\Middleware`), used as `->middleware(['auth', 'role:admin'])` etc. in `routes/web.php`. Guests are redirected to `/portal-login`; authenticated users hitting `/` are redirected to their role's portal via `redirectUsersTo`.
 
 `PreventBackForwardCache` middleware is applied globally to the `web` group — for any authenticated request it forces `Cache-Control: no-store`, so the browser's back/forward cache can't resurrect an authenticated page's DOM after logout (Laravel's default `no-cache, private` header is not sufficient to opt out of bfcache).
+
+### Password reset
+
+Real, working flow on Laravel's standard password broker (the `password_reset_tokens` table already existed in the base schema — no extra migration was needed).
+
+`PasswordResetLinkController` (`GET/POST /forgot-password`) always reports success whether or not the address exists, so the form can't be used to enumerate accounts. `NewPasswordController` (`GET/POST /reset-password/{token}`) enforces min-8 + uppercase + digit, mirroring the live checklist in `reset-password.blade.php`. Both views share the login page's chrome, and `forgot-password.blade.php` doubles as the "Check Your Email" and "Password Updated" confirmation screens, switched on `session('status')`.
+
+**Branded email.** `User::sendPasswordResetNotification()` is overridden to send `App\Notifications\ResetPasswordNotification` instead of Laravel's generic default, rendering `resources/views/emails/reset-password.blade.php` — table-based, inline-styled, MMSC blue. The logo is **inlined as a base64 data URI** (from `public/images/messiah-logo-email.png`, a downscaled copy) rather than linked: email clients fetch remote images from the recipient's side, so an `asset()` URL pointing at localhost renders broken for every real recipient.
+
+### Mail
+
+`MAIL_MAILER=smtp` through Gmail, authenticated with a Google **App Password** (not the account password; requires 2-Step Verification). Switch `MAIL_MAILER=log` to send mail to `storage/logs/laravel.log` instead — useful when you want the reset link without delivering anything. For production this should move to a transactional provider rather than a personal Gmail account.
 
 ### Portal pages: server-rendered Alpine "mega-components"
 
@@ -86,6 +109,40 @@ Tailwind v4, CSS-first config (no `tailwind.config.js` — theme tokens like `--
 
 **Production asset fallback**: if no Vite dev server is running, Laravel serves the last `npm run build` output from `public/build/`. That bundle is a snapshot — new Tailwind classes added to any Blade file won't render (they silently no-op, e.g. an oversized/unstyled element) until you rebuild. Run `npm run build` after Blade/CSS changes if you're testing against `php artisan serve` alone rather than the Vite dev server.
 
+**Responsive conventions.** `school-landing` and `apply-now` are mobile-first down to 320px; the portals are not (they assume desktop). Two patterns to follow when touching them:
+
+- The landing header collapses to a hamburger below `lg:` (`mobileNavOpen` in its Alpine data), and the blue secondary utility bar is hidden below `lg:` entirely.
+- Multi-column form grids stack to one column and restore at `sm:` (e.g. `grid-cols-1 gap-4 sm:grid-cols-2`). Grid items carry `min-w-0` and their inputs/selects carry `w-full min-w-0` — grid items default to `min-width: auto` and refuse to shrink below their content, and a native `<select>` sizes to its widest option, so without this a tight column silently overflows its card (this is what broke the "Suffix / Ext." field).
+
+### Online Admission (`/apply-now`) — the one fully wired public flow
+
+Unlike the static portal mockups, the admission flow is backed by real persistence.
+
+**Applicants are not `users` rows.** They sign in with Google (`laravel/socialite`) into their own session bag — `App\Support\AdmissionSession`, keyed `admission_applicant` — deliberately kept out of Laravel's `auth` guard so an applicant can never satisfy the role-gated portal middleware. A portal account is only issued once the Registrar approves and enrolls them. The `admission` middleware alias (`EnsureAdmissionApplicant`) guards the endpoints.
+
+**Google Cloud setup** — `GOOGLE_REDIRECT_URI` derives from `APP_URL`, so `APP_URL` **must include the port** (`http://localhost:8000`); a bare `http://localhost` produces a URI Google will reject as a mismatch. Traps worth knowing, all of which surface as opaque Google errors:
+
+- The callback URL goes in **Authorized redirect URIs**, not *Authorized JavaScript origins* — the origins box rejects any path (`Invalid Origin: URIs must not contain a path`). Socialite is a server-side flow and needs no JS origin at all.
+- `Error 401: invalid_client` / "OAuth client was not found" usually means the **client ID and secret were swapped or duplicated**. Anything starting with `GOCSPX-` is the *secret*; the client ID ends in `.apps.googleusercontent.com`.
+- Use `localhost`, not `127.0.0.1` — Google treats them as different origins.
+- While the consent screen is in *Testing*, only Gmail accounts listed under **Test users** can sign in; others get "Access blocked".
+
+Without credentials the page renders a "not configured" notice instead of the sign-in button, so the rest of the site still works.
+
+**Data model.** `admission_applications` (one draft row per `google_id`, all form fields as real columns, `siblings` as JSON) + `admission_documents` (one row per checklist item, with `to_follow`, plus `status`/`remarks` reserved for the Registrar's review). Uploads go to the **private** `local` disk (`storage/app/private/admission-documents/{id}/`) — never public storage; they contain PSA birth certificates.
+
+**Where the field logic lives.** `AdmissionApplication` holds the domain constants (`GRADE_LEVELS`, `SHS_STRANDS`, `DOCUMENT_DEFS`, `GRADE_DOCUMENTS`) and derives the per-applicant document checklist — grade level determines the base set, transferees additionally owe Form 137/SF10 and a good-moral certificate. `AdmissionApplicationController` enforces the conditional rules: strands are cleared when the program isn't SHS or the strand doesn't belong to the chosen track, vouchers only exist for JHS/SHS, transfer fields are transferee-only, mobiles are normalised to 11 digits.
+
+**Two-tier validation, by design.** Per-step saves are *draft-tolerant* (enums and formats are enforced, presence is not) so a half-finished form can be saved and resumed. The full required-field ruleset only runs in `validateForSubmission()` at submit time. Anything that must be required needs adding there, not just to the step rules.
+
+Reference codes (`MMSC-2026-00001`) are allocated at submit inside a locking transaction. Submitted applications are frozen — `guardEditable()` rejects further edits.
+
+**Front-end contract.** `apply-now.blade.php` seeds Alpine from `window.__admission` (set in a `<script>` block, per the `@json()` gotcha above). All form state lives in a single `f` object whose keys are exactly the DB column names, so saving is `JSON.stringify(this.f)`. `present()` in the controller defines that shape — change both sides together. The view resumes the applicant to their saved step on load.
+
+Still front-end-only within this page: the Balik-Aral / returning-student lookup, the E-Application PDF, and "Track My Application".
+
 ### Testing
 
-`tests/Feature` and `tests/Unit` currently only contain Laravel's default example stubs — there is no real test coverage yet for the portal/auth/admin functionality.
+`tests/Feature/AdmissionApplicationTest.php` covers the admission flow (18 tests: field logic, document checklist derivation, upload constraints, submission gating, reference-code allocation). Tests run against in-memory SQLite (see `phpunit.xml`) — isolated from the live Supabase database, so `RefreshDatabase` is safe. Migrations guard Postgres-only statements (e.g. `ENABLE ROW LEVEL SECURITY`) behind a `pgsql` driver check so they still run under SQLite.
+
+The rest of `tests/Feature` and `tests/Unit` are still Laravel's default stubs — no coverage yet for the portal/auth/admin functionality.

@@ -65,35 +65,59 @@
             heroSlide: 0,
             openFaq: null,
             galleryFilter: 'All',
+            mobileNavOpen: false,
             init() { setInterval(() => { this.heroSlide = (this.heroSlide + 1) % 3 }, 5000) }
         }">
 
         {{-- HEADER --}}
-        <header class="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b border-[#e7e4dd] dark:border-slate-700 bg-white dark:bg-[#0A2540] px-6 py-3.5 transition-colors">
-            <div class="flex items-center gap-3">
-                <x-mmsc-logo class="w-11 h-11" />
-                <div class="font-serif font-bold text-base uppercase leading-tight text-mmsc-blue dark:text-white whitespace-nowrap">My Messiah School of Cavite</div>
+        <header class="sticky top-0 z-50 border-b border-[#e7e4dd] dark:border-slate-700 bg-white dark:bg-[#0A2540] px-4 py-3 sm:px-6 sm:py-3.5 transition-colors">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 sm:gap-3">
+                    <x-mmsc-logo class="h-9 w-9 sm:h-11 sm:w-11" />
+                    <div class="font-serif font-bold text-sm sm:text-base uppercase leading-tight text-mmsc-blue dark:text-white">My Messiah School of Cavite</div>
+                </div>
+
+                <nav class="hidden items-center gap-5 text-[15px] font-semibold text-slate-700 dark:text-slate-200 lg:flex">
+                    <a href="#about" class="hover:text-mmsc-orange">Home</a>
+                    <a href="#programs" class="hover:text-mmsc-orange">Programs</a>
+                    <a href="#mission-vision" class="hover:text-mmsc-orange">About us</a>
+                    <a href="#admission" class="hover:text-mmsc-orange">Admissions</a>
+                </nav>
+
+                <div class="hidden items-center gap-3.5 lg:flex">
+                    <a href="{{ route('portal.login') }}" class="flex items-center gap-1.5 whitespace-nowrap rounded-lg border-[1.5px] border-mmsc-blue px-4 py-2.5 text-sm font-bold text-mmsc-blue">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#0D4C8F" stroke-width="2" /><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="#0D4C8F" stroke-width="2" /></svg>
+                        myMMSC Portal
+                    </a>
+                    <div class="h-9.5 w-px flex-none bg-[#e7e4dd]"></div>
+                    <a href="{{ route('apply.now') }}" class="whitespace-nowrap rounded-lg bg-mmsc-orange px-4.5 py-2.5 text-sm font-bold text-white shadow-[0_4px_10px_rgba(217,154,61,.35)]">Apply Now</a>
+                </div>
+
+                <button @click="mobileNavOpen = !mobileNavOpen" aria-label="Toggle menu" class="flex h-10 w-10 flex-none items-center justify-center rounded-lg border border-[#e0e2e6] dark:border-slate-600 text-mmsc-blue dark:text-white lg:hidden">
+                    <svg x-show="!mobileNavOpen" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                    <svg x-show="mobileNavOpen" x-cloak width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                </button>
             </div>
 
-            <nav class="flex flex-wrap items-center gap-5 text-[15px] font-semibold text-slate-700 dark:text-slate-200">
-                <a href="#about" class="hover:text-mmsc-orange">Home</a>
-                <a href="#programs" class="hover:text-mmsc-orange">Programs</a>
-                <a href="#mission-vision" class="hover:text-mmsc-orange">About us</a>
-                <a href="#admission" class="hover:text-mmsc-orange">Admissions</a>
-            </nav>
-
-            <div class="flex items-center gap-3.5">
-                <a href="{{ route('portal.login') }}" class="flex items-center gap-1.5 whitespace-nowrap rounded-lg border-[1.5px] border-mmsc-blue px-4 py-2.5 text-sm font-bold text-mmsc-blue">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#0D4C8F" stroke-width="2" /><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="#0D4C8F" stroke-width="2" /></svg>
-                    myMMSC Portal
-                </a>
-                <div class="h-9.5 w-px flex-none bg-[#e7e4dd]"></div>
-                <a href="#admission" class="whitespace-nowrap rounded-lg bg-mmsc-orange px-4.5 py-2.5 text-sm font-bold text-white shadow-[0_4px_10px_rgba(217,154,61,.35)]">Apply Now</a>
+            <div x-show="mobileNavOpen" x-collapse x-cloak class="lg:hidden">
+                <nav class="mt-3.5 flex flex-col gap-0.5 border-t border-[#e7e4dd] dark:border-slate-700 pt-3.5 text-[15px] font-semibold text-slate-700 dark:text-slate-200">
+                    <a href="#about" class="rounded-lg px-2 py-2.5">Home</a>
+                    <a href="#programs" class="rounded-lg px-2 py-2.5">Programs</a>
+                    <a href="#mission-vision" class="rounded-lg px-2 py-2.5">About us</a>
+                    <a href="#admission" class="rounded-lg px-2 py-2.5">Admissions</a>
+                </nav>
+                <div class="mt-2 flex flex-col gap-2.5 pb-1">
+                    <a href="{{ route('portal.login') }}" class="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-[1.5px] border-mmsc-blue px-4 py-2.5 text-sm font-bold text-mmsc-blue">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="#0D4C8F" stroke-width="2" /><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="#0D4C8F" stroke-width="2" /></svg>
+                        myMMSC Portal
+                    </a>
+                    <a href="{{ route('apply.now') }}" class="whitespace-nowrap rounded-lg bg-mmsc-orange px-4.5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_10px_rgba(217,154,61,.35)]">Apply Now</a>
+                </div>
             </div>
         </header>
 
         {{-- SECONDARY UTILITY BAR --}}
-        <div class="flex items-center justify-end gap-8 bg-mmsc-blue px-12 py-2.5">
+        <div class="hidden flex-wrap items-center justify-end gap-x-6 gap-y-2 bg-mmsc-blue px-6 py-2.5 sm:px-12 lg:flex">
             <a href="#programs" class="text-sm font-semibold text-[#dce6f2]">Enrollment</a>
             <a href="#about" class="text-sm font-semibold text-[#dce6f2]">MMSC life</a>
             <a href="#admission" class="text-sm font-semibold text-[#dce6f2]">Calendar</a>
@@ -110,27 +134,27 @@
         </div>
 
         {{-- HERO --}}
-        <section class="relative h-[620px]">
+        <section class="relative flex min-h-[560px] items-center py-16 sm:min-h-[600px] lg:h-[620px] lg:py-0">
             @foreach (['hero-photo.jpg', 'img6-ms0h608q-ummb.jpg', 'img8-ms0j5mv7-iyk9.jpg'] as $slide)
                 <div class="absolute inset-0 transition-opacity duration-1000" x-show="heroSlide === {{ $loop->index }}" x-transition.opacity>
                     <x-image-slot label="Students at a school event" :src="$slide" class="absolute inset-0 h-full w-full" />
                 </div>
             @endforeach
             <div class="absolute inset-0 bg-gradient-to-r from-[#0d2f52]/95 via-[#0d2f52]/70 to-[#0d2f52]/25"></div>
-            <div class="relative mx-auto flex h-full max-w-6xl flex-col justify-center gap-5 px-6 text-white">
-                <div class="text-[13px] font-bold uppercase tracking-[.18em] text-mmsc-sky">Welcome to MMSC</div>
-                <h1 class="max-w-xl font-serif text-5xl font-extrabold leading-tight">Building Future Leaders with Faith and Excellence</h1>
-                <p class="max-w-lg text-lg leading-relaxed text-[#dce6f2]">Empowering young minds through holistic education and strong Christian values, from foundation through graduation.</p>
-                <div class="mt-2 flex gap-4">
-                    <a href="#admission" class="rounded-[9px] bg-mmsc-orange px-7.5 py-4 text-base font-bold text-white shadow-[0_8px_20px_rgba(0,0,0,.25)]">Apply for Admission</a>
-                    <a href="#about" class="rounded-[9px] border-[1.5px] border-white/55 px-7.5 py-4 text-base font-bold text-white">Explore more</a>
+            <div class="relative mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 text-white sm:gap-5">
+                <div class="text-xs font-bold uppercase tracking-[.18em] text-mmsc-sky sm:text-[13px]">Welcome to MMSC</div>
+                <h1 class="max-w-xl font-serif text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">Building Future Leaders with Faith and Excellence</h1>
+                <p class="max-w-lg text-base leading-relaxed text-[#dce6f2] sm:text-lg">Empowering young minds through holistic education and strong Christian values, from foundation through graduation.</p>
+                <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:gap-4">
+                    <a href="{{ route('apply.now') }}" class="rounded-[9px] bg-mmsc-orange px-7.5 py-4 text-center text-base font-bold text-white shadow-[0_8px_20px_rgba(0,0,0,.25)]">Apply for Admission</a>
+                    <a href="#about" class="rounded-[9px] border-[1.5px] border-white/55 px-7.5 py-4 text-center text-base font-bold text-white">Explore more</a>
                 </div>
             </div>
         </section>
 
         {{-- ANNOUNCEMENT CARD --}}
-        <div class="relative z-10 mx-auto -mt-11 mb-14 flex max-w-4xl flex-col gap-4.5 rounded-2xl border border-[#eef1f4] dark:border-slate-700 bg-white dark:bg-[#123A63] px-9 py-7 shadow-[0_20px_45px_rgba(13,47,82,.3)] transition-colors">
-            <div class="flex items-center justify-between gap-6">
+        <div class="relative z-10 mx-auto -mt-8 mb-10 flex max-w-4xl flex-col gap-4 rounded-2xl border border-[#eef1f4] dark:border-slate-700 bg-white dark:bg-[#123A63] px-5 py-6 shadow-[0_20px_45px_rgba(13,47,82,.3)] transition-colors sm:-mt-11 sm:mb-14 sm:gap-4.5 sm:px-9 sm:py-7">
+            <div class="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                 <div class="flex items-center gap-4">
                     <div class="flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[#E1EFF3] dark:bg-[#0D2F52]">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 10a8 8 0 1116 0c0 5-2 6-2 8H6c0-2-2-3-2-8z" stroke="#F29C35" stroke-width="1.8" /><path d="M10 20a2 2 0 004 0" stroke="#F29C35" stroke-width="1.8" /></svg>
@@ -140,10 +164,10 @@
                         <div class="text-sm font-semibold text-[#F2A62C]">Early-bird tuition rates available until August 31.</div>
                     </div>
                 </div>
-                <a href="#admission" class="flex-none rounded-lg border-[1.5px] border-[#3D81C9] px-5 py-2.5 text-sm font-bold text-[#3D81C9]">See details</a>
+                <a href="#admission" class="flex-none self-start rounded-lg border-[1.5px] border-[#3D81C9] px-5 py-2.5 text-sm font-bold text-[#3D81C9] sm:self-auto">See details</a>
             </div>
             <div class="h-px bg-[#eef1f4] dark:bg-white/10"></div>
-            <div class="flex items-center justify-between gap-6">
+            <div class="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                 <div class="flex items-center gap-4">
                     <div class="flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[#E1EFF3] dark:bg-[#0D2F52]">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2v6m0 0l-3-3m3 3l3-3M5 12h14M5 12a7 7 0 0014 0" stroke="#2081C5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -153,12 +177,12 @@
                         <div class="text-sm font-semibold text-[#2081C5]">Parents and guardians are required to attend.</div>
                     </div>
                 </div>
-                <a href="#news" class="flex-none rounded-lg border-[1.5px] border-[#3D81C9] px-5 py-2.5 text-sm font-bold text-[#3D81C9]">See details</a>
+                <a href="#news" class="flex-none self-start rounded-lg border-[1.5px] border-[#3D81C9] px-5 py-2.5 text-sm font-bold text-[#3D81C9] sm:self-auto">See details</a>
             </div>
         </div>
 
         {{-- ABOUT --}}
-        <section id="about" class="bg-mmsc-blue px-6 py-24">
+        <section id="about" class="bg-mmsc-blue px-4 py-14 sm:px-6 sm:py-24">
             <div class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-16 md:grid-cols-2">
                 <div class="flex flex-col gap-5 text-white">
                     <div class="text-[13px] font-bold uppercase tracking-[.1em] text-mmsc-sky">Our Foundation</div>
@@ -184,7 +208,7 @@
         </section>
 
         {{-- WHY US --}}
-        <section id="why-us" class="bg-white dark:bg-[#0A2540] px-6 py-24 transition-colors">
+        <section id="why-us" class="bg-white dark:bg-[#0A2540] px-4 py-14 sm:px-6 sm:py-24 transition-colors">
             <div class="mx-auto max-w-6xl">
                 <div class="mx-auto mb-12 flex max-w-xl flex-col items-center gap-3 text-center">
                     <div class="text-[13px] font-bold uppercase tracking-[.1em] text-mmsc-orange-deep">Why MMSC</div>
@@ -206,7 +230,7 @@
         </section>
 
         {{-- PROGRAMS --}}
-        <section id="programs" class="relative overflow-hidden bg-[#0d2f52] px-6 py-24">
+        <section id="programs" class="relative overflow-hidden bg-[#0d2f52] px-4 py-14 sm:px-6 sm:py-24">
             <x-image-slot label="Background photo — campus or classroom" src="hero-photo.jpg" class="absolute inset-0 h-full w-full opacity-40" />
             <div class="absolute inset-0 bg-[#030a14]/55"></div>
             <div class="relative mx-auto max-w-6xl">
@@ -234,7 +258,7 @@
         </section>
 
         {{-- ADMISSION STEPS --}}
-        <section id="admission" class="bg-gradient-to-b from-sky-50 to-blue-100 dark:from-[#0d2f52] dark:to-[#0a2540] px-6 py-[90px] transition-colors">
+        <section id="admission" class="bg-gradient-to-b from-sky-50 to-blue-100 dark:from-[#0d2f52] dark:to-[#0a2540] px-4 py-14 sm:px-6 sm:py-[90px] transition-colors">
             <div class="mx-auto max-w-6xl">
                 <div class="mx-auto mb-12 flex max-w-xl flex-col items-center gap-3.5 text-center">
                     <div class="text-[13px] font-bold uppercase tracking-[.1em] text-mmsc-orange-deep">Admissions</div>
@@ -279,13 +303,13 @@
                 </div>
 
                 <div class="mt-10 text-center">
-                    <a href="#admission" class="inline-block rounded-[9px] bg-mmsc-blue px-8.5 py-4 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(13,76,143,.25)]">Begin Step 1 — Start Application</a>
+                    <a href="{{ route('apply.now') }}" class="inline-block rounded-[9px] bg-mmsc-blue px-8.5 py-4 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(13,76,143,.25)]">Begin Step 1 — Start Application</a>
                 </div>
             </div>
         </section>
 
         {{-- ACHIEVEMENTS --}}
-        <section id="achievements" class="bg-[#0d2f52] px-6 py-24">
+        <section id="achievements" class="bg-[#0d2f52] px-4 py-14 sm:px-6 sm:py-24">
             <div class="mx-auto max-w-6xl">
                 <div class="mx-auto mb-12 flex max-w-xl flex-col items-center gap-3 text-center">
                     <div class="text-[13px] font-bold uppercase tracking-[.1em] text-mmsc-orange">Recognition</div>
@@ -307,7 +331,7 @@
         </section>
 
         {{-- GALLERY --}}
-        <section id="gallery" class="bg-white dark:bg-[#0A2540] px-6 py-[90px] transition-colors">
+        <section id="gallery" class="bg-white dark:bg-[#0A2540] px-4 py-14 sm:px-6 sm:py-[90px] transition-colors">
             <div class="mx-auto max-w-6xl">
                 <div class="mx-auto mb-6 flex max-w-xl flex-col items-center gap-3.5 text-center">
                     <div class="text-[13px] font-bold uppercase tracking-[.1em] text-mmsc-orange-deep">MMSC Life</div>
@@ -345,7 +369,7 @@
         </section>
 
         {{-- FAQ --}}
-        <section id="faq" class="bg-[#ECF4F6] dark:bg-[#08213d] px-6 py-[90px] transition-colors">
+        <section id="faq" class="bg-[#ECF4F6] dark:bg-[#08213d] px-4 py-14 sm:px-6 sm:py-[90px] transition-colors">
             <div class="mx-auto max-w-3xl">
                 <div class="mb-10">
                     <div class="text-center text-[13px] font-bold tracking-[.35em] text-mmsc-orange-deep">F A Q</div>
@@ -387,7 +411,7 @@
                 </div>
                 <div class="flex flex-col gap-2.5">
                     <div class="mb-1.5 text-sm font-bold text-white">For New Applicants</div>
-                    <a href="#admission" class="text-sm text-[#93a5ba]">Apply for Admission</a>
+                    <a href="{{ route('apply.now') }}" class="text-sm text-[#93a5ba]">Apply for Admission</a>
                     <a href="#admission" class="text-sm text-[#93a5ba]">Admission Requirements</a>
                     <a href="#admission" class="text-sm text-[#93a5ba]">Tuition &amp; Fees</a>
                 </div>
