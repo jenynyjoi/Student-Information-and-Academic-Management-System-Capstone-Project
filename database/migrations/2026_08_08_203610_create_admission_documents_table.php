@@ -13,7 +13,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('admission_application_id')->constrained()->cascadeOnDelete();
 
-            // psa | photo | moral | voucher | form137 — see AdmissionApplication::DOCUMENT_DEFS
+            // psa | photo | sf9 | moral | completion | esc | voucher
+            // — see AdmissionApplication::DOCUMENT_DEFS
             $table->string('doc_key');
 
             $table->string('original_name')->nullable();

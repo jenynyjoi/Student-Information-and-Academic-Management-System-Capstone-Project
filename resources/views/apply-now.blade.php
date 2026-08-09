@@ -68,6 +68,7 @@
                 docs: (app && app.documents) || [],
                 referenceCode: (app && app.reference_code) || '',
                 submitted: !!(app && app.submitted_at),
+                provisional: !!(app && app.provisional),
 
                 // Access gate: login -> intake -> form. The Balik-Aral ('ba') gate is
                 // reached directly via a #returning link and skips Google sign-in.
@@ -122,6 +123,11 @@
                 get isReactivationSubmitted() { return this.reactivationSubmitted },
                 get docList() { return this.docs },
                 get uploadedCount() { return this.docs.filter(d => d.file).length },
+                // Mirrors AdmissionApplication::missingRequiredDocuments() — a deferral
+                // only satisfies a requirement where the document allows one.
+                get missingDocs() {
+                    return this.docs.filter(d => d.required && !d.file && !(d.to_follow && d.allow_to_follow));
+                },
                 get guardianLinkedFrom() {
                     if (this.f.guardian_name && this.f.guardian_name === this.f.father_name && this.f.guardian_relation === 'Father') return 'father';
                     if (this.f.guardian_name && this.f.guardian_name === this.f.mother_name && this.f.guardian_relation === 'Mother') return 'mother';
@@ -179,18 +185,28 @@
                     this.docs = application.documents || [];
                     this.referenceCode = application.reference_code || '';
                     this.submitted = !!application.submitted_at;
+                    this.provisional = !!application.provisional;
                     for (const [key, value] of Object.entries(application.fields || {})) {
                         if (value !== null && value !== undefined) this.f[key] = value;
                     }
                     if (!this.f.siblings || !this.f.siblings.length) this.f.siblings = [{ name: '', grade: '' }];
                 },
 
-                /** Persist the current step, then advance only if the server accepted it. */
+                /**
+                 * Persist the current step, then advance only if the server accepted it.
+                 * Moving forward is gated on the step being complete; going back never is.
+                 */
                 async saveAndGo(targetStep) {
-                    const payload = { step: this.step, ...this.f };
-                    const result = await this.post(this.urls.step, payload);
-                    if (!result) return;
-                    this.step = Math.max(0, Math.min(targetStep, 3));
+                    const target = Math.max(0, Math.min(targetStep, 3));
+                    const result = await this.post(this.urls.step, { step: this.step, target_step: target, ...this.f });
+
+                    // Rejected: stay put and scroll the error banner into view.
+                    if (!result) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        return;
+                    }
+
+                    this.step = target;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 },
 
@@ -302,7 +318,11 @@
             </div>
         </header>
 
-        <div class="flex justify-center px-6 py-14">
+        {{-- Shared centered/padded wrapper for the narrow card gates. Hidden
+             (not just visually collapsed) once gate === 'form', so its own
+             px-6 py-14 padding can't reintroduce the gutters/top gap the
+             full-width progress header below is built to avoid. --}}
+        <div class="flex justify-center px-6 py-14" x-show="gate !== 'form'">
 
             {{-- GATE: Google sign-in --}}
             <div x-show="gate === 'login'" class="w-full max-w-[520px]">
@@ -429,14 +449,21 @@
                 </div>
             </div>
 
-            {{-- GATE: Application form --}}
-            <div x-show="gate === 'form'" x-cloak class="w-full">
+        </div>
 
-                <div class="flex flex-col items-center gap-1.5 px-6 pb-12 pt-14 text-center" style="background:linear-gradient(115deg,#0A2A50 0%,#0D4C8F 55%,#2081C5 100%)">
+        {{-- GATE: Application form — progress header. Deliberately outside the
+             shared wrapper above: that wrapper's px-6 py-14 was the source of
+             the white gutters and top gap around this card. w-full/max-w-none/
+             mx-0/px-0/mt-0 here keep it edge-to-edge and flush below the
+             sticky navbar; the header's own px-6/pt-14/pb-12 below is what
+             keeps the title and stepper off the edges. --}}
+        <div x-show="gate === 'form'" x-cloak class="mt-0 w-full max-w-none mx-0 px-0">
+
+            <div class="flex flex-col items-center gap-1.5 px-6 pb-12 pt-14 text-center" style="background:linear-gradient(115deg,#0A2A50 0%,#0D4C8F 55%,#2081C5 100%)">
                     <div class="text-[13px] font-bold uppercase tracking-[.15em] text-[#7fc4ee]">My Messiah School of Cavite</div>
                     <h1 class="mt-1.5 font-serif text-[32px] font-extrabold text-white">Online Admission Application</h1>
                     <p class="mb-7 mt-1.5 text-[15px] text-[#c7d4e3]">Academic Year 2026–2027</p>
-                    <div class="flex w-full max-w-[640px] items-start">
+                    <div x-show="!submitted" x-cloak class="flex w-full max-w-[640px] items-start">
                         <template x-for="(label, i) in ['Program Selection', 'Personal Info', 'Documents', 'Review & Submit']" :key="i">
                             <div class="flex min-w-0 flex-1 cursor-pointer items-center" @click="goToStep(i)">
                                 <div class="flex min-w-0 flex-1 flex-col items-center gap-2 sm:flex-none">
@@ -453,7 +480,12 @@
                     </div>
                 </div>
 
-                <div class="mx-auto flex max-w-[760px] flex-col gap-7 px-6 pb-24 pt-10">
+            </div>
+
+        {{-- GATE: Application form — step content. Centered on its own,
+             independent of the full-width header above. --}}
+        <div x-show="gate === 'form'" x-cloak class="flex w-full justify-center">
+            <div class="mx-auto flex w-full max-w-[760px] flex-col gap-7 px-6 pb-24 pt-10">
 
                     <div x-show="errorBanner" x-cloak class="flex items-start gap-2.5 rounded-[10px] border border-[#f5c2c2] bg-[#fdecec] px-4 py-3.5 text-[13px] leading-relaxed text-[#a12b2b]">
                         <span class="flex-none font-bold">⚠</span>
@@ -603,7 +635,7 @@
                             <div x-show="showVoucherSection" x-cloak class="flex flex-col gap-2.5 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Subsidy &amp; Voucher Application</label>
                                 <div class="flex min-w-0 flex-col gap-1.5">
-                                    <label class="text-[13px] font-semibold text-[#334153]">Is the student an ESC / QVR Voucher Recipient?</label>
+                                    <label class="text-[13px] font-semibold text-[#334153]">Is the student an ESC / QVA Voucher Recipient?</label>
                                     <select x-model="f.voucher_status" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                         <option value="no">No</option>
                                         <option value="yes">Yes</option>
@@ -612,13 +644,14 @@
                                 <div x-show="showVoucherType" x-cloak class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-[13px] font-semibold text-[#334153]">Voucher Type / Status</label>
                                     <select x-model="f.voucher_type" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
-                                        <option>PEAC ESC Grantee</option>
-                                        <option>Public JHS Graduate</option>
-                                        <option>Private JHS Non-ESC Graduate (QVR Applicant)</option>
+                                        <option value="">— Select —</option>
+                                        <template x-for="type in options.voucherTypes" :key="type">
+                                            <option :value="type" x-text="type"></option>
+                                        </template>
                                     </select>
                                 </div>
                                 <div x-show="showVoucherType" x-cloak class="flex gap-2.5 rounded-[9px] border border-[#bfe0f5] bg-[#eaf3fb] px-4 py-3.5 text-[13px] leading-normal text-mmsc-blue">
-                                    <span class="font-bold">ⓘ</span><span><strong>Voucher Document Notice:</strong> Submit your original ESC Certificate or QVR Voucher Certificate onsite at the Registrar's Office during document verification.</span>
+                                    <span class="font-bold">ⓘ</span><span><strong>Voucher Document Notice:</strong> Submit your original ESC Certificate or SHS Voucher / QVA Certificate onsite at the Registrar's Office during document verification.</span>
                                 </div>
                             </div>
 
@@ -793,17 +826,19 @@
                         </div>
 
                         <div class="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(13,47,82,.07)] sm:p-8">
-                            <div class="flex gap-2.5 rounded-[10px] border border-[#f2d9ad] bg-[#fff4e2] px-4.5 py-4 text-[13px] leading-relaxed text-[#7a5417]">
-                                <span>⚠️</span>
+                            <div class="flex gap-2.5 rounded-[10px] border border-[#0d4a8c] bg-[#f7f9fb] px-4.5 py-4 text-[13px] leading-relaxed text-[#0d4a8c]">
                                 <span><strong>Document Upload Guidelines:</strong> Supported formats: JPG, PNG, or PDF. Maximum file size: 5&nbsp;MB per file. Ensure all documents are clear, fully uncropped, flat, and well-lit — blurry or cut-off uploads will delay your verification status.</span>
                             </div>
 
                             <template x-for="doc in docList" :key="doc.key">
-                                <label @dragover.prevent @drop.prevent="markUploaded(doc.key, $event.dataTransfer.files)"
-                                    class="flex cursor-pointer flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-5"
+                                <div class="flex flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-5"
                                     :class="doc.file ? 'border-[#c6e6d1] bg-[#fbfefc]' : 'border-[#d5dde6] bg-[#fafbfc]'"
                                     :style="doc.to_follow ? 'opacity:.6' : 'opacity:1'">
-                                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                    {{-- The <label> may wrap the file input and nothing else clickable: a label
+                                         forwards its clicks to the FIRST labelable element inside it, so a nested
+                                         <button> silently steals every click meant for the file picker. --}}
+                                    <label @dragover.prevent @drop.prevent="uploadDocument(doc.key, $event.dataTransfer.files)"
+                                        class="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                                         <div class="flex min-w-0 flex-col gap-1">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <div class="text-sm font-bold text-[#0D2530]" x-text="doc.name"></div>
@@ -817,18 +852,82 @@
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 16V5M12 5L8 9M12 5l4 4M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                             Choose file
                                         </div>
-                                    </div>
-                                    <button type="button" x-show="doc.allow_to_follow && !doc.file" @click.prevent.stop="toggleToFollow(doc.key)" class="self-start rounded-md border border-[#e0e2e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#556170]" x-text="doc.to_follow ? 'Undo' : 'Mark as To Follow'"></button>
+                                        <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
+                                    </label>
+                                    <button type="button" x-show="doc.allow_to_follow && !doc.file" x-cloak @click="toggleToFollow(doc.key)" class="self-start rounded-md border border-[#e0e2e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#556170]" x-text="doc.to_follow ? 'Undo' : 'Mark as To Follow'"></button>
                                     <div x-show="doc.file" x-cloak class="flex items-center gap-2.5 rounded-lg border border-[#c6e6d1] bg-[#eaf7ee] px-3.5 py-2.5">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="flex-none"><path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         <div class="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-[#1e6b3c]" x-text="doc.file"></div>
-                                        <button type="button" @click.prevent.stop="removeUpload(doc.key)" aria-label="Remove file" class="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-[#fdecec] text-[#d64545]">
+                                        <button type="button" @click="removeUpload(doc.key)" aria-label="Remove file" class="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-[#fdecec] text-[#d64545]">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         </button>
                                     </div>
-                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
-                                </label>
+                                </div>
                             </template>
+                        </div>
+
+                        <div
+                        x-show="missingDocs.length"
+                        x-cloak
+                        class="flex items-start gap-3.5 rounded-xl border border-[#f5c2c2] bg-[#fdecec] px-5 py-4.5"
+                    >
+                        <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-full bg-[#f8d5d5] text-[#a12b2b]">
+                            <svg
+                                class="h-4.5 w-4.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M7 3.5h7l4 4v13H7a2 2 0 01-2-2v-13a2 2 0 012-2z"
+                                />
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M14 3.5v4h4"
+                                />
+                                <path
+                                    stroke-linecap="round"
+                                    d="M12 11v3"
+                                />
+                                <path
+                                    stroke-linecap="round"
+                                    d="M12 16.5h.01"
+                                />
+                            </svg>
+                        </div>
+
+                        <div class="text-[13px] leading-relaxed text-[#a12b2b]">
+                            <strong>You can't continue to Review yet.</strong>
+                            Still required:
+                            <span
+                                class="font-semibold"
+                                x-text="missingDocs.map(d => d.name).join(', ')"
+                            ></span>.
+                        </div>
+                    </div>
+
+                      <div
+                            x-show="provisional"
+                            x-cloak
+                            class="flex items-start gap-3 rounded-xl border border-[#f2d9ad] bg-[#fff4e2] px-4 py-3.5"
+                        >
+                            <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#fde9c8] text-[#b7791f]">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M12 9v3m0 4h.01M10.3 3.9L2.7 17a2 2 0 001.7 3h15.2a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>
+                                </svg>
+                            </div>
+
+                            <div class="text-[13px] leading-6 text-[#7a5417]">
+                                <strong class="font-bold">Temporary enrollment.</strong>
+                                Your SF9 / Report Card is marked <strong>“To Follow.”</strong>
+                                Please submit the original document to the Registrar within the required deadline.
+                            </div>
                         </div>
 
                         <div class="flex items-start gap-3.5 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] px-5 py-4.5">
@@ -935,7 +1034,7 @@
                             <div x-show="refCodeCopied" x-cloak class="-mt-2 text-xs font-semibold text-[#2f9e58]">Code copied!</div>
                             <div class="-mt-1.5 text-[12.5px] text-[#8a95a3]">A copy of your submission details and reference code has been sent to <strong class="text-[#697585]" x-text="f.guardian_email"></strong>.</div>
                             <div class="flex flex-wrap justify-center gap-3">
-                                <button type="button" class="mt-1.5 rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white" style="background:#0D4C8F">Download E-Application Form (PDF)</button>
+                                <a href="{{ route('admission.e-application.download') }}" class="mt-1.5 inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white" style="background:#0D4C8F">Download E-Application Form (PDF)</a>
                                 <a href="{{ route('portal.login') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">Track My Application →</a>
                             </div>
 
@@ -955,8 +1054,6 @@
 
                 </div>
             </div>
-
-        </div>
 
         <footer class="mt-5 border-t border-[#e3e7eb] bg-white px-12 py-7 text-xs text-[#8a95a3]">
             <div class="mx-auto flex max-w-[1146px] flex-wrap items-center justify-between gap-4">

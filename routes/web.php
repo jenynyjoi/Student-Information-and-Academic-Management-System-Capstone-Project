@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\UserAccountController;
 use App\Http\Controllers\Admission\AdmissionApplicationController;
 use App\Http\Controllers\Admission\AdmissionPageController;
+use App\Http\Controllers\Admission\EApplicationController;
 use App\Http\Controllers\Admission\GoogleAuthController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -30,6 +31,8 @@ Route::prefix('apply-now')->name('admission.')->group(function () {
         Route::post('/documents/to-follow', [AdmissionApplicationController::class, 'toggleToFollow'])->name('documents.to-follow');
         Route::get('/documents/{docKey}', [AdmissionApplicationController::class, 'downloadDocument'])->name('documents.download');
         Route::post('/submit', [AdmissionApplicationController::class, 'submit'])->name('submit');
+        Route::get('/e-application', [EApplicationController::class, 'show'])->name('e-application');
+        Route::get('/e-application/download', [EApplicationController::class, 'download'])->name('e-application.download');
     });
 });
 

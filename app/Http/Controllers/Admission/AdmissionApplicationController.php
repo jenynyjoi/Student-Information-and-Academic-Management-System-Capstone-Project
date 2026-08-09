@@ -88,13 +88,21 @@ class AdmissionApplicationController extends Controller
             ])['filler_type'];
         }
 
+        // Persist what was typed before gating, so a step that fails validation
+        // still keeps its work while the applicant fixes the errors.
+        $application->fill($data)->save();
+
+        // Only then may the applicant move on — and current_step must not
+        // advance past a step that was just rejected.
+        $this->validateStepsForAdvance($application, $step, (int) $request->input('target_step', $step));
+
         // Drafts advance the furthest-reached step but never rewind it, so
         // jumping back to edit an earlier section doesn't lose your place.
         // Casting matters: max(null, 0) returns null in PHP, which would violate
         // the column's NOT NULL constraint on a freshly-created draft.
-        $data['current_step'] = max((int) $application->current_step, min($step + 1, 3));
-
-        $application->fill($data)->save();
+        $application->forceFill([
+            'current_step' => max((int) $application->current_step, min($step + 1, 3)),
+        ])->save();
 
         return response()->json([
             'ok' => true,
@@ -125,7 +133,7 @@ class AdmissionApplicationController extends Controller
             'lrn' => ['nullable', 'string', 'regex:/^\d{12}$/'],
             'transfer_reason' => ['nullable', 'string', 'max:60'],
             'voucher_status' => ['nullable', Rule::in(['no', 'yes'])],
-            'voucher_type' => ['nullable', 'string', 'max:120'],
+            'voucher_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::VOUCHER_TYPES))],
         ], [
             'lrn.regex' => 'The LRN must be exactly 12 digits.',
         ]);
@@ -375,59 +383,115 @@ class AdmissionApplicationController extends Controller
      */
     private function validateForSubmission(AdmissionApplication $application): void
     {
-        $errors = [];
+        $errors = array_merge(
+            $this->programStepErrors($application),
+            $this->personalStepErrors($application),
+            $this->documentStepErrors($application),
+        );
 
-        $require = function (string $field, string $message) use ($application, &$errors) {
-            if (blank($application->{$field})) {
-                $errors[$field] = $message;
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Gate forward navigation: every step from where the applicant stands up to
+     * where they are heading must be complete before they may move past it.
+     * Going backwards, or saving in place, stays draft-tolerant.
+     */
+    private function validateStepsForAdvance(AdmissionApplication $application, int $from, int $to): void
+    {
+        for ($step = max($from, 0); $step < $to; $step++) {
+            $errors = match ($step) {
+                0 => $this->programStepErrors($application),
+                1 => $this->personalStepErrors($application),
+                2 => $this->documentStepErrors($application),
+                default => [],
+            };
+
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
             }
-        };
+        }
+    }
 
-        // --- Step 1: program selection ---
-        $require('grade_level', 'Select a program level.');
-        $require('applicant_type', 'Select an applicant type.');
+    /**
+     * @param  array<string, string>  $fields  field name => message when blank
+     * @return array<string, string>
+     */
+    private function requireFilled(AdmissionApplication $application, array $fields): array
+    {
+        return collect($fields)
+            ->filter(fn (string $message, string $field) => blank($application->{$field}))
+            ->all();
+    }
+
+    /**
+     * Step 1 — program selection & educational background.
+     *
+     * @return array<string, string>
+     */
+    private function programStepErrors(AdmissionApplication $application): array
+    {
+        $errors = $this->requireFilled($application, [
+            'grade_level' => 'Select a program level.',
+            'applicant_type' => 'Select an applicant type.',
+            'prev_school_name' => $application->applicant_type === 'transferee'
+                ? 'Enter the school last attended.'
+                : 'Enter the school graduated from.',
+            'school_year_completed' => 'Select the last school year.',
+            'prev_school_type' => 'Select the school type.',
+        ]);
 
         if ($application->grade_level === 'shs') {
-            $require('shs_track', 'Select an SHS track.');
-            $require('shs_strand', 'Select an SHS strand.');
+            $errors += $this->requireFilled($application, [
+                'shs_track' => 'Select an SHS track.',
+                'shs_strand' => 'Select an SHS strand.',
+            ]);
         }
 
-        $require('prev_school_name', $application->applicant_type === 'transferee'
-            ? 'Enter the school last attended.'
-            : 'Enter the school graduated from.');
-        $require('school_year_completed', 'Select the last school year.');
-        $require('prev_school_type', 'Select the school type.');
-
         if ($application->applicant_type === 'transferee') {
-            $require('last_grade_completed', 'Select the last grade/level completed.');
-            $require('lrn', 'LRN is required for transferees.');
+            $errors += $this->requireFilled($application, [
+                'last_grade_completed' => 'Select the last grade/level completed.',
+                'lrn' => 'LRN is required for transferees.',
+            ]);
         }
 
         if (in_array($application->grade_level, ['jhs', 'shs'], true) && $application->voucher_status === 'yes') {
-            $require('voucher_type', 'Select a voucher type.');
+            $errors += $this->requireFilled($application, [
+                'voucher_type' => 'Select a voucher type.',
+            ]);
         }
 
-        // --- Step 2: personal, address, guardian ---
-        $require('first_name', 'Enter the first name.');
-        $require('last_name', 'Enter the last name.');
+        return $errors;
+    }
+
+    /**
+     * Step 2 — personal details, address, parents & guardian.
+     *
+     * @return array<string, string>
+     */
+    private function personalStepErrors(AdmissionApplication $application): array
+    {
+        $errors = $this->requireFilled($application, [
+            'first_name' => 'Enter the first name.',
+            'last_name' => 'Enter the last name.',
+            'date_of_birth' => 'Enter the date of birth.',
+            'gender' => 'Select the gender at birth.',
+            'place_of_birth' => 'Enter the place of birth.',
+            'nationality' => 'Select a nationality.',
+            'address_street' => 'Enter the house no. / street / subdivision.',
+            'address_barangay' => 'Enter the barangay.',
+            'address_city' => 'Enter the city / municipality.',
+            'address_province' => 'Enter the province.',
+            'guardian_name' => 'Enter the guardian\'s full name.',
+            'guardian_relation' => 'Select the guardian\'s relationship to the student.',
+            'guardian_email' => 'Enter the guardian\'s email address.',
+        ]);
 
         if (! $application->no_middle_name && blank($application->middle_name)) {
             $errors['middle_name'] = 'Enter a middle name, or tick "No middle name".';
         }
-
-        $require('date_of_birth', 'Enter the date of birth.');
-        $require('gender', 'Select the gender at birth.');
-        $require('place_of_birth', 'Enter the place of birth.');
-        $require('nationality', 'Select a nationality.');
-
-        $require('address_street', 'Enter the house no. / street / subdivision.');
-        $require('address_barangay', 'Enter the barangay.');
-        $require('address_city', 'Enter the city / municipality.');
-        $require('address_province', 'Enter the province.');
-
-        $require('guardian_name', 'Enter the guardian\'s full name.');
-        $require('guardian_relation', 'Select the guardian\'s relationship to the student.');
-        $require('guardian_email', 'Enter the guardian\'s email address.');
 
         if (blank($application->guardian_mobile)) {
             $errors['guardian_mobile'] = 'Enter the guardian\'s contact number.';
@@ -439,21 +503,29 @@ class AdmissionApplicationController extends Controller
             $errors['siblings'] = 'Add at least one sibling, or select "No".';
         }
 
-        // --- Step 3: documents ---
+        return $errors;
+    }
+
+    /**
+     * Step 3 — the document checklist. Deferred documents count as satisfied
+     * where `allow_to_follow` permits it; everything else must be uploaded.
+     *
+     * @return array<string, string>
+     */
+    private function documentStepErrors(AdmissionApplication $application): array
+    {
         $missing = $application->missingRequiredDocuments();
 
-        if ($missing !== []) {
-            $names = collect($application->documentChecklist())
-                ->whereIn('key', $missing)
-                ->pluck('name')
-                ->implode(', ');
-
-            $errors['documents'] = "Upload the remaining required documents: {$names}.";
+        if ($missing === []) {
+            return [];
         }
 
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
+        $names = collect($application->documentChecklist())
+            ->whereIn('key', $missing)
+            ->pluck('name')
+            ->implode(', ');
+
+        return ['documents' => "Upload the remaining required documents: {$names}."];
     }
 
     /**
@@ -491,6 +563,7 @@ class AdmissionApplicationController extends Controller
             'current_step' => $application->current_step,
             'submitted_at' => $application->submitted_at?->toIso8601String(),
             'academic_year' => $application->academic_year,
+            'provisional' => $application->isProvisional(),
 
             'fields' => [
                 'filler_type' => $application->filler_type,
@@ -548,7 +621,10 @@ class AdmissionApplicationController extends Controller
 
                     return $doc + [
                         'file' => $row?->original_name,
-                        'to_follow' => (bool) ($row?->to_follow ?? false),
+                        // Ignore a stale deferral on a document that is no longer
+                        // deferrable — otherwise the card renders dimmed as "TO
+                        // FOLLOW" with no Undo button, stranding the applicant.
+                        'to_follow' => (bool) ($row?->to_follow ?? false) && $doc['allow_to_follow'],
                         'review_status' => $row?->status ?? 'pending',
                         'remarks' => $row?->remarks,
                     ];

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdmissionApplication;
+use App\Support\PdfRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -172,16 +173,202 @@ class AdmissionApplicationTest extends TestCase
             ->assertJsonValidationErrors('consent');
     }
 
-    public function test_document_checklist_follows_grade_level_and_applicant_type(): void
+    public function test_documents_step_blocks_advancing_to_review(): void
     {
-        $elementary = new AdmissionApplication(['grade_level' => 'elem', 'applicant_type' => 'new']);
-        $this->assertSame(['psa', 'photo'], collect($elementary->documentChecklist())->pluck('key')->all());
+        Storage::fake('local');
 
-        $transferee = new AdmissionApplication(['grade_level' => 'elem', 'applicant_type' => 'transferee']);
-        $this->assertSame(['psa', 'photo', 'moral', 'form137'], collect($transferee->documentChecklist())->pluck('key')->all());
+        $this->completeDraft(withDocuments: false);
 
-        $senior = new AdmissionApplication(['grade_level' => 'shs', 'applicant_type' => 'new']);
-        $this->assertSame(['psa', 'moral', 'photo', 'voucher'], collect($senior->documentChecklist())->pluck('key')->all());
+        // Step 3 -> step 4 with nothing uploaded.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 2, 'target_step' => 3])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('documents');
+
+        $this->assertSame(2, AdmissionApplication::sole()->current_step, 'a rejected step must not advance the draft');
+
+        foreach (['psa', 'photo', 'sf9'] as $key) {
+            $this->withSession($this->identity())->postJson('/apply-now/documents', [
+                'doc_key' => $key,
+                'file' => UploadedFile::fake()->create("{$key}.pdf", 200, 'application/pdf'),
+            ])->assertOk();
+        }
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 2, 'target_step' => 3])
+            ->assertOk();
+
+        $this->assertSame(3, AdmissionApplication::sole()->current_step);
+    }
+
+    public function test_each_step_must_be_complete_before_moving_forward(): void
+    {
+        // Nothing filled in: step 1 cannot be left.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'target_step' => 1])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('grade_level');
+
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 0,
+            'target_step' => 1,
+            'grade_level' => 'elem',
+            'applicant_type' => 'new',
+            'prev_school_name' => 'Little Learners Academy',
+            'prev_school_type' => 'Private',
+            'school_year_completed' => 'SY 2024–2025',
+        ])->assertOk();
+
+        // Step 2 is still empty, so the applicant cannot reach the documents.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 1, 'target_step' => 2])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('first_name');
+    }
+
+    public function test_skipping_ahead_validates_every_step_in_between(): void
+    {
+        // Program step is complete, personal step is not — jumping straight to
+        // review from the progress bar must still be caught.
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 0,
+            'grade_level' => 'elem',
+            'applicant_type' => 'new',
+            'prev_school_name' => 'Little Learners Academy',
+            'prev_school_type' => 'Private',
+            'school_year_completed' => 'SY 2024–2025',
+        ])->assertOk();
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'target_step' => 3])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('first_name');
+    }
+
+    public function test_saving_in_place_and_going_back_stay_draft_tolerant(): void
+    {
+        // A half-filled step still saves, so work is never lost to the gate.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'shs'])
+            ->assertOk();
+
+        $this->assertSame('shs', AdmissionApplication::sole()->grade_level);
+
+        // And retreating from a step never requires it to be complete.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 1, 'target_step' => 0])
+            ->assertOk();
+    }
+
+    public function test_only_identity_photo_and_report_card_are_asked_of_everyone(): void
+    {
+        $default = ['psa', 'photo', 'sf9'];
+
+        foreach (['elem', 'jhs', 'shs'] as $level) {
+            foreach (['new', 'transferee'] as $type) {
+                $application = new AdmissionApplication(['grade_level' => $level, 'applicant_type' => $type]);
+                $keys = collect($application->documentChecklist())->pluck('key')->all();
+
+                // Good moral is the only conditional document on by default,
+                // and only for transferees. Nothing else may appear unasked.
+                $expected = $type === 'transferee' ? [...$default, 'moral'] : $default;
+
+                $this->assertSame($expected, $keys, "checklist for {$level}/{$type}");
+            }
+        }
+    }
+
+    public function test_the_report_card_is_labelled_for_the_grade_being_entered(): void
+    {
+        $labels = [
+            ['elem', 'new', 'Kindergarten Completion Record'],
+            ['jhs', 'new', 'Grade 6 SF9 / Report Card'],
+            ['shs', 'new', 'Grade 10 SF9 / Report Card'],
+            ['shs', 'transferee', 'Grade 11 SF9 / Report Card'],
+            // Transferees into Grades 2–6 and 8–10 have no single prior grade.
+            ['elem', 'transferee', 'SF9 / Report Card'],
+            ['jhs', 'transferee', 'SF9 / Report Card'],
+        ];
+
+        foreach ($labels as [$level, $type, $expected]) {
+            $application = new AdmissionApplication(['grade_level' => $level, 'applicant_type' => $type]);
+
+            $sf9 = collect($application->documentChecklist())->firstWhere('key', 'sf9');
+
+            $this->assertSame($expected, $sf9['name'], "SF9 label for {$level}/{$type}");
+            $this->assertTrue($sf9['required'], 'the academic record is never optional');
+        }
+    }
+
+    public function test_completion_certificate_is_hidden_unless_school_policy_asks_for_it(): void
+    {
+        $grade11 = new AdmissionApplication(['grade_level' => 'shs', 'applicant_type' => 'new']);
+        $this->assertNotContains('completion', collect($grade11->documentChecklist())->pluck('key')->all());
+
+        config(['mmsc.admission.documents.completion_for' => ['shs:new']]);
+
+        $this->assertContains('completion', collect($grade11->documentChecklist())->pluck('key')->all());
+    }
+
+    public function test_good_moral_can_be_extended_to_other_applicants_by_policy(): void
+    {
+        $grade11 = new AdmissionApplication(['grade_level' => 'shs', 'applicant_type' => 'new']);
+        $this->assertNotContains('moral', collect($grade11->documentChecklist())->pluck('key')->all());
+
+        config(['mmsc.admission.documents.good_moral_for' => ['transferee', 'shs']]);
+
+        $moral = collect($grade11->documentChecklist())->firstWhere('key', 'moral');
+
+        $this->assertNotNull($moral);
+        $this->assertTrue($moral['required'], 'when MMSC asks for it, it is required — not optional');
+    }
+
+    public function test_subsidy_documents_appear_only_for_the_declared_voucher_route(): void
+    {
+        // "Non-ESC" contains "ESC" — a substring check would misfile this one.
+        $qva = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'Private JHS Non-ESC Graduate (QVA Applicant)',
+        ]);
+        $keys = collect($qva->documentChecklist())->pluck('key')->all();
+        $this->assertContains('voucher', $keys);
+        $this->assertNotContains('esc', $keys);
+
+        $esc = new AdmissionApplication([
+            'grade_level' => 'jhs',
+            'applicant_type' => 'transferee',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'PEAC ESC Grantee',
+        ]);
+        $keys = collect($esc->documentChecklist())->pluck('key')->all();
+        $this->assertContains('esc', $keys);
+        $this->assertNotContains('voucher', $keys);
+
+        // Declining a voucher asks for neither.
+        $none = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'voucher_status' => 'no',
+        ]);
+        $keys = collect($none->documentChecklist())->pluck('key')->all();
+        $this->assertNotContains('esc', $keys);
+        $this->assertNotContains('voucher', $keys);
+    }
+
+    public function test_deferring_the_report_card_marks_the_application_provisional(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
+            ->assertOk();
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/documents/to-follow', ['doc_key' => 'sf9'])
+            ->assertOk()
+            ->assertJsonPath('application.provisional', true);
+
+        $this->assertTrue(AdmissionApplication::sole()->load('documents')->isProvisional());
     }
 
     public function test_a_document_outside_the_checklist_is_rejected(): void
@@ -192,14 +379,65 @@ class AdmissionApplicationTest extends TestCase
             ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
             ->assertOk();
 
-        // Elementary applicants never owe Form 137.
+        // Elementary applicants never owe the SHS voucher.
         $this->withSession($this->identity())
             ->postJson('/apply-now/documents', [
-                'doc_key' => 'form137',
-                'file' => UploadedFile::fake()->create('sf10.pdf', 100, 'application/pdf'),
+                'doc_key' => 'voucher',
+                'file' => UploadedFile::fake()->create('voucher.pdf', 100, 'application/pdf'),
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('doc_key');
+    }
+
+    public function test_the_psa_and_id_photo_cannot_be_deferred(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
+            ->assertOk();
+
+        foreach (['psa', 'photo'] as $key) {
+            $this->withSession($this->identity())
+                ->postJson('/apply-now/documents/to-follow', ['doc_key' => $key])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('doc_key');
+        }
+    }
+
+    public function test_a_stale_deferral_on_a_non_deferrable_document_is_ignored(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
+            ->assertOk();
+
+        // Stands in for a row ticked back when the document was still deferrable.
+        AdmissionApplication::sole()->documents()->create(['doc_key' => 'psa', 'to_follow' => true]);
+
+        $response = $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0])
+            ->assertOk();
+
+        $psa = collect($response->json('application.documents'))->firstWhere('key', 'psa');
+
+        $this->assertFalse($psa['to_follow'], 'a stale deferral must not strand the applicant');
+    }
+
+    public function test_only_the_report_card_and_good_moral_may_be_deferred(): void
+    {
+        config(['mmsc.admission.documents.good_moral_for' => ['transferee', 'shs']]);
+
+        $senior = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'Public JHS Graduate',
+        ]);
+
+        $deferrable = collect($senior->documentChecklist())
+            ->where('allow_to_follow', true)
+            ->pluck('key')
+            ->all();
+
+        $this->assertSame(['sf9', 'moral'], $deferrable);
     }
 
     public function test_oversized_uploads_are_rejected(): void
@@ -285,6 +523,98 @@ class AdmissionApplicationTest extends TestCase
         $this->assertSame(2, (int) substr($codes[1], -5));
     }
 
+    public function test_the_e_application_form_renders_the_applicants_answers(): void
+    {
+        Storage::fake('local');
+
+        $this->completeDraft();
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/submit', ['consent' => true])
+            ->assertOk();
+
+        $reference = AdmissionApplication::sole()->reference_code;
+
+        $this->withSession($this->identity())
+            ->get('/apply-now/e-application')
+            ->assertOk()
+            ->assertSee('MY MESSIAH SCHOOL OF CAVITE, INC.')
+            ->assertSee($reference)
+            ->assertSee('Dela Cruz')          // last name, on its own ruled line
+            ->assertSee('Juan')
+            ->assertSee('March 14, 2018')     // birthday, formatted for print
+            ->assertSee('123 Mabini St., San Isidro, Dasmariñas, Cavite')
+            ->assertSee('0917 123 4567')      // guardian contact, re-spaced
+            ->assertSee('Little Learners Academy'); // new student -> "school graduated"
+    }
+
+    public function test_the_e_application_downloads_as_a_pdf_named_after_the_reference_code(): void
+    {
+        Storage::fake('local');
+
+        $this->completeDraft();
+        $this->withSession($this->identity())->postJson('/apply-now/submit', ['consent' => true])->assertOk();
+
+        $reference = AdmissionApplication::sole()->reference_code;
+
+        // Chromium itself is exercised separately; here we only pin the contract.
+        $this->mock(PdfRenderer::class)
+            ->shouldReceive('render')
+            ->once()
+            ->andReturn('%PDF-1.4 stub');
+
+        $this->withSession($this->identity())
+            ->get('/apply-now/e-application/download')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename="'.$reference.'.pdf"');
+    }
+
+    public function test_the_download_falls_back_to_the_print_page_without_chromium(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
+            ->assertOk();
+
+        $this->mock(PdfRenderer::class)
+            ->shouldReceive('render')
+            ->once()
+            ->andReturnNull();
+
+        $this->withSession($this->identity())
+            ->get('/apply-now/e-application/download')
+            ->assertRedirect(route('admission.e-application'));
+    }
+
+    public function test_senior_high_prints_its_track_and_strand_under_the_grade_level(): void
+    {
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 0,
+            'grade_level' => 'shs',
+            'shs_track' => 'academic',
+            'shs_strand' => 'stem',
+            'applicant_type' => 'new',
+        ])->assertOk();
+
+        $this->withSession($this->identity())
+            ->get('/apply-now/e-application')
+            ->assertOk()
+            ->assertSee('Senior High School (Grade 11)')
+            // The strand's short code only — its full title would wrap the box.
+            ->assertSee('Academic Strand — STEM');
+    }
+
+    public function test_the_e_application_form_is_private_to_its_applicant(): void
+    {
+        // A page request, so the guard redirects to sign-in rather than 401-ing.
+        $this->get('/apply-now/e-application')->assertRedirect(route('apply.now'));
+
+        // Signed in, but with no application started yet.
+        $stranger = ['admission_applicant' => ['google_id' => 'google-999', 'email' => 'other@gmail.com', 'name' => 'Other', 'avatar' => null]];
+
+        $this->withSession($stranger)->get('/apply-now/e-application')->assertStatus(404);
+    }
+
     /**
      * Drive an application up to the point where only submission remains.
      *
@@ -323,7 +653,7 @@ class AdmissionApplicationTest extends TestCase
         ])->assertOk();
 
         if ($withDocuments) {
-            foreach (['psa', 'photo'] as $key) {
+            foreach (['psa', 'photo', 'sf9'] as $key) {
                 $this->withSession($session)->postJson('/apply-now/documents', [
                     'doc_key' => $key,
                     'file' => UploadedFile::fake()->create("{$key}.pdf", 200, 'application/pdf'),
