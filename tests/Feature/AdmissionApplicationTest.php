@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdmissionApplication;
+use App\Models\AdmissionDocument;
 use App\Support\PdfRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -364,11 +365,39 @@ class AdmissionApplicationTest extends TestCase
             ->assertOk();
 
         $this->withSession($this->identity())
-            ->postJson('/apply-now/documents/to-follow', ['doc_key' => 'sf9'])
+            ->postJson('/apply-now/documents/to-follow', [
+                'doc_key' => 'sf9',
+                'reason' => 'Previous school has not released the document yet',
+                'expected_at' => now()->addDays(20)->toDateString(),
+            ])
             ->assertOk()
-            ->assertJsonPath('application.provisional', true);
+            ->assertJsonPath('application.provisional', true)
+            ->assertJsonPath('application.documents.2.review_status', AdmissionDocument::TO_FOLLOW_PENDING);
 
         $this->assertTrue(AdmissionApplication::sole()->load('documents')->isProvisional());
+    }
+
+    public function test_deferring_a_document_requires_a_reason_and_expected_date(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
+            ->assertOk();
+
+        // A deferral is a request the Registrar has to answer, so it may not be
+        // filed blind — MMSC needs the why and the when.
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/documents/to-follow', ['doc_key' => 'sf9'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['reason', 'expected_at']);
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/documents/to-follow', [
+                'doc_key' => 'sf9',
+                'reason' => 'Still being processed',
+                'expected_at' => now()->subDay()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['expected_at']);
     }
 
     public function test_a_document_outside_the_checklist_is_rejected(): void

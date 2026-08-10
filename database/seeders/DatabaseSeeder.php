@@ -27,10 +27,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Liza Torres', 'email' => 'canteen@mmsc.edu.ph', 'role' => 'canteen', 'department' => 'Canteen', 'staff_title' => 'Canteen'],
             ['name' => 'Ben Aquino', 'email' => 'guidance@mmsc.edu.ph', 'role' => 'guidance', 'department' => 'Guidance Office', 'staff_title' => 'Guidance'],
             ['name' => 'Nora Cruz', 'email' => 'library@mmsc.edu.ph', 'role' => 'library', 'department' => 'Library', 'staff_title' => 'Librarian'],
+            ['name' => 'Lorna Villanueva', 'email' => 'principal@mmsc.edu.ph', 'role' => 'school_head', 'department' => 'Basic Education Office', 'staff_title' => 'Principal', 'mfa_enabled' => true],
 
             // Staff with no portal login of their own, but who still appear in the Admin
             // Portal's account roster and permission matrix.
-            ['name' => 'Lorna Villanueva', 'email' => 'principal@mmsc.edu.ph', 'role' => null, 'department' => 'Basic Education Office', 'staff_title' => 'Principal', 'mfa_enabled' => true],
             ['name' => 'Mark Anthony Sy', 'email' => 'msy@mmsc.edu.ph', 'role' => null, 'department' => 'Grade 5 - Mabini', 'staff_title' => 'Teacher'],
             ['name' => 'Jenny Alcantara', 'email' => 'jalcantara@mmsc.edu.ph', 'role' => null, 'department' => 'Grade 9 - Rizal', 'staff_title' => 'Teacher', 'mfa_enabled' => true],
             ['name' => 'Ernesto Lim', 'email' => 'elim@mmsc.edu.ph', 'role' => null, 'department' => 'Property & Facilities', 'staff_title' => 'Property Custodian'],

@@ -24,6 +24,7 @@ return [
         'canteen' => ['tab' => 'staff', 'label' => 'Canteen', 'route' => 'canteen.portal'],
         'guidance' => ['tab' => 'staff', 'label' => 'Guidance', 'route' => 'guidance.portal'],
         'library' => ['tab' => 'staff', 'label' => 'Library', 'route' => 'library.portal'],
+        'school_head' => ['tab' => 'staff', 'label' => 'School Head', 'route' => 'schoolhead.portal'],
     ],
 
     /*
@@ -67,6 +68,45 @@ return [
             // for ordinary Grade 7 / Grade 11 entry — the SF9 already proves it.
             'completion_for' => [],
         ],
+
+        /*
+        | Application validity. This is an MMSC house rule, NOT a DepEd one:
+        | a submitted application that never reaches enrollment goes
+        | "Expired / Forfeited" this many days after submission, freeing the
+        | slot. Set to null to switch expiration off entirely.
+        */
+        'validity_days' => 60,
+
+        /*
+        | Days after submission on which the applicant is reminded that their
+        | application is still open. Driven by admission:lifecycle; each day
+        | fires at most once (see `last_reminder_day`).
+        */
+        'reminder_days' => [3, 7, 14, 30, 60],
+
+        /*
+        | Documents whose "To Follow" approval defaults to also requiring a
+        | signed Affidavit of Undertaking. The Registrar can still tick or
+        | untick the box per applicant — this only sets its initial state, so
+        | the affidavit is never silently demanded for every deferral.
+        */
+        'affidavit_default_for' => ['sf9'],
+
+        /*
+        | Portal accounts issued at Officially Enrolled. Elementary is run
+        | through the parent; JHS/SHS learners get their own login. Anything
+        | listed here is created automatically — staff can add the optional
+        | one afterwards from the Admin Portal.
+        */
+        'portal_accounts' => [
+            'elem' => ['parent'],
+            'jhs' => ['student'],
+            'shs' => ['student'],
+        ],
+
+        // Domain for the generated student login when the admission account's
+        // Google address belongs to the parent rather than the learner.
+        'student_email_domain' => 'student.mmsc.edu.ph',
     ],
 
 ];

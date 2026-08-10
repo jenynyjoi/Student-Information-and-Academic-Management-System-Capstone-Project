@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admission;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
+use App\Models\AdmissionDocument;
 use App\Support\AdmissionSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,38 @@ class AdmissionApplicationController extends Controller
         if ($application->isSubmitted()) {
             throw ValidationException::withMessages([
                 'application' => 'This application has already been submitted and can no longer be edited.',
+            ]);
+        }
+    }
+
+    /**
+     * A submitted application is frozen — except for what the Registrar is
+     * actively waiting on: a replacement for a flagged document, a deferred
+     * document now in hand, and (elsewhere) the Affidavit of Undertaking.
+     * MMSC has no separate applicant tracking portal, so all of those come
+     * back through this same admission access.
+     */
+    private function guardResubmittable(AdmissionApplication $application, ?AdmissionDocument $doc): void
+    {
+        if (! $application->isSubmitted()) {
+            return;
+        }
+
+        if ($application->isTerminal()) {
+            throw ValidationException::withMessages([
+                'application' => 'This application is closed. Please contact the Office of the Registrar.',
+            ]);
+        }
+
+        $reopened = [
+            AdmissionDocument::FOR_RESUBMISSION,
+            AdmissionDocument::TO_FOLLOW_APPROVED,
+            AdmissionDocument::TO_FOLLOW_DECLINED,
+        ];
+
+        if (! in_array($doc?->status, $reopened, true)) {
+            throw ValidationException::withMessages([
+                'application' => 'This application has already been submitted. Only documents the Registrar is still waiting on can be uploaded.',
             ]);
         }
     }
@@ -241,7 +274,6 @@ class AdmissionApplicationController extends Controller
     public function uploadDocument(Request $request): JsonResponse
     {
         $application = $this->application();
-        $this->guardEditable($application);
 
         $allowedKeys = collect($application->documentChecklist())->pluck('key')->all();
 
@@ -259,6 +291,10 @@ class AdmissionApplicationController extends Controller
 
         $existing = $application->documents->firstWhere('doc_key', $docKey);
 
+        $this->guardResubmittable($application, $existing);
+
+        $isReplacement = $existing?->status === AdmissionDocument::FOR_RESUBMISSION;
+
         // Documents contain PSA birth certificates and other sensitive records,
         // so they go to the private disk — never public storage.
         $path = $file->store("admission-documents/{$application->id}", 'local');
@@ -275,15 +311,42 @@ class AdmissionApplicationController extends Controller
                 'mime_type' => $file->getClientMimeType(),
                 'size' => $file->getSize(),
                 'to_follow' => false,
-                'status' => 'pending',
+                'status' => AdmissionDocument::PENDING,
                 'remarks' => null,
+                'flag_reason' => null,
+                'to_follow_reason' => null,
+                'to_follow_expected_at' => null,
+                'verified_at' => null,
+                'verified_by' => null,
             ]
         );
+
+        if ($isReplacement) {
+            $this->returnToReview($application->fresh('documents'));
+        }
 
         return response()->json([
             'ok' => true,
             'application' => $this->present($application->fresh('documents')),
         ]);
+    }
+
+    /**
+     * A replacement for a flagged document puts the application back in the
+     * Registrar's queue — as "Pending Review — Resubmission", so the queue can
+     * tell a fresh submission apart from one that has already been round the
+     * loop once, without inventing a separate workflow state for it.
+     */
+    private function returnToReview(AdmissionApplication $application): void
+    {
+        if ($application->flaggedDocuments()->isNotEmpty()) {
+            return; // Still waiting on other replacements.
+        }
+
+        $application->forceFill([
+            'review_status' => AdmissionApplication::REVIEW_PENDING,
+            'resubmission' => true,
+        ])->save();
     }
 
     public function removeDocument(Request $request): JsonResponse
@@ -309,7 +372,12 @@ class AdmissionApplicationController extends Controller
     }
 
     /**
-     * Mark a deferrable document (Form 137/SF10) as "to follow" instead of uploading now.
+     * File — or withdraw — a "To Follow" request on a deferrable document.
+     *
+     * Deferring is a request, not a decision: MMSC needs to know *why* the
+     * document isn't coming now and when the applicant expects it, so both are
+     * required here and the document lands on the Registrar's desk as
+     * "To Follow — Pending Approval" rather than quietly counting as satisfied.
      */
     public function toggleToFollow(Request $request): JsonResponse
     {
@@ -336,10 +404,87 @@ class AdmissionApplicationController extends Controller
             ]);
         }
 
+        // Undoing a deferral needs no explanation — clear it and stop.
+        if ($doc?->to_follow) {
+            $doc->forceFill([
+                'to_follow' => false,
+                'status' => AdmissionDocument::PENDING,
+                'to_follow_reason' => null,
+                'to_follow_expected_at' => null,
+            ])->save();
+
+            return response()->json([
+                'ok' => true,
+                'application' => $this->present($application->fresh('documents')),
+            ]);
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:400'],
+            'expected_at' => ['required', 'date', 'after_or_equal:today'],
+        ], [
+            'reason.required' => 'Tell the Registrar why this document cannot be submitted yet.',
+            'expected_at.required' => 'Give the date you expect to submit this document.',
+            'expected_at.after_or_equal' => 'The expected submission date cannot be in the past.',
+        ]);
+
         $application->documents()->updateOrCreate(
             ['doc_key' => $docKey],
-            ['to_follow' => ! ($doc?->to_follow ?? false)]
+            [
+                'to_follow' => true,
+                'status' => AdmissionDocument::TO_FOLLOW_PENDING,
+                'to_follow_reason' => $validated['reason'],
+                'to_follow_expected_at' => $validated['expected_at'],
+                'to_follow_decline_reason' => null,
+            ]
         );
+
+        return response()->json([
+            'ok' => true,
+            'application' => $this->present($application->fresh('documents')),
+        ]);
+    }
+
+    /**
+     * Upload the signed Affidavit of Undertaking the Registrar asked for when
+     * approving a "To Follow" request. Stored alongside the document it backs,
+     * on the same private disk.
+     */
+    public function uploadAffidavit(Request $request): JsonResponse
+    {
+        $application = $this->application();
+
+        $request->validate([
+            'doc_key' => ['required', 'string'],
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:'.self::MAX_UPLOAD_KB],
+        ], [
+            'file.max' => 'Maximum file size is 5 MB.',
+            'file.mimes' => 'Supported formats are JPG, PNG, and PDF.',
+        ]);
+
+        $doc = $application->documents->firstWhere('doc_key', $request->input('doc_key'));
+
+        $awaiting = [AdmissionDocument::AFFIDAVIT_PENDING, AdmissionDocument::AFFIDAVIT_FOR_RESUBMISSION];
+
+        if (! $doc || ! $doc->requires_affidavit || ! in_array($doc->affidavit_status, $awaiting, true)) {
+            throw ValidationException::withMessages([
+                'doc_key' => 'No Affidavit of Undertaking is being requested for this document.',
+            ]);
+        }
+
+        $file = $request->file('file');
+        $path = $file->store("admission-documents/{$application->id}/affidavits", 'local');
+
+        if ($doc->affidavit_path) {
+            Storage::disk('local')->delete($doc->affidavit_path);
+        }
+
+        $doc->forceFill([
+            'affidavit_path' => $path,
+            'affidavit_original_name' => $file->getClientOriginalName(),
+            'affidavit_status' => AdmissionDocument::AFFIDAVIT_SUBMITTED,
+            'affidavit_remarks' => null,
+        ])->save();
 
         return response()->json([
             'ok' => true,
@@ -361,13 +506,21 @@ class AdmissionApplicationController extends Controller
         $this->validateForSubmission($application);
 
         DB::transaction(function () use ($application) {
+            $submittedAt = now();
+
             $application->forceFill([
                 'reference_code' => $application->reference_code
                     ?: AdmissionApplication::generateReferenceCode($application->academic_year),
                 'status' => AdmissionApplication::STATUS_SUBMITTED,
-                'consent_at' => now(),
-                'submitted_at' => now(),
+                'consent_at' => $submittedAt,
+                'submitted_at' => $submittedAt,
                 'current_step' => 3,
+
+                // Submission hands the application to the Registrar; the
+                // validity clock starts here too (MMSC house rule, see config).
+                'review_status' => AdmissionApplication::REVIEW_PENDING,
+                'resubmission' => false,
+                'expires_at' => AdmissionApplication::validityDeadline($submittedAt),
             ])->save();
         });
 
@@ -565,6 +718,19 @@ class AdmissionApplicationController extends Controller
             'academic_year' => $application->academic_year,
             'provisional' => $application->isProvisional(),
 
+            // Where the Registrar has taken it since submission. Drives the
+            // post-submission panel on the confirmation screen — the applicant
+            // has no separate tracking portal, so this page is where they find
+            // out something is being asked of them.
+            'review_status' => $application->review_status,
+            'review_status_label' => $application->review_status ? $application->reviewStatusLabel() : null,
+            'review_status_color' => $application->review_status ? $application->reviewStatusColor() : null,
+            'onsite_scheduled_at' => $application->onsite_scheduled_at?->toIso8601String(),
+            'onsite_schedule_label' => $application->onsite_scheduled_at?->format('l, F j, Y — g:i A'),
+            'rejection_reason' => $application->rejection_reason,
+            'registrar_remarks' => $application->registrar_remarks,
+            'expires_at' => $application->expires_at?->format('F j, Y'),
+
             'fields' => [
                 'filler_type' => $application->filler_type,
                 'grade_level' => $application->grade_level,
@@ -625,8 +791,37 @@ class AdmissionApplicationController extends Controller
                         // deferrable — otherwise the card renders dimmed as "TO
                         // FOLLOW" with no Undo button, stranding the applicant.
                         'to_follow' => (bool) ($row?->to_follow ?? false) && $doc['allow_to_follow'],
-                        'review_status' => $row?->status ?? 'pending',
+                        'review_status' => $row?->status ?? AdmissionDocument::PENDING,
+                        'review_status_label' => $row?->statusLabel() ?? AdmissionDocument::STATUS_LABELS[AdmissionDocument::PENDING],
+                        'review_status_color' => $row?->statusColor() ?? AdmissionDocument::STATUS_COLORS[AdmissionDocument::PENDING],
                         'remarks' => $row?->remarks,
+                        'flag_reason' => $row?->flag_reason,
+
+                        // What the applicant asked for, and what MMSC decided.
+                        'to_follow_reason' => $row?->to_follow_reason,
+                        'to_follow_expected_at' => $row?->to_follow_expected_at?->format('Y-m-d'),
+                        'to_follow_deadline' => $row?->to_follow_deadline?->format('F j, Y'),
+                        'to_follow_declined_reason' => $row?->to_follow_decline_reason,
+
+                        'requires_affidavit' => (bool) ($row?->requires_affidavit ?? false),
+                        'affidavit_status' => $row?->affidavit_status,
+                        'affidavit_label' => $row?->affidavitLabel(),
+                        'affidavit_file' => $row?->affidavit_original_name,
+                        'affidavit_remarks' => $row?->affidavit_remarks,
+
+                        // What a submitted application may still act on.
+                        'needs_replacement' => in_array($row?->status, [
+                            AdmissionDocument::FOR_RESUBMISSION,
+                            AdmissionDocument::TO_FOLLOW_DECLINED,
+                        ], true),
+                        // A deferral the Registrar approved: still owed, and the
+                        // applicant hands it in through this same page.
+                        'needs_outstanding_upload' => $row?->status === AdmissionDocument::TO_FOLLOW_APPROVED,
+                        'needs_affidavit_upload' => (bool) ($row?->requires_affidavit ?? false) && in_array(
+                            $row?->affidavit_status,
+                            [AdmissionDocument::AFFIDAVIT_PENDING, AdmissionDocument::AFFIDAVIT_FOR_RESUBMISSION],
+                            true
+                        ),
                     ];
                 })
                 ->values()

@@ -1,5 +1,5 @@
 @props(['schoolToSchool' => false])
-<div x-show="docMatrixOpen" x-cloak @click.outside="docMatrixOpen = false" class="absolute right-0 top-full z-20 mt-1 w-140 max-w-[calc(100vw-60px)] rounded-xl border border-slate-200 bg-white p-4 shadow-[0_20px_44px_-12px_rgba(15,23,42,.3)] dark:border-slate-700 dark:bg-slate-800">
+<div x-show="docMatrixOpen" x-cloak @click.outside="docMatrixPinned = false" @mouseenter="docMatrixHover = true" @mouseleave="docMatrixHover = false" class="absolute right-0 top-full z-20 mt-1 w-140 max-w-[calc(100vw-60px)] rounded-xl border border-slate-200 bg-white p-4 shadow-[0_20px_44px_-12px_rgba(15,23,42,.3)] dark:border-slate-700 dark:bg-slate-800">
     @if (! $schoolToSchool)
         <div class="mb-2 text-[10.5px] font-bold uppercase tracking-wide text-[#16a34a]">A. Direct to learner/parent</div>
         <ul class="m-0 flex flex-col gap-2 pl-4">

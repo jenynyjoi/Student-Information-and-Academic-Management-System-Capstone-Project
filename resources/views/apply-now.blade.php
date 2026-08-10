@@ -16,6 +16,7 @@
                 step: @json(route('admission.step')),
                 documents: @json(route('admission.documents.upload')),
                 toFollow: @json(route('admission.documents.to-follow')),
+                affidavit: @json(route('admission.documents.affidavit')),
                 submit: @json(route('admission.submit')),
             },
         };
@@ -69,6 +70,32 @@
                 referenceCode: (app && app.reference_code) || '',
                 submitted: !!(app && app.submitted_at),
                 provisional: !!(app && app.provisional),
+
+                // Where the Registrar has taken it. MMSC has no separate
+                // applicant tracking portal, so this page doubles as the
+                // tracker — and as where replacements are uploaded.
+                review: {
+                    status: (app && app.review_status) || null,
+                    label: (app && app.review_status_label) || null,
+                    color: (app && app.review_status_color) || null,
+                    onsite: (app && app.onsite_schedule_label) || null,
+                    remarks: (app && app.registrar_remarks) || null,
+                    rejection: (app && app.rejection_reason) || null,
+                    expires: (app && app.expires_at) || null,
+                },
+
+                // "Mark as To Follow" opens a request, not a shortcut: MMSC
+                // needs the reason and the applicant's expected date before the
+                // Registrar can decide on it.
+                tfModal: null,
+                tfReasonChoice: '',
+                tfReasonOther: '',
+                tfExpected: '',
+                tfReasons: [
+                    'Previous school has not released the document yet',
+                    'Document is still being processed',
+                    'Other',
+                ],
 
                 // Access gate: login -> intake -> form. The Balik-Aral ('ba') gate is
                 // reached directly via a #returning link and skips Google sign-in.
@@ -186,6 +213,15 @@
                     this.referenceCode = application.reference_code || '';
                     this.submitted = !!application.submitted_at;
                     this.provisional = !!application.provisional;
+                    this.review = {
+                        status: application.review_status || null,
+                        label: application.review_status_label || null,
+                        color: application.review_status_color || null,
+                        onsite: application.onsite_schedule_label || null,
+                        remarks: application.registrar_remarks || null,
+                        rejection: application.rejection_reason || null,
+                        expires: application.expires_at || null,
+                    };
                     for (const [key, value] of Object.entries(application.fields || {})) {
                         if (value !== null && value !== undefined) this.f[key] = value;
                     }
@@ -231,8 +267,45 @@
                 async removeUpload(docKey) {
                     await this.post(this.urls.documents, { doc_key: docKey }, { method: 'DELETE' });
                 },
-                async toggleToFollow(docKey) {
-                    await this.post(this.urls.toFollow, { doc_key: docKey });
+                /**
+                 * Undoing a deferral needs no explanation, so it posts straight
+                 * away; filing one opens the request modal instead.
+                 */
+                toggleToFollow(doc) {
+                    if (doc.to_follow) {
+                        this.post(this.urls.toFollow, { doc_key: doc.key });
+                        return;
+                    }
+                    this.tfModal = doc;
+                    this.tfReasonChoice = '';
+                    this.tfReasonOther = '';
+                    this.tfExpected = '';
+                },
+                get tfReason() {
+                    return this.tfReasonChoice === 'Other' ? this.tfReasonOther.trim() : this.tfReasonChoice;
+                },
+                get canSubmitToFollow() { return !!this.tfReason && !!this.tfExpected },
+                async submitToFollow() {
+                    if (!this.canSubmitToFollow) return;
+                    const result = await this.post(this.urls.toFollow, {
+                        doc_key: this.tfModal.key,
+                        reason: this.tfReason,
+                        expected_at: this.tfExpected,
+                    });
+                    if (result) this.tfModal = null;
+                },
+
+                async uploadAffidavit(docKey, files) {
+                    if (!files || !files[0]) return;
+                    const form = new FormData();
+                    form.append('doc_key', docKey);
+                    form.append('file', files[0]);
+                    await this.post(this.urls.affidavit, form);
+                },
+
+                // Everything the Registrar is still waiting on from the applicant.
+                get actionItems() {
+                    return this.docs.filter(d => d.needs_replacement || d.needs_affidavit_upload || d.needs_outstanding_upload);
                 },
 
                 async submit() {
@@ -854,7 +927,13 @@
                                         </div>
                                         <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
                                     </label>
-                                    <button type="button" x-show="doc.allow_to_follow && !doc.file" x-cloak @click="toggleToFollow(doc.key)" class="self-start rounded-md border border-[#e0e2e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#556170]" x-text="doc.to_follow ? 'Undo' : 'Mark as To Follow'"></button>
+                                    <button type="button" x-show="doc.allow_to_follow && !doc.file" x-cloak @click="toggleToFollow(doc)" class="self-start rounded-md border border-[#e0e2e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#556170]" x-text="doc.to_follow ? 'Undo To Follow request' : 'Mark as To Follow'"></button>
+                                    <div x-show="doc.to_follow && doc.to_follow_reason" x-cloak class="rounded-lg border border-[#f2d9ad] bg-[#fffaf1] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#7a5417]">
+                                        <div class="font-bold">To Follow — Pending Approval</div>
+                                        <div class="mt-0.5">Reason: <span x-text="doc.to_follow_reason"></span></div>
+                                        <div>Expected by: <span x-text="doc.to_follow_expected_at"></span></div>
+                                        <div class="mt-1 text-[11.5px] text-[#a08050]">The Registrar will review this request and set the official submission deadline.</div>
+                                    </div>
                                     <div x-show="doc.file" x-cloak class="flex items-center gap-2.5 rounded-lg border border-[#c6e6d1] bg-[#eaf7ee] px-3.5 py-2.5">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="flex-none"><path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         <div class="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-[#1e6b3c]" x-text="doc.file"></div>
@@ -864,6 +943,46 @@
                                     </div>
                                 </div>
                             </template>
+                        </div>
+
+                        {{-- "Mark as To Follow" request. Kept as a modal rather than
+                             inline fields so the card stays readable, and so the
+                             request reads as something the Registrar must answer. --}}
+                        <div x-show="tfModal" x-cloak @click="tfModal = null" class="fixed inset-0 z-[120] flex items-center justify-center bg-[#0d2530]/55 p-4">
+                            <div @click.stop class="w-full max-w-[520px] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(13,47,82,.28)]">
+                                <div class="border-b border-[#eef1f4] px-6 py-5">
+                                    <div class="font-serif text-[18px] font-extrabold text-[#0D2530]">Request "To Follow"</div>
+                                    <div class="mt-1 text-[13px] leading-relaxed text-[#697585]">
+                                        You are asking the Registrar to let you submit
+                                        <strong class="text-[#0D2530]" x-text="tfModal && tfModal.name"></strong> at a later date.
+                                        This is a request — the Registrar reviews it and sets the official deadline.
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-4 px-6 py-5">
+                                    <label class="flex flex-col gap-1.5">
+                                        <span class="text-[11px] font-extrabold uppercase tracking-[.05em] text-[#8a95a3]">Reason <span class="text-[#c23434]">*</span></span>
+                                        <select x-model="tfReasonChoice" class="h-11 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#d5dde6] px-3 text-[14px] text-[#0D2530] outline-none">
+                                            <option value="">— Select a reason —</option>
+                                            <template x-for="r in tfReasons" :key="r">
+                                                <option :value="r" x-text="r"></option>
+                                            </template>
+                                        </select>
+                                    </label>
+                                    <label x-show="tfReasonChoice === 'Other'" x-cloak class="flex flex-col gap-1.5">
+                                        <span class="text-[11px] font-extrabold uppercase tracking-[.05em] text-[#8a95a3]">Please explain <span class="text-[#c23434]">*</span></span>
+                                        <textarea x-model="tfReasonOther" rows="3" placeholder="Tell the Registrar why this document cannot be submitted yet" class="w-full min-w-0 resize-y rounded-[9px] border-[1.5px] border-[#d5dde6] px-3 py-2.5 text-[14px] text-[#0D2530] outline-none"></textarea>
+                                    </label>
+                                    <label class="flex flex-col gap-1.5">
+                                        <span class="text-[11px] font-extrabold uppercase tracking-[.05em] text-[#8a95a3]">Expected submission date <span class="text-[#c23434]">*</span></span>
+                                        <input type="date" x-model="tfExpected" :min="new Date().toISOString().slice(0,10)" class="h-11 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#d5dde6] px-3 text-[14px] text-[#0D2530] outline-none">
+                                        <span class="text-[12px] text-[#8a95a3]">Your best estimate of when you can hand in the document.</span>
+                                    </label>
+                                </div>
+                                <div class="flex flex-col-reverse gap-2.5 border-t border-[#eef1f4] bg-[#f7f9fb] px-6 py-4 sm:flex-row sm:justify-end">
+                                    <button type="button" @click="tfModal = null" class="rounded-[9px] border-[1.5px] border-[#d5dde6] bg-white px-5 py-2.75 text-[14px] font-bold text-[#697585]">Cancel</button>
+                                    <button type="button" @click="submitToFollow()" :disabled="!canSubmitToFollow || saving" :class="canSubmitToFollow && !saving ? '' : 'cursor-not-allowed opacity-50'" class="rounded-[9px] px-5 py-2.75 text-[14px] font-bold text-white" style="background:#0D4C8F">Submit request</button>
+                                </div>
+                            </div>
                         </div>
 
                         <div
@@ -1035,7 +1154,90 @@
                             <div class="-mt-1.5 text-[12.5px] text-[#8a95a3]">A copy of your submission details and reference code has been sent to <strong class="text-[#697585]" x-text="f.guardian_email"></strong>.</div>
                             <div class="flex flex-wrap justify-center gap-3">
                                 <a href="{{ route('admission.e-application.download') }}" class="mt-1.5 inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white" style="background:#0D4C8F">Download E-Application Form (PDF)</a>
-                                <a href="{{ route('portal.login') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">Track My Application →</a>
+                                <a href="{{ route('admission.e-application') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">View printable form</a>
+                            </div>
+
+                            {{-- Application tracking. MMSC issues no portal account until
+                                 the Registrar enrolls the learner, so this page is where
+                                 an applicant checks their status — and where they answer
+                                 anything the Registrar asks for. --}}
+                            <div x-show="review.label" x-cloak class="mt-5 flex w-full flex-col gap-4 border-t border-[#eef1f4] pt-5 text-left">
+                                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                                    <div class="text-[15px] font-bold text-[#0D2530]">Application Status</div>
+                                    <span class="rounded-full px-3 py-1 text-[12px] font-extrabold"
+                                        :style="review.color ? { background: review.color.bg, color: review.color.fg } : {}"
+                                        x-text="review.label"></span>
+                                </div>
+
+                                <div x-show="review.onsite" x-cloak class="flex flex-col gap-1 rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-4">
+                                    <div class="text-[13.5px] font-bold text-[#1e6b3c]">Onsite verification schedule</div>
+                                    <div class="text-[13.5px] text-[#2f6b47]" x-text="review.onsite"></div>
+                                    <div class="text-[12.5px] leading-relaxed text-[#5b7a66]">Bring the original copies of every document you uploaded, plus your printed Application Form.</div>
+                                </div>
+
+                                <div x-show="review.rejection" x-cloak class="flex flex-col gap-1 rounded-xl border border-[#f5c2c2] bg-[#fdecec] px-4.5 py-4">
+                                    <div class="text-[13.5px] font-bold text-[#a12b2b]">Reason given by the Registrar</div>
+                                    <div class="text-[13px] leading-relaxed text-[#a12b2b]" x-text="review.rejection"></div>
+                                </div>
+
+                                <div x-show="review.remarks" x-cloak class="rounded-xl border border-[#dbe6f1] bg-[#f5f9fd] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#41566d]">
+                                    <strong class="text-[#0D2530]">Registrar's note:</strong> <span x-text="review.remarks"></span>
+                                </div>
+
+                                <div x-show="!actionItems.length && review.expires" x-cloak class="text-[12.5px] text-[#8a95a3]">
+                                    Your application is valid until <strong class="text-[#697585]" x-text="review.expires"></strong>.
+                                </div>
+
+                                {{-- Anything MMSC is still waiting on. Both a flagged
+                                     document and a demanded affidavit come back through
+                                     here, since there is nowhere else for them to go. --}}
+                                <template x-if="actionItems.length">
+                                    <div class="flex flex-col gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fffaf1] px-4.5 py-4.5">
+                                        <div class="text-[13.5px] font-bold text-[#7a5417]">Action needed from you</div>
+                                        <template x-for="doc in actionItems" :key="doc.key">
+                                            <div class="flex flex-col gap-2 rounded-lg border border-[#f2d9ad] bg-white px-3.5 py-3">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-[13.5px] font-bold text-[#0D2530]" x-text="doc.name"></span>
+                                                    <span class="rounded px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em]"
+                                                        :style="{ background: doc.review_status_color.bg, color: doc.review_status_color.fg }"
+                                                        x-text="doc.needs_affidavit_upload ? doc.affidavit_label : doc.review_status_label"></span>
+                                                </div>
+
+                                                <div x-show="doc.needs_replacement" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
+                                                    <span x-text="doc.flag_reason"></span><span x-show="doc.remarks"> — <span x-text="doc.remarks"></span></span>
+                                                </div>
+                                                <div x-show="doc.needs_outstanding_upload" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
+                                                    Approved for later submission — due <strong x-text="doc.to_follow_deadline"></strong>. Upload it here as soon as your previous school releases it.
+                                                </div>
+                                                <label x-show="doc.needs_outstanding_upload" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
+                                                    Upload document
+                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
+                                                </label>
+
+                                                <div x-show="doc.needs_affidavit_upload" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
+                                                    <template x-if="doc.affidavit_remarks">
+                                                        <span x-text="doc.affidavit_remarks"></span>
+                                                    </template>
+                                                    <template x-if="!doc.affidavit_remarks">
+                                                        <span>Upload the signed Affidavit of Undertaking for this document<span x-show="doc.to_follow_deadline">, due <span x-text="doc.to_follow_deadline"></span></span>.</span>
+                                                    </template>
+                                                </div>
+
+                                                {{-- One label, one file input — a <label> forwards
+                                                     its clicks to the first labelable element inside
+                                                     it, so nothing else clickable may live here. --}}
+                                                <label x-show="doc.needs_replacement" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
+                                                    Upload replacement
+                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
+                                                </label>
+                                                <label x-show="doc.needs_affidavit_upload" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
+                                                    Upload signed affidavit
+                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadAffidavit(doc.key, $event.target.files)">
+                                                </label>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
 
                             <div class="mt-5 flex w-full flex-col gap-3.5 border-t border-[#eef1f4] pt-5 text-left">

@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Mail;
+
+use App\Support\AdmissionNotifier;
+use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
+
+/**
+ * Every admission-workflow email MMSC sends an applicant.
+ *
+ * One mailable rather than a class per event: the messages differ only in
+ * their words, and applicants judge them as one voice — a shared shell keeps
+ * the branding, footer, and reference-code line from drifting apart as the
+ * workflow grows. {@see AdmissionNotifier} composes the copy.
+ */
+class AdmissionNotice extends Mailable
+{
+    use Queueable, SerializesModels;
+
+    /**
+     * @param  array<int, string>  $paragraphs  body copy, one <p> each
+     * @param  array<string, string>  $details  label => value rows in the summary box
+     * @param  array{label: string, url: string}|null  $action  optional button
+     */
+    public function __construct(
+        // Not `$subject`: Mailable already declares an untyped property by that
+        // name, and redeclaring it with a type is a fatal error.
+        public string $subjectLine,
+        public string $heading,
+        public string $greeting,
+        public array $paragraphs = [],
+        public array $details = [],
+        public ?string $callout = null,
+        public ?array $action = null,
+        public ?string $referenceCode = null,
+        public string $tone = 'info',
+    ) {}
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(subject: $this->subjectLine);
+    }
+
+    public function content(): Content
+    {
+        return new Content(
+            view: 'emails.admission-notice',
+            with: [
+                'heading' => $this->heading,
+                'greeting' => $this->greeting,
+                'paragraphs' => $this->paragraphs,
+                'details' => $this->details,
+                'callout' => $this->callout,
+                'action' => $this->action,
+                'referenceCode' => $this->referenceCode,
+                'accent' => match ($this->tone) {
+                    'warning' => '#B45309',
+                    'danger' => '#B91C1C',
+                    'success' => '#15803D',
+                    default => '#0D4C8F',
+                },
+                'logoSrc' => $this->logoDataUri(),
+            ],
+        );
+    }
+
+    /**
+     * Inlined, not linked: email clients fetch remote images from the
+     * recipient's side, where an asset() URL pointing at this server may not
+     * resolve at all. Same reasoning as the password-reset email.
+     */
+    private function logoDataUri(): string
+    {
+        $path = public_path('images/messiah-logo-email.png');
+
+        if (! is_file($path)) {
+            return '';
+        }
+
+        return 'data:image/png;base64,'.base64_encode((string) file_get_contents($path));
+    }
+}

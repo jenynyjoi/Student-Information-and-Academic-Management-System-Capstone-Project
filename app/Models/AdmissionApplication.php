@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AdmissionApplication extends Model
@@ -11,6 +14,71 @@ class AdmissionApplication extends Model
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_SUBMITTED = 'submitted';
+
+    /**
+     * The Registrar pipeline, in lifecycle order. Distinct from `status`, which
+     * only records whether the applicant has submitted the form.
+     *
+     * "Pending Review — Resubmission" is deliberately NOT a state here: it is
+     * REVIEW_PENDING plus the `resubmission` flag, so a replacement upload
+     * re-opens review without inventing a parallel workflow branch.
+     */
+    public const REVIEW_PENDING = 'pending_review';
+
+    public const REVIEW_FOR_RESUBMISSION = 'for_resubmission';
+
+    public const REVIEW_AWAITING_ONSITE = 'approved_awaiting_onsite';
+
+    public const REVIEW_AWAITING_PAYMENT = 'awaiting_payment';
+
+    public const REVIEW_TEMPORARILY_ENROLLED = 'temporarily_enrolled';
+
+    public const REVIEW_OFFICIALLY_ENROLLED = 'officially_enrolled';
+
+    public const REVIEW_REJECTED = 'rejected';
+
+    public const REVIEW_EXPIRED = 'expired';
+
+    /** @var array<string, string> */
+    public const REVIEW_STATUSES = [
+        self::REVIEW_PENDING => 'Pending Review',
+        self::REVIEW_FOR_RESUBMISSION => 'For Resubmission',
+        self::REVIEW_AWAITING_ONSITE => 'Approved – Awaiting Onsite',
+        self::REVIEW_AWAITING_PAYMENT => 'Awaiting Payment',
+        self::REVIEW_TEMPORARILY_ENROLLED => 'Temporarily Enrolled',
+        self::REVIEW_OFFICIALLY_ENROLLED => 'Officially Enrolled',
+        self::REVIEW_REJECTED => 'Rejected',
+        self::REVIEW_EXPIRED => 'Expired / Forfeited',
+    ];
+
+    /**
+     * Chip colours per review status, shared by the queue table and the detail
+     * panel so a status never reads as two different things on one screen.
+     *
+     * @var array<string, array{bg: string, fg: string}>
+     */
+    public const REVIEW_STATUS_COLORS = [
+        self::REVIEW_PENDING => ['bg' => '#e0f2fe', 'fg' => '#0284c7'],
+        self::REVIEW_FOR_RESUBMISSION => ['bg' => '#ffedd5', 'fg' => '#c2410c'],
+        self::REVIEW_AWAITING_ONSITE => ['bg' => '#ede9fe', 'fg' => '#6d28d9'],
+        self::REVIEW_AWAITING_PAYMENT => ['bg' => '#fef9c3', 'fg' => '#a16207'],
+        self::REVIEW_TEMPORARILY_ENROLLED => ['bg' => '#fef3c7', 'fg' => '#a16207'],
+        self::REVIEW_OFFICIALLY_ENROLLED => ['bg' => '#dcfce7', 'fg' => '#15803d'],
+        self::REVIEW_REJECTED => ['bg' => '#fee2e2', 'fg' => '#b91c1c'],
+        self::REVIEW_EXPIRED => ['bg' => '#f1f5f9', 'fg' => '#475569'],
+    ];
+
+    /**
+     * States an application may still expire out of. Once it has been verified
+     * on-site, rejected, or enrolled, the validity clock stops mattering.
+     *
+     * @var array<int, string>
+     */
+    public const EXPIRABLE_REVIEW_STATUSES = [
+        self::REVIEW_PENDING,
+        self::REVIEW_FOR_RESUBMISSION,
+        self::REVIEW_AWAITING_ONSITE,
+    ];
 
     /**
      * Entry grade levels. New students may only apply to an entry grade —
@@ -147,6 +215,13 @@ class AdmissionApplication extends Model
             'date_of_birth' => 'date',
             'consent_at' => 'datetime',
             'submitted_at' => 'datetime',
+            'resubmission' => 'boolean',
+            'onsite_scheduled_at' => 'datetime',
+            'onsite_verified_at' => 'datetime',
+            'enrolled_at' => 'datetime',
+            'rejected_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'expires_at' => 'datetime',
         ];
     }
 
@@ -323,6 +398,111 @@ class AdmissionApplication extends Model
             ->whereIn('doc_key', self::PROVISIONAL_DOCUMENTS)
             ->where('to_follow', true)
             ->isNotEmpty();
+    }
+
+    /* ---------------------------------------------------------------------
+     | Registrar review
+     |-------------------------------------------------------------------- */
+
+    public function reviewStatusLabel(): string
+    {
+        $label = self::REVIEW_STATUSES[$this->review_status] ?? 'Draft';
+
+        // The resubmission flag is a secondary badge on Pending Review, not a
+        // state of its own — see REVIEW_PENDING.
+        return $this->review_status === self::REVIEW_PENDING && $this->resubmission
+            ? $label.' — Resubmission'
+            : $label;
+    }
+
+    /** @return array{bg: string, fg: string} */
+    public function reviewStatusColor(): array
+    {
+        return self::REVIEW_STATUS_COLORS[$this->review_status] ?? ['bg' => '#f1f5f9', 'fg' => '#475569'];
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this->review_status, [self::REVIEW_REJECTED, self::REVIEW_EXPIRED], true);
+    }
+
+    /**
+     * The documents actually under review, in checklist order. Reads from the
+     * checklist rather than the rows so a document the applicant never touched
+     * still appears (as Pending) instead of quietly vanishing from the queue.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function reviewChecklist(): Collection
+    {
+        $rows = $this->documents->keyBy('doc_key');
+
+        return collect($this->documentChecklist())
+            ->map(fn (array $doc) => ['definition' => $doc, 'row' => $rows->get($doc['key'])]);
+    }
+
+    /**
+     * Every required document has been dealt with — verified, or deferred with
+     * an approved To Follow whose affidavit (if one was demanded) is verified.
+     * This is the gate on "Approve & Schedule Onsite".
+     */
+    public function digitalScreeningComplete(): bool
+    {
+        return $this->reviewChecklist()->every(function (array $entry) {
+            if (! $entry['definition']['required']) {
+                return true;
+            }
+
+            return $entry['row'] !== null && $entry['row']->isCleared();
+        });
+    }
+
+    /** A To Follow request still sitting on the Registrar's desk. */
+    public function hasPendingToFollow(): bool
+    {
+        return $this->documents
+            ->contains(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::TO_FOLLOW_PENDING);
+    }
+
+    /** Approved deferrals still owed to MMSC — what keeps enrollment temporary. */
+    public function outstandingToFollow(): Collection
+    {
+        return $this->documents
+            ->filter(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::TO_FOLLOW_APPROVED);
+    }
+
+    /** Documents the applicant has been asked to replace. */
+    public function flaggedDocuments(): Collection
+    {
+        return $this->documents
+            ->filter(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::FOR_RESUBMISSION);
+    }
+
+    /**
+     * Whether enrollment can only be temporary: something eligible was deferred
+     * and MMSC is still waiting for it. Distinct from {@see isProvisional()},
+     * which answers the applicant-facing question at submission time.
+     */
+    public function enrollsTemporarily(): bool
+    {
+        return $this->outstandingToFollow()->isNotEmpty();
+    }
+
+    /**
+     * The validity deadline for a freshly submitted application, or null when
+     * MMSC has switched expiration off.
+     */
+    public static function validityDeadline(DateTimeInterface $from): ?Carbon
+    {
+        $days = config('mmsc.admission.validity_days');
+
+        return $days ? Carbon::parse($from)->addDays((int) $days) : null;
+    }
+
+    /** Portal account types owed to this applicant's grade band. */
+    public function portalAccountTypes(): array
+    {
+        return config("mmsc.admission.portal_accounts.{$this->grade_level}", ['parent']);
     }
 
     /**

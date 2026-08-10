@@ -11,6 +11,9 @@ use App\Http\Controllers\Admission\GoogleAuthController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Registrar\AdmissionReviewController;
+use App\Http\Controllers\Registrar\ApplicationFormController;
+use App\Http\Controllers\Registrar\RegistrarPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -29,6 +32,7 @@ Route::prefix('apply-now')->name('admission.')->group(function () {
         Route::post('/documents', [AdmissionApplicationController::class, 'uploadDocument'])->name('documents.upload');
         Route::delete('/documents', [AdmissionApplicationController::class, 'removeDocument'])->name('documents.remove');
         Route::post('/documents/to-follow', [AdmissionApplicationController::class, 'toggleToFollow'])->name('documents.to-follow');
+        Route::post('/documents/affidavit', [AdmissionApplicationController::class, 'uploadAffidavit'])->name('documents.affidavit');
         Route::get('/documents/{docKey}', [AdmissionApplicationController::class, 'downloadDocument'])->name('documents.download');
         Route::post('/submit', [AdmissionApplicationController::class, 'submit'])->name('submit');
         Route::get('/e-application', [EApplicationController::class, 'show'])->name('e-application');
@@ -66,10 +70,32 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/access-requests/{accessRequest}/deny', [AccessRequestController::class, 'deny'])->name('access-requests.deny');
 });
 
-Route::middleware(['auth', 'role:registrar'])->group(function () {
-    Route::get('/registrar', function () {
-        return view('portal.registrar');
-    })->name('registrar.portal');
+Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('registrar.')->group(function () {
+    Route::get('/', [RegistrarPortalController::class, 'index'])->name('portal');
+
+    // The applicant's official Application Form, opened from the review screen.
+    Route::get('/applications/{application}/form', [ApplicationFormController::class, 'show'])->name('applications.form');
+    Route::get('/applications/{application}/form/download', [ApplicationFormController::class, 'download'])->name('applications.form.download');
+    Route::get('/applications/{application}/documents/{docKey}', [AdmissionReviewController::class, 'previewDocument'])->name('applications.documents.preview');
+
+    // Admission Review actions. Every one re-checks the stage it is leaving.
+    Route::prefix('applications/{application}')->name('applications.')->group(function () {
+        Route::post('/documents/verify', [AdmissionReviewController::class, 'verifyDocument'])->name('documents.verify');
+        Route::post('/documents/verify-all', [AdmissionReviewController::class, 'verifyAll'])->name('documents.verify-all');
+        Route::post('/documents/flag', [AdmissionReviewController::class, 'flagDocument'])->name('documents.flag');
+
+        Route::post('/to-follow/approve', [AdmissionReviewController::class, 'approveToFollow'])->name('to-follow.approve');
+        Route::post('/to-follow/decline', [AdmissionReviewController::class, 'declineToFollow'])->name('to-follow.decline');
+
+        Route::post('/affidavit/verify', [AdmissionReviewController::class, 'verifyAffidavit'])->name('affidavit.verify');
+        Route::post('/affidavit/replace', [AdmissionReviewController::class, 'requestAffidavitReplacement'])->name('affidavit.replace');
+
+        Route::post('/approve-onsite', [AdmissionReviewController::class, 'approveOnsite'])->name('approve-onsite');
+        Route::post('/confirm-onsite', [AdmissionReviewController::class, 'confirmOnsite'])->name('confirm-onsite');
+        Route::post('/confirm-enrollment', [AdmissionReviewController::class, 'confirmEnrollment'])->name('confirm-enrollment');
+        Route::post('/reject', [AdmissionReviewController::class, 'reject'])->name('reject');
+        Route::post('/reactivate', [AdmissionReviewController::class, 'reactivate'])->name('reactivate');
+    });
 });
 
 Route::middleware(['auth', 'role:student'])->group(function () {
@@ -118,4 +144,10 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::get('/superadmin', function () {
         return view('portal.superadmin');
     })->name('superadmin.portal');
+});
+
+Route::middleware(['auth', 'role:school_head'])->group(function () {
+    Route::get('/school-head', function () {
+        return view('portal.school-head');
+    })->name('schoolhead.portal');
 });

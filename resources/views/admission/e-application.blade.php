@@ -202,13 +202,19 @@
 </head>
 <body>
 
-<div class="bar">
-    <span>Choose <strong>“Save as PDF”</strong> as the destination to keep a copy.</span>
-    <span>
-        <a href="{{ route('apply.now') }}">← Back to application</a>
-        <button type="button" onclick="window.print()">Print / Save as PDF</button>
-    </span>
-</div>
+{{-- The applicant's own toolbar. Suppressed when the Registrar loads this
+     sheet inside the Admission Review modal: that modal carries its own
+     Print / Download controls, and "Back to application" would drop the
+     Registrar into the applicant-side flow inside the frame. --}}
+@unless ($embedded ?? false)
+    <div class="bar">
+        <span>Choose <strong>“Save as PDF”</strong> as the destination to keep a copy.</span>
+        <span>
+            <a href="{{ route('apply.now') }}">← Back to application</a>
+            <button type="button" onclick="window.print()">Print / Save as PDF</button>
+        </span>
+    </div>
+@endunless
 
 <div class="sheet">
 
