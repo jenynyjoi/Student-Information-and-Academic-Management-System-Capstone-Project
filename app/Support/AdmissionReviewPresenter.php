@@ -6,6 +6,8 @@ use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use Illuminate\Support\Str;
 
+// AdmissionEnroller decides which accounts a family is owed; the panel only reports it.
+
 /**
  * Turns an application into the row shape the Registrar's Alpine component
  * consumes — queue line, detail panel, document cards, and the context-specific
@@ -94,7 +96,14 @@ final class AdmissionReviewPresenter
             'portal' => [
                 'student_issued' => $application->student_user_id !== null,
                 'parent_issued' => $application->parent_user_id !== null,
-                'types' => $application->portalAccountTypes(),
+                // What this family will actually get: the grade band's default,
+                // as overridden by the choice they made on the tracking portal.
+                'types' => AdmissionEnroller::accountTypesFor($application),
+                'student_opt_in' => $application->student_portal_opt_in,
+                // Accounts are created at enrollment either way; while this is
+                // off they are held as "Pending Activation" and no credentials
+                // are emailed, so the panel must not claim access was issued.
+                'access_enabled' => AdmissionEnroller::accessEnabled(),
             ],
 
             // What the Registrar may do right now. See the class docblock: the
@@ -113,7 +122,7 @@ final class AdmissionReviewPresenter
                     && $screeningComplete && ! $pendingToFollow,
                 'confirm_onsite' => $application->review_status === AdmissionApplication::REVIEW_AWAITING_ONSITE,
                 'confirm_enrollment' => in_array($application->review_status, [
-                    AdmissionApplication::REVIEW_AWAITING_PAYMENT,
+                    AdmissionApplication::REVIEW_PAYMENT_CLEARED,
                     AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
                 ], true),
                 'reject' => ! $application->isTerminal()
@@ -151,8 +160,13 @@ final class AdmissionReviewPresenter
                 default => [
                     'key' => 'approve_onsite',
                     'label' => 'Approve & Schedule Onsite',
-                    'enabled' => $application->review_status === AdmissionApplication::REVIEW_PENDING,
-                    'hint' => 'Digital screening is complete — set the applicant\'s onsite verification schedule.',
+                    // Offered from either screening state: "For Resubmission"
+                    // with nothing actually flagged is a stale hold, and the
+                    // transition lifts it rather than being blocked by it.
+                    'enabled' => $application->flaggedDocuments()->isEmpty(),
+                    'hint' => $application->flaggedDocuments()->isEmpty()
+                        ? 'Digital screening is complete — set the applicant\'s onsite verification schedule.'
+                        : 'Waiting for the applicant to replace the flagged document.',
                 ],
             },
             AdmissionApplication::REVIEW_AWAITING_ONSITE => [
@@ -161,13 +175,21 @@ final class AdmissionReviewPresenter
                 'enabled' => true,
                 'hint' => 'Record that the original documents were sighted at the counter.',
             ],
-            AdmissionApplication::REVIEW_AWAITING_PAYMENT, AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED => [
+            // Accounting's stage. The Registrar can see it but not act on it —
+            // only the Cashier's window can say the money arrived.
+            AdmissionApplication::REVIEW_AWAITING_PAYMENT => [
+                'key' => 'awaiting_cashier',
+                'label' => 'Awaiting Cashier',
+                'enabled' => false,
+                'hint' => 'With the Accounting Office. This returns to you as "Payment Cleared" once the enrollment payment is received.',
+            ],
+            AdmissionApplication::REVIEW_PAYMENT_CLEARED, AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED => [
                 'key' => 'confirm_enrollment',
                 'label' => 'Confirm Enrollment',
                 'enabled' => true,
                 'hint' => $application->enrollsTemporarily()
                     ? 'An approved "To Follow" document is still outstanding — this enrolls the learner temporarily.'
-                    : 'All requirements are satisfied — this enrolls the learner officially and issues portal access.',
+                    : 'Payment is cleared and all requirements are satisfied — this enrolls the learner officially.',
             ],
             AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED => [
                 'key' => 'done',
@@ -207,7 +229,10 @@ final class AdmissionReviewPresenter
             $blockers[] = 'Not every required document has been verified.';
         }
 
-        if ($application->review_status === AdmissionApplication::REVIEW_FOR_RESUBMISSION) {
+        // Only while something is actually flagged: "For Resubmission" with an
+        // empty flag list is a stale hold that the next transition lifts, and
+        // saying otherwise contradicts the enabled button right beside it.
+        if ($application->flaggedDocuments()->isNotEmpty()) {
             $blockers[] = 'Waiting for the applicant to upload a replacement document.';
         }
 
@@ -324,7 +349,8 @@ final class AdmissionReviewPresenter
     {
         return match ($application->review_status) {
             AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED => 5,
-            AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED => 4,
+            AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
+            AdmissionApplication::REVIEW_PAYMENT_CLEARED => 4,
             AdmissionApplication::REVIEW_AWAITING_PAYMENT => 3,
             AdmissionApplication::REVIEW_AWAITING_ONSITE => 2,
             default => 1,

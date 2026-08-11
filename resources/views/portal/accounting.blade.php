@@ -88,13 +88,15 @@ $navGroups = [
                 { date: 'Jul 23, 2026', opening: '₱5,000', collected: '₱88,400', count: '14', status: 'Reviewed' },
             ];
 
-            const ADMISSION = [
-                { code: 'APP-26-0409', name: 'Precious Anne R. Lim', level: 'Grade 11 — ABM', type: 'New', voucher: 'VP-ESC · 80%', assessed: 59500, down: 12500, verified: 'Jul 28, 2026', note: 'Hard copies verified by Registrar — awaiting down payment' },
-                { code: 'APP-26-0417', name: 'Andrei Luis M. Bautista', level: 'Grade 11 — STEM', type: 'New', voucher: 'VP-PUBLIC · 100%', assessed: 59500, down: 8000, verified: 'Jul 29, 2026', note: 'Full voucher — down payment covers misc. fees only' },
-                { code: 'APP-26-0423', name: 'Sofia Isabel T. Reyes', level: 'Grade 12 — HUMSS', type: 'Transferee', voucher: 'VP-QVR · 80%', assessed: 61200, down: 12500, verified: 'Jul 29, 2026', note: 'SF10 still on Affidavit of Undertaking' },
-                { code: 'APP-26-0398', name: 'Nathaniel P. Ocampo', level: 'Grade 9', type: 'Balik-Aral', voucher: 'ESC-JHS', assessed: 46800, down: 10000, verified: 'Jul 27, 2026', note: 'Idle 11 days — follow up with guardian' },
-                { code: 'APP-26-0421', name: 'Jomar C. Villanueva', level: 'Grade 1', type: 'New', voucher: 'NON-VOUCHER', assessed: 38900, down: 12500, verified: 'Jul 28, 2026', note: 'Cleared Jul 28 · O.R. OR-26-04871', seeded: 'Payment Cleared' },
-            ];
+            // Real admission queue from AccountingPortalController. Everything
+            // else on this portal is still the original static mockup.
+            const ADMISSION = @json($admissionRowsRaw ?? []);
+            const ADMISSION_STATS = @json($admissionStatsRaw ?? []);
+            const PAY_METHODS = @json($paymentMethodsRaw ?? []);
+            const ADM_URLS = {
+                base: @json(url('accounting/admissions')),
+                csrf: @json(csrf_token()),
+            };
 
             const SEED_DOCS = [
                 { type: 'Confirmation of Fees', student: 'Joaquin R. Villamor', date: 'Jul 30, 2026', no: 'CF-0412' },
@@ -105,11 +107,6 @@ $navGroups = [
 
             const TODAY = 'Jul 30, 2026';
             const peso = (n) => '₱' + Math.round(n).toLocaleString('en-US');
-            const A_STYLE = {
-                'Awaiting Payment': ['#fffbeb', '#a16207'],
-                'Payment Cleared': ['#f0fdf4', '#15803d'],
-                'Temporarily Enrolled': ['#eff6ff', '#1d4ed8'],
-            };
             const V_STYLE = { 'For filing': ['#fef2f2', '#b91c1c'], 'Submitted': ['#fffbeb', '#a16207'], 'Credited': ['#f0fdf4', '#15803d'] };
             const NEXT_V = { 'For filing': 'Submitted', 'Submitted': 'Credited' };
             const TITLES = {
@@ -139,7 +136,6 @@ $navGroups = [
                     { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' },
                 ],
                 prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false },
-                admPayOpen: false, admPayCode: '', admPayScheme: 'Quarterly Plan', admPayOr: '', admPayMode: 'Cash',
                 profile: { name: 'Annalyn P. Reyes', email: 'cashier@mmsc.edu.ph', ini: 'AR' },
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
@@ -214,8 +210,7 @@ $navGroups = [
                 get collectedToday() { return this.todayTx.reduce((a, b) => a + b.amount, 0); },
                 nameOf(sid) { return (ROSTER.find(r => r.sid === sid) || {}).name || sid; },
                 rosterBySid(sid) { return ROSTER.find(r => r.sid === sid); },
-                admStatus(a) { return this.admission[a.code] || a.seeded || 'Awaiting Payment'; },
-                get admWaiting() { return ADMISSION.filter(a => this.admStatus(a) === 'Awaiting Payment'); },
+                get admWaiting() { return this.admissionQueue.filter(a => !a.cleared); },
                 get voucherAll() { return ROSTER.filter(r => r.voucher !== 'None'); },
                 get voucherCredited() { return this.enriched.filter(e => e.r.voucher !== 'None' && this.voucherStatus(e.r) === 'Credited'); },
 
@@ -348,51 +343,132 @@ $navGroups = [
                     }));
                 },
 
+                // ============ ADMISSION PAYMENTS (real data) ============
+                admissionQueue: ADMISSION,
+                admissionStats: ADMISSION_STATS,
+                payMethods: PAY_METHODS,
+                admBusy: false,
+
                 get admissionRows() {
-                    return ADMISSION.map(a => {
-                        const st = this.admStatus(a);
-                        const style = A_STYLE[st];
-                        const settled = st !== 'Awaiting Payment';
+                    return this.admissionQueue.map(a => {
+                        const cleared = a.cleared;
+                        const assessed = !!a.assessment;
+                        const due = assessed ? a.assessment.shortfall_label : '—';
                         return {
-                            code: a.code, name: a.name, level: a.level, type: a.type, voucher: a.voucher,
-                            assessed: peso(a.assessed), down: peso(a.down), verified: a.verified,
-                            note: settled ? (a.seeded ? a.note : 'Cleared today at the Finance window') : a.note,
-                            status: st, stBg: style[0], stFg: style[1], settled,
-                            rowBg: settled ? '#fcfefc' : '#fff',
-                            clearLabel: settled ? 'Cleared' : 'Verify & Log Payment',
-                            clearBg: settled ? '#f8fafc' : '#0d4c8f',
-                            clearFg: settled ? '#94a3b8' : '#fff',
-                            clearBorder: settled ? '#e2e8f0' : '#0d4c8f',
-                            clearCursor: settled ? 'default' : 'pointer',
+                            ...a,
+                            assessedLabel: assessed ? a.assessment.net_total_label : 'Not assessed',
+                            dueLabel: cleared ? 'Settled' : due,
+                            voucher: assessed ? (a.assessment.subsidy_label || 'No subsidy') : (a.declared_subsidy || 'No subsidy'),
+                            rowBg: cleared ? '#fcfefc' : '#fff',
+                            actionLabel: cleared ? 'Cleared' : (assessed ? 'Open window' : 'Assess'),
+                            actionBg: cleared ? '#f8fafc' : '#0d4c8f',
+                            actionFg: cleared ? '#94a3b8' : '#fff',
+                            actionBorder: cleared ? '#e2e8f0' : '#0d4c8f',
                         };
                     });
                 },
-                openAdmPay(code, kind) {
-                    this.admPayOpen = true; this.admPayCode = code;
-                    this.admPayScheme = kind === 'agreement' ? 'Fee Agreement (Partial)' : 'Quarterly Plan';
-                    this.admPayOr = ''; this.admPayMode = 'Cash';
+
+                // ---- the cashier window ----
+                admOpenId: null,
+                get admTarget() { return this.admissionQueue.find(a => a.id === this.admOpenId) || null; },
+                // Assessment form
+                admGrade: '', admPlan: '', admCategory: '', admDown: '', admRemarks: '',
+                // Payment form
+                admAmount: '', admMethod: 'Cash', admRef: '', admPayRemarks: '',
+
+                openAdmission(id) {
+                    const a = this.admissionQueue.find(x => x.id === id);
+                    if (!a) return;
+                    this.admOpenId = id;
+                    const source = a.assessment || a.proposed || {};
+
+                    // The grade and plan <select>s get their <option>s from an
+                    // x-for that only renders once admOpenId is set. Assigning
+                    // x-model before those options exist leaves the control
+                    // displaying its first entry while state says otherwise —
+                    // a plan reading "Annual" next to a quarterly down payment.
+                    // $nextTick puts the assignment after the options exist.
+                    this.$nextTick(() => {
+                        this.admGrade = source.grade_label || '';
+                        this.admPlan = source.payment_plan || '';
+                        this.admCategory = source.shs_voucher_category || '';
+                    });
+
+                    this.admDown = source.downpayment_required ?? '';
+                    this.admRemarks = (a.assessment && a.assessment.remarks) || '';
+                    // Pre-fill the amount with what is actually still due, which
+                    // is what the parent is at the window to pay.
+                    this.admAmount = a.assessment ? a.assessment.shortfall : '';
+                    this.admMethod = 'Cash'; this.admRef = ''; this.admPayRemarks = '';
                 },
-                closeAdmPay() { this.admPayOpen = false; },
-                get admPayTarget() { return ADMISSION.find(x => x.code === this.admPayCode); },
-                get admPayValid() { return !!(this.admPayOr || '').trim(); },
-                confirmAdmPay() {
-                    const a = this.admPayTarget;
-                    if (!a || !this.admPayValid) return;
-                    const partial = this.admPayScheme === 'Fee Agreement (Partial)';
-                    const next = partial ? 'Temporarily Enrolled' : 'Payment Cleared';
-                    const ref = this.admPayOr.trim();
-                    const entry = { ref, sid: a.code, who: a.name, particular: partial ? 'Fee agreement (partial)' : 'Admission down payment', mode: this.admPayMode, amount: a.down, date: TODAY, fresh: true };
-                    this.tx.unshift(entry);
-                    this.admission[a.code] = next;
-                    this.admPayOpen = false;
-                    this.flash(a.name + ' · ' + next.toLowerCase() + ' — Registrar can now finalise enrolment');
+                closeAdmission() { this.admOpenId = null; },
+
+                async admPost(path, body, method = 'POST') {
+                    if (this.admBusy) return null;
+                    this.admBusy = true;
+                    try {
+                        const res = await fetch(ADM_URLS.base + '/' + this.admOpenId + path, {
+                            method,
+                            headers: {
+                                'X-CSRF-TOKEN': ADM_URLS.csrf,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body || {}),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.status === 422) {
+                            this.flash(Object.values(data.errors || {}).flat()[0] || 'That could not be saved.');
+                            return null;
+                        }
+                        if (!res.ok) { this.flash(data.message || 'Something went wrong.'); return null; }
+
+                        const i = this.admissionQueue.findIndex(x => x.id === data.application.id);
+                        if (i !== -1) this.admissionQueue.splice(i, 1, data.application);
+                        if (data.message) this.flash(data.message);
+                        return data;
+                    } catch (e) {
+                        this.flash('Network error — check your connection and try again.');
+                        return null;
+                    } finally { this.admBusy = false; }
                 },
-                get admissionStats() {
-                    return [
-                        { label: 'Awaiting payment', value: String(this.admWaiting.length), sub: 'hard copies already verified' },
-                        { label: 'Cleared today', value: String(ADMISSION.filter(a => this.admission[a.code]).length), sub: 'passed back to the Registrar' },
-                        { label: 'Expected down payments', value: peso(this.admWaiting.reduce((x, a) => x + a.down, 0)), sub: 'if all pending applicants settle' },
-                    ];
+
+                async saveAssessment() {
+                    const done = await this.admPost('/assess', {
+                        grade_label: this.admGrade || null,
+                        payment_plan: this.admPlan || null,
+                        shs_voucher_category: this.admCategory || null,
+                        downpayment_required: this.admDown === '' ? null : Number(this.admDown),
+                        remarks: this.admRemarks || null,
+                    });
+                    if (done) {
+                        const a = done.application.assessment;
+                        this.admDown = a.downpayment_required;
+                        this.admAmount = a.shortfall;
+                    }
+                },
+                get admPaymentValid() { return Number(this.admAmount) > 0 && !!this.admMethod; },
+                async recordPayment() {
+                    if (!this.admPaymentValid) return;
+                    const done = await this.admPost('/payments', {
+                        amount: Number(this.admAmount),
+                        method: this.admMethod,
+                        reference: this.admRef || null,
+                        remarks: this.admPayRemarks || null,
+                    });
+                    if (done) {
+                        this.admAmount = done.application.assessment ? done.application.assessment.shortfall : '';
+                        this.admRef = ''; this.admPayRemarks = '';
+                    }
+                },
+                async voidPayment(orNumber) {
+                    const p = (this.admTarget?.payments || []).find(x => x.or_number === orNumber);
+                    if (!p) return;
+                    await this.admPost('/payments/' + p.id, {}, 'DELETE');
+                },
+                async clearPayment() {
+                    const done = await this.admPost('/clear', {});
+                    if (done) this.admOpenId = null;
                 },
 
                 get voucherStats() {
@@ -1056,7 +1132,7 @@ $navGroups = [
                     </div>
 
                     <div class="rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-3.75 text-[11.5px] leading-relaxed text-[#1e3a5f]">
-                        <strong>Step 9 of admission.</strong> The Registrar approves the scans and verifies the hard copies on site; the applicant then walks to the Finance window. Clearing the down payment here flips the applicant from <strong>Awaiting Payment</strong> to <strong>Payment Cleared</strong>, which is what lets the Registrar issue credentials and mark them Officially Enrolled. A partial settlement with a signed fee agreement clears them as <strong>Temporarily Enrolled</strong> instead.
+                        <strong>The Finance window.</strong> The Registrar has already verified these applicants' original documents on site. Assess the fees, receipt the enrollment payment, then <strong>Clear payment</strong> — that returns the applicant to the Registrar as <strong>Payment Cleared</strong>, which is the only thing that lets them confirm enrollment.
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -1071,31 +1147,42 @@ $navGroups = [
                                     <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Applicant</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Level / Type</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Subsidy</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Assessed</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Down payment</th>
+                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Net assessment</th>
+                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Due now</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
                                     <th class="px-5 py-2.75"></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="a in admissionRows" :key="a.code">
+                                <template x-for="a in admissionRows" :key="a.id">
                                     <tr class="border-t border-slate-100 dark:border-slate-700" :style="'background:' + a.rowBg">
                                         <td class="px-5 py-3">
                                             <div class="font-semibold text-slate-900 dark:text-white" x-text="a.name"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="a.code + ' · verified ' + a.verified"></div>
-                                            <div class="mt-0.75 max-w-70 text-[11px] text-slate-400" x-text="a.note"></div>
+                                            <div class="text-[11px] text-slate-400">
+                                                <span x-text="a.reference_code"></span><span x-show="a.onsite_verified"> · verified <span x-text="a.onsite_verified"></span></span>
+                                            </div>
+                                            <div x-show="a.guardian" class="mt-0.75 text-[11px] text-slate-400">Guardian: <span x-text="a.guardian"></span></div>
                                         </td>
                                         <td class="px-3 py-3 text-slate-500 dark:text-slate-400">
-                                            <div x-text="a.level"></div>
+                                            <div x-text="a.assessment ? a.assessment.grade_label : a.level"></div>
                                             <div class="text-[11px] text-slate-400" x-text="a.type"></div>
                                         </td>
                                         <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="a.voucher"></td>
-                                        <td class="px-3 py-3 text-right text-slate-500 dark:text-slate-400" x-text="a.assessed"></td>
-                                        <td class="px-3 py-3 text-right font-bold text-slate-900 dark:text-white" x-text="a.down"></td>
-                                        <td class="px-3 py-3"><span class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + a.stBg + ';color:' + a.stFg" x-text="a.status"></span></td>
+                                        <td class="px-3 py-3 text-right text-slate-500 dark:text-slate-400" x-text="a.assessedLabel"></td>
+                                        <td class="px-3 py-3 text-right font-bold text-slate-900 dark:text-white" x-text="a.dueLabel"></td>
+                                        <td class="px-3 py-3"><span class="whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + a.chip_bg + ';color:' + a.chip_fg" x-text="a.status_label"></span></td>
                                         <td class="whitespace-nowrap px-5 py-3 text-right">
-                                            <button x-show="!a.settled" @click="openAdmPay(a.code, 'agreement')" class="mr-1.5 h-7.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[11.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Fee agreement</button>
-                                            <button @click="if (!a.settled) openAdmPay(a.code, 'down')" class="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold" :style="'border:1px solid ' + a.clearBorder + ';background:' + a.clearBg + ';color:' + a.clearFg + ';cursor:' + a.clearCursor" x-text="a.clearLabel"></button>
+                                            <button @click="openAdmission(a.id)" :disabled="a.cleared"
+                                                class="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold"
+                                                :style="'border:1px solid ' + a.actionBorder + ';background:' + a.actionBg + ';color:' + a.actionFg + ';cursor:' + (a.cleared ? 'default' : 'pointer')"
+                                                x-text="a.actionLabel"></button>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-if="!admissionRows.length">
+                                    <tr>
+                                        <td colspan="7" class="px-5 py-12 text-center text-[12px] text-slate-400">
+                                            Nobody is waiting at the Finance window. Applicants appear here once the Registrar confirms their onsite verification.
                                         </td>
                                     </tr>
                                 </template>
@@ -1584,48 +1671,183 @@ $navGroups = [
             </div>
         </div>
 
-        {{-- ADMISSION PAYMENT VERIFY MODAL --}}
-        <div x-show="admPayOpen" x-cloak @click="closeAdmPay()" class="fixed inset-0 z-[260] flex items-center justify-center bg-slate-900/60 p-8">
-            <div @click.stop class="w-full max-w-110 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.45)] dark:bg-slate-900">
-                <template x-if="admPayTarget">
-                    <div>
-                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-700">
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">Verify &amp; Log Down Payment</div>
-                            <div class="mt-0.75 text-[11.5px] text-slate-400" x-text="admPayTarget.name + ' · ' + admPayTarget.code + ' · due ' + (admPayTarget ? admPayTarget.down.toLocaleString('en-US') : '')"></div>
+        {{-- THE CASHIER'S ADMISSION WINDOW --}}
+        <div x-show="admOpenId !== null" x-cloak @click="closeAdmission()" class="fixed inset-0 z-[260] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-8">
+            <template x-if="admTarget">
+                <div @click.stop class="my-auto w-full max-w-[900px] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.45)] dark:bg-slate-900">
+
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-6 py-4.5 dark:border-slate-700">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-900 dark:text-white" x-text="admTarget.name"></div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400">
+                                <span x-text="admTarget.reference_code"></span> · <span x-text="admTarget.type"></span>
+                                <span x-show="admTarget.guardian"> · guardian <span x-text="admTarget.guardian"></span></span>
+                            </div>
                         </div>
-                        <div class="flex flex-col gap-3.5 px-5.5 py-4.5">
-                            <label class="flex flex-col gap-1.25">
-                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Billing Scheme</span>
-                                <select x-model="admPayScheme" class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                                    <option>Quarterly Plan</option>
-                                    <option>Monthly Plan</option>
-                                    <option>Semestral Plan</option>
-                                    <option>Annual (Full Payment)</option>
-                                    <option>Fee Agreement (Partial)</option>
+                        <button @click="closeAdmission()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-800">
+                            <iconify-icon icon="solar:close-circle-linear" width="16"></iconify-icon>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-0 lg:grid-cols-[1fr_1fr]">
+
+                        {{-- ---------- Assessment ---------- --}}
+                        <div class="flex flex-col gap-3.5 border-b border-slate-100 px-6 py-5 dark:border-slate-700 lg:border-b-0 lg:border-r">
+                            <div class="text-[10.5px] font-bold uppercase tracking-[.07em] text-slate-400">Assessment</div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Entering grade</span>
+                                    <select x-model="admGrade" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                        <template x-for="g in admTarget.grade_options" :key="g">
+                                            <option :value="g" x-text="g"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Payment plan</span>
+                                    <select x-model="admPlan" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                        <template x-for="p in admTarget.plan_options" :key="p.value">
+                                            <option :value="p.value" x-text="p.label"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                            </div>
+
+                            {{-- Only meaningful for an SHS voucher holder; the cap
+                                 depends on MMSC's DepEd location category. --}}
+                            <label x-show="admTarget.grade_band === 'shs' && admTarget.declared_subsidy" x-cloak class="flex max-w-45 flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Voucher category</span>
+                                <select x-model="admCategory" class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                    <template x-for="c in admTarget.voucher_categories" :key="c">
+                                        <option :value="c" x-text="'Categories ' + c.split('').join(', ')"></option>
+                                    </template>
                                 </select>
                             </label>
+
+                            <div class="flex flex-col gap-1.5 rounded-lg border border-slate-100 bg-[#f8fafc] px-3.5 py-3 text-[12px] dark:border-slate-700 dark:bg-slate-800">
+                                <template x-if="admTarget.assessment || admTarget.proposed">
+                                    <div class="flex flex-col gap-1.5">
+                                        <div class="flex justify-between text-slate-500 dark:text-slate-400"><span>Tuition</span><span x-text="(admTarget.assessment || admTarget.proposed).tuition_label"></span></div>
+                                        <div class="flex justify-between text-slate-500 dark:text-slate-400"><span>Other fees</span><span x-text="(admTarget.assessment || admTarget.proposed).other_fees_label"></span></div>
+                                        <template x-if="(admTarget.assessment || admTarget.proposed).subsidy_amount > 0">
+                                            <div class="flex justify-between font-semibold text-[#15803d]">
+                                                <span x-text="(admTarget.assessment || admTarget.proposed).subsidy_label || 'Subsidy'"></span>
+                                                <span>−<span x-text="(admTarget.assessment || admTarget.proposed).subsidy_amount_label"></span></span>
+                                            </div>
+                                        </template>
+                                        <div class="mt-1 flex justify-between border-t border-slate-200 pt-2 text-[13px] font-bold text-slate-900 dark:border-slate-600 dark:text-white">
+                                            <span>Net assessment</span><span x-text="(admTarget.assessment || admTarget.proposed).net_total_label"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
                             <label class="flex flex-col gap-1.25">
-                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Official Receipt (O.R.) No. <span class="text-red-600">*</span></span>
-                                <input x-model="admPayOr" placeholder="e.g. OR-26-04871" class="h-9 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Required at enrollment</span>
+                                <input type="number" min="0" x-model="admDown" class="h-9 rounded-lg border border-slate-200 px-2.75 text-[12.5px] font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                <span class="text-[10.5px] leading-relaxed text-slate-400">Other fees in full plus the tuition down payment. Adjustable at the parent's request.</span>
                             </label>
+
                             <label class="flex flex-col gap-1.25">
-                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Payment Mode</span>
-                                <select x-model="admPayMode" class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                                    <option>Cash</option>
-                                    <option>GCash</option>
-                                    <option>Bank Transfer</option>
-                                    <option>Check</option>
-                                </select>
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Remarks</span>
+                                <textarea x-model="admRemarks" rows="2" placeholder="e.g. plan switched to Monthly on the guardian's request" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2 text-[12px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"></textarea>
                             </label>
-                            <div class="rounded-lg border border-slate-100 bg-[#f8fafc] px-3 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-slate-700 dark:bg-slate-800">Logging this payment marks the applicant financially cleared and unlocks section assignment in the Registrar portal.</div>
+
+                            <button @click="saveAssessment()" :disabled="admBusy" class="h-9 rounded-lg border border-[#0d4c8f] bg-white px-4 text-[12.5px] font-bold text-[#0d4c8f] disabled:opacity-50 dark:bg-slate-800">
+                                <span x-text="admTarget.assessment ? 'Update assessment' : 'Save assessment'"></span>
+                            </button>
+
+                            <template x-if="admTarget.assessment && admTarget.assessment.installment_summary">
+                                <div class="rounded-lg border border-[#dbeafe] bg-[#eff6ff] px-3 py-2.5 text-[11px] leading-relaxed text-[#1e3a5f]">
+                                    After enrollment: <strong x-text="admTarget.assessment.installment_summary"></strong>
+                                    on the <span x-text="admTarget.assessment.plan_label"></span>.
+                                </div>
+                            </template>
                         </div>
-                        <div class="flex justify-end gap-2 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-700">
-                            <button @click="closeAdmPay()" class="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:border-slate-600 dark:bg-slate-800">Cancel</button>
-                            <button @click="confirmAdmPay()" :disabled="!admPayValid" :class="admPayValid ? 'bg-[#16a34a] cursor-pointer' : 'bg-slate-300 cursor-not-allowed'" class="h-9 rounded-lg border-none px-4 text-[12.5px] font-bold text-white">Verify &amp; Log Payment</button>
+
+                        {{-- ---------- Payment ---------- --}}
+                        <div class="flex flex-col gap-3.5 px-6 py-5">
+                            <div class="text-[10.5px] font-bold uppercase tracking-[.07em] text-slate-400">Payment</div>
+
+                            <template x-if="!admTarget.assessment">
+                                <div class="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#78350f]">
+                                    Save the assessment first — a receipt has to be issued against a figure the parent has agreed to.
+                                </div>
+                            </template>
+
+                            <template x-if="admTarget.assessment">
+                                <div class="flex flex-col gap-3.5">
+                                    <div class="flex items-baseline justify-between rounded-lg border border-slate-100 bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800">
+                                        <span class="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Still due now</span>
+                                        <span class="text-[19px] font-bold" :class="admTarget.assessment.settled ? 'text-[#15803d]' : 'text-slate-900 dark:text-white'" x-text="admTarget.assessment.settled ? 'Settled' : admTarget.assessment.shortfall_label"></span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Amount received</span>
+                                            <input type="number" min="1" x-model="admAmount" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                        </label>
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Method</span>
+                                            <select x-model="admMethod" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                                <template x-for="m in payMethods" :key="m"><option :value="m" x-text="m"></option></template>
+                                            </select>
+                                        </label>
+                                    </div>
+
+                                    <label x-show="admMethod !== 'Cash'" x-cloak class="flex flex-col gap-1.25">
+                                        <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Cheque / transfer reference</span>
+                                        <input x-model="admRef" placeholder="e.g. BPI 0098412" class="h-9 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                    </label>
+
+                                    {{-- The O.R. number is allocated by the system, never
+                                         typed, so the receipt book cannot gain a duplicate
+                                         or a gap. --}}
+                                    <div class="rounded-lg border border-slate-100 bg-[#f8fafc] px-3 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-slate-700 dark:bg-slate-800">
+                                        The Official Receipt number is generated automatically when you log the payment.
+                                    </div>
+
+                                    <button @click="recordPayment()" :disabled="!admPaymentValid || admBusy"
+                                        :class="admPaymentValid && !admBusy ? 'bg-[#16a34a]' : 'bg-slate-300 cursor-not-allowed'"
+                                        class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-bold text-white">Verify &amp; Log Payment</button>
+
+                                    <template x-if="admTarget.payments.length">
+                                        <div class="flex flex-col gap-2">
+                                            <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Receipts issued</div>
+                                            <template x-for="p in admTarget.payments" :key="p.or_number">
+                                                <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 text-[11.5px] dark:border-slate-700">
+                                                    <div class="min-w-0">
+                                                        <div class="font-semibold text-slate-800 dark:text-slate-200" x-text="p.or_number"></div>
+                                                        <div class="text-[10.5px] text-slate-400"><span x-text="p.method"></span> · <span x-text="p.paid_at"></span></div>
+                                                    </div>
+                                                    <div class="flex flex-none items-center gap-2">
+                                                        <span class="font-bold text-slate-900 dark:text-white" x-text="p.amount_label"></span>
+                                                        <button x-show="p.voidable" @click="voidPayment(p.or_number)" class="text-[10.5px] font-semibold text-[#dc2626]">Void</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <div class="flex justify-between border-t border-slate-100 pt-2 text-[12px] font-bold text-slate-900 dark:border-slate-700 dark:text-white">
+                                                <span>Total received</span><span x-text="admTarget.total_paid_label"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <div class="mt-1 border-t border-slate-100 pt-3.5 dark:border-slate-700">
+                                        <button @click="clearPayment()" :disabled="!admTarget.can.clear || admBusy"
+                                            :class="admTarget.can.clear && !admBusy ? 'bg-[#0d4c8f]' : 'bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-slate-700'"
+                                            class="h-10 w-full rounded-lg border-none px-4 text-[13px] font-bold text-white">Clear payment &amp; return to Registrar</button>
+                                        <div class="mt-2 text-[11px] leading-relaxed text-slate-400">
+                                            <span x-show="admTarget.can.clear">This marks the applicant <strong>Payment Cleared</strong> and hands them back for sectioning and final enrollment.</span>
+                                            <span x-show="!admTarget.can.clear" x-text="'Receive ' + admTarget.assessment.shortfall_label + ' more before this applicant can be cleared.'"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
                     </div>
-                </template>
-            </div>
+                </div>
+            </template>
         </div>
 
         {{-- CONFIRM DIALOG --}}

@@ -1154,14 +1154,14 @@
                             <div class="-mt-1.5 text-[12.5px] text-[#8a95a3]">A copy of your submission details and reference code has been sent to <strong class="text-[#697585]" x-text="f.guardian_email"></strong>.</div>
                             <div class="flex flex-wrap justify-center gap-3">
                                 <a href="{{ route('admission.e-application.download') }}" class="mt-1.5 inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white" style="background:#0D4C8F">Download E-Application Form (PDF)</a>
-                                <a href="{{ route('admission.e-application') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">View printable form</a>
+                                <a href="{{ route('admission.track') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">Track My Application →</a>
                             </div>
 
-                            {{-- Application tracking. MMSC issues no portal account until
-                                 the Registrar enrolls the learner, so this page is where
-                                 an applicant checks their status — and where they answer
-                                 anything the Registrar asks for. --}}
-                            <div x-show="review.label" x-cloak class="mt-5 flex w-full flex-col gap-4 border-t border-[#eef1f4] pt-5 text-left">
+                            {{-- A short status line only. The full picture — progress,
+                                 schedule, and anything the Registrar is waiting on — lives
+                                 on the Admission Tracking Portal, so there is one place to
+                                 answer a flag rather than two that can drift apart. --}}
+                            <div x-show="review.label" x-cloak class="mt-5 flex w-full flex-col gap-3 border-t border-[#eef1f4] pt-5 text-left">
                                 <div class="flex flex-wrap items-center justify-between gap-2.5">
                                     <div class="text-[15px] font-bold text-[#0D2530]">Application Status</div>
                                     <span class="rounded-full px-3 py-1 text-[12px] font-extrabold"
@@ -1169,82 +1169,29 @@
                                         x-text="review.label"></span>
                                 </div>
 
-                                <div x-show="review.onsite" x-cloak class="flex flex-col gap-1 rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-4">
-                                    <div class="text-[13.5px] font-bold text-[#1e6b3c]">Onsite verification schedule</div>
-                                    <div class="text-[13.5px] text-[#2f6b47]" x-text="review.onsite"></div>
-                                    <div class="text-[12.5px] leading-relaxed text-[#5b7a66]">Bring the original copies of every document you uploaded, plus your printed Application Form.</div>
-                                </div>
-
-                                <div x-show="review.rejection" x-cloak class="flex flex-col gap-1 rounded-xl border border-[#f5c2c2] bg-[#fdecec] px-4.5 py-4">
-                                    <div class="text-[13.5px] font-bold text-[#a12b2b]">Reason given by the Registrar</div>
-                                    <div class="text-[13px] leading-relaxed text-[#a12b2b]" x-text="review.rejection"></div>
-                                </div>
-
-                                <div x-show="review.remarks" x-cloak class="rounded-xl border border-[#dbe6f1] bg-[#f5f9fd] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#41566d]">
-                                    <strong class="text-[#0D2530]">Registrar's note:</strong> <span x-text="review.remarks"></span>
-                                </div>
-
-                                <div x-show="!actionItems.length && review.expires" x-cloak class="text-[12.5px] text-[#8a95a3]">
-                                    Your application is valid until <strong class="text-[#697585]" x-text="review.expires"></strong>.
-                                </div>
-
-                                {{-- Anything MMSC is still waiting on. Both a flagged
-                                     document and a demanded affidavit come back through
-                                     here, since there is nowhere else for them to go. --}}
-                                <template x-if="actionItems.length">
-                                    <div class="flex flex-col gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fffaf1] px-4.5 py-4.5">
-                                        <div class="text-[13.5px] font-bold text-[#7a5417]">Action needed from you</div>
-                                        <template x-for="doc in actionItems" :key="doc.key">
-                                            <div class="flex flex-col gap-2 rounded-lg border border-[#f2d9ad] bg-white px-3.5 py-3">
-                                                <div class="flex flex-wrap items-center gap-2">
-                                                    <span class="text-[13.5px] font-bold text-[#0D2530]" x-text="doc.name"></span>
-                                                    <span class="rounded px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em]"
-                                                        :style="{ background: doc.review_status_color.bg, color: doc.review_status_color.fg }"
-                                                        x-text="doc.needs_affidavit_upload ? doc.affidavit_label : doc.review_status_label"></span>
-                                                </div>
-
-                                                <div x-show="doc.needs_replacement" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
-                                                    <span x-text="doc.flag_reason"></span><span x-show="doc.remarks"> — <span x-text="doc.remarks"></span></span>
-                                                </div>
-                                                <div x-show="doc.needs_outstanding_upload" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
-                                                    Approved for later submission — due <strong x-text="doc.to_follow_deadline"></strong>. Upload it here as soon as your previous school releases it.
-                                                </div>
-                                                <label x-show="doc.needs_outstanding_upload" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
-                                                    Upload document
-                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
-                                                </label>
-
-                                                <div x-show="doc.needs_affidavit_upload" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
-                                                    <template x-if="doc.affidavit_remarks">
-                                                        <span x-text="doc.affidavit_remarks"></span>
-                                                    </template>
-                                                    <template x-if="!doc.affidavit_remarks">
-                                                        <span>Upload the signed Affidavit of Undertaking for this document<span x-show="doc.to_follow_deadline">, due <span x-text="doc.to_follow_deadline"></span></span>.</span>
-                                                    </template>
-                                                </div>
-
-                                                {{-- One label, one file input — a <label> forwards
-                                                     its clicks to the first labelable element inside
-                                                     it, so nothing else clickable may live here. --}}
-                                                <label x-show="doc.needs_replacement" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
-                                                    Upload replacement
-                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
-                                                </label>
-                                                <label x-show="doc.needs_affidavit_upload" x-cloak class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
-                                                    Upload signed affidavit
-                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadAffidavit(doc.key, $event.target.files)">
-                                                </label>
-                                            </div>
-                                        </template>
+                                <div x-show="actionItems.length" x-cloak class="flex items-start gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fff4e2] px-4.5 py-4">
+                                    <span class="flex-none font-bold text-[#b7791f]">!</span>
+                                    <div class="text-[13px] leading-relaxed text-[#7a5417]">
+                                        <strong>The Registrar is waiting on you.</strong>
+                                        Open your tracking portal to upload
+                                        <span class="font-semibold" x-text="actionItems.map(d => d.name).join(', ')"></span>.
                                     </div>
-                                </template>
+                                </div>
+
+                                <div x-show="review.onsite" x-cloak class="rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#2f6b47]">
+                                    <strong class="text-[#1e6b3c]">Onsite verification:</strong> <span x-text="review.onsite"></span>
+                                </div>
+
+                                <a href="{{ route('admission.track') }}" class="inline-flex items-center justify-center gap-2 rounded-[9px] bg-[#eaf3fb] px-5 py-3 text-[13.5px] font-bold text-mmsc-blue">
+                                    Open my Application Tracking Portal →
+                                </a>
                             </div>
 
                             <div class="mt-5 flex w-full flex-col gap-3.5 border-t border-[#eef1f4] pt-5 text-left">
                                 <div class="text-[15px] font-bold text-[#0D2530]">What Happens Next</div>
                                 <div class="flex gap-3">
                                     <div class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-blue text-xs font-bold text-white">A</div>
-                                    <div class="text-[13.5px] leading-relaxed text-[#5b6675]"><strong>Online:</strong> Keep an eye on your registered Gmail account or portal dashboard for real-time status updates from the Registrar.</div>
+                                    <div class="text-[13.5px] leading-relaxed text-[#5b6675]"><strong>Online:</strong> We email your registered address at every step. You can also check your <a href="{{ route('admission.track') }}" class="font-semibold text-mmsc-blue underline">Application Tracking Portal</a> at any time.</div>
                                 </div>
                                 <div class="flex gap-3">
                                     <div class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-orange text-xs font-bold text-white">B</div>

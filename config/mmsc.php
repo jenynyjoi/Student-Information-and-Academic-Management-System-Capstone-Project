@@ -93,20 +93,114 @@ return [
         'affidavit_default_for' => ['sf9'],
 
         /*
-        | Portal accounts issued at Officially Enrolled. Elementary is run
-        | through the parent; JHS/SHS learners get their own login. Anything
-        | listed here is created automatically — staff can add the optional
-        | one afterwards from the Admin Portal.
+        | Portal accounts issued at Officially Enrolled.
+        |
+        | The parent account is on every row on purpose: the guardian is the
+        | billing and clearance contact at every level, and the admission
+        | application was filed under their Google address. Only the learner's
+        | own login varies — standard from Junior High up, and declinable by
+        | the family from the Admission Tracking Portal.
         */
         'portal_accounts' => [
             'elem' => ['parent'],
-            'jhs' => ['student'],
-            'shs' => ['student'],
+            'jhs' => ['parent', 'student'],
+            'shs' => ['parent', 'student'],
         ],
 
         // Domain for the generated student login when the admission account's
         // Google address belongs to the parent rather than the learner.
         'student_email_domain' => 'student.mmsc.edu.ph',
+
+        /*
+        | Whether an enrolled family's portal accounts go live immediately.
+        |
+        | OFF until the Student and Parent portals read real data. The accounts
+        | are still created and linked to the application at Officially
+        | Enrolled — only activation and the credentials email wait. Sending a
+        | working login into a portal full of another child's fixture data is
+        | worse than sending nothing. Flip to true once those portals are wired,
+        | and the Admin Portal can activate the queued accounts.
+        */
+        'portal_access_enabled' => env('MMSC_PORTAL_ACCESS_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fees and assessment
+    |--------------------------------------------------------------------------
+    |
+    | Everything the Cashier's admission assessment is computed from. All of it
+    | is school policy that changes every school year, so it lives here rather
+    | than in code — App\Support\AdmissionAssessor only knows how to arithmetic
+    | it, never what the numbers are.
+    |
+    | Amounts are whole pesos per school year.
+    */
+    'fees' => [
+        // Tuition by the grade the learner is entering.
+        'tuition' => [
+            'Grade 1' => 22000, 'Grade 2' => 23500, 'Grade 3' => 25000,
+            'Grade 4' => 26500, 'Grade 5' => 28000, 'Grade 6' => 29500,
+            'Grade 7' => 31000, 'Grade 8' => 32500, 'Grade 9' => 34000, 'Grade 10' => 35500,
+            'Grade 11' => 17500, 'Grade 12' => 17500,
+        ],
+
+        // Miscellaneous/other fees, charged per grade band.
+        'other_fees' => [
+            'elem' => 2500,
+            'jhs' => 1500,
+            'shs' => 2000,
+        ],
+
+        'subsidies' => [
+            // DepEd ESC grant for Junior High, per year.
+            'esc' => 9000,
+
+            /*
+            | SHS Voucher Program. The cap depends on the school's location
+            | category, which is a property of MMSC, not of the applicant —
+            | so it is set once here. The Cashier can still override the
+            | category on an individual assessment where DepEd says otherwise.
+            */
+            'shs_voucher' => [
+                'ABC' => 17500,
+                'DE' => 14000,
+            ],
+            'shs_voucher_category' => 'ABC',
+        ],
+
+        /*
+        | Payment plans. `installments` is how many payments follow the one
+        | made at enrollment, so Annual settles the year outright and Monthly
+        | spreads what is left over nine further billings.
+        */
+        'plans' => [
+            'annual' => ['label' => 'Annual (full payment)', 'installments' => 0],
+            'semestral' => ['label' => 'Semestral', 'installments' => 1],
+            'quarterly' => ['label' => 'Quarterly', 'installments' => 3],
+            'monthly' => ['label' => 'Monthly', 'installments' => 9],
+        ],
+        'default_plan' => 'quarterly',
+
+        /*
+        | What the Cashier collects at enrollment on an instalment plan:
+        | 100% of the other fees, plus this share of the net tuition.
+        |
+        | NOTE: MMSC has not stated this percentage — 20% is a placeholder.
+        | Set it to the real figure before this goes anywhere near a parent.
+        | The Cashier can adjust the amount per assessment regardless.
+        */
+        'tuition_downpayment_percent' => 0.20,
+
+        /*
+        | Subsidies that waive the tuition down payment entirely, so the whole
+        | net tuition is spread across the instalments. ESC grantees pay only
+        | their other fees at the counter.
+        */
+        'downpayment_waived_for' => ['esc'],
+
+        // Prefix for generated Official Receipt references: OR-26-00001.
+        'or_prefix' => 'OR',
     ],
 
 ];

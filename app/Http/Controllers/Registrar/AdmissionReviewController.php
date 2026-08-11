@@ -62,11 +62,35 @@ class AdmissionReviewController extends Controller
             'verified_by' => $request->user()->id,
         ])->save();
 
+        $this->clearResubmissionHold($application);
+
         $this->log($application, $validated['kind'] === 'original'
             ? 'Verified original copy of '.$doc->doc_key
             : 'Verified digital copy of '.$doc->doc_key);
 
         return $this->fresh($application);
+    }
+
+    /**
+     * "For Resubmission" is a hold, not a destination: it means the Registrar
+     * is waiting on the applicant. Once nothing is flagged any more — because
+     * the applicant replaced it, or because the Registrar accepted the original
+     * after all — the hold has to lift, or the application sits in a state that
+     * tells the family to upload a replacement with nothing left to replace.
+     */
+    private function clearResubmissionHold(AdmissionApplication $application): void
+    {
+        $application->load('documents');
+
+        if ($application->review_status !== AdmissionApplication::REVIEW_FOR_RESUBMISSION) {
+            return;
+        }
+
+        if ($application->flaggedDocuments()->isNotEmpty()) {
+            return;
+        }
+
+        $application->forceFill(['review_status' => AdmissionApplication::REVIEW_PENDING])->save();
     }
 
     /**
@@ -94,6 +118,8 @@ class AdmissionReviewController extends Controller
 
             $verified++;
         }
+
+        $this->clearResubmissionHold($application);
 
         $this->log($application, "Verified all digital documents ({$verified})");
 
@@ -270,6 +296,10 @@ class AdmissionReviewController extends Controller
 
     public function approveOnsite(Request $request, AdmissionApplication $application): JsonResponse
     {
+        // Nothing flagged any more? Then the resubmission hold is stale and
+        // must not be what stops this application moving forward.
+        $this->clearResubmissionHold($application);
+
         $this->assertStatus($application, [AdmissionApplication::REVIEW_PENDING]);
 
         if ($application->hasPendingToFollow()) {
@@ -333,8 +363,11 @@ class AdmissionReviewController extends Controller
      */
     public function confirmEnrollment(Request $request, AdmissionApplication $application): JsonResponse
     {
+        // Awaiting Payment is Accounting's stage, not the Registrar's. Only the
+        // Cashier can set `payment_cleared`, so enrollment can no longer be
+        // confirmed for a family that has not actually paid.
         $this->assertStatus($application, [
-            AdmissionApplication::REVIEW_AWAITING_PAYMENT,
+            AdmissionApplication::REVIEW_PAYMENT_CLEARED,
             AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
         ]);
 
@@ -345,6 +378,15 @@ class AdmissionReviewController extends Controller
         }
 
         if ($application->enrollsTemporarily()) {
+            // Already temporary and still owed the same document: pressing the
+            // button again changes nothing, so don't re-send the family the
+            // identical "you are temporarily enrolled" notice or re-log it.
+            if ($application->review_status === AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED) {
+                throw ValidationException::withMessages([
+                    'application' => 'Already temporarily enrolled. The outstanding document must be submitted and verified before enrollment can be made official.',
+                ]);
+            }
+
             $application->forceFill([
                 'review_status' => AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
                 'reviewed_by' => $request->user()->id,

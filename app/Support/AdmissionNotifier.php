@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Mail\AdmissionNotice;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Models\AdmissionPayment;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -159,6 +160,64 @@ final class AdmissionNotifier
         ));
     }
 
+    public static function paymentReceived(AdmissionApplication $application, AdmissionPayment $payment): void
+    {
+        $assessment = $application->assessment;
+
+        self::send($application, new AdmissionNotice(
+            subjectLine: 'MMSC payment received — O.R. '.$payment->or_number,
+            heading: 'Payment received',
+            greeting: self::greeting($application),
+            paragraphs: [
+                'This confirms that the Cashier\'s Office has received your payment. Keep this email with your official receipt.',
+            ],
+            details: array_filter([
+                'Official Receipt No.' => $payment->or_number,
+                'Amount received' => AdmissionPaymentPresenter::peso($payment->amount),
+                'Payment method' => $payment->method,
+                'Date' => $payment->paid_at?->format('F j, Y'),
+                'Payment plan' => $assessment?->planLabel(),
+                'Remaining balance for the year' => $assessment
+                    ? AdmissionPaymentPresenter::peso($assessment->outstanding())
+                    : null,
+            ]),
+            referenceCode: $application->reference_code,
+            tone: 'success',
+        ));
+    }
+
+    public static function paymentCleared(AdmissionApplication $application): void
+    {
+        $assessment = $application->assessment;
+
+        // Only worth spelling out the instalment plan when something is left
+        // to pay — an annual settlement has no schedule to describe.
+        $schedule = $assessment?->installmentSummary()
+            ? $assessment->installmentSummary().' ('.$assessment->planLabel().')'
+            : null;
+
+        self::send($application, new AdmissionNotice(
+            subjectLine: 'MMSC: your enrollment payment is cleared',
+            heading: 'Payment cleared',
+            greeting: self::greeting($application),
+            paragraphs: [
+                'Your enrollment payment has been cleared by the Cashier\'s Office. Your application has been returned to the Office of the Registrar for final processing and class sectioning.',
+                'We will email you once your enrollment is confirmed.',
+            ],
+            details: array_filter([
+                'Total received' => $assessment
+                    ? AdmissionPaymentPresenter::peso($assessment->totalPaid())
+                    : null,
+                'Balance for the year' => $assessment
+                    ? AdmissionPaymentPresenter::peso($assessment->outstanding())
+                    : null,
+                'Remaining instalments' => $schedule,
+            ]),
+            referenceCode: $application->reference_code,
+            tone: 'success',
+        ));
+    }
+
     public static function temporarilyEnrolled(AdmissionApplication $application): void
     {
         $outstanding = $application->outstandingToFollow()
@@ -201,7 +260,10 @@ final class AdmissionNotifier
                 'All admission requirements have been satisfied. '.e($application->full_name).' is now <strong>officially enrolled</strong> at My Messiah School of Cavite.',
                 $credentials !== []
                     ? 'Your myMMSC Portal account has been created for you — there is no separate sign-up. Use the credentials below to sign in, and change the temporary password after your first login.'
-                    : null,
+                    // Accounts still exist; they just aren't switched on yet.
+                    // Promising a login that cannot be used would be worse than
+                    // saying nothing, so say exactly what is true.
+                    : 'Your myMMSC Portal account has been reserved. We will email your sign-in details as soon as portal access opens — there is nothing you need to do, and no separate sign-up.',
             ])),
             details: $details,
             callout: $credentials !== []

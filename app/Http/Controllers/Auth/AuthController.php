@@ -24,6 +24,18 @@ class AuthController extends Controller
 
         $user = Auth::user();
 
+        // "Pending Activation" covers both an account the Admin Portal created
+        // but never released, and one issued automatically at enrollment while
+        // `mmsc.admission.portal_access_enabled` is still off. Neither should
+        // reach a portal — the credentials for those were never sent out.
+        if ($user->status === 'Pending Activation') {
+            Auth::logout();
+
+            return back()
+                ->withErrors(['email' => 'This account isn\'t active yet. You\'ll be emailed as soon as your portal access is opened.'])
+                ->onlyInput('email');
+        }
+
         if (in_array($user->status, ['Locked', 'Suspended'], true)) {
             Auth::logout();
 

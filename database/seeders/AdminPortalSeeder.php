@@ -61,7 +61,7 @@ class AdminPortalSeeder extends Seeder
 
         $registrar = $users->get('registrar@mmsc.edu.ph');
         $admin = $users->get('admin@mmsc.edu.ph');
-        $teacherSuspended = $users->get('accounting@mmsc.edu.ph');
+        $teacherSuspended = $users->get('jalcantara@mmsc.edu.ph');
 
         AccessRequest::query()->delete();
         AccessRequest::create([

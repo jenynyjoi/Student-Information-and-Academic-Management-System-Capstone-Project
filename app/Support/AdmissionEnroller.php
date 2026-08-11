@@ -22,13 +22,14 @@ final class AdmissionEnroller
     /**
      * @return array<int, array{portal: string, email: string, password: string}>
      *                                                                            The freshly created accounts, with their one-time passwords. Only
-     *                                                                            returned here — the hash is all that is stored.
+     *                                                                            returned here — the hash is all that is stored. Empty while
+     *                                                                            `portal_access_enabled` is off; see {@see accountStatus()}.
      */
     public static function issuePortalAccounts(AdmissionApplication $application): array
     {
         $issued = [];
 
-        foreach ($application->portalAccountTypes() as $type) {
+        foreach (self::accountTypesFor($application) as $type) {
             $account = match ($type) {
                 'student' => self::issueStudent($application),
                 'parent' => self::issueParent($application),
@@ -40,7 +41,46 @@ final class AdmissionEnroller
             }
         }
 
-        return $issued;
+        // Accounts are created either way — only the credentials wait.
+        return self::accessEnabled() ? $issued : [];
+    }
+
+    /**
+     * The school's default for this grade band, overridden by whatever the
+     * family chose on the tracking portal.
+     *
+     * A JHS/SHS learner normally gets their own login, but the family may
+     * decline it; an Elementary family may ask for one. The Parent Portal is
+     * never optional and so is never removed here.
+     *
+     * @return array<int, string>
+     */
+    public static function accountTypesFor(AdmissionApplication $application): array
+    {
+        $types = $application->portalAccountTypes();
+
+        if ($application->student_portal_opt_in === null) {
+            return $types;
+        }
+
+        return $application->student_portal_opt_in
+            ? array_values(array_unique([...$types, 'student']))
+            : array_values(array_diff($types, ['student']));
+    }
+
+    public static function accessEnabled(): bool
+    {
+        return (bool) config('mmsc.admission.portal_access_enabled', false);
+    }
+
+    /**
+     * A held-back account is created but cannot sign in — AuthController
+     * rejects "Pending Activation" — so an enrolled family never lands in a
+     * portal that is still showing fixture data.
+     */
+    private static function accountStatus(): string
+    {
+        return self::accessEnabled() ? 'Active' : 'Pending Activation';
     }
 
     /**
@@ -64,7 +104,7 @@ final class AdmissionEnroller
             'email' => $email,
             'password' => $password,
             'role' => 'student',
-            'status' => 'active',
+            'status' => self::accountStatus(),
         ]);
 
         $application->forceFill(['student_user_id' => $user->id])->save();
@@ -104,7 +144,7 @@ final class AdmissionEnroller
             'email' => $email,
             'password' => $password,
             'role' => 'parent',
-            'status' => 'active',
+            'status' => self::accountStatus(),
         ]);
 
         $application->forceFill(['parent_user_id' => $user->id])->save();

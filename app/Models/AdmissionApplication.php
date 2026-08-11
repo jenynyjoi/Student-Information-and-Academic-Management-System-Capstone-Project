@@ -5,6 +5,7 @@ namespace App\Models;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,13 @@ class AdmissionApplication extends Model
 
     public const REVIEW_AWAITING_PAYMENT = 'awaiting_payment';
 
+    /**
+     * Payment received and receipted by the Cashier. A separate state from
+     * Awaiting Payment because it is the Accounting office, not the Registrar,
+     * that says money arrived — and the Registrar's final step is gated on it.
+     */
+    public const REVIEW_PAYMENT_CLEARED = 'payment_cleared';
+
     public const REVIEW_TEMPORARILY_ENROLLED = 'temporarily_enrolled';
 
     public const REVIEW_OFFICIALLY_ENROLLED = 'officially_enrolled';
@@ -45,6 +53,7 @@ class AdmissionApplication extends Model
         self::REVIEW_FOR_RESUBMISSION => 'For Resubmission',
         self::REVIEW_AWAITING_ONSITE => 'Approved – Awaiting Onsite',
         self::REVIEW_AWAITING_PAYMENT => 'Awaiting Payment',
+        self::REVIEW_PAYMENT_CLEARED => 'Payment Cleared',
         self::REVIEW_TEMPORARILY_ENROLLED => 'Temporarily Enrolled',
         self::REVIEW_OFFICIALLY_ENROLLED => 'Officially Enrolled',
         self::REVIEW_REJECTED => 'Rejected',
@@ -62,6 +71,7 @@ class AdmissionApplication extends Model
         self::REVIEW_FOR_RESUBMISSION => ['bg' => '#ffedd5', 'fg' => '#c2410c'],
         self::REVIEW_AWAITING_ONSITE => ['bg' => '#ede9fe', 'fg' => '#6d28d9'],
         self::REVIEW_AWAITING_PAYMENT => ['bg' => '#fef9c3', 'fg' => '#a16207'],
+        self::REVIEW_PAYMENT_CLEARED => ['bg' => '#ccfbf1', 'fg' => '#0f766e'],
         self::REVIEW_TEMPORARILY_ENROLLED => ['bg' => '#fef3c7', 'fg' => '#a16207'],
         self::REVIEW_OFFICIALLY_ENROLLED => ['bg' => '#dcfce7', 'fg' => '#15803d'],
         self::REVIEW_REJECTED => ['bg' => '#fee2e2', 'fg' => '#b91c1c'],
@@ -216,6 +226,9 @@ class AdmissionApplication extends Model
             'consent_at' => 'datetime',
             'submitted_at' => 'datetime',
             'resubmission' => 'boolean',
+            // Nullable on purpose — null means "not asked yet", which is not
+            // the same as a family declining. The cast keeps null as null.
+            'student_portal_opt_in' => 'boolean',
             'onsite_scheduled_at' => 'datetime',
             'onsite_verified_at' => 'datetime',
             'enrolled_at' => 'datetime',
@@ -400,6 +413,16 @@ class AdmissionApplication extends Model
             ->isNotEmpty();
     }
 
+    public function assessment(): HasOne
+    {
+        return $this->hasOne(AdmissionAssessment::class, 'admission_application_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(AdmissionPayment::class, 'admission_application_id')->orderBy('paid_at');
+    }
+
     /* ---------------------------------------------------------------------
      | Registrar review
      |-------------------------------------------------------------------- */
@@ -457,24 +480,41 @@ class AdmissionApplication extends Model
         });
     }
 
+    /**
+     * Document rows that still belong to this applicant's checklist.
+     *
+     * The checklist is derived from their own answers, so editing the form can
+     * strand a row for a document MMSC no longer asks them for. Such a row must
+     * not gate anything: the Registrar's screen iterates the checklist, so an
+     * orphan is invisible there — a stale `to_follow_pending` on one would
+     * block "Approve & Schedule Onsite" with no card anywhere offering the
+     * decision that unblocks it.
+     */
+    public function relevantDocuments(): Collection
+    {
+        $keys = collect($this->documentChecklist())->pluck('key')->all();
+
+        return $this->documents->filter(fn (AdmissionDocument $doc) => in_array($doc->doc_key, $keys, true));
+    }
+
     /** A To Follow request still sitting on the Registrar's desk. */
     public function hasPendingToFollow(): bool
     {
-        return $this->documents
+        return $this->relevantDocuments()
             ->contains(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::TO_FOLLOW_PENDING);
     }
 
     /** Approved deferrals still owed to MMSC — what keeps enrollment temporary. */
     public function outstandingToFollow(): Collection
     {
-        return $this->documents
+        return $this->relevantDocuments()
             ->filter(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::TO_FOLLOW_APPROVED);
     }
 
     /** Documents the applicant has been asked to replace. */
     public function flaggedDocuments(): Collection
     {
-        return $this->documents
+        return $this->relevantDocuments()
             ->filter(fn (AdmissionDocument $doc) => $doc->status === AdmissionDocument::FOR_RESUBMISSION);
     }
 

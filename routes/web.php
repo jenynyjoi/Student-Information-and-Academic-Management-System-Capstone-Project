@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Accounting\AccountingPortalController;
+use App\Http\Controllers\Accounting\AdmissionPaymentController;
 use App\Http\Controllers\Admin\AccessRequestController;
 use App\Http\Controllers\Admin\AdminPortalController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -8,6 +10,7 @@ use App\Http\Controllers\Admission\AdmissionApplicationController;
 use App\Http\Controllers\Admission\AdmissionPageController;
 use App\Http\Controllers\Admission\EApplicationController;
 use App\Http\Controllers\Admission\GoogleAuthController;
+use App\Http\Controllers\Admission\TrackingController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -23,6 +26,11 @@ Route::get('/', function () {
 Route::get('/apply-now', [AdmissionPageController::class, 'index'])->name('apply.now');
 
 Route::prefix('apply-now')->name('admission.')->group(function () {
+    // The tracking portal renders its own signed-out state, so it sits outside
+    // the `admission` middleware — a parent following a link from an email
+    // should meet a Google button, not a 401.
+    Route::get('/track', [TrackingController::class, 'show'])->name('track');
+
     Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('google.redirect');
     Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
     Route::post('/auth/logout', [GoogleAuthController::class, 'logout'])->name('logout');
@@ -35,6 +43,7 @@ Route::prefix('apply-now')->name('admission.')->group(function () {
         Route::post('/documents/affidavit', [AdmissionApplicationController::class, 'uploadAffidavit'])->name('documents.affidavit');
         Route::get('/documents/{docKey}', [AdmissionApplicationController::class, 'downloadDocument'])->name('documents.download');
         Route::post('/submit', [AdmissionApplicationController::class, 'submit'])->name('submit');
+        Route::patch('/track/portal-choice', [TrackingController::class, 'updatePortalChoice'])->name('track.portal-choice');
         Route::get('/e-application', [EApplicationController::class, 'show'])->name('e-application');
         Route::get('/e-application/download', [EApplicationController::class, 'download'])->name('e-application.download');
     });
@@ -104,10 +113,17 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     })->name('student.portal');
 });
 
-Route::middleware(['auth', 'role:accounting'])->group(function () {
-    Route::get('/accounting', function () {
-        return view('portal.accounting');
-    })->name('accounting.portal');
+Route::middleware(['auth', 'role:accounting'])->prefix('accounting')->name('accounting.')->group(function () {
+    Route::get('/', [AccountingPortalController::class, 'index'])->name('portal');
+
+    // The Cashier's admission window. Only these endpoints can set
+    // `payment_cleared`, which is what the Registrar's final step waits on.
+    Route::prefix('admissions/{application}')->name('admissions.')->group(function () {
+        Route::post('/assess', [AdmissionPaymentController::class, 'assess'])->name('assess');
+        Route::post('/payments', [AdmissionPaymentController::class, 'recordPayment'])->name('payments.store');
+        Route::delete('/payments/{payment}', [AdmissionPaymentController::class, 'voidPayment'])->name('payments.void');
+        Route::post('/clear', [AdmissionPaymentController::class, 'clear'])->name('clear');
+    });
 });
 
 Route::middleware(['auth', 'role:parent'])->group(function () {

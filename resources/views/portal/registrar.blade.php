@@ -2338,18 +2338,28 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                             <div class="mt-0.25 text-[11px] text-slate-400" x-text="selected.guardian_line"></div>
                                         </div>
                                         <span class="flex-none rounded-full px-2.25 py-0.5 text-[10px] font-bold"
-                                            :class="selected.portal.parent_issued ? 'bg-[#dcfce7] text-[#15803d]' : (selected.portal.types.includes('parent') ? 'bg-[#eff6ff] text-[#0d4c8f]' : 'bg-slate-100 text-slate-500')"
-                                            x-text="selected.portal.parent_issued ? 'ISSUED' : (selected.portal.types.includes('parent') ? 'ON ENROLLMENT' : 'OPTIONAL')"></span>
+                                            :class="selected.portal.parent_issued ? (selected.portal.access_enabled ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]') : (selected.portal.types.includes('parent') ? 'bg-[#eff6ff] text-[#0d4c8f]' : 'bg-slate-100 text-slate-500')"
+                                            x-text="selected.portal.parent_issued ? (selected.portal.access_enabled ? 'ISSUED' : 'RESERVED') : (selected.portal.types.includes('parent') ? 'ON ENROLLMENT' : 'OPTIONAL')"></span>
                                     </div>
                                     <div class="flex items-center gap-2.75 rounded-lg border p-2.5" :class="selected.portal.student_issued ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-100 bg-transparent dark:border-slate-800'">
                                         <iconify-icon icon="solar:user-id-bold" width="16" class="flex-none" :class="selected.portal.student_issued ? 'text-[#15803d]' : 'text-slate-400'"></iconify-icon>
                                         <div class="min-w-0 flex-1">
                                             <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-300">Student Portal</div>
-                                            <div class="mt-0.25 text-[11px] text-slate-400" x-text="selected.portal.student_issued ? 'Credentials issued and emailed' : (selected.portal.types.includes('student') ? 'Created automatically when enrollment is confirmed' : 'Not the primary portal for this level — staff can add it later')"></div>
+                                            <div class="mt-0.25 text-[11px] text-slate-400" x-text="selected.portal.student_issued ? 'Account created for this learner' : (selected.portal.types.includes('student') ? 'Created automatically when enrollment is confirmed' : 'Not issued — the family opted for the Parent Portal only')"></div>
                                         </div>
                                         <span class="flex-none rounded-full px-2.25 py-0.5 text-[10px] font-bold"
-                                            :class="selected.portal.student_issued ? 'bg-[#dcfce7] text-[#15803d]' : (selected.portal.types.includes('student') ? 'bg-[#eff6ff] text-[#0d4c8f]' : 'bg-slate-100 text-slate-500')"
-                                            x-text="selected.portal.student_issued ? 'ISSUED' : (selected.portal.types.includes('student') ? 'ON ENROLLMENT' : 'OPTIONAL')"></span>
+                                            :class="selected.portal.student_issued ? (selected.portal.access_enabled ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]') : (selected.portal.types.includes('student') ? 'bg-[#eff6ff] text-[#0d4c8f]' : 'bg-slate-100 text-slate-500')"
+                                            x-text="selected.portal.student_issued ? (selected.portal.access_enabled ? 'ISSUED' : 'RESERVED') : (selected.portal.types.includes('student') ? 'ON ENROLLMENT' : 'OPTIONAL')"></span>
+                                    </div>
+                                    {{-- Accounts exist but cannot sign in yet, and no credentials
+                                         were emailed. Saying "issued" here would send the Registrar
+                                         to reassure a family that in fact cannot log in. --}}
+                                    <div x-show="!selected.portal.access_enabled" x-cloak class="mt-2 flex items-start gap-2 rounded-lg border border-[#fde68a] bg-[#fffbeb] px-2.75 py-2 text-[11px] leading-relaxed text-[#78350f]">
+                                        <iconify-icon icon="solar:info-circle-bold" width="12" class="mt-0.5 flex-none"></iconify-icon>
+                                        <span>Portal sign-in is not open yet. Accounts are created and reserved at enrollment, but stay <strong>Pending Activation</strong> and no credentials are emailed until the Student and Parent portals go live.</span>
+                                    </div>
+                                    <div x-show="selected.portal.student_opt_in === false" x-cloak class="mt-2 text-[11px] leading-relaxed text-slate-400">
+                                        The family chose <strong class="text-slate-500">Parent Portal only</strong> on their tracking portal.
                                     </div>
                                 </div>
 

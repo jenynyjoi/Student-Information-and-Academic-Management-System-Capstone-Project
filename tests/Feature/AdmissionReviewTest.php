@@ -103,6 +103,40 @@ class AdmissionReviewTest extends TestCase
             ->assertOk();
     }
 
+    private function cashier(): User
+    {
+        return User::firstOrCreate(
+            ['email' => 'cashier@mmsc.edu.ph'],
+            ['name' => 'Carlos Mendoza', 'password' => 'password', 'role' => 'accounting', 'status' => 'Active']
+        );
+    }
+
+    /**
+     * Walk the applicant through the Finance window: assess, receipt the
+     * enrollment payment, clear. The Registrar cannot enroll without this.
+     */
+    private function clearPaymentAtCashier(AdmissionApplication $application): void
+    {
+        $cashier = $this->cashier();
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/assess")
+            ->assertOk();
+
+        $due = $application->fresh('assessment')->assessment->downpayment_required;
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/payments", [
+                'amount' => $due,
+                'method' => 'Cash',
+            ])
+            ->assertOk();
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/clear")
+            ->assertOk();
+    }
+
     public function test_a_submitted_application_enters_the_queue_as_pending_review(): void
     {
         $application = $this->submitApplication();
@@ -188,6 +222,58 @@ class AdmissionReviewTest extends TestCase
         $this->assertSame('Pending Review — Resubmission', $application->reviewStatusLabel());
     }
 
+    public function test_accepting_a_flagged_document_lifts_the_resubmission_hold(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplication();
+
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/documents/flag", [
+            'doc_key' => 'psa',
+            'reason' => 'Blurry scan',
+        ])->assertOk();
+
+        $this->assertSame(AdmissionApplication::REVIEW_FOR_RESUBMISSION, $application->fresh()->review_status);
+
+        // The Registrar changes their mind and accepts it after all. The hold
+        // has to lift, or the applicant is told to replace a document that is
+        // no longer flagged — with nothing to upload.
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/documents/verify", [
+            'doc_key' => 'psa', 'kind' => 'original',
+        ])->assertOk();
+
+        $this->assertSame(AdmissionApplication::REVIEW_PENDING, $application->fresh()->review_status);
+    }
+
+    public function test_a_document_that_is_no_longer_on_the_checklist_cannot_block_approval(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplication();
+
+        // A leftover row from a requirement this applicant no longer has. The
+        // Registrar's screen iterates the checklist, so it renders nowhere —
+        // if it still gated anything, the application would be unapprovable
+        // with no control anywhere able to release it.
+        $application->documents()->create([
+            'doc_key' => 'form137',
+            'to_follow' => true,
+            'status' => AdmissionDocument::TO_FOLLOW_PENDING,
+        ]);
+
+        $application->refresh()->load('documents');
+
+        $this->assertFalse($application->hasPendingToFollow(), 'an orphaned row must not gate the workflow');
+
+        $this->verifyAll($registrar, $application);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
+                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            ])
+            ->assertOk();
+    }
+
     public function test_a_submitted_application_only_reopens_for_what_the_registrar_asked_for(): void
     {
         $this->submitApplication();
@@ -239,6 +325,16 @@ class AdmissionReviewTest extends TestCase
             ->assertOk()
             ->assertJsonPath('application.review_status', AdmissionApplication::REVIEW_AWAITING_PAYMENT);
 
+        // Awaiting Payment belongs to Accounting: the Registrar cannot enroll
+        // a family the Cashier has not cleared.
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
+            ->assertStatus(422);
+
+        $this->clearPaymentAtCashier($application);
+
+        $this->assertSame(AdmissionApplication::REVIEW_PAYMENT_CLEARED, $application->fresh()->review_status);
+
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
             ->assertOk()
@@ -267,6 +363,7 @@ class AdmissionReviewTest extends TestCase
             'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
         ])->assertOk();
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
+        $this->clearPaymentAtCashier($application);
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-enrollment")->assertOk();
 
         $application->refresh();
@@ -347,6 +444,7 @@ class AdmissionReviewTest extends TestCase
             'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
         ])->assertOk();
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
+        $this->clearPaymentAtCashier($application);
 
         // An outstanding deferral means temporary, whichever button was pressed.
         $this->actingAs($registrar)
@@ -375,6 +473,48 @@ class AdmissionReviewTest extends TestCase
             ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
             ->assertOk()
             ->assertJsonPath('application.review_status', AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED);
+    }
+
+    public function test_confirming_enrollment_twice_does_not_re_email_the_family(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplication();
+
+        $sf9 = $application->documents->firstWhere('doc_key', 'sf9');
+        $sf9->forceFill([
+            'path' => null,
+            'to_follow' => true,
+            'status' => AdmissionDocument::TO_FOLLOW_APPROVED,
+            'to_follow_deadline' => now()->addMonth(),
+        ])->save();
+
+        $application->refresh()->load('documents');
+
+        $this->verifyAll($registrar, $application);
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/approve-onsite", [
+            'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+        ])->assertOk();
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
+        $this->clearPaymentAtCashier($application);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
+            ->assertOk()
+            ->assertJsonPath('application.review_status', AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED);
+
+        // Pressing it again while the same document is still outstanding must
+        // not resend the identical notice or write a second audit row.
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('application');
+
+        $this->assertSame(
+            1,
+            AuditLog::where('action', 'like', 'Enrolled temporarily%')->count(),
+            'a no-op click must not be logged as an enrollment'
+        );
     }
 
     public function test_declining_a_to_follow_requires_a_reason_and_notifies_the_applicant(): void
