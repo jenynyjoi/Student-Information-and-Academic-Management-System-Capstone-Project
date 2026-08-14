@@ -6,11 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
+use App\Models\Student;
 use App\Support\AdmissionEnroller;
 use App\Support\AdmissionNotifier;
 use App\Support\AdmissionReviewPresenter;
+use App\Support\OnsiteScheduler;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -163,6 +167,54 @@ class AdmissionReviewController extends Controller
         return $this->fresh($application, 'Applicant notified — document marked For Resubmission');
     }
 
+    /**
+     * The Registrar determined the applicant does not actually qualify for the
+     * subsidy route they declared — e.g. they could not produce proof on
+     * request. Revoking clears the declaration, which drops the `esc`/
+     * `voucher` document off the checklist the same live way any other
+     * no-longer-relevant requirement does, and is audited like a flag.
+     */
+    public function revokeVoucher(Request $request, AdmissionApplication $application): JsonResponse
+    {
+        if ($application->voucher_status !== 'yes') {
+            throw ValidationException::withMessages([
+                'application' => 'This applicant has no subsidy declaration to revoke.',
+            ]);
+        }
+
+        // Once the pipeline has reached Accounting, a fee assessment may
+        // already have been drawn up against this declaration — revoking it
+        // out from under an assessment already quoted to the family is a
+        // Cashier re-assessment matter, not this screen's.
+        if (in_array($application->review_status, [
+            AdmissionApplication::REVIEW_AWAITING_PAYMENT,
+            AdmissionApplication::REVIEW_PAYMENT_CLEARED,
+            AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
+            AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED,
+        ], true)) {
+            throw ValidationException::withMessages([
+                'application' => 'This application has already reached Accounting — the subsidy can no longer be revoked here.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'reason.required' => 'Give a reason — it is written to the audit log.',
+        ]);
+
+        $previousLabel = AdmissionReviewPresenter::voucherLabel($application);
+
+        $application->forceFill([
+            'voucher_status' => 'no',
+            'voucher_type' => null,
+        ])->save();
+
+        $this->log($application, "Revoked subsidy declaration ({$previousLabel}) — {$validated['reason']}", 'warning');
+
+        return $this->fresh($application, 'Subsidy declaration revoked — the ESC/voucher requirement no longer applies');
+    }
+
     /* ------------------------------------------------------------------
      | "To Follow" decisions
      |----------------------------------------------------------------- */
@@ -178,22 +230,24 @@ class AdmissionReviewController extends Controller
         }
 
         $validated = $request->validate([
-            'deadline' => ['required', 'date', 'after:today'],
             'requires_affidavit' => ['nullable', 'boolean'],
             'remarks' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'deadline.required' => 'Set the official submission deadline.',
-            'deadline.after' => 'The deadline must be a future date.',
         ]);
 
         $requiresAffidavit = (bool) ($validated['requires_affidavit'] ?? false);
+        $deadline = config('mmsc.admission.to_follow_deadline');
 
         $doc->forceFill([
             'status' => AdmissionDocument::TO_FOLLOW_APPROVED,
             'to_follow' => true,
-            // MMSC's official deadline, deliberately distinct from the date the
-            // applicant estimated when filing the request.
-            'to_follow_deadline' => $validated['deadline'],
+            // MMSC's one fixed deadline for the school year — every deferred
+            // document is held to the same date, not a per-applicant choice.
+            // It still carries an author/timestamp, since the Enrollment
+            // Status screen has to be able to say when it was set.
+            'to_follow_deadline' => $deadline,
+            'to_follow_deadline_set_by' => $request->user()->id,
+            'to_follow_deadline_set_at' => now(),
+            'last_reminder_day' => null,
             'to_follow_decline_reason' => null,
             'requires_affidavit' => $requiresAffidavit,
             'affidavit_status' => $requiresAffidavit ? AdmissionDocument::AFFIDAVIT_PENDING : null,
@@ -202,7 +256,7 @@ class AdmissionReviewController extends Controller
 
         AdmissionNotifier::toFollowApproved($application->fresh('documents'), $doc);
 
-        $this->log($application, "Approved To Follow for {$doc->doc_key} (due {$validated['deadline']})");
+        $this->log($application, "Approved To Follow for {$doc->doc_key} (due {$deadline})");
 
         return $this->fresh($application, 'To Follow approved — applicant notified');
     }
@@ -294,6 +348,35 @@ class AdmissionReviewController extends Controller
      | Application-level transitions
      |----------------------------------------------------------------- */
 
+    /**
+     * The day-by-day availability the "Approve & Schedule Onsite" modal
+     * checks against as the Registrar picks a date — see OnsiteScheduler for
+     * the actual rules (buffer, operating days, calendar, daily cap).
+     */
+    public function onsiteCapacity(Request $request, AdmissionApplication $application): JsonResponse
+    {
+        $validated = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        $date = CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay();
+
+        $capacity = OnsiteScheduler::capacityFor($date);
+        $operational = OnsiteScheduler::isOperationalDay($date);
+        $bufferOk = ! $date->lt(OnsiteScheduler::bufferFloor());
+
+        return response()->json([
+            'scheduled' => $capacity['scheduled'],
+            'max' => $capacity['max'],
+            'remaining' => $capacity['remaining'],
+            'is_operational' => $operational,
+            'reason_if_blocked' => match (true) {
+                ! $bufferOk => 'Before the required preparation buffer.',
+                ! $operational => 'Not an operating day.',
+                $capacity['remaining'] <= 0 => 'Fully booked.',
+                default => null,
+            },
+        ]);
+    }
+
     public function approveOnsite(Request $request, AdmissionApplication $application): JsonResponse
     {
         // Nothing flagged any more? Then the resubmission hold is stale and
@@ -315,21 +398,40 @@ class AdmissionReviewController extends Controller
         }
 
         $validated = $request->validate([
-            'scheduled_at' => ['required', 'date', 'after:now'],
-            'remarks' => ['nullable', 'string', 'max:1000'],
+            'scheduled_at' => ['required', 'date_format:Y-m-d'],
+            'instructions' => ['nullable', 'string', 'max:2000'],
         ], [
-            'scheduled_at.required' => 'Set the onsite verification schedule.',
-            'scheduled_at.after' => 'The schedule must be in the future.',
+            'scheduled_at.required' => 'Set the onsite verification date.',
         ]);
 
-        $application->forceFill([
-            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
-            'resubmission' => false,
-            'onsite_scheduled_at' => $validated['scheduled_at'],
-            'registrar_remarks' => $validated['remarks'] ?? null,
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-        ])->save();
+        $date = CarbonImmutable::createFromFormat('Y-m-d', $validated['scheduled_at'])->startOfDay();
+
+        // Fast-fail before opening a transaction; re-checked again below under
+        // a row lock so a concurrent Registrar can never push a day past cap.
+        OnsiteScheduler::validateSelection($date);
+
+        $maxPerDay = (int) config('mmsc.admission.onsite_scheduling.max_per_day', 0);
+        $startTime = (string) config('mmsc.admission.onsite_scheduling.operating_hours.start', '07:00');
+        $instructions = ($validated['instructions'] ?? null) ?: config('mmsc.admission.onsite_scheduling.default_instructions');
+
+        DB::transaction(function () use ($application, $date, $startTime, $instructions, $maxPerDay, $request) {
+            if (OnsiteScheduler::lockedOccupancyCount($date) >= $maxPerDay) {
+                throw ValidationException::withMessages([
+                    'scheduled_at' => 'That day filled up while you were scheduling. Choose another date.',
+                ]);
+            }
+
+            [$hour, $minute] = array_pad(explode(':', $startTime), 2, '0');
+
+            $application->forceFill([
+                'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+                'resubmission' => false,
+                'onsite_scheduled_at' => $date->setTime((int) $hour, (int) $minute),
+                'registrar_remarks' => $instructions,
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+            ])->save();
+        });
 
         AdmissionNotifier::onsiteScheduled($application->fresh('documents'));
 
@@ -387,20 +489,25 @@ class AdmissionReviewController extends Controller
                 ]);
             }
 
+            // A temporary enrollee is on the class roster and attending, so the
+            // student record is created here too — the outstanding document
+            // changes its status, not whether the learner exists.
+            $credentials = AdmissionEnroller::enroll($application, Student::TEMPORARILY_ENROLLED);
+
             $application->forceFill([
                 'review_status' => AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED,
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ])->save();
 
-            AdmissionNotifier::temporarilyEnrolled($application->fresh('documents'));
+            AdmissionNotifier::temporarilyEnrolled($application->fresh('documents'), $credentials);
 
             $this->log($application, 'Enrolled temporarily — outstanding document still tracked', 'warning');
 
-            return $this->fresh($application, 'Temporarily enrolled — outstanding document still tracked');
+            return $this->fresh($application, 'Temporarily enrolled — added to the roster, outstanding document still tracked');
         }
 
-        $credentials = AdmissionEnroller::issuePortalAccounts($application);
+        $credentials = AdmissionEnroller::enroll($application, Student::OFFICIALLY_ENROLLED);
 
         $application->forceFill([
             'review_status' => AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED,
@@ -412,9 +519,9 @@ class AdmissionReviewController extends Controller
 
         AdmissionNotifier::officiallyEnrolled($application->fresh('documents'), $credentials);
 
-        $this->log($application, 'Officially enrolled — portal access issued');
+        $this->log($application, 'Officially enrolled — student record created, portal access issued');
 
-        return $this->fresh($application, 'Officially enrolled — credentials emailed to the applicant');
+        return $this->fresh($application, 'Officially enrolled — the learner is now available to Sectioning');
     }
 
     public function reject(Request $request, AdmissionApplication $application): JsonResponse
@@ -539,10 +646,14 @@ class AdmissionReviewController extends Controller
     {
         $fresh = $application->fresh('documents');
 
+        // Recomputed on every single-row refresh, not just the initial portal
+        // load — otherwise the very first mutating action after page load
+        // (typically "Verify All", the step right before "Approve & Schedule
+        // Onsite") would wipe the recommendation the modal depends on.
         return response()->json([
             'ok' => true,
             'message' => $message,
-            'application' => AdmissionReviewPresenter::application($fresh),
+            'application' => AdmissionReviewPresenter::application($fresh, OnsiteScheduler::recommendation()),
         ]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Support\AdmissionNotifier;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -25,6 +26,7 @@ class AdmissionNotice extends Mailable
      * @param  array<int, string>  $paragraphs  body copy, one <p> each
      * @param  array<string, string>  $details  label => value rows in the summary box
      * @param  array{label: string, url: string}|null  $action  optional button
+     * @param  array<int, array{path: string, as?: string}>  $attachmentPaths
      */
     public function __construct(
         // Not `$subject`: Mailable already declares an untyped property by that
@@ -38,11 +40,20 @@ class AdmissionNotice extends Mailable
         public ?array $action = null,
         public ?string $referenceCode = null,
         public string $tone = 'info',
+        public array $attachmentPaths = [],
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(subject: $this->subjectLine);
+    }
+
+    /** @return array<int, Attachment> */
+    public function attachments(): array
+    {
+        return collect($this->attachmentPaths)
+            ->map(fn (array $att) => Attachment::fromPath($att['path'])->as($att['as'] ?? basename($att['path'])))
+            ->all();
     }
 
     public function content(): Content

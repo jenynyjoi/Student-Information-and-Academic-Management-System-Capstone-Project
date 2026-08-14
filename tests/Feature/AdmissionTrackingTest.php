@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\User;
+use App\Support\OnsiteScheduler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
@@ -111,6 +112,28 @@ class AdmissionTrackingTest extends TestCase
             ->assertSee('MMSC-2026-00042')
             ->assertSee('Pending Review')
             ->assertSee('Digital Review');
+    }
+
+    public function test_an_approved_onsite_visit_shows_the_available_visiting_days(): void
+    {
+        $scheduledAt = OnsiteScheduler::bufferFloor();
+        $windowDates = OnsiteScheduler::windowDates($scheduledAt);
+        $label = OnsiteScheduler::formatWindowDates($windowDates);
+
+        $this->application([
+            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+            'onsite_scheduled_at' => $scheduledAt,
+        ]);
+
+        $this->withSession($this->identity())
+            ->get('/apply-now/track')
+            ->assertOk()
+            ->assertSee('Available visiting days')
+            // The window is anchored to the scheduled date, not "today" — the
+            // first day's month/day appearing confirms it was actually
+            // computed from onsite_scheduled_at rather than left blank.
+            ->assertSee($windowDates[0]->format('M j'))
+            ->assertSee(count($windowDates) > 1 ? $windowDates[count($windowDates) - 1]->format('M j') : $label);
     }
 
     public function test_a_flagged_document_appears_as_an_action_and_can_be_replaced_from_the_tracker(): void

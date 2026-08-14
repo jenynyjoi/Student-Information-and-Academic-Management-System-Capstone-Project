@@ -20,8 +20,15 @@ use Illuminate\Support\Str;
  */
 final class AdmissionReviewPresenter
 {
-    /** @return array<string, mixed> */
-    public static function application(AdmissionApplication $application): array
+    /**
+     * @param  array<string, mixed>|null  $onsiteRecommendation  computed once
+     *                                                           per portal page load by RegistrarPortalController (never per row —
+     *                                                           it involves several count queries and would N+1 otherwise), and
+     *                                                           only meaningful while the application is still eligible for
+     *                                                           "Approve & Schedule Onsite".
+     * @return array<string, mixed>
+     */
+    public static function application(AdmissionApplication $application, ?array $onsiteRecommendation = null): array
     {
         $documents = $application->reviewChecklist()
             ->map(fn (array $entry) => self::document($application, $entry['definition'], $entry['row']))
@@ -55,6 +62,7 @@ final class AdmissionReviewPresenter
             'chip_bg' => $application->reviewStatusColor()['bg'],
             'chip_fg' => $application->reviewStatusColor()['fg'],
             'resubmission' => (bool) $application->resubmission,
+            'is_walk_in' => (bool) $application->is_walk_in,
 
             'docs_cleared' => $cleared,
             'docs_total' => $documents->count(),
@@ -81,10 +89,17 @@ final class AdmissionReviewPresenter
             'timeline_index' => self::timelineIndex($application),
             'terminal' => $application->isTerminal(),
 
-            'onsite_schedule' => $application->onsite_scheduled_at?->format('l, F j, Y — g:i A'),
-            'onsite_schedule_input' => $application->onsite_scheduled_at?->format('Y-m-d\TH:i'),
+            'onsite_schedule' => $application->onsite_scheduled_at?->format('l, F j, Y'),
+            'onsite_schedule_input' => $application->onsite_scheduled_at?->format('Y-m-d'),
             'rejection_reason' => $application->rejection_reason,
             'registrar_remarks' => $application->registrar_remarks,
+
+            // Only offered while the application could still use it — see the
+            // param docblock above.
+            'onsite_recommendation' => in_array($application->review_status, [
+                AdmissionApplication::REVIEW_PENDING,
+                AdmissionApplication::REVIEW_FOR_RESUBMISSION,
+            ], true) ? $onsiteRecommendation : null,
 
             'outstanding' => $application->outstandingToFollow()
                 ->map(fn (AdmissionDocument $doc) => [
@@ -381,7 +396,7 @@ final class AdmissionReviewPresenter
         return AdmissionApplication::GRADE_LEVELS[$application->grade_level] ?? 'Not specified';
     }
 
-    private static function voucherLabel(AdmissionApplication $application): string
+    public static function voucherLabel(AdmissionApplication $application): string
     {
         if ($application->voucher_status !== 'yes' || blank($application->voucher_type)) {
             return 'NON-VOUCHER';

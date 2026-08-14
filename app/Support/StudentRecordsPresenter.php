@@ -1,0 +1,555 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\AdmissionDocument;
+use App\Models\AuditLog;
+use App\Models\Student;
+use App\Models\StudentAcademicRecord;
+use App\Models\StudentClearance;
+use App\Models\StudentWithdrawal;
+use Illuminate\Support\Collection;
+
+/**
+ * The Registrar's master list, and one learner's full record behind it.
+ *
+ * Every status the screen shows is read from its own column. The master list
+ * used to carry a single "Status" chip that had to mean enrollment, lifecycle
+ * and EOSY result all at once, which meant it could only ever tell the truth
+ * about one of them at a time.
+ */
+final class StudentRecordsPresenter
+{
+    /** @return array<string, mixed> */
+    public static function payload(string $academicYear): array
+    {
+        $students = Student::query()
+            ->with(['section', 'clearances', 'withdrawals'])
+            ->where('academic_year', $academicYear)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
+
+        return [
+            'rows' => $students->map(fn (Student $s) => self::row($s))->all(),
+            'grades' => self::grades($students),
+            'sections' => self::sections($students),
+            'enrollment_statuses' => Student::STATUS_LABELS,
+            'student_statuses' => Student::STUDENT_STATUS_LABELS,
+            'enrollment_types' => Student::ENROLLMENT_TYPE_LABELS,
+            'eosy_statuses' => Student::EOSY_LABELS,
+            'post_school_statuses' => Student::POST_SCHOOL_LABELS,
+            'sf10_statuses' => Student::SF10_LABELS,
+            'total' => $students->count(),
+        ];
+    }
+
+    /**
+     * One master-list row. Each status axis carries its own label and colours,
+     * so the table can show them side by side without the view deciding what
+     * any of them mean.
+     *
+     * @return array<string, mixed>
+     */
+    public static function row(Student $student): array
+    {
+        $sf10 = $student->sf10Color();
+
+        return [
+            'id' => $student->id,
+            'student_no' => $student->student_no,
+            'lrn' => $student->lrn,
+            'name' => $student->fullName(),
+
+            'grade_level' => $student->grade_level,
+            'section_id' => $student->section_id,
+            'section' => $student->section?->displayName(),
+            // Sectioning is still a draft until the Registrar finalizes it, and
+            // the master list is a Registrar screen — so it shows the draft
+            // placement, clearly marked as one.
+            'section_status' => $student->section?->statusKey(),
+            'section_draft' => $student->section !== null && ! $student->section->is_finalized,
+
+            'enrollment_status' => $student->statusLabel(),
+            'enrollment_bg' => $student->statusColor()['bg'],
+            'enrollment_fg' => $student->statusColor()['fg'],
+
+            'student_status' => $student->studentStatusLabel(),
+            'student_status_key' => $student->student_status,
+            'student_status_bg' => $student->studentStatusColor()['bg'],
+            'student_status_fg' => $student->studentStatusColor()['fg'],
+
+            'enrollment_type' => $student->enrollmentTypeLabel(),
+            'enrollment_type_bg' => $student->enrollmentTypeColor()['bg'],
+            'enrollment_type_fg' => $student->enrollmentTypeColor()['fg'],
+
+            'eosy_status' => $student->eosyLabel(),
+            'eosy_key' => $student->eosy_status,
+            'eosy_bg' => $student->eosyColor()['bg'],
+            'eosy_fg' => $student->eosyColor()['fg'],
+
+            'post_school_status' => $student->postSchoolLabel(),
+
+            'sf10' => $student->sf10Label(),
+            'sf10_key' => $student->sf10_status,
+            'sf10_fg' => $sf10['fg'],
+            'sf10_icon' => $sf10['icon'],
+            'sf10_note' => $student->sf10_note,
+
+            'clearance_hold' => $student->isOnClearanceHold(),
+            // A filed withdrawal already changed Student Status — this badge
+            // is what still says "clearance not yet closed out" beside it.
+            'withdrawal_pending' => $student->relationLoaded('withdrawals')
+                && $student->pendingWithdrawal() !== null,
+
+            // Whether transfer credentials may be released right now — never
+            // whether MMSC has the record (that is `sf10` above). Shown at a
+            // glance so the Registrar doesn't open the record to find out a
+            // release would be refused at the counter.
+            'sf10_release_hold' => $student->sf10ReleaseOnHold(),
+
+            // This family has raised a correction the Registrar has not decided
+            // yet. Surfaced on the master list as well as in the drawer — a
+            // request nobody notices is a request nobody answers.
+            'correction_pending' => $student->hasOpenCorrectionRequest(),
+        ];
+    }
+
+    /**
+     * Everything behind "Open record": the four tabs, each from its own source.
+     *
+     * @return array<string, mixed>
+     */
+    public static function record(Student $student): array
+    {
+        $student->loadMissing([
+            'section.adviser', 'clearances.updatedBy', 'academicRecords',
+            'application.documents',
+        ]);
+
+        $student->loadMissing('withdrawals');
+
+        return [
+            'header' => self::header($student),
+            'basic' => self::basicInformation($student),
+            // The raw values behind Basic Information, for the Edit Info form.
+            // Separate from `basic` on purpose: that one is display-shaped
+            // (grouped, formatted, blanks dropped) and this one is the record.
+            'editable' => self::editable($student),
+            'documents' => self::documents($student),
+            'academic_history' => self::academicHistory($student),
+            'clearance' => self::clearance($student),
+            'withdrawal' => self::withdrawal($student),
+            'audit' => self::audit($student),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function editable(Student $student): array
+    {
+        return [
+            'first_name' => $student->first_name,
+            'middle_name' => $student->middle_name,
+            'last_name' => $student->last_name,
+            'suffix' => $student->suffix,
+            'lrn' => $student->lrn,
+            'gender' => $student->gender,
+            'date_of_birth' => $student->date_of_birth?->format('Y-m-d'),
+
+            'guardian_name' => $student->guardian_name,
+            'guardian_relation' => $student->guardian_relation,
+            'guardian_mobile' => $student->guardian_mobile,
+            'guardian_email' => $student->guardian_email,
+
+            'address_street' => $student->address_street,
+            'address_barangay' => $student->address_barangay,
+            'address_city' => $student->address_city,
+            'address_province' => $student->address_province,
+            'address_zip' => $student->address_zip,
+        ];
+    }
+
+    /**
+     * The withdrawal in progress, plus what filing one today would cost.
+     *
+     * The quote is recomputed on every load rather than cached: the charge
+     * depends on how far into the school year the request is filed, so a figure
+     * from yesterday can already be wrong.
+     *
+     * @return array<string, mixed>
+     */
+    private static function withdrawal(Student $student): array
+    {
+        $pending = $student->pendingWithdrawal();
+        $today = now()->toDateString();
+        $quote = WithdrawalCharge::for($student, $today);
+
+        $offices = collect(StudentWithdrawal::clearanceOffices())
+            ->map(fn (string $key) => [
+                'key' => $key,
+                'label' => StudentClearance::departments()[$key] ?? $key,
+                'cleared' => $student->clearances
+                    ->where('academic_year', $student->academic_year)
+                    ->where('department', $key)
+                    ->where('status', StudentClearance::CLEARED)
+                    ->isNotEmpty(),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'can_file' => $pending === null && ! $student->hasLeft(),
+            'reasons' => array_values((array) config('mmsc.withdrawal.reasons', [])),
+            'transfer_reasons' => array_values((array) config('mmsc.withdrawal.transfer_reasons', [])),
+            'today' => $today,
+
+            // What today's filing would be charged, for the modal's preview.
+            'quote' => [
+                'amount' => $quote['amount'],
+                'amount_label' => 'PHP '.number_format($quote['amount']),
+                'percent' => $quote['percent'],
+                'band' => $quote['band'],
+                'basis' => $quote['basis'],
+                'chargeable_label' => 'PHP '.number_format($quote['chargeable']),
+            ],
+
+            'offices' => $offices,
+            'offices_cleared' => collect($offices)->where('cleared', true)->count(),
+
+            'pending' => $pending === null ? null : [
+                'id' => $pending->id,
+                'status' => $pending->status,
+                'status_label' => $pending->statusLabel(),
+                'effective_date' => $pending->effective_date?->format('M j, Y'),
+                'reason' => $pending->reason,
+                'destination_school' => $pending->destination_school,
+                'letter' => $pending->letter_original_name,
+                'charge_label' => 'PHP '.number_format((int) $pending->charge_amount),
+                'charge_band' => $pending->charge_band,
+                'charge_basis' => $pending->charge_basis,
+                // Already the learner's current status, not a future one — the
+                // withdrawal changed it the moment it was filed. Clearance
+                // below is what is still owed, not what this is waiting on.
+                'outcome_label' => Student::STUDENT_STATUS_LABELS[$pending->outcome_status] ?? $pending->outcome_status,
+                'submitted_by' => $pending->submittedBy?->name,
+                'submitted_at' => $pending->submitted_at?->format('M j, Y g:i A'),
+                'outstanding' => collect($pending->setRelation('student', $student)->outstandingOffices())
+                    ->map(fn (string $key) => StudentClearance::departments()[$key] ?? $key)
+                    ->values()
+                    ->all(),
+            ],
+        ];
+    }
+
+    /**
+     * The three clearance-driven indicators, kept apart from Student Status on
+     * purpose: a withdrawn learner is Withdrawn either way, and these say
+     * whether that withdrawal's paperwork — and specifically the release of
+     * transfer credentials — is actually finished yet.
+     *
+     * @return array<string, mixed>
+     */
+    private static function holdIndicators(Student $student): array
+    {
+        $complete = $student->clearanceComplete();
+
+        $financialStatus = $student->financialClearanceStatus();
+        // "Outstanding" rather than the generic "Uncleared" — this is the one
+        // line a family understands as "there is a balance."
+        $financialLabel = match ($financialStatus) {
+            StudentClearance::CLEARED => 'Cleared',
+            StudentClearance::UNCLEARED => 'Outstanding',
+            default => 'Pending',
+        };
+        $financialColors = StudentClearance::STATUS_COLORS[$financialStatus] ?? StudentClearance::STATUS_COLORS[StudentClearance::PENDING];
+
+        $releaseHold = $student->sf10ReleaseOnHold();
+        $releaseReasons = $student->sf10ReleaseHoldDepartments()
+            ->map(fn (StudentClearance $c) => StudentClearance::departments()[$c->department] ?? $c->department)
+            ->values()
+            ->all();
+
+        return [
+            'clearance' => [
+                'complete' => $complete,
+                'label' => $complete ? 'All Cleared' : 'Pending',
+                'bg' => $complete ? '#dcfce7' : '#fef3c7',
+                'fg' => $complete ? '#15803d' : '#a16207',
+            ],
+            'financial_clearance' => [
+                'status' => $financialStatus,
+                'label' => $financialLabel,
+                'bg' => $financialColors['bg'],
+                'fg' => $financialColors['fg'],
+            ],
+            'sf10_release' => [
+                'on_hold' => $releaseHold,
+                'label' => $releaseHold ? 'On Hold' : 'Available',
+                'bg' => $releaseHold ? '#fee2e2' : '#dcfce7',
+                'fg' => $releaseHold ? '#b91c1c' : '#15803d',
+                'reasons' => $releaseReasons,
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function header(Student $student): array
+    {
+        $row = self::row($student);
+
+        return $row + [
+            'adviser' => $student->section?->adviser?->name,
+            'program' => $student->strand ? 'SHS — '.strtoupper($student->strand) : null,
+            'sex' => $student->gender,
+            'birth_date' => $student->date_of_birth?->format('M j, Y'),
+            'age' => $student->date_of_birth?->age,
+            // Clearance / Financial Clearance / SF10 Release — separate from
+            // Student Status, shown alongside it rather than folded into it.
+            'hold' => self::holdIndicators($student),
+        ];
+    }
+
+    /**
+     * Basic Information, grouped the way the admission form collected it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function basicInformation(Student $student): array
+    {
+        $application = $student->application;
+
+        return [
+            'personal' => array_filter([
+                'Full Name' => $student->fullName(),
+                'Date of Birth' => $student->date_of_birth?->format('F j, Y'),
+                'Sex' => $student->gender,
+                'Place of Birth' => $student->place_of_birth,
+                'Nationality' => $student->nationality,
+                'Religion' => $student->religion,
+                'Mother Tongue' => $student->mother_tongue,
+            ], fn ($v) => filled($v)),
+
+            'program' => array_filter([
+                'Student No.' => $student->student_no,
+                'LRN' => $student->lrn,
+                'Grade Level' => $student->grade_level,
+                // A draft placement is labelled as one here too — the record
+                // screen must not imply a class that could still change.
+                'Section' => $student->section
+                    ? $student->section->displayName().($student->section->is_finalized ? '' : ' (Draft)')
+                    : 'Not yet sectioned',
+                'Track / Strand' => $student->strand ? strtoupper($student->strand) : null,
+                'Enrollment Type' => $student->enrollmentTypeLabel(),
+                'Enrollment Status' => $student->statusLabel(),
+                'Current Student Status' => $student->studentStatusLabel(),
+            ], fn ($v) => filled($v)),
+
+            'address' => array_filter([
+                'House / Street' => $student->address_street,
+                'Barangay' => $student->address_barangay,
+                'City / Municipality' => $student->address_city,
+                'Province' => $student->address_province,
+                'ZIP' => $student->address_zip,
+            ], fn ($v) => filled($v)),
+
+            'family' => array_filter([
+                'Father' => self::person($student->father_name, $student->father_occupation, $student->father_mobile),
+                'Mother' => self::person($student->mother_name, $student->mother_occupation, $student->mother_mobile),
+                'Guardian' => self::person($student->guardian_name, $student->guardian_relation, $student->guardian_mobile),
+                'Guardian Email' => $student->guardian_email,
+                'Telephone' => $application?->telephone_no,
+            ], fn ($v) => filled($v)),
+        ];
+    }
+
+    private static function person(?string $name, ?string $detail, ?string $contact): ?string
+    {
+        if (blank($name)) {
+            return null;
+        }
+
+        return collect([$name, $detail, $contact])->filter()->implode(' · ');
+    }
+
+    /**
+     * The requirements checklist, with scan and hard copy tracked separately —
+     * a verified scan is not a document in the drawer.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function documents(Student $student): array
+    {
+        $application = $student->application;
+
+        if ($application === null) {
+            return [];
+        }
+
+        $rows = $application->documents->keyBy('doc_key');
+
+        return collect($application->documentChecklist())
+            ->map(function (array $definition) use ($rows) {
+                /** @var AdmissionDocument|null $doc */
+                $doc = $rows->get($definition['key']);
+
+                return [
+                    'key' => $definition['key'],
+                    'name' => $definition['name'],
+                    'required' => (bool) ($definition['required'] ?? true),
+
+                    'scan' => self::scanState($doc),
+                    'hard_copy' => self::hardCopyState($doc),
+                    'received_at' => $doc?->received_at?->format('M j, Y')
+                        ?? $doc?->verified_at?->format('M j, Y'),
+                    'status' => $doc?->statusLabel() ?? 'Missing',
+                    'remarks' => $doc?->remarks,
+
+                    // The Affidavit of Undertaking block, only where one was
+                    // actually demanded.
+                    'affidavit' => $doc?->requires_affidavit ? [
+                        'status' => $doc->affidavitLabel(),
+                        'deadline' => $doc->to_follow_deadline?->format('M j, Y'),
+                        'verified' => $doc->affidavit_status === AdmissionDocument::AFFIDAVIT_VERIFIED,
+                        'source' => $doc->to_follow_reason,
+                    ] : null,
+                ];
+            })
+            ->all();
+    }
+
+    /** @return array{label: string, bg: string, fg: string} */
+    private static function scanState(?AdmissionDocument $doc): array
+    {
+        return match (true) {
+            $doc === null || blank($doc->path) => ['label' => 'Missing', 'bg' => '#fee2e2', 'fg' => '#b91c1c'],
+            $doc->isVerified() => ['label' => 'Verified', 'bg' => '#dcfce7', 'fg' => '#15803d'],
+            default => ['label' => 'Pending', 'bg' => '#fef3c7', 'fg' => '#a16207'],
+        };
+    }
+
+    /**
+     * Only a sighted original counts as a hard copy — that is exactly what
+     * `verified_original` records, at onsite verification or at the counter.
+     *
+     * @return array{label: string, bg: string, fg: string}
+     */
+    private static function hardCopyState(?AdmissionDocument $doc): array
+    {
+        return match (true) {
+            $doc === null => ['label' => 'Missing', 'bg' => '#fee2e2', 'fg' => '#b91c1c'],
+            $doc->status === AdmissionDocument::VERIFIED_ORIGINAL => ['label' => 'Received', 'bg' => '#dcfce7', 'fg' => '#15803d'],
+            default => ['label' => 'Pending', 'bg' => '#fef3c7', 'fg' => '#a16207'],
+        };
+    }
+
+    /**
+     * Year by year, read-only. No request log lives here — an SF10 request is a
+     * document-request workflow, not an academic result.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function academicHistory(Student $student): array
+    {
+        return $student->academicRecords
+            ->sortBy('school_year')
+            ->values()
+            ->map(fn (StudentAcademicRecord $r) => [
+                'school_year' => $r->school_year,
+                'grade_level' => $r->grade_level,
+                'section' => $r->section_name,
+                'school' => $r->school,
+                'average' => $r->average !== null ? number_format((float) $r->average, 2) : null,
+                'result' => $r->resultLabel(),
+                'result_bg' => $r->resultColor()['bg'],
+                'result_fg' => $r->resultColor()['fg'],
+                'source' => $r->source,
+            ])
+            ->all();
+    }
+
+    /**
+     * The seven offices, live. A department with nothing on file reads as
+     * Pending — an office that has not spoken has not cleared anybody.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function clearance(Student $student): array
+    {
+        $rows = $student->clearances
+            ->where('academic_year', $student->academic_year)
+            ->keyBy('department');
+
+        return collect(StudentClearance::departments())
+            ->map(function (string $label, string $key) use ($rows) {
+                /** @var StudentClearance|null $row */
+                $row = $rows->get($key);
+
+                $status = $row?->status ?? StudentClearance::PENDING;
+                $colors = StudentClearance::STATUS_COLORS[$status] ?? StudentClearance::STATUS_COLORS[StudentClearance::PENDING];
+
+                return [
+                    'key' => $key,
+                    'label' => $label,
+                    'status' => $status,
+                    'status_label' => StudentClearance::STATUS_LABELS[$status] ?? 'Pending',
+                    'bg' => $colors['bg'],
+                    'fg' => $colors['fg'],
+                    'reason' => $row?->reason,
+                    'updated_by' => $row?->updatedBy?->name,
+                    'updated_at' => $row?->updated_at?->format('M j, Y g:i A'),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The record's own audit trail, matched on the student number so entries
+     * survive a rename.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function audit(Student $student): array
+    {
+        return AuditLog::query()
+            ->where('subject', 'like', $student->student_no.'%')
+            ->orderByDesc('id')
+            ->limit(40)
+            ->get()
+            ->map(fn (AuditLog $log) => [
+                'action' => $log->action,
+                'actor' => $log->actor_name,
+                'role' => $log->actor_role,
+                'severity' => $log->severity,
+                'at' => $log->created_at?->format('M j, Y g:i A'),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, Student>  $students
+     * @return array<int, string>
+     */
+    private static function grades(Collection $students): array
+    {
+        return collect(['All grade levels'])
+            ->merge(
+                $students->pluck('grade_level')->filter()->unique()
+                    ->sortBy(fn (string $l) => (int) filter_var($l, FILTER_SANITIZE_NUMBER_INT))
+            )
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, Student>  $students
+     * @return array<int, string>
+     */
+    private static function sections(Collection $students): array
+    {
+        return collect(['All sections'])
+            ->merge($students->map(fn (Student $s) => $s->section?->displayName())->filter()->unique()->sort())
+            ->values()
+            ->all();
+    }
+}

@@ -2,10 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Controllers\Registrar\EnrollmentStatusController;
 use App\Models\AdmissionApplication;
+use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
+use App\Models\DocumentReminder;
+use App\Models\Student;
 use App\Support\AdmissionNotifier;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 
 /**
  * Keeps submitted applications moving: reminds applicants on MMSC's configured
@@ -73,9 +78,106 @@ class ProcessAdmissionLifecycle extends Command
             }
         }
 
+        $documents = $this->remindOutstandingDocuments($dryRun);
+
         $this->info(($dryRun ? '[dry run] ' : '')."Reminders: {$reminded}   Expired: {$expired}   Reviewed: {$applications->count()}");
+        $this->info(($dryRun ? '[dry run] ' : '')."Document reminders: {$documents}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The second, unrelated schedule: outstanding documents owed by learners who
+     * are already on the roster.
+     *
+     * Nothing here is at risk of forfeiture — the child is enrolled — so this
+     * runs off the Registrar's submission deadline rather than the application's
+     * validity period, on its own configurable cadence.
+     */
+    private function remindOutstandingDocuments(bool $dryRun): int
+    {
+        $schedule = collect(config('mmsc.admission.document_reminder_days', []))
+            ->map(fn ($day) => (int) $day)
+            ->sort()
+            ->values();
+
+        if ($schedule->isEmpty()) {
+            return 0;
+        }
+
+        $students = Student::query()
+            ->with(['application.documents'])
+            ->where('academic_year', config('mmsc.academic_year', '2026-2027'))
+            ->where('enrollment_status', Student::TEMPORARILY_ENROLLED)
+            ->get();
+
+        $sent = 0;
+
+        foreach ($students as $student) {
+            foreach ($student->outstandingDocuments() as $document) {
+                $day = $this->dueDocumentReminder($document, $schedule);
+
+                if ($day === null) {
+                    continue;
+                }
+
+                $sent++;
+                $this->line("  remind   {$student->student_no} — {$document->doc_key} (day {$day})");
+
+                if ($dryRun) {
+                    continue;
+                }
+
+                $result = AdmissionNotifier::documentReminder(
+                    $student->application,
+                    $document,
+                    null,
+                    $student->fullName(),
+                );
+
+                EnrollmentStatusController::recordReminder(
+                    $student,
+                    $document,
+                    $result,
+                    DocumentReminder::AUTOMATIC,
+                    null,
+                    null,
+                );
+
+                $document->forceFill([
+                    'last_reminder_day' => $day,
+                    'last_reminder_sent_at' => now(),
+                ])->save();
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * The nearest scheduled point this document has reached and not been
+     * reminded at.
+     *
+     * Days count *down* to the deadline, so progress means a smaller number and
+     * "not yet sent" means the stored day is larger than the candidate. Taking
+     * the closest one keeps a scheduler outage from firing the day-14, day-7 and
+     * day-3 notices in the same minute.
+     *
+     * @param  Collection<int, int>  $schedule
+     */
+    private function dueDocumentReminder(AdmissionDocument $document, $schedule): ?int
+    {
+        $daysLeft = $document->daysToDeadline();
+
+        if ($daysLeft === null) {
+            return null;
+        }
+
+        $sent = $document->last_reminder_day;
+
+        return $schedule
+            ->filter(fn (int $day) => $day >= $daysLeft && ($sent === null || $day < $sent))
+            ->min();
     }
 
     private function hasExpired(AdmissionApplication $application): bool

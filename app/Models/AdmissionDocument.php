@@ -71,6 +71,43 @@ class AdmissionDocument extends Model
         self::AFFIDAVIT_VERIFIED => 'Affidavit — Verified',
     ];
 
+    /* ---------------------------------------------------------------------
+     | Fulfillment states
+     |
+     | Not a second status column — these are *derived* from the one above plus
+     | the submission deadline, and only mean anything for a document that was
+     | deferred. They are what the Enrollment Status screen shows the Registrar
+     | while a learner sits at Temporarily Enrolled.
+     |-------------------------------------------------------------------- */
+
+    public const FULFILLMENT_PENDING = 'pending';
+
+    public const FULFILLMENT_DUE_SOON = 'due_soon';
+
+    public const FULFILLMENT_OVERDUE = 'overdue';
+
+    public const FULFILLMENT_RECEIVED = 'received';
+
+    public const FULFILLMENT_VERIFIED = 'verified';
+
+    /** @var array<string, string> */
+    public const FULFILLMENT_LABELS = [
+        self::FULFILLMENT_PENDING => 'Pending',
+        self::FULFILLMENT_DUE_SOON => 'Due Soon',
+        self::FULFILLMENT_OVERDUE => 'Overdue',
+        self::FULFILLMENT_RECEIVED => 'Received — For Verification',
+        self::FULFILLMENT_VERIFIED => 'Verified / Received',
+    ];
+
+    /** @var array<string, array{bg: string, fg: string}> */
+    public const FULFILLMENT_COLORS = [
+        self::FULFILLMENT_PENDING => ['bg' => '#f1f5f9', 'fg' => '#475569'],
+        self::FULFILLMENT_DUE_SOON => ['bg' => '#fef3c7', 'fg' => '#a16207'],
+        self::FULFILLMENT_OVERDUE => ['bg' => '#fee2e2', 'fg' => '#b91c1c'],
+        self::FULFILLMENT_RECEIVED => ['bg' => '#dbeafe', 'fg' => '#1d4ed8'],
+        self::FULFILLMENT_VERIFIED => ['bg' => '#dcfce7', 'fg' => '#15803d'],
+    ];
+
     protected $guarded = [];
 
     protected function casts(): array
@@ -79,9 +116,13 @@ class AdmissionDocument extends Model
             'to_follow' => 'boolean',
             'size' => 'integer',
             'requires_affidavit' => 'boolean',
+            'received_without_copy' => 'boolean',
             'to_follow_expected_at' => 'date',
             'to_follow_deadline' => 'date',
+            'to_follow_deadline_set_at' => 'datetime',
             'verified_at' => 'datetime',
+            'received_at' => 'datetime',
+            'last_reminder_sent_at' => 'datetime',
         ];
     }
 
@@ -142,5 +183,88 @@ class AdmissionDocument extends Model
         return $this->status === self::TO_FOLLOW_APPROVED
             && $this->to_follow_deadline !== null
             && $this->to_follow_deadline->isPast();
+    }
+
+    /* ------------------------------------------------------------------
+     | Fulfillment — the Enrollment Status view of a deferred document
+     |----------------------------------------------------------------- */
+
+    /**
+     * Whether this document is something MMSC is still chasing after the
+     * learner was let onto the roster.
+     *
+     * The marker is the Registrar's own submission deadline, not the
+     * `to_follow` flag: the applicant uploading their deferred document
+     * through the tracking portal clears that flag and drops the row back to
+     * `pending`, but MMSC is still owed a verification and the deadline it was
+     * promised by. Losing the row at that point is exactly how a learner would
+     * get stranded at Temporarily Enrolled with nothing on screen to release
+     * them.
+     */
+    public function isFulfillmentItem(): bool
+    {
+        return $this->to_follow_deadline !== null;
+    }
+
+    /**
+     * Pending / Due Soon / Overdue / Received / Verified — derived, never
+     * stored, so it cannot drift out of step with the document's real status.
+     */
+    public function fulfillmentState(): string
+    {
+        if ($this->isVerified()) {
+            return self::FULFILLMENT_VERIFIED;
+        }
+
+        // A file on a deferred document means the family sent it in and it is
+        // waiting for the Registrar's eyes — distinct from never having arrived.
+        if ($this->status === self::PENDING && filled($this->path)) {
+            return self::FULFILLMENT_RECEIVED;
+        }
+
+        $days = $this->daysToDeadline();
+
+        if ($days === null) {
+            return self::FULFILLMENT_PENDING;
+        }
+
+        if ($days < 0) {
+            return self::FULFILLMENT_OVERDUE;
+        }
+
+        return $days <= (int) config('mmsc.admission.document_due_soon_days', 7)
+            ? self::FULFILLMENT_DUE_SOON
+            : self::FULFILLMENT_PENDING;
+    }
+
+    public function fulfillmentLabel(): string
+    {
+        return self::FULFILLMENT_LABELS[$this->fulfillmentState()];
+    }
+
+    /** @return array{bg: string, fg: string} */
+    public function fulfillmentColor(): array
+    {
+        return self::FULFILLMENT_COLORS[$this->fulfillmentState()];
+    }
+
+    /** Days until the submission deadline; negative once it has passed. */
+    public function daysToDeadline(): ?int
+    {
+        if ($this->to_follow_deadline === null) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays($this->to_follow_deadline->startOfDay(), false);
+    }
+
+    /**
+     * Still owed to MMSC. A received-but-unverified copy counts as owed — only
+     * the Registrar sighting it settles the requirement, which is what keeps
+     * "Make Official" locked on an upload alone.
+     */
+    public function isOutstanding(): bool
+    {
+        return $this->isFulfillmentItem() && ! $this->isVerified();
     }
 }

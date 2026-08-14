@@ -286,8 +286,16 @@
                                 <template x-if="app.onsite_schedule">
                                     <div class="mt-4 flex flex-col gap-2 rounded-[10px] border border-[#cfe0f3] bg-[#eaf3fb] px-5 py-4.5">
                                         <div class="text-[13.5px] font-bold text-mmsc-blue">Your onsite verification schedule</div>
-                                        <div class="text-[13.5px] font-semibold text-[#1d4b7a]" x-text="app.onsite_schedule"></div>
-                                        <div class="text-[13px] leading-relaxed text-[#1d4b7a]">Visit the MMSC Registrar's Office with the original copies of every document you uploaded, plus your printed Application Form.</div>
+                                        <template x-if="app.onsite_window_label">
+                                            <div>
+                                                <div class="text-[11px] font-bold uppercase tracking-wide text-[#5c85ad]">Available visiting days</div>
+                                                <div class="text-[13.5px] font-semibold text-[#1d4b7a]" x-text="app.onsite_window_label"></div>
+                                            </div>
+                                        </template>
+                                        <template x-if="!app.onsite_window_label">
+                                            <div class="text-[13.5px] font-semibold text-[#1d4b7a]" x-text="app.onsite_schedule"></div>
+                                        </template>
+                                        <div class="text-[13px] leading-relaxed text-[#1d4b7a]">You may come in on any of the days above, within office hours (7:00 AM–5:00 PM), with the original copies of every document you uploaded, plus your printed Application Form.</div>
                                         <template x-if="app.registrar_remarks">
                                             <div class="text-[13px] leading-relaxed text-[#1d4b7a]"><strong>Note:</strong> <span x-text="app.registrar_remarks"></span></div>
                                         </template>

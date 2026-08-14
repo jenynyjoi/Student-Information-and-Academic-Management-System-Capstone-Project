@@ -4,13 +4,10 @@ $navGroups = [
         ['tab' => 'dashboard', 'icon' => 'solar:widget-5-bold', 'label' => 'Dashboard', 'count' => null],
     ]],
     ['title' => 'Collections', 'items' => [
+        ['tab' => 'admission', 'icon' => 'solar:user-plus-bold', 'label' => 'Admission Payments', 'count' => null],
         ['tab' => 'ledgers', 'icon' => 'solar:bill-list-bold', 'label' => 'Student Ledgers', 'count' => null],
         ['tab' => 'payments', 'icon' => 'solar:card-recive-bold', 'label' => 'Record Payment', 'count' => null],
-        ['tab' => 'admission', 'icon' => 'solar:user-plus-bold', 'label' => 'Admission Payments', 'count' => null],
         ['tab' => 'drawer', 'icon' => 'solar:safe-2-bold', 'label' => 'Daily Collection', 'count' => null],
-    ]],
-    ['title' => 'Subsidies', 'items' => [
-        ['tab' => 'vouchers', 'icon' => 'solar:ticket-bold', 'label' => 'Vouchers', 'count' => null],
     ]],
     ['title' => 'Sign-off', 'items' => [
         ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Financial Clearance', 'count' => null],
@@ -1049,8 +1046,7 @@ $navGroups = [
                                 <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Particular</span>
                                 <select x-model="payParticular" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                                     <option value="Tuition">Tuition</option>
-                                    <option value="Miscellaneous">Miscellaneous fees</option>
-                                    <option value="PTA dues">PTA dues</option>
+                                    <option value="Miscellaneous">Other Fees</option>
                                 </select>
                             </label>
                             <div class="grid grid-cols-2 gap-2.5">
@@ -1192,61 +1188,12 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- VOUCHERS --}}
-                <div x-show="screen === 'vouchers'" x-cloak class="flex flex-col gap-4">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <template x-for="v in voucherStats" :key="v.label">
-                            <div class="rounded-xl border border-slate-200 bg-white px-5 py-4.5 dark:border-slate-700 dark:bg-slate-800">
-                                <div class="text-[11.5px] font-semibold uppercase tracking-[.06em] text-slate-400" x-text="v.label"></div>
-                                <div class="mt-1.5 text-[25px] font-bold tracking-tight text-slate-900 dark:text-white" x-text="v.value"></div>
-                                <div class="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400" x-text="v.sub"></div>
-                            </div>
-                        </template>
-                    </div>
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">ESC &amp; SHS voucher beneficiaries</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Crediting a voucher deducts the subsidy from the student's assessed tuition</div>
-                        </div>
-                        <div class="overflow-x-auto">
-                        <table class="w-full min-w-170 border-collapse text-[12.5px]">
-                            <thead>
-                                <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Type</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Certificate no.</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Subsidy</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
-                                    <th class="px-5 py-2.75"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="v in voucherRows" :key="v.sid">
-                                    <tr class="border-t border-slate-100 dark:border-slate-700">
-                                        <td class="px-5 py-3">
-                                            <div class="font-semibold text-slate-900 dark:text-white" x-text="v.name"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="v.level"></div>
-                                        </td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="v.type"></td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="v.cert"></td>
-                                        <td class="px-3 py-3 text-right font-semibold text-slate-700 dark:text-slate-300" x-text="v.amount"></td>
-                                        <td class="px-3 py-3"><span class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + v.stBg + ';color:' + v.stFg" x-text="v.status"></span></td>
-                                        <td class="px-5 py-3 text-right">
-                                            <button @click="advanceVoucher(v)" class="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold" :style="'border:1px solid ' + v.btnBorder + ';background:' + v.btnBg + ';color:' + v.btnFg + ';cursor:' + v.btnCursor" x-text="v.btnLabel"></button>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                        </div>
-                    </div>
-                </div>
 
                 {{-- FINANCIAL CLEARANCE --}}
                 <div x-show="screen === 'clearance'" x-cloak class="flex flex-col gap-3.5">
                     <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-4">
                         <iconify-icon icon="solar:verified-check-bold" width="20" class="flex-none text-mmsc-blue"></iconify-icon>
-                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">Financial sign-off is one of the department clearances the Registrar needs before releasing Form 137, a Certificate of Enrolment, or the next school year's slot. Toggle a student to <strong>Cleared</strong> once tuition, miscellaneous fees, and PTA dues are fully settled.</div>
+                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">Financial sign-off is one of the department clearances the Registrar needs before releasing Form 137, a Certificate of Enrolment, or the next school year's slot. Toggle a student to <strong>Cleared</strong> once tuition, and , Other fees are fully settled.</div>
                         <button @click="clearAllEligible()" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">
                             <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all zero-balance (<span x-text="eligibleCount"></span>)
                         </button>
@@ -1310,8 +1257,7 @@ $navGroups = [
                                 <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
                                     <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
                                     <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Tuition</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Misc.</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">PTA</th>
+                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Other Fees</th>
                                     <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Total due</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Remarks</th>
                                     <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Financial sign-off</th>
@@ -1326,7 +1272,6 @@ $navGroups = [
                                         </td>
                                         <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.tColor" x-text="c.tuition"></td>
                                         <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.mColor" x-text="c.misc"></td>
-                                        <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.pColor" x-text="c.pta"></td>
                                         <td class="px-3 py-3 text-right font-bold" :style="'color:' + c.balColor" x-text="c.total"></td>
                                         <td class="max-w-57.5 px-3 py-3 text-[11.5px] text-slate-400" x-text="c.remark"></td>
                                         <td class="px-5 py-3 text-right">
@@ -1347,89 +1292,6 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- FEE CERTIFICATIONS --}}
-                <div x-show="screen === 'documents'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Issue a confirmation of fees</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Prints from the encoded ledger — no figures are typed by hand</div>
-                        </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4.5">
-                            <div class="relative flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Student</span>
-                                <div class="relative">
-                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                    <input
-                                        x-model="docQuery"
-                                        @focus="docDropdownOpen = true"
-                                        @blur="setTimeout(() => docDropdownOpen = false, 150)"
-                                        :placeholder="docTarget.name + ' · ' + docTarget.level"
-                                        class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-7.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                    <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="pointer-events-none absolute right-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                </div>
-                                <div x-show="docDropdownOpen" x-cloak class="absolute top-full z-20 mt-1 max-h-50 w-full overflow-y-auto rounded-[9px] border border-slate-200 bg-white p-1.25 shadow-[0_12px_28px_-6px_rgba(15,23,42,.18)] dark:border-slate-600 dark:bg-slate-800">
-                                    <template x-for="o in docStudentOptions" :key="o.sid">
-                                        <button @mousedown.prevent="pickDocStudent(o.sid)" class="block w-full rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] text-slate-800 cursor-pointer hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700" x-text="o.label"></button>
-                                    </template>
-                                    <div x-show="docNoMatch" class="px-2.5 py-2.25 text-[11.5px] text-slate-400">No student matches that search</div>
-                                </div>
-                            </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Document</span>
-                                <select x-model="docType" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                    <option value="Confirmation of Fees">Confirmation of Fees</option>
-                                    <option value="Statement of Account">Statement of Account</option>
-                                    <option value="Certificate of Full Payment">Certificate of Full Payment</option>
-                                </select>
-                            </label>
-                            <div class="rounded-[11px] border border-dashed border-slate-200 bg-[#fcfdff] p-4.5 dark:border-slate-600 dark:bg-slate-900">
-                                <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3 dark:border-slate-700">
-                                    <x-mmsc-logo class="h-7.5 w-7.5 flex-none" />
-                                    <div>
-                                        <div class="text-xs font-bold text-mmsc-blue">Messiah Montessori School of Cavite</div>
-                                        <div class="text-[10px] text-slate-400">Finance Office · S.Y. 2026–2027</div>
-                                    </div>
-                                </div>
-                                <div class="mb-0.75 mt-3.25 text-[13px] font-bold text-slate-900 dark:text-white" x-text="docType"></div>
-                                <div class="mb-3 text-[11.5px] text-slate-500 dark:text-slate-400" x-text="docStudentLine"></div>
-                                <div class="flex flex-col gap-1.75">
-                                    <template x-for="l in docLines" :key="l.label">
-                                        <div class="flex items-center justify-between text-[11.5px]">
-                                            <span class="text-slate-500 dark:text-slate-400" x-text="l.label"></span>
-                                            <span class="font-bold" :style="'color:' + l.color" x-text="l.value"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                                <div class="mt-3.5 border-t border-slate-100 pt-2.75 text-[10.5px] leading-relaxed text-slate-400 dark:border-slate-700">Issued by <span x-text="profile.name"></span>, Cashier. Valid only as a statement of recorded status; it is not an official receipt.</div>
-                            </div>
-                            <button @click="issueDoc()" class="flex h-10 items-center justify-center gap-2 rounded-[9px] border-none bg-mmsc-blue text-[12.5px] font-bold text-white cursor-pointer">
-                                <iconify-icon icon="solar:printer-bold" width="15"></iconify-icon>Generate &amp; log issuance
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Recently issued</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Every issuance is logged and visible to the Registrar</div>
-                        </div>
-                        <div class="flex flex-col px-5 pb-4 pt-2">
-                            <template x-for="d in docs.slice(0, 6)" :key="d.no">
-                                <div class="flex items-center gap-3 border-b border-[#f8fafc] py-3 dark:border-slate-700">
-                                    <div class="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[#eff6ff] dark:bg-slate-900">
-                                        <iconify-icon icon="solar:document-text-bold" width="16" class="text-mmsc-blue"></iconify-icon>
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="d.type"></div>
-                                        <div class="text-[11px] text-slate-400" x-text="d.student + ' · ' + d.date"></div>
-                                    </div>
-                                    <span class="flex-none text-[11px] font-bold text-slate-400" x-text="d.no"></span>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </div>
 
                 {{-- DAILY COLLECTION REPORT --}}
                 <div x-show="screen === 'drawer'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[380px_1fr]">

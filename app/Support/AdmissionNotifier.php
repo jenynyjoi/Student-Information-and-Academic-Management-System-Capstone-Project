@@ -50,16 +50,26 @@ final class AdmissionNotifier
 
     public static function onsiteScheduled(AdmissionApplication $application): void
     {
+        // The window is anchored to the date actually scheduled, not to
+        // "today" — recomputing it against the current date days or weeks
+        // later (e.g. if this were re-derived from config alone) would drift
+        // from what the family was actually told at approval time.
+        $windowDates = $application->onsite_scheduled_at
+            ? OnsiteScheduler::windowDates($application->onsite_scheduled_at)
+            : [];
+
         self::send($application, new AdmissionNotice(
             subjectLine: 'Your MMSC application is approved — onsite verification schedule',
             heading: 'Approved — please visit the campus',
             greeting: self::greeting($application),
             paragraphs: [
                 'Your digital documents have passed the Registrar\'s preliminary screening. The next step is onsite verification, where we sight the original copies of what you uploaded.',
+                'You may come in on any of the available visiting days below, within office hours — you are not limited to a single fixed appointment.',
                 'This is not yet an enrollment confirmation — enrollment is completed after onsite verification and payment.',
             ],
             details: array_filter([
-                'Schedule' => $application->onsite_scheduled_at?->format('l, F j, Y — g:i A'),
+                'Available visiting days' => $windowDates ? OnsiteScheduler::formatWindowDates($windowDates) : null,
+                'Operating hours' => '7:00 AM – 5:00 PM',
                 'Where' => 'Office of the Registrar, My Messiah School of Cavite',
                 'Please bring' => 'The original copies of every document you uploaded, plus your printed Application Form.',
                 'Applying for' => self::programLine($application),
@@ -101,7 +111,7 @@ final class AdmissionNotifier
                 'The Office of the Registrar has approved your request to submit '
                     .e(self::documentName($application, $document->doc_key)).' at a later date.',
                 $needsAffidavit
-                    ? 'Because this document is required for your records, MMSC also asks for a signed <strong>Affidavit of Undertaking</strong> before your temporary enrollment can be finalised. Upload the signed affidavit through your online application.'
+                    ? 'Because this document is required for your records, MMSC also asks for a signed <strong>Affidavit of Undertaking</strong> before your temporary enrollment can be finalised. A blank copy is attached to this email — print it, sign it, and bring it with you dated <strong>on or before</strong> the day you come to school for your onsite document submission. A signature dated after your visit cannot be accepted.'
                     : null,
             ])),
             details: array_filter([
@@ -110,10 +120,14 @@ final class AdmissionNotifier
                 'Affidavit of Undertaking' => $needsAffidavit ? 'Required' : 'Not required',
                 'Registrar remarks' => $document->remarks,
             ]),
-            callout: 'This deadline is MMSC\'s official one and replaces the date you estimated when you filed the request. Records may be withheld if the document is not submitted by then.',
+            callout: 'This deadline is MMSC\'s official one for the school year. Records may be withheld if the document is not submitted by then.'
+                .($needsAffidavit ? ' Didn\'t receive the attachment? <a href="'.route('admission.affidavit-template').'">Download the Affidavit of Undertaking template</a>.' : ''),
             action: $needsAffidavit ? ['label' => 'Upload my affidavit', 'url' => route('apply.now')] : null,
             referenceCode: $application->reference_code,
             tone: 'warning',
+            attachmentPaths: $needsAffidavit
+                ? [['path' => resource_path('deped/Affidavit of Undertaking.docx'), 'as' => 'Affidavit of Undertaking.docx']]
+                : [],
         ));
     }
 
@@ -218,53 +232,50 @@ final class AdmissionNotifier
         ));
     }
 
-    public static function temporarilyEnrolled(AdmissionApplication $application): void
+    /**
+     * @param  array<int, array{portal: string, username: string, email: string, password: string}>  $credentials
+     */
+    public static function temporarilyEnrolled(AdmissionApplication $application, array $credentials = []): void
     {
         $outstanding = $application->outstandingToFollow()
             ->mapWithKeys(fn (AdmissionDocument $doc) => [
                 self::documentName($application, $doc->doc_key) => 'Due '.($doc->to_follow_deadline?->format('F j, Y') ?? 'on the agreed date'),
             ])->all();
 
+        // A temporarily enrolled learner is on the roster and attending, so
+        // they need their portal on the same day an official one does — the
+        // outstanding document changes their status, not their access.
         self::send($application, new AdmissionNotice(
-            subjectLine: 'MMSC: you are temporarily enrolled',
+            subjectLine: 'MMSC: you are temporarily enrolled — portal access enclosed',
             heading: 'Temporarily enrolled',
             greeting: self::greeting($application),
-            paragraphs: [
+            paragraphs: array_merge([
                 'Your enrollment has been recorded as <strong>Temporarily Enrolled</strong>. You may attend classes and appear on the class roster while the outstanding document below is still with your previous school.',
                 'Enrollment becomes official once the document is submitted and verified by the Registrar.',
-            ],
-            details: $outstanding,
+            ], self::portalAccessParagraphs($credentials)),
+            details: $outstanding + self::credentialDetails($credentials),
             callout: 'MMSC will keep reminding you until the outstanding document is submitted. Records such as the SF10 cannot be released while it is pending.',
+            action: $credentials !== [] ? ['label' => 'Sign in to myMMSC', 'url' => route('portal.login')] : null,
             referenceCode: $application->reference_code,
             tone: 'warning',
         ));
     }
 
     /**
-     * @param  array<int, array{portal: string, email: string, password: string}>  $credentials
+     * @param  array<int, array{portal: string, username: string, email: string, password: string}>  $credentials
      */
     public static function officiallyEnrolled(AdmissionApplication $application, array $credentials): void
     {
-        $details = ['Learner' => $application->full_name, 'Program' => self::programLine($application)];
-
-        foreach ($credentials as $account) {
-            $details[ucfirst($account['portal']).' Portal username'] = $account['email'];
-            $details[ucfirst($account['portal']).' Portal temporary password'] = $account['password'];
-        }
+        $details = ['Learner' => $application->full_name, 'Program' => self::programLine($application)]
+            + self::credentialDetails($credentials);
 
         self::send($application, new AdmissionNotice(
-            subjectLine: 'Welcome to MMSC — you are officially enrolled',
+            subjectLine: 'Welcome to MMSC — enrollment confirmed & portal access ('.$application->academic_year.')',
             heading: 'Officially enrolled',
             greeting: self::greeting($application),
-            paragraphs: array_values(array_filter([
+            paragraphs: array_merge([
                 'All admission requirements have been satisfied. '.e($application->full_name).' is now <strong>officially enrolled</strong> at My Messiah School of Cavite.',
-                $credentials !== []
-                    ? 'Your myMMSC Portal account has been created for you — there is no separate sign-up. Use the credentials below to sign in, and change the temporary password after your first login.'
-                    // Accounts still exist; they just aren't switched on yet.
-                    // Promising a login that cannot be used would be worse than
-                    // saying nothing, so say exactly what is true.
-                    : 'Your myMMSC Portal account has been reserved. We will email your sign-in details as soon as portal access opens — there is nothing you need to do, and no separate sign-up.',
-            ])),
+            ], self::portalAccessParagraphs($credentials)),
             details: $details,
             callout: $credentials !== []
                 ? 'Keep these credentials private. If you did not expect this email, contact the Office of the Registrar.'
@@ -273,6 +284,57 @@ final class AdmissionNotifier
             referenceCode: $application->reference_code,
             tone: 'success',
         ));
+    }
+
+    /**
+     * The portal-access half of an enrollment email.
+     *
+     * Shared by both enrollment outcomes so a temporarily enrolled family is
+     * told exactly what an official one is — including the two things that
+     * routinely generate a call to the Registrar otherwise: that the first
+     * login forces a password change, and that the locked legal fields have a
+     * request route rather than being uneditable full stop.
+     *
+     * @param  array<int, array{portal: string, username: string, email: string, password: string}>  $credentials
+     * @return array<int, string>
+     */
+    private static function portalAccessParagraphs(array $credentials): array
+    {
+        if ($credentials === []) {
+            // Accounts still exist; they just aren't switched on yet. Promising
+            // a login that cannot be used would be worse than saying nothing,
+            // so say exactly what is true.
+            return ['Your myMMSC Portal account has been reserved. We will email your sign-in details as soon as portal access opens — there is nothing you need to do, and no separate sign-up.'];
+        }
+
+        $hasStudent = collect($credentials)->contains(fn (array $a) => $a['portal'] === 'student');
+
+        return array_values(array_filter([
+            'Access credentials have been generated for you below — there is no separate sign-up. Use the <strong>Parent / Guardian Portal</strong> to follow your child\'s academic progress, official ledgers and school notices'
+                .($hasStudent ? ', and the <strong>Student Portal</strong> for class schedule, subject teachers and announcements.' : '.'),
+
+            '<strong>For your security, you will be required to change your temporary password the first time you sign in.</strong> You will not be able to reach the rest of the portal until you have done so.',
+
+            'Once inside, you can update your own contact details — mobile numbers, emergency contacts, home address and occupation — directly. Official legal fields such as <strong>Full Name, Date of Birth and LRN</strong> are locked to keep our records matching DepEd\'s. If you spot a typo in one of those, use <strong>Request a correction</strong> inside the portal and attach a PSA Birth Certificate so the Registrar can verify it.',
+        ]));
+    }
+
+    /**
+     * @param  array<int, array{portal: string, username: string, email: string, password: string}>  $credentials
+     * @return array<string, string>
+     */
+    private static function credentialDetails(array $credentials): array
+    {
+        $details = [];
+
+        foreach ($credentials as $account) {
+            $label = $account['portal'] === 'parent' ? 'Parent / Guardian Portal' : 'Student Portal';
+
+            $details[$label.' — username'] = $account['username'] ?? $account['email'];
+            $details[$label.' — temporary password'] = $account['password'];
+        }
+
+        return $details;
     }
 
     public static function rejected(AdmissionApplication $application): void
@@ -315,6 +377,62 @@ final class AdmissionNotifier
         ));
     }
 
+    /**
+     * The outstanding-document reminder, for a learner already on the roster.
+     *
+     * Deliberately not an admission-expiry notice: nothing is at risk of being
+     * forfeited here — the child is enrolled and attending, and what is being
+     * chased is the paperwork that makes it official. Every placeholder is
+     * filled from the learner's own record, so the Registrar never writes a
+     * message per family.
+     *
+     * @return array{delivered: bool, recipient: ?string, error: ?string}
+     */
+    public static function documentReminder(
+        AdmissionApplication $application,
+        AdmissionDocument $document,
+        ?string $generalNote = null,
+        ?string $studentName = null,
+    ): array {
+        $days = $document->daysToDeadline();
+        $name = $studentName ?: $application->full_name;
+        $documentName = self::documentName($application, $document->doc_key);
+
+        $urgency = match (true) {
+            $days === null => null,
+            $days < 0 => 'This document is now <strong>'.abs($days).' '.(abs($days) === 1 ? 'day' : 'days')
+                .'</strong> past the submission deadline.',
+            $days === 0 => 'The submission deadline is <strong>today</strong>.',
+            default => 'There '.($days === 1 ? 'is' : 'are').' <strong>'.$days.' '
+                .($days === 1 ? 'day' : 'days').'</strong> left before the submission deadline.',
+        };
+
+        return self::send($application, new AdmissionNotice(
+            subjectLine: 'Reminder — outstanding enrollment document for '.$name,
+            heading: 'An enrollment document is still outstanding',
+            greeting: self::greeting($application),
+            paragraphs: array_values(array_filter([
+                'This is a reminder that <strong>'.e($name).'</strong> currently has an outstanding enrollment document. '
+                    .'Your child remains on the class roster as <strong>Temporarily Enrolled</strong> while it is outstanding.',
+                $urgency,
+                $generalNote ? e($generalNote) : null,
+            ])),
+            details: array_filter([
+                'Learner' => $name,
+                'Missing document' => $documentName,
+                'Submission deadline' => $document->to_follow_deadline?->format('F j, Y'),
+                'Current status' => $document->fulfillmentLabel(),
+                'Affidavit of Undertaking' => $document->requires_affidavit ? $document->affidavitLabel() : null,
+            ]),
+            callout: 'Submit the document to the <strong>Office of the Registrar</strong> during office hours, or upload a '
+                .'scanned copy from the Admission Tracking page using the same Google account you applied with. '
+                .'Records including the permanent record (SF10) may be withheld until the requirement is completed.',
+            action: ['label' => 'Track my application', 'url' => route('admission.track')],
+            referenceCode: $application->reference_code,
+            tone: $days !== null && $days < 0 ? 'danger' : 'warning',
+        ));
+    }
+
     public static function expired(AdmissionApplication $application): void
     {
         self::send($application, new AdmissionNotice(
@@ -336,12 +454,19 @@ final class AdmissionNotifier
 
     /* ------------------------------------------------------------------ */
 
-    private static function send(AdmissionApplication $application, AdmissionNotice $notice): void
+    /**
+     * @return array{delivered: bool, recipient: ?string, error: ?string}
+     *                                                                    Reported back so a caller that has to record delivery — the
+     *                                                                    document reminder log — can say "failed" rather than assume "sent".
+     *                                                                    Every other caller ignores it: the decision is already in the
+     *                                                                    database by then, so a dead SMTP host must not roll it back.
+     */
+    private static function send(AdmissionApplication $application, AdmissionNotice $notice): array
     {
         $recipient = $application->guardian_email ?: $application->google_email;
 
         if (blank($recipient)) {
-            return;
+            return ['delivered' => false, 'recipient' => null, 'error' => 'No email address on file.'];
         }
 
         try {
@@ -353,7 +478,11 @@ final class AdmissionNotifier
                 'subject' => $notice->subjectLine,
                 'error' => $e->getMessage(),
             ]);
+
+            return ['delivered' => false, 'recipient' => $recipient, 'error' => $e->getMessage()];
         }
+
+        return ['delivered' => true, 'recipient' => $recipient, 'error' => null];
     }
 
     private static function greeting(AdmissionApplication $application): string

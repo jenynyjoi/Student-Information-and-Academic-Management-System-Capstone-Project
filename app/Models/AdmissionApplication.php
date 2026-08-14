@@ -181,12 +181,10 @@ class AdmissionApplication extends Model
         'esc' => [
             'name' => 'ESC Documentation',
             'note' => 'Your ESC grantee paperwork — the Registrar verifies this against PEAC records',
-            'required' => false,
         ],
         'voucher' => [
             'name' => 'SHS Voucher / QVA Certificate',
             'note' => "The Registrar verifies your voucher / QVA details. Subsidy amounts follow DepEd's current E-GASTPE guidelines",
-            'required' => false,
         ],
     ];
 
@@ -235,6 +233,30 @@ class AdmissionApplication extends Model
             'rejected_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'expires_at' => 'datetime',
+            'is_walk_in' => 'boolean',
+            'walked_in_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * The dropdown/option lists the Program and Personal steps are built
+     * from — one source shared by the online form ({@see
+     * \App\Http\Controllers\Admission\AdmissionPageController}) and the
+     * Registrar's walk-in intake form, so they can never drift apart.
+     *
+     * @return array<string, mixed>
+     */
+    public static function formOptions(): array
+    {
+        return [
+            'gradeLevels' => self::GRADE_LEVELS,
+            'shsTracks' => self::SHS_TRACKS,
+            'shsStrands' => self::SHS_STRANDS,
+            'applicantTypes' => self::APPLICANT_TYPES,
+            'voucherTypes' => array_keys(self::VOUCHER_TYPES),
+            'schoolYears' => collect(range(1, 5))
+                ->map(fn (int $i) => sprintf('SY %d–%d', now()->year - $i - 1, now()->year - $i))
+                ->all(),
         ];
     }
 
@@ -290,11 +312,17 @@ class AdmissionApplication extends Model
 
         [$reportCardName, $reportCardNote] = $this->reportCardLabel();
 
+        // Every key above is already conditional on genuinely applying to this
+        // applicant (requiresDocument(), isEscGrantee(), isShsVoucherApplicant())
+        // — nothing is ever added to the checklist unless it's owed, so once a
+        // key is on the list at all it is required, full stop. This is what
+        // makes a declared ESC/voucher subsidy an actual gate rather than an
+        // unverifiable claim that rides through to enrollment.
         return array_map(fn (string $key) => [
             'key' => $key,
             'name' => $key === 'sf9' ? $reportCardName : self::DOCUMENT_DEFS[$key]['name'],
             'note' => $key === 'sf9' ? $reportCardNote : self::DOCUMENT_DEFS[$key]['note'],
-            'required' => self::DOCUMENT_DEFS[$key]['required'] ?? true,
+            'required' => true,
             'allow_to_follow' => self::DOCUMENT_DEFS[$key]['allow_to_follow'] ?? false,
         ], $keys);
     }
@@ -392,6 +420,13 @@ class AdmissionApplication extends Model
                 // "To follow" only clears the requirement where it is allowed.
                 if ($row->to_follow) {
                     return ! $doc['allow_to_follow'];
+                }
+
+                // A walk-in document has no scan at all — the Registrar sighted
+                // the original in person instead, the same "hard copy sighted"
+                // meaning `verified_original` carries everywhere else.
+                if ($row->status === AdmissionDocument::VERIFIED_ORIGINAL) {
+                    return false;
                 }
 
                 return $row->path === null;

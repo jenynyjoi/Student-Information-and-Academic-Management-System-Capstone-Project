@@ -1,0 +1,266 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\AdmissionApplication;
+use App\Models\SchoolCalendarDate;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The rules behind "Approve & Schedule Onsite Verification".
+ *
+ * This class knows the scheduling rules and never the numbers — operating
+ * days/hours, the daily cap, the notice buffer, and the submission window
+ * length all come from `config('mmsc.admission.onsite_scheduling')`, because
+ * those are policy that changes independently of code. A day's occupancy is
+ * counted live off `admission_applications.onsite_scheduled_at` rather than
+ * cached anywhere, the same "counted, never stored" rule the Enrollment
+ * Status screen follows.
+ */
+final class OnsiteScheduler
+{
+    public static function isOperationalDay(CarbonInterface $date): bool
+    {
+        $operatingDays = (array) config('mmsc.admission.onsite_scheduling.operating_days', []);
+
+        if (! in_array($date->dayOfWeekIso, $operatingDays, true)) {
+            return false;
+        }
+
+        return ! SchoolCalendarDate::whereDate('date', $date->toDateString())->exists();
+    }
+
+    /**
+     * @return array{scheduled: int, max: int, remaining: int}
+     */
+    public static function capacityFor(CarbonInterface $date): array
+    {
+        $max = (int) config('mmsc.admission.onsite_scheduling.max_per_day', 0);
+        $scheduled = self::occupancyQuery($date)->count();
+
+        return [
+            'scheduled' => $scheduled,
+            'max' => $max,
+            'remaining' => max(0, $max - $scheduled),
+        ];
+    }
+
+    /**
+     * Where the submission window opens: exactly `buffer_days` calendar days
+     * out, rolled forward *only* if that day itself isn't operational
+     * (weekend or school-calendar blackout) — it is never pushed out further
+     * than that. This is the fixed floor the Registrar cannot move earlier.
+     */
+    public static function bufferFloor(?CarbonInterface $from = null): CarbonImmutable
+    {
+        $bufferDays = (int) config('mmsc.admission.onsite_scheduling.buffer_days', 0);
+        $date = CarbonImmutable::instance($from ?? now())->addDays($bufferDays)->startOfDay();
+
+        // A year-long blackout stretch is a config problem to surface, not
+        // something to spin on forever.
+        for ($i = 0; $i < 366; $i++) {
+            if (self::isOperationalDay($date)) {
+                return $date;
+            }
+
+            $date = $date->addDay();
+        }
+
+        throw ValidationException::withMessages([
+            'scheduled_at' => 'No operational day is available in the next year — check the school calendar.',
+        ]);
+    }
+
+    /**
+     * Every day in the submission window: `window_operational_days`
+     * operational days counted from `$start` inclusive (so a 3-day window
+     * starting Friday Aug 21 counts Aug 21 as day 1, then the next two
+     * operational days — Aug 24 and Aug 25 — skipping the weekend between).
+     * This is what tells a family which specific days they may come in on —
+     * not just a single appointment slot.
+     *
+     * @return array<int, CarbonImmutable>
+     */
+    public static function windowDates(?CarbonInterface $start = null): array
+    {
+        $days = max(1, (int) config('mmsc.admission.onsite_scheduling.window_operational_days', 1));
+        $date = CarbonImmutable::instance($start ?? self::bufferFloor());
+
+        // $start is assumed operational (bufferFloor() guarantees this), but
+        // guard it anyway in case a caller passes an arbitrary date in.
+        while (! self::isOperationalDay($date)) {
+            $date = $date->addDay();
+        }
+
+        $dates = [$date];
+
+        while (count($dates) < $days) {
+            do {
+                $date = $date->addDay();
+            } while (! self::isOperationalDay($date));
+
+            $dates[] = $date;
+        }
+
+        return $dates;
+    }
+
+    /** The last day of the submission window — see windowDates(). */
+    public static function windowEndDate(?CarbonInterface $start = null): CarbonImmutable
+    {
+        $dates = self::windowDates($start);
+
+        return end($dates);
+    }
+
+    /**
+     * A human-readable list of the window's operational days for the
+     * applicant — "Friday, Aug 21, Monday, Aug 24, and Tuesday, Aug 25, 2026".
+     *
+     * @param  array<int, CarbonInterface>  $dates
+     */
+    public static function formatWindowDates(array $dates): string
+    {
+        if ($dates === []) {
+            return '';
+        }
+
+        $year = end($dates)->format('Y');
+        $labels = array_map(fn (CarbonInterface $d) => $d->format('l, M j'), $dates);
+
+        if (count($labels) === 1) {
+            return "{$labels[0]}, {$year}";
+        }
+
+        $last = array_pop($labels);
+
+        return implode(', ', $labels).', and '.$last.", {$year}";
+    }
+
+    /**
+     * The earliest day, from the window's opening onward, that is both an
+     * operational day and not yet at capacity — the smart default the modal
+     * pre-fills. Normally this is the window's own opening day; it only
+     * moves later if that day (or the ones after it) is already full.
+     */
+    public static function earliestAvailableDate(?CarbonInterface $from = null): CarbonImmutable
+    {
+        $date = self::bufferFloor($from);
+
+        // A year-long blackout stretch plus a saturated calendar is a config
+        // problem to surface, not something to spin on forever.
+        for ($i = 0; $i < 366; $i++) {
+            if (self::isOperationalDay($date) && self::capacityFor($date)['remaining'] > 0) {
+                return $date;
+            }
+
+            $date = $date->addDay();
+        }
+
+        throw ValidationException::withMessages([
+            'scheduled_at' => 'No onsite verification slot is available in the next year — check the school calendar and daily capacity settings.',
+        ]);
+    }
+
+    /**
+     * The full server-side re-validation for a Registrar's chosen date — run
+     * again inside the locked transaction at confirm time, so a stale
+     * client-side recommendation (or a replayed request) can never bypass the
+     * buffer, the calendar, or the daily cap.
+     *
+     * The buffer floor is a hard rule the Registrar cannot move earlier; they
+     * remain free to pick any later operational day than the window's own
+     * opening one (e.g. if every day in the suggested window is full), so
+     * this checks against the fixed floor, not earliestAvailableDate().
+     */
+    public static function validateSelection(CarbonInterface $date): void
+    {
+        $floor = self::bufferFloor();
+
+        if ($date->lt($floor)) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => 'The date must be on or after '.$floor->format('F j, Y').' — this is the fixed preparation buffer the Registrar cannot override.',
+            ]);
+        }
+
+        if (! self::isOperationalDay($date)) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => 'That date is not an operating day (weekend or school closure).',
+            ]);
+        }
+
+        $capacity = self::capacityFor($date);
+
+        if ($capacity['remaining'] <= 0) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => "That day is fully booked ({$capacity['scheduled']}/{$capacity['max']}). Choose another date.",
+            ]);
+        }
+    }
+
+    /**
+     * The smart-default payload the "Approve & Schedule Onsite" modal seeds
+     * from. Shared by every caller that presents an application still
+     * eligible for scheduling — the portal's initial page load and the
+     * per-action refresh after any Registrar mutation both need the same
+     * numbers, or the modal loses its recommendation the instant the
+     * Registrar does anything (e.g. "Verify All") before opening it.
+     *
+     * A calendar so saturated that no day is available within a year is a
+     * configuration problem, not something that should 500 the screen — this
+     * returns null instead, and the modal falls back to a manual date pick
+     * that server-side validation still fully enforces.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function recommendation(): ?array
+    {
+        try {
+            $earliest = self::earliestAvailableDate();
+            $windowStart = self::bufferFloor();
+            $windowDates = self::windowDates($windowStart);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        return [
+            'earliest_date' => $earliest->toDateString(),
+            'earliest_date_label' => $earliest->format('l, F j, Y'),
+            'capacity' => self::capacityFor($earliest),
+            'window_start' => $windowStart->toDateString(),
+            'window_start_label' => $windowStart->format('l, F j, Y'),
+            'window_end' => end($windowDates)->toDateString(),
+            'window_end_label' => end($windowDates)->format('l, F j, Y'),
+            'window_dates' => array_map(fn (CarbonImmutable $d) => $d->toDateString(), $windowDates),
+            'window_dates_label' => self::formatWindowDates($windowDates),
+            'window_operational_days' => (int) config('mmsc.admission.onsite_scheduling.window_operational_days'),
+            'operating_hours_label' => '7:00 AM–5:00 PM',
+            'default_instructions' => config('mmsc.admission.onsite_scheduling.default_instructions'),
+        ];
+    }
+
+    private static function occupancyQuery(CarbonInterface $date)
+    {
+        return AdmissionApplication::query()
+            ->whereNotNull('onsite_scheduled_at')
+            ->whereDate('onsite_scheduled_at', $date->toDateString())
+            ->whereNotIn('review_status', [
+                AdmissionApplication::REVIEW_REJECTED,
+                AdmissionApplication::REVIEW_EXPIRED,
+            ]);
+    }
+
+    /**
+     * Used inside the locked transaction at confirm time — see
+     * AdmissionReviewController::approveOnsite(). Postgres refuses `FOR
+     * UPDATE` combined with an aggregate (`SELECT count(*) ... FOR UPDATE`
+     * errors with "Feature not supported"), so the locked rows are selected
+     * and counted in PHP instead of asking the database to count them.
+     */
+    public static function lockedOccupancyCount(CarbonInterface $date): int
+    {
+        return self::occupancyQuery($date)->lockForUpdate()->pluck('id')->count();
+    }
+}

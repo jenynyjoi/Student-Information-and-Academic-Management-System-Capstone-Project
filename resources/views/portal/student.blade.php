@@ -23,12 +23,23 @@ $navGroups = [
 
     <script>
         function studentPortalData() {
-            const STUDENT = {
-                name: 'Jenny Joy A. Orquiola', first: 'Jenny Joy', ini: 'JO',
-                sno: '2023-00518', lrn: '136218090518', grade: 'Grade 8 – St. Agnes',
-                adviser: 'Mrs. Liwayway Pascual', remark: 'Awaiting SF10', remarkLong: 'Temporarily enrolled — awaiting SF10',
-                dob: '09 September 2012', sex: 'Female', level: 'Junior High School',
-                nextGrade: 'Grade 9 — Junior High School', prevGrade: 'Grade 7',
+            // The learner's real record, or null when this login has no student
+            // row linked to it yet (an account the Admin Portal created by hand
+            // reaches the portal before the Registrar links it). The screens
+            // below read REC and render an explanatory empty state when it is
+            // null rather than falling back to invented data.
+            const REC = @json($record);
+
+            const STUDENT = REC ? {
+                name: REC.identity.name, first: REC.identity.first_name, ini: REC.identity.initials,
+                sno: REC.identity.student_no, lrn: REC.identity.lrn,
+                grade: REC.identity.section_label,
+                adviser: REC.identity.adviser,
+                remarkLong: REC.profile_cards[2].rows.find(r => r.label === 'Records remark')?.value || '',
+                dob: REC.identity.date_of_birth, sex: REC.identity.sex, level: REC.identity.band_label,
+            } : {
+                name: '—', first: '', ini: '?', sno: '—', lrn: '—', grade: '—',
+                adviser: '—', remarkLong: '', dob: '—', sex: '—', level: '—',
             };
 
             const DEPTS = [
@@ -220,27 +231,154 @@ $navGroups = [
 
                 go(screen, extra) { this.screen = screen; this.mobileSidebarOpen = false; Object.assign(this, extra || {}); },
 
+                /* ----------------------------------------------------------
+                 | Request a record correction
+                 |
+                 | The locked fields are the ones DepEd matches a learner on, so
+                 | nothing here writes to the record — it files a ticket the
+                 | Registrar decides on, with the evidence attached. The submit
+                 | button stays disabled until a supporting document is picked;
+                 | the server refuses one without a file regardless, since the
+                 | button is a convenience and the endpoint is the boundary.
+                 --------------------------------------------------------- */
+                corrOpen: false,
+                corrField: '',
+                corrValue: '',
+                corrReason: '',
+                corrFile: null,
+                corrFileName: '',
+                corrBusy: false,
+                corrError: '',
+                corrDragging: false,
+
+                get corrFields() { return REC ? REC.correction.fields : []; },
+                get corrRequests() { return REC ? REC.correction.requests : []; },
+                get corrMaxKb() { return REC ? REC.correction.max_upload_kb : 5120; },
+                get corrSelected() { return this.corrFields.find(f => f.key === this.corrField) || null; },
+                get corrSubjectLine() { return REC ? REC.identity.name + ' · ' + REC.identity.student_no : ''; },
+                get corrCurrent() { return this.corrSelected ? (this.corrSelected.current || '—') : ''; },
+                get corrInputType() { return this.corrSelected ? this.corrSelected.input : 'text'; },
+
+                get corrCanSubmit() {
+                    return !!this.corrField
+                        && !!this.corrSelected && !this.corrSelected.open
+                        && this.corrValue.trim().length > 0
+                        && this.corrReason.trim().length >= 10
+                        && this.corrFile !== null
+                        && !this.corrBusy;
+                },
+
+                openCorrection(field) {
+                    if (!REC) return;
+                    this.corrError = '';
+                    this.corrField = field || '';
+                    this.corrValue = '';
+                    this.corrReason = '';
+                    this.corrFile = null;
+                    this.corrFileName = '';
+                    this.corrOpen = true;
+                },
+                closeCorrection() { this.corrOpen = false; this.corrBusy = false; },
+
+                onCorrFieldChange() {
+                    // Start the requested value from what the record says: most
+                    // corrections are a character or two, and retyping a long
+                    // name from scratch is how a second typo gets introduced.
+                    this.corrValue = this.corrSelected ? (this.corrSelected.current || '') : '';
+                    this.corrError = '';
+                },
+
+                pickCorrFile(fileList) {
+                    const file = fileList && fileList[0];
+                    if (!file) return;
+                    if (file.size > this.corrMaxKb * 1024) {
+                        this.corrError = 'That file is larger than ' + Math.round(this.corrMaxKb / 1024) + 'MB.';
+                        return;
+                    }
+                    this.corrError = '';
+                    this.corrFile = file;
+                    this.corrFileName = file.name;
+                },
+                onCorrDrop(e) { this.corrDragging = false; this.pickCorrFile(e.dataTransfer.files); },
+                clearCorrFile() { this.corrFile = null; this.corrFileName = ''; },
+
+                async submitCorrection() {
+                    if (!this.corrCanSubmit) return;
+                    this.corrBusy = true;
+                    this.corrError = '';
+
+                    const body = new FormData();
+                    body.append('field_key', this.corrField);
+                    body.append('requested_value', this.corrValue.trim());
+                    body.append('reason', this.corrReason.trim());
+                    body.append('document', this.corrFile);
+
+                    try {
+                        const res = await fetch('{{ route('portal.corrections.store') }}', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Accept': 'application/json',
+                            },
+                            body,
+                        });
+                        const data = await res.json();
+
+                        if (!res.ok) {
+                            this.corrError = data.message || 'That request could not be submitted.';
+                            this.corrBusy = false;
+                            return;
+                        }
+
+                        // Re-render from the server: a new ticket changes the
+                        // field's availability, the history list and the
+                        // dashboard tile at once, and reloading is the only way
+                        // all three stay honest.
+                        window.location.reload();
+                    } catch (e) {
+                        this.corrError = 'Could not reach the server. Please try again.';
+                        this.corrBusy = false;
+                    }
+                },
+
                 get pageTitle() { return (TITLES[this.screen] || TITLES.dashboard)[0]; },
                 get pageSubtitle() { return (TITLES[this.screen] || TITLES.dashboard)[1]; },
 
+                /* Clearance, read live off the seven sign-off rows. The
+                   dashboard tile links straight here, so both have to be the
+                   same count — a tile disagreeing with the screen behind it is
+                   worse than either being absent. A missing row reads as
+                   Pending, never Cleared: silence is not consent on a sign-off. */
+                get clearanceDepts() { return REC ? REC.clearance.departments : []; },
                 get depts() {
-                    return DEPTS.map(d => {
-                        const tn = TONE[d.state];
-                        const open = this.openDept === d.key;
+                    return this.clearanceDepts.map(d => {
+                        const state = d.status === 'cleared' ? 'ok' : (d.status === 'uncleared' ? 'hold' : 'pend');
+                        const tn = TONE[state];
+                        // Icons stay with the mockup's per-office mapping —
+                        // they are decoration, not data.
+                        const meta = DEPTS.find(x => x.key === d.key) || {};
                         return {
-                            key: d.key, label: d.label, icon: d.icon, officer: d.officer, updated: d.updated,
-                            status: tn.status, chipBg: tn.chipBg, chipFg: tn.chipFg,
+                            key: d.key, label: d.label, icon: meta.icon || 'solar:clipboard-check-bold',
+                            officer: '', updated: d.updated ? ('Updated ' + d.updated) : 'Awaiting sign-off',
+                            status: d.status_label, chipBg: d.chipBg, chipFg: d.chipFg,
                             tileBg: tn.tileBg, tileFg: tn.tileFg,
-                            open,
+                            open: this.openDept === d.key,
                             detailBg: tn.detailBg, detailBorder: tn.detailBorder,
-                            detail: d.detail, how: d.how || '',
+                            detail: [
+                                { label: 'Status', value: d.status_label },
+                                { label: 'Reason', value: d.reason || (d.status === 'cleared' ? 'No outstanding item' : 'Not yet signed off') },
+                            ],
+                            how: d.status === 'uncleared'
+                                ? 'Settle this with the office concerned. The hold lifts as soon as they mark it cleared.'
+                                : '',
                         };
                     });
                 },
-                get clearanceBar() { return DEPTS.map(d => TONE[d.state].bar); },
-                get clearedCount() { return DEPTS.filter(d => d.state === 'ok').length; },
-                get holdCount() { return DEPTS.filter(d => d.state === 'hold').length; },
-                get pendCount() { return DEPTS.filter(d => d.state === 'pend').length; },
+                get clearanceBar() { return this.clearanceDepts.map(d => d.bar); },
+                get clearedCount() { return REC ? REC.clearance.cleared : 0; },
+                get clearanceTotal() { return REC ? REC.clearance.total : 7; },
+                get holdCount() { return this.clearanceDepts.filter(d => d.status === 'uncleared').length; },
+                get pendCount() { return this.clearanceDepts.filter(d => d.status === 'pending').length; },
                 toggleDept(key) { this.openDept = this.openDept === key ? null : key; },
 
                 get catalog() {
@@ -290,19 +428,13 @@ $navGroups = [
                 get latestNotices() { return NOTICES.slice(0, 3).map(n => ({ tag: n.tag, date: n.date, title: n.title, ...TAG_TONE[n.tag] })); },
                 annFilters: ['All', 'Registrar', 'Enrollment', 'Clearance', 'Deadline', 'Graduation'],
 
-                stats: [
-                    { label: 'Enrollment status', sub: 'Confirmed 03 June 2026', value: 'Enrolled', size: 'text-[19px]', icon: 'solar:verified-check-bold', tileBg: '#f0fdf4', tileFg: '#22c55e', screen: 'profile' },
-                    { label: 'Clearance', sub: '2 on hold · 1 awaiting sign-off', value: '4 / 7', size: 'text-[26px]', icon: 'solar:clipboard-check-bold', tileBg: '#fef2f2', tileFg: '#ef4444', screen: 'clearance' },
-                    { label: 'Document requests', sub: '1 on hold · 1 ready to claim', value: '2', size: 'text-[28px]', icon: 'solar:printer-bold', tileBg: '#eff6ff', tileFg: '#3b82f6', screen: 'documents', extra: { docTab: 'active' } },
-                    { label: 'Re-enrollment', sub: 'S.Y. 2027–2028 · blocked', value: 'Reserved', size: 'text-[19px]', icon: 'solar:restart-square-bold', tileBg: '#faf5ff', tileFg: '#a855f7', screen: 'reenroll' },
-                ],
+                // Counted off the record at request time, the same rule the
+                // Registrar's own screens follow.
+                get stats() { return REC ? REC.stats : []; },
 
-                todo: [
-                    { text: 'Settle ₱2,400 tuition balance at Accounting', meta: 'Due 15 August 2026 · blocks 1 document request and re-enrollment', icon: 'solar:wallet-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', screen: 'clearance', extra: { openDept: 'cashier' } },
-                    { text: 'Return Science Encyclopedia, Vol. 3 to the Library', meta: '15 days overdue · ₱5.00 per school day fine', icon: 'solar:book-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', screen: 'clearance', extra: { openDept: 'library' } },
-                    { text: 'Certificate of Enrollment is ready to claim', meta: "REQ-26-0171 · Registrar's Office, Ground Floor", icon: 'solar:document-text-bold', bg: '#f0fdf4', border: '#bbf7d0', fg: '#16a34a', action: 'Track', screen: 'documents', extra: { docTab: 'active' } },
-                    { text: 'Reserve your Grade 9 slot before 31 March 2027', meta: 'Unlocks once your clearance is complete', icon: 'solar:restart-square-bold', bg: '#fffbeb', border: '#fde68a', fg: '#d97706', action: 'Re-enroll', screen: 'reenroll' },
-                ],
+                // Only real items. An empty list is a common and legitimate
+                // answer, and the card says so rather than inventing chores.
+                get todo() { return REC ? REC.todo : []; },
 
                 quickActions: [
                     { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents', extra: { docTab: 'request' } },
@@ -311,35 +443,12 @@ $navGroups = [
                     { label: 'Update my contact details', icon: 'solar:phone-bold', border: '#86efac', fg: '#16a34a', screen: 'settings' },
                 ],
 
-                get profileCards() {
-                    const kid = STUDENT;
-                    return [
-                        { title: 'Personal information', icon: 'solar:user-id-bold', rows: [
-                            { label: 'Full name', value: kid.name },
-                            { label: 'LRN', value: kid.lrn },
-                            { label: 'Student number', value: kid.sno },
-                            { label: 'Date of birth', value: kid.dob },
-                            { label: 'Sex', value: kid.sex },
-                            { label: 'Address', value: 'Blk 7 Lot 12, Sampaguita St., Brgy. San Isidro, Cabuyao, Laguna' },
-                        ] },
-                        { title: 'Parent / guardian', icon: 'solar:users-group-rounded-bold', rows: [
-                            { label: 'Father', value: 'Danilo M. Orquiola' },
-                            { label: 'Mother', value: 'Aileen A. Orquiola' },
-                            { label: 'Primary guardian', value: 'Aileen A. Orquiola (Mother)' },
-                            { label: 'Guardian contact', value: '0917 845 2210' },
-                            { label: 'Email on file', value: 'aileen.orquiola@gmail.com' },
-                            { label: 'Emergency contact', value: 'Elena Mendoza (Aunt) · 0928 771 4402' },
-                        ] },
-                        { title: 'Academic information', icon: 'solar:notebook-bold', rows: [
-                            { label: 'Current school year', value: 'S.Y. 2026–2027' },
-                            { label: 'Grade level', value: kid.grade.split(' – ')[0] },
-                            { label: 'Section', value: kid.grade.split(' – ')[1] || '—' },
-                            { label: 'Class adviser', value: kid.adviser },
-                            { label: 'Academic status', value: 'Promoted from ' + kid.prevGrade },
-                            { label: 'Records remark', value: kid.remarkLong },
-                        ] },
-                    ];
-                },
+                // My Information, straight from the Registrar's record. Rows
+                // carry their own `locked` flag so the card and the correction
+                // modal can never disagree about which fields need a ticket.
+                get profileCards() { return REC ? REC.profile_cards : []; },
+                get hasRecord() { return REC !== null; },
+                get record() { return REC; },
 
                 recordStrip: [
                     { label: 'School year', value: 'S.Y. 2026–2027' },
@@ -665,10 +774,42 @@ $navGroups = [
                                 <span class="rounded-full bg-[#eff6ff] px-2.5 py-0.75 text-[10.5px] font-semibold text-[#2563eb]" x-text="student.level"></span>
                             </div>
                         </div>
-                        <button class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-500 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                        <button @click="openCorrection('')" :disabled="!hasRecord" class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
                             <iconify-icon icon="solar:pen-linear" width="15"></iconify-icon>Request a correction
                         </button>
                     </div>
+
+                    {{-- The family's own correction history. Shown here rather than
+                         in a separate screen so a rejected request sits directly
+                         beside the field it was about. --}}
+                    <template x-if="corrRequests.length">
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                            <h3 class="m-0 mb-3.5 text-[13px] font-semibold text-slate-900 dark:text-white">My correction requests</h3>
+                            <div class="flex flex-col gap-2.5">
+                                <template x-for="r in corrRequests" :key="r.id">
+                                    <div class="rounded-[10px] border border-slate-100 p-3.5 dark:border-slate-700">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-100" x-text="r.field"></span>
+                                            <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: r.chipBg, color: r.chipFg }" x-text="r.status_label"></span>
+                                        </div>
+                                        <div class="mt-1.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                                            <span x-text="r.current_value || '—'"></span>
+                                            <span class="mx-1">→</span>
+                                            <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="r.requested_value"></span>
+                                        </div>
+                                        <div class="mt-1 text-[10.5px] text-slate-400">
+                                            Filed <span x-text="r.filed_on"></span><template x-if="r.decided_on"><span> · decided <span x-text="r.decided_on"></span></span></template>
+                                        </div>
+                                        <template x-if="r.decision_note">
+                                            <div class="mt-2 rounded-[7px] bg-slate-50 px-2.75 py-2 text-[11.5px] leading-relaxed text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                                <span class="font-semibold">Registrar's note:</span> <span x-text="r.decision_note"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
 
                     <div class="flex items-start gap-2.75 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-4 py-3.25 dark:border-slate-700 dark:bg-slate-800">
                         <iconify-icon icon="solar:shield-check-bold" width="17" class="mt-0.5 flex-none text-mmsc-blue"></iconify-icon>
@@ -702,7 +843,7 @@ $navGroups = [
                             <div>
                                 <div class="text-[11px] font-semibold uppercase tracking-[.06em] text-slate-400">Clearance progress · S.Y. 2026–2027</div>
                                 <div class="mt-1.75 flex items-baseline gap-2.25">
-                                    <span class="text-[32px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="clearedCount + ' of 7'"></span>
+                                    <span class="text-[32px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="clearedCount + ' of ' + clearanceTotal"></span>
                                     <span class="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">offices cleared</span>
                                 </div>
                             </div>
@@ -1142,5 +1283,7 @@ $navGroups = [
 
             </main>
         </div>
+
+        <x-correction-modal />
     </div>
 </x-layout>

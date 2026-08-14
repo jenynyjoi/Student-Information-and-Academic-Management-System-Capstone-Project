@@ -85,12 +85,10 @@
                 },
 
                 // "Mark as To Follow" opens a request, not a shortcut: MMSC
-                // needs the reason and the applicant's expected date before the
-                // Registrar can decide on it.
+                // needs the reason before the Registrar can decide on it.
                 tfModal: null,
                 tfReasonChoice: '',
                 tfReasonOther: '',
-                tfExpected: '',
                 tfReasons: [
                     'Previous school has not released the document yet',
                     'Document is still being processed',
@@ -105,6 +103,10 @@
                 saving: false,
                 errors: {},
                 errorBanner: '',
+                // Only true once the applicant has actually tried to leave
+                // Document Upload forward — arriving fresh must never show
+                // "still required" before they've touched anything.
+                docsAttempted: false,
 
                 nationalityChoice: NATIONALITIES.includes(fields.nationality) ? fields.nationality : (fields.nationality ? 'Other' : 'Filipino'),
                 nationalities: NATIONALITIES,
@@ -234,6 +236,16 @@
                  */
                 async saveAndGo(targetStep) {
                     const target = Math.max(0, Math.min(targetStep, 3));
+
+                    // Leaving Documents forward is the only moment "still
+                    // required" may appear; leaving it backward clears the
+                    // flag so returning later starts fresh again.
+                    if (this.step === 2 && target > this.step) {
+                        this.docsAttempted = true;
+                    } else if (this.step === 2 && target < this.step) {
+                        this.docsAttempted = false;
+                    }
+
                     const result = await this.post(this.urls.step, { step: this.step, target_step: target, ...this.f });
 
                     // Rejected: stay put and scroll the error banner into view.
@@ -279,18 +291,16 @@
                     this.tfModal = doc;
                     this.tfReasonChoice = '';
                     this.tfReasonOther = '';
-                    this.tfExpected = '';
                 },
                 get tfReason() {
                     return this.tfReasonChoice === 'Other' ? this.tfReasonOther.trim() : this.tfReasonChoice;
                 },
-                get canSubmitToFollow() { return !!this.tfReason && !!this.tfExpected },
+                get canSubmitToFollow() { return !!this.tfReason },
                 async submitToFollow() {
                     if (!this.canSubmitToFollow) return;
                     const result = await this.post(this.urls.toFollow, {
                         doc_key: this.tfModal.key,
                         reason: this.tfReason,
-                        expected_at: this.tfExpected,
                     });
                     if (result) this.tfModal = null;
                 },
@@ -931,7 +941,6 @@
                                     <div x-show="doc.to_follow && doc.to_follow_reason" x-cloak class="rounded-lg border border-[#f2d9ad] bg-[#fffaf1] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#7a5417]">
                                         <div class="font-bold">To Follow — Pending Approval</div>
                                         <div class="mt-0.5">Reason: <span x-text="doc.to_follow_reason"></span></div>
-                                        <div>Expected by: <span x-text="doc.to_follow_expected_at"></span></div>
                                         <div class="mt-1 text-[11.5px] text-[#a08050]">The Registrar will review this request and set the official submission deadline.</div>
                                     </div>
                                     <div x-show="doc.file" x-cloak class="flex items-center gap-2.5 rounded-lg border border-[#c6e6d1] bg-[#eaf7ee] px-3.5 py-2.5">
@@ -955,7 +964,7 @@
                                     <div class="mt-1 text-[13px] leading-relaxed text-[#697585]">
                                         You are asking the Registrar to let you submit
                                         <strong class="text-[#0D2530]" x-text="tfModal && tfModal.name"></strong> at a later date.
-                                        This is a request — the Registrar reviews it and sets the official deadline.
+                                        This is a request — the Registrar reviews it against MMSC's fixed submission deadline for the school year.
                                     </div>
                                 </div>
                                 <div class="flex flex-col gap-4 px-6 py-5">
@@ -972,11 +981,6 @@
                                         <span class="text-[11px] font-extrabold uppercase tracking-[.05em] text-[#8a95a3]">Please explain <span class="text-[#c23434]">*</span></span>
                                         <textarea x-model="tfReasonOther" rows="3" placeholder="Tell the Registrar why this document cannot be submitted yet" class="w-full min-w-0 resize-y rounded-[9px] border-[1.5px] border-[#d5dde6] px-3 py-2.5 text-[14px] text-[#0D2530] outline-none"></textarea>
                                     </label>
-                                    <label class="flex flex-col gap-1.5">
-                                        <span class="text-[11px] font-extrabold uppercase tracking-[.05em] text-[#8a95a3]">Expected submission date <span class="text-[#c23434]">*</span></span>
-                                        <input type="date" x-model="tfExpected" :min="new Date().toISOString().slice(0,10)" class="h-11 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#d5dde6] px-3 text-[14px] text-[#0D2530] outline-none">
-                                        <span class="text-[12px] text-[#8a95a3]">Your best estimate of when you can hand in the document.</span>
-                                    </label>
                                 </div>
                                 <div class="flex flex-col-reverse gap-2.5 border-t border-[#eef1f4] bg-[#f7f9fb] px-6 py-4 sm:flex-row sm:justify-end">
                                     <button type="button" @click="tfModal = null" class="rounded-[9px] border-[1.5px] border-[#d5dde6] bg-white px-5 py-2.75 text-[14px] font-bold text-[#697585]">Cancel</button>
@@ -986,7 +990,7 @@
                         </div>
 
                         <div
-                        x-show="missingDocs.length"
+                        x-show="docsAttempted && missingDocs.length"
                         x-cloak
                         class="flex items-start gap-3.5 rounded-xl border border-[#f5c2c2] bg-[#fdecec] px-5 py-4.5"
                     >

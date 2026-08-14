@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -11,10 +12,22 @@ class AuthController extends Controller
 {
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
+        // A learner signs in with their student number or their institutional
+        // address — the number is what they know by heart, and asking a Grade 7
+        // pupil to remember a generated email address is how a portal goes
+        // unused. Staff and parents only ever have an address, so the lookup
+        // falls through to the email path untouched for them.
+        $request->validate([
+            'email' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
+
+        $login = trim((string) $request->input('email'));
+
+        $credentials = [
+            'email' => str_contains($login, '@') ? $login : $this->emailForStudentNumber($login),
+            'password' => $request->string('password')->value(),
+        ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()
@@ -60,6 +73,19 @@ class AuthController extends Controller
         }
 
         return redirect()->route($portal['route']);
+    }
+
+    /**
+     * Resolve a student number to the address the account is actually keyed on.
+     *
+     * Returns the input untouched when nothing matches, so a bad student number
+     * fails at `Auth::attempt` with the same generic message a bad password
+     * gets — telling an anonymous visitor which student numbers exist would be
+     * a small enumeration oracle for no benefit.
+     */
+    private function emailForStudentNumber(string $login): string
+    {
+        return Student::where('student_no', $login)->first()?->user?->email ?? $login;
     }
 
     public function logout(Request $request): RedirectResponse

@@ -23,13 +23,37 @@ $navGroups = [
 
     <script>
         function parentPortalData() {
-            const PARENT = { name: 'Aileen A. Orquiola', first: 'Aileen', email: 'aileen.orquiola@gmail.com', mobile: '0917 845 2210', ini: 'AO' };
+            const PARENT = {
+                name: @json(auth()->user()->name),
+                first: @json(explode(' ', trim(auth()->user()->name))[0]),
+                email: @json(auth()->user()->email),
+                mobile: '',
+                ini: @json(auth()->user()->initials),
+            };
 
-            const KIDS = [
-                { name: 'Jenny Joy A. Orquiola', first: 'Jenny Joy', ini: 'JO', sno: '2023-00518', lrn: '136218090518', grade: 'Grade 8 – St. Agnes', adviser: 'Mrs. Liwayway Pascual', remark: 'Awaiting SF10', remarkLong: 'Temporarily enrolled — awaiting SF10', dob: '09 September 2012', sex: 'Female', level: 'Junior High School', nextGrade: 'Grade 9 — Junior High School', prevGrade: 'Grade 7', portal: true },
-                { name: 'Joshua M. Orquiola', first: 'Joshua', ini: 'JM', sno: '2025-00711', lrn: '148902337145', grade: 'Grade 3 – Sampaguita', adviser: 'Ms. Rosalie Delfin', remark: 'Complete', remarkLong: 'Officially enrolled — records complete', dob: '22 January 2018', sex: 'Male', level: 'Elementary', nextGrade: 'Grade 4 — Elementary', prevGrade: 'Grade 2', portal: false },
-                { name: 'Mark Angelo A. Orquiola', first: 'Mark Angelo', ini: 'MO', sno: '2021-00298', lrn: '129771044820', grade: 'Grade 11 – STEM A', adviser: 'Mr. Joel Ramirez', remark: 'Complete', remarkLong: 'Officially enrolled — records complete', dob: '14 March 2010', sex: 'Male', level: 'Senior High School', nextGrade: 'Grade 12 — STEM', prevGrade: 'Grade 10', portal: true },
-            ];
+            /* Every child linked to this guardian's account, and each one's
+               full record keyed by id. One parent keeps one login however many
+               children they have at MMSC — the enroller reuses the existing
+               account rather than issuing a second — so the switcher is the
+               portal's central control, and every screen reads the active
+               child's record rather than a fixed one. */
+            const CHILDREN = @json($children);
+            const RECORDS = @json($records);
+
+            const KIDS = CHILDREN.map(c => {
+                const rec = RECORDS[c.id];
+                return {
+                    id: c.id,
+                    name: rec.identity.name, first: rec.identity.first_name, ini: rec.identity.initials,
+                    sno: rec.identity.student_no, lrn: rec.identity.lrn,
+                    grade: rec.identity.section_label,
+                    adviser: rec.identity.adviser,
+                    remarkLong: rec.profile_cards[2].rows.find(r => r.label === 'Records remark')?.value || '',
+                    dob: rec.identity.date_of_birth, sex: rec.identity.sex, level: rec.identity.band_label,
+                    nextGrade: rec.identity.grade_level,
+                    portal: rec.portal_choice.parent_enabled,
+                };
+            });
 
             const DEPTS = [
                 { key: 'cashier', label: 'Accounting', icon: 'solar:wallet-bold', officer: 'Arnel P. Batac', state: 'hold', updated: 'Updated 27 Jul 2026',
@@ -189,12 +213,6 @@ $navGroups = [
                 ['Officially Enrolled', 'S.Y. 2027–2028', 'todo'],
             ];
 
-            const SECTION_ALTERNATES = {
-                'Grade 11 – STEM A': [{ value: 'Grade 11 — STEM B', label: 'Grade 11 — STEM B (Ms. Karen Villanueva · 2/40)', full: false }],
-                'Grade 8 – St. Agnes': [{ value: 'Grade 8 — St. Dominic', label: 'Grade 8 — St. Dominic (Mr. Enrico Salvador · 40/45)', full: false }],
-                'Grade 3 – Sampaguita': [{ value: 'Grade 3 — Rosal', label: 'Grade 3 — Rosal (Ms. Divina Cortez · 45/45)', full: true }],
-            };
-
             const TITLES = {
                 dashboard: ['My Dashboard', 'Enrollment, clearance and request status at a glance'],
                 profile: ['My Information', "Personal and academic record on file with the Registrar"],
@@ -210,9 +228,6 @@ $navGroups = [
                 userMenuOpen: false, childMenuOpen: false, childIdx: 0, searchQuery: '',
                 openDept: 'cashier', docTab: 'request', selectedDoc: 'Certificate of Good Moral Character',
                 docHelpPinned: false, docHelpHover: false, annFilter: 'All',
-                correctionModalOpen: false, correctionField: '', correctionValue: '', correctionNote: '',
-                transferModalOpen: false, transferTarget: '', transferReason: '',
-                myTransferRequests: [],
 
                 // Set true (e.g. per-child, once a real backend feeds this) to show the read-only
                 // archive banner and disable active features for alumni/withdrawn/transferred learners.
@@ -220,7 +235,14 @@ $navGroups = [
 
                 parent: PARENT,
                 kids: KIDS,
-                get activeChild() { return this.kids[this.childIdx]; },
+                get activeChild() { return this.kids[this.childIdx] || {}; },
+
+                // The active child's real record — the single thing every
+                // screen below reads. Switching child switches this, so no
+                // screen can be showing one child's data under another's name.
+                get rec() { return this.activeChild.id ? RECORDS[this.activeChild.id] : null; },
+                get hasRecord() { return this.rec !== null; },
+                get hasChildren() { return this.kids.length > 0; },
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -253,27 +275,42 @@ $navGroups = [
                     }));
                 },
 
+                /* Clearance, read live off the active child's seven sign-off
+                   rows. The dashboard tile links straight here, so both read
+                   one source — a tile disagreeing with the screen behind it is
+                   worse than either being absent. A missing row reads as
+                   Pending, never Cleared. */
+                get clearanceDepts() { return this.rec ? this.rec.clearance.departments : []; },
                 get depts() {
-                    const kid = this.activeChild;
-                    return DEPTS.map(d => {
-                        const tn = TONE[d.state];
-                        const open = this.openDept === d.key;
-                        const officer = d.key === 'adviser' ? kid.adviser : d.officer;
-                        const detail = d.key === 'adviser' ? d.detail.map(r => r.label === 'Signed by' ? { ...r, value: kid.adviser } : r) : d.detail;
+                    return this.clearanceDepts.map(d => {
+                        const state = d.status === 'cleared' ? 'ok' : (d.status === 'uncleared' ? 'hold' : 'pend');
+                        const tn = TONE[state];
+                        // Icons stay with the mockup's per-office mapping —
+                        // decoration, not data.
+                        const meta = DEPTS.find(x => x.key === d.key) || {};
                         return {
-                            key: d.key, label: d.label, icon: d.icon, officer, updated: d.updated,
-                            status: tn.status, chipBg: tn.chipBg, chipFg: tn.chipFg,
+                            key: d.key, label: d.label, icon: meta.icon || 'solar:clipboard-check-bold',
+                            officer: d.key === 'adviser' ? (this.activeChild.adviser || '') : '',
+                            updated: d.updated ? ('Updated ' + d.updated) : 'Awaiting sign-off',
+                            status: d.status_label, chipBg: d.chipBg, chipFg: d.chipFg,
                             tileBg: tn.tileBg, tileFg: tn.tileFg,
-                            open,
+                            open: this.openDept === d.key,
                             detailBg: tn.detailBg, detailBorder: tn.detailBorder,
-                            detail, how: d.how || '',
+                            detail: [
+                                { label: 'Status', value: d.status_label },
+                                { label: 'Reason', value: d.reason || (d.status === 'cleared' ? 'No outstanding item' : 'Not yet signed off') },
+                            ],
+                            how: d.status === 'uncleared'
+                                ? 'Settle this with the office concerned. The hold lifts as soon as they mark it cleared.'
+                                : '',
                         };
                     });
                 },
-                get clearanceBar() { return DEPTS.map(d => TONE[d.state].bar); },
-                get clearedCount() { return DEPTS.filter(d => d.state === 'ok').length; },
-                get holdCount() { return DEPTS.filter(d => d.state === 'hold').length; },
-                get pendCount() { return DEPTS.filter(d => d.state === 'pend').length; },
+                get clearanceBar() { return this.clearanceDepts.map(d => d.bar); },
+                get clearedCount() { return this.rec ? this.rec.clearance.cleared : 0; },
+                get clearanceTotal() { return this.rec ? this.rec.clearance.total : 7; },
+                get holdCount() { return this.clearanceDepts.filter(d => d.status === 'uncleared').length; },
+                get pendCount() { return this.clearanceDepts.filter(d => d.status === 'pending').length; },
                 toggleDept(key) { this.openDept = this.openDept === key ? null : key; },
 
                 get catalog() {
@@ -323,21 +360,8 @@ $navGroups = [
                 get latestNotices() { return NOTICES.slice(0, 3).map(n => ({ tag: n.tag, date: n.date, title: n.title, ...TAG_TONE[n.tag] })); },
                 annFilters: ['All', 'Registrar', 'Enrollment', 'Clearance', 'Deadline', 'Graduation'],
 
-                get stats() {
-                    return [
-                        { label: 'Enrollment status', sub: 'Confirmed 03 June 2026', value: 'Enrolled', size: 'text-[19px]', icon: 'solar:verified-check-bold', tileBg: '#f0fdf4', tileFg: '#22c55e', screen: 'profile' },
-                        { label: 'Clearance', sub: this.holdCount + ' on hold · ' + this.pendCount + ' awaiting sign-off', value: this.clearedCount + ' / 7', size: 'text-[26px]', icon: 'solar:clipboard-check-bold', tileBg: '#fef2f2', tileFg: '#ef4444', screen: 'clearance' },
-                        { label: 'Document requests', sub: '1 on hold · 1 ready to claim', value: '2', size: 'text-[28px]', icon: 'solar:printer-bold', tileBg: '#eff6ff', tileFg: '#3b82f6', screen: 'documents', extra: { docTab: 'active' } },
-                        { label: 'Re-enrollment', sub: 'S.Y. 2027–2028 · blocked', value: 'Reserved', size: 'text-[19px]', icon: 'solar:restart-square-bold', tileBg: '#faf5ff', tileFg: '#a855f7', screen: 'reenroll' },
-                    ];
-                },
-
-                todo: [
-                    { text: 'Settle ₱2,400 tuition balance at Accounting', meta: 'Due 15 August 2026 · blocks 1 document request and re-enrollment', icon: 'solar:wallet-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', screen: 'clearance', extra: { openDept: 'cashier' } },
-                    { text: 'Return Science Encyclopedia, Vol. 3 to the Library', meta: '15 days overdue · ₱5.00 per school day fine', icon: 'solar:book-bold', bg: '#fef2f2', border: '#fecaca', fg: '#dc2626', action: 'Clearance', screen: 'clearance', extra: { openDept: 'library' } },
-                    { text: 'Certificate of Enrollment is ready to claim', meta: "REQ-26-0171 · Registrar's Office, Ground Floor", icon: 'solar:document-text-bold', bg: '#f0fdf4', border: '#bbf7d0', fg: '#16a34a', action: 'Track', screen: 'documents', extra: { docTab: 'active' } },
-                    { text: 'Reserve your Grade 9 slot before 31 March 2027', meta: 'Unlocks once your clearance is complete', icon: 'solar:restart-square-bold', bg: '#fffbeb', border: '#fde68a', fg: '#d97706', action: 'Re-enroll', screen: 'reenroll' },
-                ],
+                get stats() { return this.rec ? this.rec.stats : []; },
+                get todo() { return this.rec ? this.rec.todo : []; },
 
                 quickActions: [
                     { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents', extra: { docTab: 'request' } },
@@ -346,63 +370,168 @@ $navGroups = [
                     { label: 'Update my contact details', icon: 'solar:phone-bold', border: '#86efac', fg: '#16a34a', screen: 'settings' },
                 ],
 
-                get profileCards() {
-                    const kid = this.activeChild;
-                    return [
-                        { title: 'Personal information', icon: 'solar:user-id-bold', rows: [
-                            { label: 'Full name', value: kid.name },
-                            { label: 'LRN', value: kid.lrn },
-                            { label: 'Student number', value: kid.sno },
-                            { label: 'Date of birth', value: kid.dob },
-                            { label: 'Sex', value: kid.sex },
-                            { label: 'Address', value: 'Blk 7 Lot 12, Sampaguita St., Brgy. San Isidro, Cabuyao, Laguna' },
-                        ] },
-                        { title: 'Parent / guardian', icon: 'solar:users-group-rounded-bold', rows: [
-                            { label: 'Father', value: 'Danilo M. Orquiola' },
-                            { label: 'Mother', value: 'Aileen A. Orquiola' },
-                            { label: 'Primary guardian', value: 'Aileen A. Orquiola (Mother)' },
-                            { label: 'Guardian contact', value: PARENT.mobile },
-                            { label: 'Email on file', value: PARENT.email },
-                            { label: 'Emergency contact', value: 'Elena Mendoza (Aunt) · 0928 771 4402' },
-                        ] },
-                        { title: 'Academic information', icon: 'solar:notebook-bold', rows: [
-                            { label: 'Current school year', value: 'S.Y. 2026–2027' },
-                            { label: 'Grade level', value: kid.grade.split(' – ')[0] },
-                            { label: 'Section', value: kid.grade.split(' – ')[1] || '—' },
-                            { label: 'Class adviser', value: kid.adviser },
-                            { label: 'Academic status', value: 'Promoted from ' + kid.prevGrade },
-                            { label: 'Records remark', value: kid.remarkLong },
-                        ] },
-                    ];
-                },
+                get profileCards() { return this.rec ? this.rec.profile_cards : []; },
 
                 get recordStrip() {
                     const kid = this.activeChild;
                     return [
-                        { label: 'School year', value: 'S.Y. 2026–2027' },
-                        { label: 'Grade & section', value: kid.grade },
-                        { label: 'Class adviser', value: kid.adviser },
-                        { label: 'Records remark', value: kid.remark },
+                        { label: 'School year', value: this.rec ? ('S.Y. ' + this.rec.identity.academic_year) : '—' },
+                        { label: 'Grade & section', value: kid.grade || '—' },
+                        { label: 'Class adviser', value: kid.adviser || '—' },
+                        { label: 'Records remark', value: kid.remarkLong || '—' },
                     ];
                 },
 
-                openCorrectionModal() { this.correctionModalOpen = true; this.correctionField = ''; this.correctionValue = ''; this.correctionNote = ''; },
-                closeCorrectionModal() { this.correctionModalOpen = false; },
-                get correctionSubmitDisabled() { return !(this.correctionField && this.correctionValue && this.correctionNote.trim()); },
-                submitCorrection() {
-                    if (this.correctionSubmitDisabled) return;
-                    this.correctionModalOpen = false; this.correctionField = ''; this.correctionValue = ''; this.correctionNote = '';
+                /* ----------------------------------------------------------
+                 | Request a record correction — identical ticket, identical
+                 | rules as the Student Portal, sharing <x-correction-modal />.
+                 | The only difference is that a parent has to say *which*
+                 | child, and the server re-checks that against their own
+                 | linkage rather than trusting the id in the body.
+                 --------------------------------------------------------- */
+                corrOpen: false, corrField: '', corrValue: '', corrReason: '',
+                corrFile: null, corrFileName: '', corrBusy: false, corrError: '', corrDragging: false,
+
+                get corrFields() { return this.rec ? this.rec.correction.fields : []; },
+                get corrRequests() { return this.rec ? this.rec.correction.requests : []; },
+                get corrMaxKb() { return this.rec ? this.rec.correction.max_upload_kb : 5120; },
+                get corrSelected() { return this.corrFields.find(f => f.key === this.corrField) || null; },
+                get corrCurrent() { return this.corrSelected ? (this.corrSelected.current || '—') : ''; },
+                get corrInputType() { return this.corrSelected ? this.corrSelected.input : 'text'; },
+                get corrSubjectLine() { return this.rec ? (this.rec.identity.name + ' · ' + this.rec.identity.student_no) : ''; },
+
+                get corrCanSubmit() {
+                    return !!this.corrField
+                        && !!this.corrSelected && !this.corrSelected.open
+                        && this.corrValue.trim().length > 0
+                        && this.corrReason.trim().length >= 10
+                        && this.corrFile !== null
+                        && !this.corrBusy;
                 },
 
-                get hasPendingTransfer() { return this.myTransferRequests.some(r => r.childName === this.activeChild.name); },
-                get transferOptions() { return SECTION_ALTERNATES[this.activeChild.grade] || []; },
-                openTransferModal() { this.transferModalOpen = true; this.transferTarget = ''; this.transferReason = ''; },
-                closeTransferModal() { this.transferModalOpen = false; },
-                get transferSubmitDisabled() { return !(this.transferTarget && this.transferReason.trim()); },
-                submitTransfer() {
+                openCorrection(field) {
+                    if (!this.rec) return;
+                    this.corrError = ''; this.corrField = field || ''; this.corrValue = '';
+                    this.corrReason = ''; this.corrFile = null; this.corrFileName = '';
+                    this.corrOpen = true;
+                },
+                closeCorrection() { this.corrOpen = false; this.corrBusy = false; },
+                onCorrFieldChange() {
+                    this.corrValue = this.corrSelected ? (this.corrSelected.current || '') : '';
+                    this.corrError = '';
+                },
+                pickCorrFile(fileList) {
+                    const file = fileList && fileList[0];
+                    if (!file) return;
+                    if (file.size > this.corrMaxKb * 1024) {
+                        this.corrError = 'That file is larger than ' + Math.round(this.corrMaxKb / 1024) + 'MB.';
+                        return;
+                    }
+                    this.corrError = ''; this.corrFile = file; this.corrFileName = file.name;
+                },
+                onCorrDrop(e) { this.corrDragging = false; this.pickCorrFile(e.dataTransfer.files); },
+                clearCorrFile() { this.corrFile = null; this.corrFileName = ''; },
+
+                async submitCorrection() {
+                    if (!this.corrCanSubmit) return;
+                    this.corrBusy = true; this.corrError = '';
+
+                    const body = new FormData();
+                    body.append('student_id', this.activeChild.id);
+                    body.append('field_key', this.corrField);
+                    body.append('requested_value', this.corrValue.trim());
+                    body.append('reason', this.corrReason.trim());
+                    body.append('document', this.corrFile);
+
+                    try {
+                        const res = await fetch('{{ route('portal.corrections.store') }}', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Accept': 'application/json',
+                            },
+                            body,
+                        });
+                        const data = await res.json();
+                        if (!res.ok) { this.corrError = data.message || 'That request could not be submitted.'; this.corrBusy = false; return; }
+                        window.location.reload();
+                    } catch (e) {
+                        this.corrError = 'Could not reach the server. Please try again.';
+                        this.corrBusy = false;
+                    }
+                },
+
+                /* ----------------------------------------------------------
+                 | Request a section transfer.
+                 |
+                 | Only reachable once the child's sectioning is finalized —
+                 | while it is a draft there is no published placement to move
+                 | from, and `transfer.allowed` says exactly why when it is
+                 | blocked rather than the button simply vanishing.
+                 --------------------------------------------------------- */
+                transferModalOpen: false, transferTarget: '', transferReason: '',
+                transferBusy: false, transferError: '',
+
+                get transfer() { return this.rec ? this.rec.transfer : null; },
+                get transferOptions() { return this.transfer ? this.transfer.targets : []; },
+                get hasPendingTransfer() { return !!(this.transfer && this.transfer.open); },
+                get transferAllowed() { return !!(this.transfer && this.transfer.allowed); },
+                get transferBlockedReason() { return this.transfer ? this.transfer.blocked_reason : null; },
+                get transferMinReason() { return this.transfer ? this.transfer.min_reason_length : 10; },
+
+                openTransferModal() {
+                    if (!this.transferAllowed) return;
+                    this.transferModalOpen = true; this.transferTarget = '';
+                    this.transferReason = ''; this.transferError = '';
+                },
+                closeTransferModal() { this.transferModalOpen = false; this.transferBusy = false; },
+                get transferSubmitDisabled() {
+                    return !(this.transferTarget && this.transferReason.trim().length >= this.transferMinReason) || this.transferBusy;
+                },
+
+                async submitTransfer() {
                     if (this.transferSubmitDisabled) return;
-                    this.myTransferRequests.push({ childName: this.activeChild.name, from: this.activeChild.grade, to: this.transferTarget, reason: this.transferReason, date: 'Aug 3, 2026' });
-                    this.transferModalOpen = false; this.transferTarget = ''; this.transferReason = '';
+                    this.transferBusy = true; this.transferError = '';
+                    try {
+                        const res = await fetch('{{ route('portal.transfers.store') }}', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                student_id: this.activeChild.id,
+                                to_section_id: this.transferTarget,
+                                reason: this.transferReason.trim(),
+                            }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) { this.transferError = data.message || 'That request could not be submitted.'; this.transferBusy = false; return; }
+                        window.location.reload();
+                    } catch (e) {
+                        this.transferError = 'Could not reach the server. Please try again.';
+                        this.transferBusy = false;
+                    }
+                },
+
+                /* Parent Portal account: compulsory through Elementary, the
+                   family's choice from Junior High up, and only once enrolled. */
+                get portalChoice() { return this.rec ? this.rec.portal_choice : null; },
+                async setParentAccess(enabled) {
+                    if (!this.rec || this.portalChoice.parent_required) return;
+                    try {
+                        const res = await fetch('{{ route('portal.parent-access') }}', {
+                            method: 'PATCH',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ student_id: this.activeChild.id, enabled }),
+                        });
+                        if (res.ok) window.location.reload();
+                    } catch (e) { /* leave the toggle where it was */ }
                 },
 
                 goClearance() { this.go('clearance'); },
@@ -754,10 +883,10 @@ $navGroups = [
                                 <span x-show="hasPendingTransfer" x-cloak class="rounded-full bg-[#fef3c7] px-2.5 py-0.75 text-[10.5px] font-semibold text-[#b45309]">Transfer Pending</span>
                             </div>
                         </div>
-                        <button @click="openCorrectionModal()" class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-500 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                        <button @click="openCorrection('')" :disabled="!hasRecord" class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
                             <iconify-icon icon="solar:pen-linear" width="15"></iconify-icon>Request a correction
                         </button>
-                        <button @click="!hasPendingTransfer && openTransferModal()" :title="hasPendingTransfer ? 'A transfer request is already pending for this child' : 'Request a move to another section'" :class="hasPendingTransfer ? 'bg-slate-300 cursor-not-allowed dark:bg-slate-600' : 'bg-mmsc-blue cursor-pointer'" class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border-none px-3.5 text-xs font-semibold text-white">
+                        <button @click="openTransferModal()" :title="transferAllowed ? 'Request a move to another section' : (transferBlockedReason || '')" :class="transferAllowed ? 'bg-mmsc-blue cursor-pointer' : 'bg-slate-300 cursor-not-allowed dark:bg-slate-600'" class="flex h-9 flex-none items-center gap-1.75 rounded-[9px] border-none px-3.5 text-xs font-semibold text-white">
                             <iconify-icon icon="solar:transfer-horizontal-linear" width="15"></iconify-icon>
                             <span x-text="hasPendingTransfer ? 'Transfer requested' : 'Request Section Transfer'"></span>
                         </button>
@@ -795,7 +924,7 @@ $navGroups = [
                             <div>
                                 <div class="text-[11px] font-semibold uppercase tracking-[.06em] text-slate-400">Clearance progress · S.Y. 2026–2027</div>
                                 <div class="mt-1.75 flex items-baseline gap-2.25">
-                                    <span class="text-[32px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="clearedCount + ' of 7'"></span>
+                                    <span class="text-[32px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="clearedCount + ' of ' + clearanceTotal"></span>
                                     <span class="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">offices cleared</span>
                                 </div>
                             </div>
@@ -1221,18 +1350,30 @@ $navGroups = [
                 </button>
             </div>
             <div class="flex flex-col gap-4 px-5.5 py-5">
+                <template x-if="transferError">
+                    <div class="rounded-[9px] border border-red-200 bg-red-50 px-3.5 py-2.75 text-[12px] font-medium text-red-700" x-text="transferError"></div>
+                </template>
+
                 <div class="flex flex-col gap-1.5">
                     <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Target section</label>
+                    {{-- Only published sections of this learner's own grade and
+                         strand — a Grade 3 pupil can never be offered a Grade 4
+                         room, and the server refuses one anyway. A full section
+                         is still offered: it is a legitimate ask, and refusing
+                         it is the Registrar's call with a reason on the record
+                         rather than the portal's to make silently. --}}
                     <select x-model="transferTarget" class="h-9.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                         <option value="">Choose a section…</option>
-                        <template x-for="o in transferOptions" :key="o.value">
-                            <option :value="o.value" :disabled="o.full" x-text="o.label"></option>
+                        <template x-for="o in transferOptions" :key="o.id">
+                            <option :value="o.id" x-text="o.label + ' (' + o.capacity_label + (o.full ? ' · full' : '') + ')'"></option>
                         </template>
                     </select>
                 </div>
                 <div class="flex flex-col gap-1.5">
                     <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Reason for the transfer</label>
-                    <textarea x-model="transferReason" rows="3" placeholder="e.g. Transportation conflict, sibling in target section…" class="resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                    <textarea x-model="transferReason" rows="3" placeholder="e.g. Transportation conflict, sibling in target section, medical requirement…" class="resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                    <span class="text-[10.5px]" :class="transferReason.trim().length >= transferMinReason ? 'text-slate-400' : 'text-amber-600'"
+                          x-text="transferReason.trim().length >= transferMinReason ? 'Thank you — that is enough detail.' : ('At least ' + transferMinReason + ' characters, please.')"></span>
                 </div>
                 <div class="flex gap-2.75 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-3.5 py-3">
                     <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.5 flex-none text-mmsc-blue"></iconify-icon>
@@ -1248,54 +1389,10 @@ $navGroups = [
         </div>
     </div>
 
-    {{-- CORRECTION REQUEST MODAL --}}
-    <div x-show="correctionModalOpen" x-cloak @click="closeCorrectionModal()" class="fixed inset-0 z-200 flex items-center justify-center bg-slate-900/50 p-5">
-        <div @click.stop class="w-full max-w-115 overflow-hidden rounded-[14px] bg-white shadow-[0_24px_60px_-12px_rgba(15,23,42,.4)] dark:bg-slate-800">
-            <div class="flex items-center gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-700">
-                <div class="flex h-9 w-9 flex-none items-center justify-center rounded-[9px] bg-[#eff6ff] dark:bg-slate-700">
-                    <iconify-icon icon="solar:pen-bold" width="18" class="text-mmsc-blue"></iconify-icon>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <div class="text-sm font-bold text-slate-900 dark:text-white">Request a record correction</div>
-                    <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="activeChild.name + ' · LRN ' + activeChild.lrn"></div>
-                </div>
-                <button @click="closeCorrectionModal()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 cursor-pointer dark:border-slate-600 dark:bg-slate-900">
-                    <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
-                </button>
-            </div>
-            <div class="flex flex-col gap-4 px-5.5 py-5">
-                <div class="flex flex-col gap-1.5">
-                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Field to correct</label>
-                    <select x-model="correctionField" class="h-9.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                        <option value="">Choose a field…</option>
-                        <option value="Full name">Full name</option>
-                        <option value="Birth date">Birth date</option>
-                        <option value="LRN">LRN</option>
-                        <option value="Gender">Gender</option>
-                        <option value="Guardian information">Guardian information</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div class="flex flex-col gap-1.5">
-                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">What should it say instead?</label>
-                    <input x-model="correctionValue" placeholder="Correct value" class="h-9.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                </div>
-                <div class="flex flex-col gap-1.5">
-                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Explain the discrepancy</label>
-                    <textarea x-model="correctionNote" rows="3" placeholder="e.g. Birth certificate shows a different middle name…" class="resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[12.5px] text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
-                </div>
-                <div class="flex gap-2.75 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-3.5 py-3">
-                    <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.5 flex-none text-mmsc-blue"></iconify-icon>
-                    <p class="m-0 text-[11px] leading-relaxed text-slate-600">The Registrar's Office reviews corrections against a supporting document (birth certificate, SF10). You may be asked to upload one before it's applied.</p>
-                </div>
-            </div>
-            <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-700">
-                <button @click="closeCorrectionModal()" class="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">Cancel</button>
-                <button @click="submitCorrection()" :disabled="correctionSubmitDisabled" :class="correctionSubmitDisabled ? 'bg-slate-300 cursor-not-allowed dark:bg-slate-600' : 'bg-mmsc-blue cursor-pointer'" class="flex h-9 items-center gap-1.75 rounded-lg border-none px-3.5 text-[12.5px] font-semibold text-white">
-                    <iconify-icon icon="solar:paper-plane-bold" width="14"></iconify-icon>Submit request
-                </button>
-            </div>
-        </div>
-    </div>
+    {{-- Request a record correction. Shared with the Student Portal: a
+         student and a parent file the identical ticket against the identical
+         rules, so one component serves both rather than two copies drifting. --}}
+    <x-correction-modal />
+
     </div>
 </x-layout>

@@ -358,6 +358,30 @@ class AdmissionApplicationTest extends TestCase
         $this->assertNotContains('voucher', $keys);
     }
 
+    public function test_a_declared_subsidy_document_is_actually_required(): void
+    {
+        // A declared ESC/voucher subsidy must gate submission like any other
+        // required document — not ride through unverified just because the
+        // applicant typed a route into the form.
+        $esc = new AdmissionApplication([
+            'grade_level' => 'jhs',
+            'applicant_type' => 'transferee',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'PEAC ESC Grantee',
+        ]);
+        $escDoc = collect($esc->documentChecklist())->firstWhere('key', 'esc');
+        $this->assertTrue($escDoc['required']);
+
+        $qva = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'Private JHS Non-ESC Graduate (QVA Applicant)',
+        ]);
+        $voucherDoc = collect($qva->documentChecklist())->firstWhere('key', 'voucher');
+        $this->assertTrue($voucherDoc['required']);
+    }
+
     public function test_deferring_the_report_card_marks_the_application_provisional(): void
     {
         $this->withSession($this->identity())
@@ -377,27 +401,27 @@ class AdmissionApplicationTest extends TestCase
         $this->assertTrue(AdmissionApplication::sole()->load('documents')->isProvisional());
     }
 
-    public function test_deferring_a_document_requires_a_reason_and_expected_date(): void
+    public function test_deferring_a_document_requires_a_reason(): void
     {
         $this->withSession($this->identity())
             ->postJson('/apply-now/step', ['step' => 0, 'grade_level' => 'elem', 'applicant_type' => 'new'])
             ->assertOk();
 
         // A deferral is a request the Registrar has to answer, so it may not be
-        // filed blind — MMSC needs the why and the when.
+        // filed blind — MMSC needs the why. The submission deadline is MMSC's
+        // own fixed date, not something the applicant estimates.
         $this->withSession($this->identity())
             ->postJson('/apply-now/documents/to-follow', ['doc_key' => 'sf9'])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['reason', 'expected_at']);
+            ->assertJsonValidationErrors(['reason']);
 
         $this->withSession($this->identity())
             ->postJson('/apply-now/documents/to-follow', [
                 'doc_key' => 'sf9',
                 'reason' => 'Still being processed',
-                'expected_at' => now()->subDay()->toDateString(),
             ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['expected_at']);
+            ->assertOk()
+            ->assertJsonPath('application.documents.2.review_status', AdmissionDocument::TO_FOLLOW_PENDING);
     }
 
     public function test_a_document_outside_the_checklist_is_rejected(): void

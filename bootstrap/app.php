@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdmissionApplicant;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\PreventBackForwardCache;
 use Illuminate\Foundation\Application;
@@ -21,8 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'admission' => EnsureAdmissionApplicant::class,
         ]);
 
+        // Global rather than per-portal: "restrict navigation until the
+        // password is changed" has to cover the JSON endpoints the portals call
+        // as well as the pages, and a new portal must not be able to forget it.
         $middleware->web(append: [
             PreventBackForwardCache::class,
+            EnsurePasswordChanged::class,
         ]);
 
         $middleware->redirectGuestsTo('/portal-login');

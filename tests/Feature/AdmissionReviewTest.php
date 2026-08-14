@@ -6,9 +6,12 @@ use App\Mail\AdmissionNotice;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
+use App\Models\Student;
 use App\Models\User;
+use App\Support\OnsiteScheduler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -95,12 +98,71 @@ class AdmissionReviewTest extends TestCase
         return AdmissionApplication::with('documents')->sole();
     }
 
+    /** Same as submitApplication(), but declaring a PEAC ESC grant. */
+    private function submitApplicationWithEsc(): AdmissionApplication
+    {
+        Storage::fake('local');
+
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 0,
+            'grade_level' => 'jhs',
+            'applicant_type' => 'new',
+            'prev_school_name' => 'Molino Elementary School',
+            'prev_school_type' => 'Public',
+            'school_year_completed' => 'SY 2025–2026',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'PEAC ESC Grantee',
+        ])->assertOk();
+
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 1,
+            'first_name' => 'Juan',
+            'middle_name' => 'Dela',
+            'last_name' => 'Cruz',
+            'date_of_birth' => '2012-05-04',
+            'gender' => 'Male',
+            'place_of_birth' => 'Cavite',
+            'nationality' => 'Filipino',
+            'address_street' => 'Blk 7 Lot 12',
+            'address_barangay' => 'San Gabriel',
+            'address_city' => 'General Mariano Alvarez',
+            'address_province' => 'Cavite',
+            'guardian_name' => 'Marites Cruz',
+            'guardian_relation' => 'Mother',
+            'guardian_email' => 'marites.cruz@gmail.com',
+            'guardian_mobile' => '09171234567',
+        ])->assertOk();
+
+        foreach (['psa', 'photo', 'sf9', 'esc'] as $key) {
+            $this->withSession($this->identity())->postJson('/apply-now/documents', [
+                'doc_key' => $key,
+                'file' => UploadedFile::fake()->create("{$key}.pdf", 200, 'application/pdf'),
+            ])->assertOk();
+        }
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/submit', ['consent' => true])
+            ->assertOk();
+
+        return AdmissionApplication::with('documents')->sole();
+    }
+
     /** Verify every uploaded document so screening is complete. */
     private function verifyAll(User $registrar, AdmissionApplication $application): void
     {
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/documents/verify-all")
             ->assertOk();
+    }
+
+    /**
+     * A date that satisfies OnsiteScheduler::validateSelection() out of the
+     * box: past the configured preparation buffer, and a weekday (the
+     * default test config has no school-calendar blackout dates).
+     */
+    private function validOnsiteDate(): string
+    {
+        return OnsiteScheduler::bufferFloor()->toDateString();
     }
 
     private function cashier(): User
@@ -269,9 +331,99 @@ class AdmissionReviewTest extends TestCase
 
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+                'scheduled_at' => $this->validOnsiteDate(),
             ])
             ->assertOk();
+    }
+
+    public function test_a_declared_esc_document_blocks_approval_until_verified(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplicationWithEsc();
+
+        // Verifying every document except the declared ESC document must not
+        // be enough — the subsidy claim is now a real, gating requirement.
+        foreach ($application->documents as $doc) {
+            if ($doc->doc_key === 'esc') {
+                continue;
+            }
+
+            $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/documents/verify", [
+                'doc_key' => $doc->doc_key, 'kind' => 'digital',
+            ])->assertOk();
+        }
+
+        $this->assertFalse($application->fresh('documents')->digitalScreeningComplete());
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
+                'scheduled_at' => $this->validOnsiteDate(),
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/documents/verify", [
+            'doc_key' => 'esc', 'kind' => 'digital',
+        ])->assertOk();
+
+        $this->assertTrue($application->fresh('documents')->digitalScreeningComplete());
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
+                'scheduled_at' => $this->validOnsiteDate(),
+            ])
+            ->assertOk();
+    }
+
+    public function test_revoking_a_subsidy_declaration_removes_the_requirement(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplicationWithEsc();
+
+        $this->assertContains('esc', collect($application->documentChecklist())->pluck('key')->all());
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/revoke-voucher", [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['reason']);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/revoke-voucher", [
+                'reason' => 'Could not produce PEAC certification on request.',
+            ])
+            ->assertOk();
+
+        $application->refresh();
+        $this->assertSame('no', $application->voucher_status);
+        $this->assertNull($application->voucher_type);
+        $this->assertNotContains('esc', collect($application->documentChecklist())->pluck('key')->all());
+
+        $this->assertDatabaseHas('audit_logs', [
+            'kind' => 'admission',
+            'severity' => 'warning',
+        ]);
+    }
+
+    public function test_revoking_a_subsidy_declaration_is_blocked_once_accounting_has_it(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplicationWithEsc();
+
+        $this->verifyAll($registrar, $application);
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/approve-onsite", [
+            'scheduled_at' => $this->validOnsiteDate(),
+        ])->assertOk();
+        $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/revoke-voucher", [
+                'reason' => 'Too late — already with Accounting.',
+            ])
+            ->assertStatus(422);
+
+        $this->assertSame('yes', $application->fresh()->voucher_status);
     }
 
     public function test_a_submitted_application_only_reopens_for_what_the_registrar_asked_for(): void
@@ -291,7 +443,7 @@ class AdmissionReviewTest extends TestCase
 
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+                'scheduled_at' => $this->validOnsiteDate(),
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('application');
@@ -309,7 +461,7 @@ class AdmissionReviewTest extends TestCase
 
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+                'scheduled_at' => $this->validOnsiteDate(),
                 'remarks' => 'Proceed to Window 2.',
             ])
             ->assertOk()
@@ -360,7 +512,7 @@ class AdmissionReviewTest extends TestCase
 
         $this->verifyAll($registrar, $application);
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-            'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'scheduled_at' => $this->validOnsiteDate(),
         ])->assertOk();
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
         $this->clearPaymentAtCashier($application);
@@ -402,14 +554,13 @@ class AdmissionReviewTest extends TestCase
 
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+                'scheduled_at' => $this->validOnsiteDate(),
             ])
             ->assertStatus(422);
 
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/to-follow/approve", [
                 'doc_key' => 'sf9',
-                'deadline' => now()->addMonth()->toDateString(),
                 'requires_affidavit' => true,
                 'remarks' => 'Approved subject to the deadline.',
             ])
@@ -423,7 +574,7 @@ class AdmissionReviewTest extends TestCase
         // Still blocked: the affidavit MMSC demanded has not been verified.
         $this->actingAs($registrar)
             ->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-                'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+                'scheduled_at' => $this->validOnsiteDate(),
             ])
             ->assertStatus(422);
 
@@ -441,7 +592,7 @@ class AdmissionReviewTest extends TestCase
         $this->assertTrue($sf9->fresh()->isCleared());
 
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-            'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'scheduled_at' => $this->validOnsiteDate(),
         ])->assertOk();
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
         $this->clearPaymentAtCashier($application);
@@ -452,7 +603,14 @@ class AdmissionReviewTest extends TestCase
             ->assertOk()
             ->assertJsonPath('application.review_status', AdmissionApplication::REVIEW_TEMPORARILY_ENROLLED);
 
-        $this->assertNull($application->fresh()->student_user_id, 'no portal account until enrollment is official');
+        // A temporary enrollee is on the roster and attending, so they get a
+        // student record and portal access now — the outstanding document
+        // changes their enrollment status, not whether they exist.
+        $student = Student::where('admission_application_id', $application->id)->first();
+
+        $this->assertNotNull($student, 'a temporary enrollee still joins the roster');
+        $this->assertSame(Student::TEMPORARILY_ENROLLED, $student->enrollment_status);
+        $this->assertNotNull($application->fresh()->student_user_id);
 
         // The applicant hands in the document; the Registrar verifies it; only
         // then does enrollment become official.
@@ -493,7 +651,7 @@ class AdmissionReviewTest extends TestCase
 
         $this->verifyAll($registrar, $application);
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/approve-onsite", [
-            'scheduled_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'scheduled_at' => $this->validOnsiteDate(),
         ])->assertOk();
         $this->actingAs($registrar)->postJson("/registrar/applications/{$application->id}/confirm-onsite")->assertOk();
         $this->clearPaymentAtCashier($application);
@@ -540,6 +698,28 @@ class AdmissionReviewTest extends TestCase
 
         $this->assertSame(AdmissionDocument::TO_FOLLOW_DECLINED, $sf9->fresh()->status);
         Mail::assertSent(AdmissionNotice::class);
+    }
+
+    public function test_approving_to_follow_always_uses_the_fixed_school_wide_deadline(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->submitApplication();
+
+        $sf9 = $application->documents->firstWhere('doc_key', 'sf9');
+        $sf9->forceFill(['status' => AdmissionDocument::TO_FOLLOW_PENDING, 'to_follow' => true, 'path' => null])->save();
+
+        // A caller-supplied deadline must be ignored entirely — MMSC's fixed
+        // date for the school year is the only one that can ever be set.
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/to-follow/approve", [
+                'doc_key' => 'sf9',
+                'deadline' => now()->addYears(5)->toDateString(),
+            ])
+            ->assertOk();
+
+        $expected = Carbon::parse(config('mmsc.admission.to_follow_deadline'))->toDateString();
+        $this->assertSame($expected, $sf9->fresh()->to_follow_deadline->toDateString());
     }
 
     public function test_rejection_requires_a_reason_and_is_written_to_the_log(): void

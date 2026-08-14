@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmissionApplicationController extends Controller
@@ -92,7 +93,7 @@ class AdmissionApplicationController extends Controller
     /**
      * Normalise a PH mobile number down to its digits (max 11, e.g. 09171234567).
      */
-    private function normaliseMobile(?string $value): ?string
+    public static function normaliseMobile(?string $value): ?string
     {
         if (blank($value)) {
             return null;
@@ -109,8 +110,8 @@ class AdmissionApplicationController extends Controller
         $step = (int) $request->input('step', 0);
 
         $data = match ($step) {
-            0 => $this->validateProgramStep($request),
-            1 => $this->validatePersonalStep($request),
+            0 => self::validateProgramStep($request),
+            1 => self::validatePersonalStep($request),
             default => [],
         };
 
@@ -127,7 +128,7 @@ class AdmissionApplicationController extends Controller
 
         // Only then may the applicant move on — and current_step must not
         // advance past a step that was just rejected.
-        $this->validateStepsForAdvance($application, $step, (int) $request->input('target_step', $step));
+        self::validateStepsForAdvance($application, $step, (int) $request->input('target_step', $step));
 
         // Drafts advance the furthest-reached step but never rewind it, so
         // jumping back to edit an earlier section doesn't lose your place.
@@ -139,7 +140,7 @@ class AdmissionApplicationController extends Controller
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -152,7 +153,7 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function validateProgramStep(Request $request): array
+    public static function validateProgramStep(Request $request): array
     {
         $validated = $request->validate([
             'grade_level' => ['nullable', Rule::in(array_keys(AdmissionApplication::GRADE_LEVELS))],
@@ -207,7 +208,7 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function validatePersonalStep(Request $request): array
+    public static function validatePersonalStep(Request $request): array
     {
         $validated = $request->validate([
             'first_name' => ['nullable', 'string', 'max:80'],
@@ -254,7 +255,7 @@ class AdmissionApplicationController extends Controller
 
         foreach (['father_mobile', 'mother_mobile', 'guardian_mobile'] as $field) {
             if (array_key_exists($field, $validated)) {
-                $validated[$field] = $this->normaliseMobile($validated[$field]);
+                $validated[$field] = self::normaliseMobile($validated[$field]);
             }
         }
 
@@ -327,7 +328,7 @@ class AdmissionApplicationController extends Controller
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -367,7 +368,7 @@ class AdmissionApplicationController extends Controller
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -415,17 +416,14 @@ class AdmissionApplicationController extends Controller
 
             return response()->json([
                 'ok' => true,
-                'application' => $this->present($application->fresh('documents')),
+                'application' => self::present($application->fresh('documents')),
             ]);
         }
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:400'],
-            'expected_at' => ['required', 'date', 'after_or_equal:today'],
         ], [
             'reason.required' => 'Tell the Registrar why this document cannot be submitted yet.',
-            'expected_at.required' => 'Give the date you expect to submit this document.',
-            'expected_at.after_or_equal' => 'The expected submission date cannot be in the past.',
         ]);
 
         $application->documents()->updateOrCreate(
@@ -434,14 +432,13 @@ class AdmissionApplicationController extends Controller
                 'to_follow' => true,
                 'status' => AdmissionDocument::TO_FOLLOW_PENDING,
                 'to_follow_reason' => $validated['reason'],
-                'to_follow_expected_at' => $validated['expected_at'],
                 'to_follow_decline_reason' => null,
             ]
         );
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -488,7 +485,7 @@ class AdmissionApplicationController extends Controller
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -503,7 +500,7 @@ class AdmissionApplicationController extends Controller
             ]);
         }
 
-        $this->validateForSubmission($application);
+        self::validateForSubmission($application);
 
         DB::transaction(function () use ($application) {
             $submittedAt = now();
@@ -526,7 +523,7 @@ class AdmissionApplicationController extends Controller
 
         return response()->json([
             'ok' => true,
-            'application' => $this->present($application->fresh('documents')),
+            'application' => self::present($application->fresh('documents')),
         ]);
     }
 
@@ -534,12 +531,12 @@ class AdmissionApplicationController extends Controller
      * The full required-field ruleset, applied only at submit time so that
      * partially-filled drafts can still be saved and resumed.
      */
-    private function validateForSubmission(AdmissionApplication $application): void
+    public static function validateForSubmission(AdmissionApplication $application): void
     {
         $errors = array_merge(
-            $this->programStepErrors($application),
-            $this->personalStepErrors($application),
-            $this->documentStepErrors($application),
+            self::programStepErrors($application),
+            self::personalStepErrors($application),
+            self::documentStepErrors($application),
         );
 
         if ($errors !== []) {
@@ -552,13 +549,13 @@ class AdmissionApplicationController extends Controller
      * where they are heading must be complete before they may move past it.
      * Going backwards, or saving in place, stays draft-tolerant.
      */
-    private function validateStepsForAdvance(AdmissionApplication $application, int $from, int $to): void
+    public static function validateStepsForAdvance(AdmissionApplication $application, int $from, int $to): void
     {
         for ($step = max($from, 0); $step < $to; $step++) {
             $errors = match ($step) {
-                0 => $this->programStepErrors($application),
-                1 => $this->personalStepErrors($application),
-                2 => $this->documentStepErrors($application),
+                0 => self::programStepErrors($application),
+                1 => self::personalStepErrors($application),
+                2 => self::documentStepErrors($application),
                 default => [],
             };
 
@@ -572,7 +569,7 @@ class AdmissionApplicationController extends Controller
      * @param  array<string, string>  $fields  field name => message when blank
      * @return array<string, string>
      */
-    private function requireFilled(AdmissionApplication $application, array $fields): array
+    public static function requireFilled(AdmissionApplication $application, array $fields): array
     {
         return collect($fields)
             ->filter(fn (string $message, string $field) => blank($application->{$field}))
@@ -584,9 +581,9 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, string>
      */
-    private function programStepErrors(AdmissionApplication $application): array
+    public static function programStepErrors(AdmissionApplication $application): array
     {
-        $errors = $this->requireFilled($application, [
+        $errors = self::requireFilled($application, [
             'grade_level' => 'Select a program level.',
             'applicant_type' => 'Select an applicant type.',
             'prev_school_name' => $application->applicant_type === 'transferee'
@@ -597,21 +594,21 @@ class AdmissionApplicationController extends Controller
         ]);
 
         if ($application->grade_level === 'shs') {
-            $errors += $this->requireFilled($application, [
+            $errors += self::requireFilled($application, [
                 'shs_track' => 'Select an SHS track.',
                 'shs_strand' => 'Select an SHS strand.',
             ]);
         }
 
         if ($application->applicant_type === 'transferee') {
-            $errors += $this->requireFilled($application, [
+            $errors += self::requireFilled($application, [
                 'last_grade_completed' => 'Select the last grade/level completed.',
                 'lrn' => 'LRN is required for transferees.',
             ]);
         }
 
         if (in_array($application->grade_level, ['jhs', 'shs'], true) && $application->voucher_status === 'yes') {
-            $errors += $this->requireFilled($application, [
+            $errors += self::requireFilled($application, [
                 'voucher_type' => 'Select a voucher type.',
             ]);
         }
@@ -624,9 +621,9 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, string>
      */
-    private function personalStepErrors(AdmissionApplication $application): array
+    public static function personalStepErrors(AdmissionApplication $application): array
     {
-        $errors = $this->requireFilled($application, [
+        $errors = self::requireFilled($application, [
             'first_name' => 'Enter the first name.',
             'last_name' => 'Enter the last name.',
             'date_of_birth' => 'Enter the date of birth.',
@@ -665,7 +662,7 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, string>
      */
-    private function documentStepErrors(AdmissionApplication $application): array
+    public static function documentStepErrors(AdmissionApplication $application): array
     {
         $missing = $application->missingRequiredDocuments();
 
@@ -702,11 +699,26 @@ class AdmissionApplicationController extends Controller
     }
 
     /**
+     * The blank Affidavit of Undertaking template — attached to the
+     * "To Follow" approval email, and linked from it as a backstop since some
+     * mail clients strip attachments. No applicant data, so no session or
+     * `admission` middleware is required to fetch it.
+     */
+    public function downloadAffidavitTemplate(): BinaryFileResponse
+    {
+        $path = resource_path('deped/Affidavit of Undertaking.docx');
+
+        abort_unless(is_file($path), 404);
+
+        return response()->download($path, 'Affidavit of Undertaking.docx');
+    }
+
+    /**
      * The application shape the Alpine front-end consumes.
      *
      * @return array<string, mixed>
      */
-    public function present(AdmissionApplication $application): array
+    public static function present(AdmissionApplication $application): array
     {
         $documents = $application->documents->keyBy('doc_key');
 

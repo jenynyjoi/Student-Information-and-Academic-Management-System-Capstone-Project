@@ -6,18 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Support\AdmissionReviewPresenter;
+use App\Support\EnrollmentStatusPresenter;
+use App\Support\OnsiteScheduler;
+use App\Support\SectioningPresenter;
+use App\Support\StudentRecordsPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 
 /**
  * The Registrar Portal's real data.
  *
- * Only what the admission pipeline actually knows is wired: the dashboard's
- * statistic cards, review queue, "Needs Attention" list and status overview,
- * plus the whole Admission Review screen. Sectioning, Records, Clearance,
- * Document Requests and Year-End are still the static mockups they were — they
- * depend on modules (enrollment records, ledgers, clearance sign-offs) that
- * don't exist yet.
+ * Wired to real data: the dashboard's statistic cards, review queue, "Needs
+ * Attention" list and status overview, the whole Admission Review screen, and
+ * Sectioning. Clearance, Document Requests and Year-End are still the static
+ * mockups they were — they depend on modules (ledgers, clearance sign-offs,
+ * grading) that don't exist yet.
  */
 class RegistrarPortalController extends Controller
 {
@@ -29,7 +32,14 @@ class RegistrarPortalController extends Controller
             ->orderByDesc('submitted_at')
             ->get();
 
-        $rows = $applications->map(fn (AdmissionApplication $a) => AdmissionReviewPresenter::application($a));
+        // Computed once per page load, not per row — OnsiteScheduler runs
+        // several count queries to find the earliest open day, and doing
+        // that for every application in the queue would be an N+1. Every
+        // row shares the same recommendation; AdmissionReviewPresenter only
+        // attaches it to rows actually eligible for scheduling.
+        $onsiteRecommendation = OnsiteScheduler::recommendation();
+
+        $rows = $applications->map(fn (AdmissionApplication $a) => AdmissionReviewPresenter::application($a, $onsiteRecommendation));
 
         return view('portal.registrar', [
             'applicationsRaw' => $rows->all(),
@@ -38,6 +48,15 @@ class RegistrarPortalController extends Controller
             'statusOverviewRaw' => $this->statusOverview($rows),
             'queueFiltersRaw' => $this->queueFilters($rows),
             'gradeFiltersRaw' => $this->gradeFilters($rows),
+            'sectioningRaw' => SectioningPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+            'enrollmentRaw' => EnrollmentStatusPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+            'recordsRaw' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+
+            // Raised by families from their own portals. Both are queues of
+            // requests, never of changes already made — nothing here has
+            // touched a learner record until the Registrar decides it.
+            'correctionsRaw' => CorrectionReviewController::queuePayload(),
+            'transfersRaw' => TransferReviewController::queuePayload(),
         ]);
     }
 
