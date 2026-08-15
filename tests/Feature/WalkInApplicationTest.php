@@ -260,6 +260,52 @@ class WalkInApplicationTest extends TestCase
         $this->assertNotNull(AdmissionApplication::find($application->id));
     }
 
+    public function test_a_walk_in_learner_is_enrolled_with_the_new_student_email_format(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $cashier = User::create([
+            'name' => 'Cashier', 'email' => 'accounting@mmsc.edu.ph',
+            'password' => 'password', 'role' => 'accounting', 'status' => 'active',
+        ]);
+
+        $application = $this->fullyPreparedWalkIn($registrar);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/walk-in/submit", ['consent' => true])
+            ->assertOk();
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/assess")
+            ->assertOk();
+
+        $due = $application->fresh('assessment')->assessment->downpayment_required;
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/payments", ['amount' => $due, 'method' => 'Cash'])
+            ->assertOk();
+
+        $this->actingAs($cashier)
+            ->postJson("/accounting/admissions/{$application->id}/clear")
+            ->assertOk();
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/confirm-enrollment")
+            ->assertOk();
+
+        $fresh = $application->fresh();
+        $student = User::find($fresh->student_user_id);
+
+        // Juan "Dela" Cruz -> lastname + firstname + middle initial, run on, no dots.
+        $this->assertSame('cruzjuand@mmsc.edu.ph', $student->email);
+
+        Mail::assertSent(AdmissionNotice::class, function (AdmissionNotice $mail) use ($fresh) {
+            return $mail->referenceCode === $fresh->reference_code
+                && array_key_exists('Student Portal — username', $mail->details)
+                && array_key_exists('Student Portal — temporary password', $mail->details);
+        });
+    }
+
     public function test_walk_in_endpoints_404_against_a_non_walk_in_application(): void
     {
         $registrar = $this->registrar();

@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Support\AdmissionEnroller;
 use App\Support\AdmissionNotifier;
 use App\Support\EnrollmentStatusPresenter;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -239,7 +240,13 @@ class EnrollmentStatusController extends Controller
             'enrollment',
         );
 
-        return $this->fresh($student, $student->fullName().' is now Officially Enrolled');
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
+
+        return $this->fresh(
+            $student,
+            $student->fullName().' is now Officially Enrolled',
+            [RealtimeSync::STUDENT_RECORDS, RealtimeSync::ADMISSION_QUEUE]
+        );
     }
 
     /* ------------------------------------------------------------------
@@ -375,11 +382,16 @@ class EnrollmentStatusController extends Controller
     /**
      * Every mutation answers with the whole screen — counters, rows and filter
      * counts change together, and re-deriving them server-side is the only way
-     * they cannot disagree with each other.
+     * they cannot disagree with each other. Also the one place a real-time
+     * sync trigger belongs — see App\Support\RealtimeSync.
+     *
+     * @param  array<int, string>  $extraTopics
      */
-    private function fresh(?Student $student, string $message): JsonResponse
+    private function fresh(?Student $student, string $message, array $extraTopics = []): JsonResponse
     {
         $student?->refresh();
+
+        RealtimeSync::registrar([RealtimeSync::ENROLLMENT_STATUS, ...$extraTopics]);
 
         return response()->json([
             'ok' => true,

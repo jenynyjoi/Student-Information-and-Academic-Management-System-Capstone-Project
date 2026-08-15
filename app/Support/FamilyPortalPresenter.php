@@ -28,7 +28,10 @@ final class FamilyPortalPresenter
      */
     public static function payload(Student $student, string $viewer): array
     {
-        $student->loadMissing(['section', 'clearances', 'academicRecords', 'correctionRequests', 'transferRequests']);
+        $student->loadMissing([
+            'section', 'clearances', 'academicRecords', 'correctionRequests',
+            'transferRequests', 'documentRequests.events',
+        ]);
 
         return [
             'viewer' => $viewer,
@@ -40,6 +43,7 @@ final class FamilyPortalPresenter
             'clearance' => self::clearance($student),
             'correction' => self::correction($student),
             'transfer' => self::transfer($student),
+            'documents' => DocumentRequestPresenter::family($student),
             'portal_choice' => self::portalChoice($student),
         ];
     }

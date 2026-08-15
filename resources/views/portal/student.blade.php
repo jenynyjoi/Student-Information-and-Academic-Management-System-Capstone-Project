@@ -28,6 +28,11 @@ $navGroups = [
             // reaches the portal before the Registrar links it). The screens
             // below read REC and render an explanatory empty state when it is
             // null rather than falling back to invented data.
+            //
+            // A plain `const` here would not be enough for real-time sync: a
+            // background refetch has to *reassign* the record, and only a
+            // property Alpine actually tracks (`this._rec` below) triggers a
+            // re-render when that happens — a closed-over variable doesn't.
             const REC = @json($record);
 
             const STUDENT = REC ? {
@@ -90,15 +95,6 @@ $navGroups = [
                     ] },
             ];
 
-            const CATALOG = [
-                { label: 'Certificate of Enrollment', note: 'Proof that you are currently enrolled this school year', days: '2–3 days', gated: false },
-                { label: 'Certificate of Good Moral Character', note: 'Signed by Guidance and the Principal', days: '3–5 days', gated: true },
-                { label: 'Certified Copy of SF9 (Report Card)', note: 'Certified true copy of your latest report card', days: '3–5 days', gated: true },
-                { label: 'Certified Copy of SF10 / Form 137', note: 'Permanent record — DepEd Order No. 54 s. 2016 & No. 11 s. 2018 require this to transmit school-to-school only. Ask your receiving school to send an official request.', days: '—', gated: false, restricted: true },
-                { label: 'Certificate of Good Standing', note: 'States you have no outstanding obligation', days: '3–5 days', gated: true },
-                { label: 'Certification of Grade Level Completion', note: 'For learners who finished the previous grade level', days: '3–5 days', gated: false },
-            ];
-
             const NOTICES = [
                 { tag: 'Enrollment', title: 'Re-enrollment for S.Y. 2027–2028 opens April 1', body: "Reservation slips may be filed at the Registrar's Office starting January 15. Continuing learners keep their slots until March 31 — after that, slots are released to new applicants.", date: '28 Jul 2026', author: "Registrar's Office", pin: true },
                 { tag: 'Clearance', title: 'End-of-quarter clearance runs 03–07 August', body: 'Seven offices sign off: Accounting, Registrar, Canteen, Guidance, Librarian, School Head and your Class Adviser. Watch your Clearance page — statuses update the moment an office signs.', date: '27 Jul 2026', author: "Registrar's Office", pin: false },
@@ -122,78 +118,16 @@ $navGroups = [
                 hold: { status: 'ON HOLD', chipBg: '#fee2e2', chipFg: '#dc2626', tileBg: '#fef2f2', tileFg: '#dc2626', bar: '#dc2626', detailBg: '#fef2f2', detailBorder: '#fecaca' },
             };
 
-            const trackStep = (label, when, state, last) => {
-                const done = state === 'done';
-                const now = state === 'now';
-                const block = state === 'block';
-                return {
-                    label, when,
-                    icon: done ? 'solar:check-circle-bold' : (block ? 'solar:lock-keyhole-minimalistic-bold' : (now ? 'solar:clock-circle-bold' : 'solar:minus-circle-linear')),
-                    dotBg: done ? '#0d4c8f' : (block ? '#fee2e2' : (now ? '#fef9c3' : '#ffffff')),
-                    iconFg: done ? '#ffffff' : (block ? '#dc2626' : (now ? '#a16207' : '#cbd5e1')),
-                    ring: done ? '#bfdbfe' : (block ? '#fecaca' : (now ? '#fde68a' : '#e2e8f0')),
-                    line: done ? '#0d4c8f' : '#e2e8f0',
-                    lineLast: !!last,
-                    fg: done ? '#334155' : (block ? '#dc2626' : (now ? '#a16207' : '#94a3b8')),
-                };
-            };
-
-            const ACTIVE_REQUESTS = [
-                {
-                    doc: 'Certificate of Good Moral Character', ref: 'REQ-26-0188', copies: '1 copy',
-                    purpose: 'Transferring to another school', date: '28 Jul 2026',
-                    status: 'On hold — clearance pending', chipBg: '#fee2e2', chipFg: '#dc2626',
-                    track: [
-                        trackStep('Submitted', 'Jul 28', 'done'),
-                        trackStep('Clearance check', 'Blocked', 'block'),
-                        trackStep('Processing', 'Waiting', 'todo'),
-                        trackStep('Ready to claim', '—', 'todo', true),
-                    ],
-                    log: [
-                        { date: 'Jul 28', text: "Request received by the Registrar's Office — logged as REQ-26-0188." },
-                        { date: 'Jul 28', text: 'Automatic clearance check found 2 holds; request tagged On hold.' },
-                        { date: 'Jul 27', text: 'Library hold placed — 1 unreturned book (Marilou Salas).' },
-                    ],
-                    hasBlockers: true,
-                    blockers: [
-                        { icon: 'solar:wallet-bold', text: 'Accounting — ₱2,400 balance' },
-                        { icon: 'solar:book-bold', text: 'Library — 1 unreturned book' },
-                    ],
-                },
-                {
-                    doc: 'Certificate of Enrollment', ref: 'REQ-26-0171', copies: '2 copies',
-                    purpose: 'Scholarship application', date: '18 Jul 2026',
-                    status: 'Ready to claim', chipBg: '#dcfce7', chipFg: '#16a34a',
-                    track: [
-                        trackStep('Submitted', 'Jul 18', 'done'),
-                        trackStep('Clearance check', 'Not required', 'done'),
-                        trackStep('Processing', 'Jul 21', 'done'),
-                        trackStep('Ready to claim', 'Jul 22', 'done', true),
-                    ],
-                    log: [
-                        { date: 'Jul 22', text: 'Printed and signed by the Registrar — ready for release.' },
-                        { date: 'Jul 21', text: 'Enrollment verified against the current school year record.' },
-                        { date: 'Jul 18', text: 'Request received — no clearance gate for this document.' },
-                    ],
-                    hasBlockers: false, blockers: [],
-                },
-            ];
-
-            const HISTORY = [
-                { ref: 'REQ-26-0188', item: 'Certificate of Good Moral Character', filed: '28 Jul 2026', closed: '—', outcome: 'On hold', chipBg: '#fee2e2', chipFg: '#dc2626' },
-                { ref: 'REQ-26-0171', item: 'Certificate of Enrollment', filed: '18 Jul 2026', closed: '22 Jul 2026', outcome: 'Ready to claim', chipBg: '#dcfce7', chipFg: '#16a34a' },
-                { ref: 'REN-26-0044', item: 'Reservation for S.Y. 2027–2028', filed: '12 Jul 2026', closed: '12 Jul 2026', outcome: 'Reserved', chipBg: '#eff6ff', chipFg: '#2563eb' },
-                { ref: 'REQ-26-0118', item: 'Certified Copy of SF9 (Report Card)', filed: '20 Jun 2026', closed: '26 Jun 2026', outcome: 'Claimed', chipBg: '#f1f5f9', chipFg: '#64748b' },
-                { ref: 'CLR-26-0009', item: 'Year-end clearance S.Y. 2025–2026', filed: '30 Mar 2026', closed: '08 Apr 2026', outcome: 'Completed', chipBg: '#f1f5f9', chipFg: '#64748b' },
-                { ref: 'ENR-26-0311', item: 'Enrollment confirmation S.Y. 2026–2027', filed: '01 Jun 2026', closed: '03 Jun 2026', outcome: 'Confirmed', chipBg: '#f1f5f9', chipFg: '#64748b' },
-            ];
-
-            const STEP_DEF = [
-                ['Reservation filed', 'Submitted 12 Jul 2026', 'done'],
-                ['Clearance complete', '2 offices still holding', 'block'],
-                ['Requirements check', 'SF10 validation pending', 'todo'],
-                ['Assessment issued', 'Accounting issues after clearance', 'todo'],
-                ['Enrolled for 2027–2028', 'Registrar confirms section', 'todo'],
+            // UI-only catalog for the Document Requests screen — matches the
+            // design handoff. Filing/tracking is not wired to a real backend
+            // yet, so the request queue below is a client-side fixture.
+            const CATALOG = [
+                { label: 'Certificate of Enrollment', note: 'Proof that you are currently enrolled this school year', days: '2–3 days', gated: false },
+                { label: 'Certificate of Good Moral Character', note: 'Signed by Guidance and the Principal', days: '3–5 days', gated: true },
+                { label: 'Certified Copy of SF9 (Report Card)', note: 'Certified true copy of your latest report card', days: '3–5 days', gated: true },
+                { label: 'Certified Copy of SF10 / Form 137', note: 'Permanent record — DepEd Order No. 54 s. 2016 & No. 11 s. 2018 require this to transmit school-to-school only. Ask your receiving school to send an official request.', days: '—', gated: false, restricted: true },
+                { label: 'Certificate of Good Standing', note: 'States you have no outstanding obligation', days: '3–5 days', gated: true },
+                { label: 'Certification of Grade Level Completion', note: 'For learners who finished the previous grade level', days: '3–5 days', gated: false },
             ];
 
             const TITLES = {
@@ -208,8 +142,7 @@ $navGroups = [
 
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false, searchQuery: '', openDept: 'cashier', docTab: 'request', selectedDoc: 'Certificate of Good Moral Character',
-                docHelpPinned: false, docHelpHover: false, annFilter: 'All',
+                userMenuOpen: false, searchQuery: '', openDept: 'cashier', annFilter: 'All',
                 prefs: { release: true, clearance: true, enroll: true, sms: false },
 
                 // Set true (e.g. per-student, once a real backend feeds this) to show the read-only
@@ -217,6 +150,7 @@ $navGroups = [
                 archiveMode: false, archiveStatus: 'TRANSFERRED OUT', archiveDate: 'August 15, 2026',
 
                 student: STUDENT,
+                _rec: REC,
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -230,6 +164,30 @@ $navGroups = [
                 },
 
                 go(screen, extra) { this.screen = screen; this.mobileSidebarOpen = false; Object.assign(this, extra || {}); },
+
+                // ============ REAL-TIME SYNC ============
+                // Reverb -> Echo -> here. The broadcast carries only a topic
+                // name (App\Support\RealtimeSync), never the record — this
+                // always re-fetches the authoritative payload and swaps it
+                // into `_rec`, which every profile/clearance/correction
+                // getter above already reads live.
+                init() {
+                    if (!window.MMSCRealtime) return;
+                    window.MMSCRealtime.onSync('student.{{ auth()->id() }}');
+                    window.MMSCRealtime.sync.register('family:record', () => this.syncRecord());
+                },
+                async syncRecord() {
+                    try {
+                        const res = await fetch('{{ route('portal.sync.record') }}', { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        this._rec = data.record;
+                    } catch (e) {
+                        // A missed background refresh is not worth surfacing —
+                        // the next successful one, or the next page load,
+                        // still shows the true server state.
+                    }
+                },
 
                 /* ----------------------------------------------------------
                  | Request a record correction
@@ -251,11 +209,11 @@ $navGroups = [
                 corrError: '',
                 corrDragging: false,
 
-                get corrFields() { return REC ? REC.correction.fields : []; },
-                get corrRequests() { return REC ? REC.correction.requests : []; },
-                get corrMaxKb() { return REC ? REC.correction.max_upload_kb : 5120; },
+                get corrFields() { return this._rec ? this._rec.correction.fields : []; },
+                get corrRequests() { return this._rec ? this._rec.correction.requests : []; },
+                get corrMaxKb() { return this._rec ? this._rec.correction.max_upload_kb : 5120; },
                 get corrSelected() { return this.corrFields.find(f => f.key === this.corrField) || null; },
-                get corrSubjectLine() { return REC ? REC.identity.name + ' · ' + REC.identity.student_no : ''; },
+                get corrSubjectLine() { return this._rec ? this._rec.identity.name + ' · ' + this._rec.identity.student_no : ''; },
                 get corrCurrent() { return this.corrSelected ? (this.corrSelected.current || '—') : ''; },
                 get corrInputType() { return this.corrSelected ? this.corrSelected.input : 'text'; },
 
@@ -269,7 +227,7 @@ $navGroups = [
                 },
 
                 openCorrection(field) {
-                    if (!REC) return;
+                    if (!this._rec) return;
                     this.corrError = '';
                     this.corrField = field || '';
                     this.corrValue = '';
@@ -349,7 +307,7 @@ $navGroups = [
                    same count — a tile disagreeing with the screen behind it is
                    worse than either being absent. A missing row reads as
                    Pending, never Cleared: silence is not consent on a sign-off. */
-                get clearanceDepts() { return REC ? REC.clearance.departments : []; },
+                get clearanceDepts() { return this._rec ? this._rec.clearance.departments : []; },
                 get depts() {
                     return this.clearanceDepts.map(d => {
                         const state = d.status === 'cleared' ? 'ok' : (d.status === 'uncleared' ? 'hold' : 'pend');
@@ -375,47 +333,157 @@ $navGroups = [
                     });
                 },
                 get clearanceBar() { return this.clearanceDepts.map(d => d.bar); },
-                get clearedCount() { return REC ? REC.clearance.cleared : 0; },
-                get clearanceTotal() { return REC ? REC.clearance.total : 7; },
+                get clearedCount() { return this._rec ? this._rec.clearance.cleared : 0; },
+                get clearanceTotal() { return this._rec ? this._rec.clearance.total : 7; },
                 get holdCount() { return this.clearanceDepts.filter(d => d.status === 'uncleared').length; },
                 get pendCount() { return this.clearanceDepts.filter(d => d.status === 'pending').length; },
                 toggleDept(key) { this.openDept = this.openDept === key ? null : key; },
 
-                get catalog() {
-                    return CATALOG.map(c => {
-                        const on = this.selectedDoc === c.label;
-                        return {
-                            label: c.label, note: c.note, days: c.restricted ? 'Restricted' : c.days,
-                            gated: !!c.gated, restricted: !!c.restricted,
-                            border: c.restricted ? '#fecaca' : (on ? '#0d4c8f' : '#f1f5f9'),
-                            bg: c.restricted ? '#fef2f2' : (on ? '#eff6ff' : '#ffffff'),
-                            dotRing: c.restricted ? '#fca5a5' : (on ? '#0d4c8f' : '#cbd5e1'),
-                            dotInner: on && !c.restricted ? '#0d4c8f' : 'transparent',
-                            daysColor: c.restricted ? '#b91c1c' : '#64748b',
-                            selectable: !c.restricted,
-                        };
-                    });
+                /* ----------------------------------------------------------
+                 | Document Requests
+                 |
+                 | Real, read straight off the record payload. Which offices
+                 | gate which document is server-side config
+                 | (mmsc.documents.catalog), resolved by DocumentClearance —
+                 | never decided here, so this screen cannot disagree with the
+                 | Registrar's about what a document actually needs.
+                 --------------------------------------------------------- */
+                docTab: 'request',
+                docHelpPinned: false, docHelpHover: false,
+                selectedDoc: '', docPurpose: '', docCopies: 1, docNote: '',
+                docBusy: false, docError: '', docJustSubmitted: '',
+
+                // SF10 is not an over-the-counter document — it moves school to
+                // school, so selecting it swaps the form for these fields
+                // instead of asking how many copies the family would like.
+                s2sSchool: '', s2sContact: '', s2sEmail: '', s2sReason: '', s2sMethod: 'email',
+                s2sMethods: @js(config('mmsc.documents.transfer_methods')),
+
+                get docs() {
+                    return this._rec ? this._rec.documents
+                        : { catalog: [], purposes: [], active: [], history: [], max_copies: 10 };
                 },
-                selectDoc(c) { if (c.selectable) this.selectedDoc = c.label; },
+                get catalog() { return this.docs.catalog.map(c => ({ ...c, selected: this.selectedDoc === c.key })); },
+                get docRequests() { return this.docs.active; },
+                get docHistory() { return this.docs.history; },
+                get docPurposes() { return this.docs.purposes; },
+                get selectedEntry() { return this.docs.catalog.find(c => c.key === this.selectedDoc) || null; },
+                get selectedLabel() { return this.selectedEntry ? this.selectedEntry.label : ''; },
+                get isSchoolToSchool() { return !!(this.selectedEntry && this.selectedEntry.school_to_school); },
 
-                get activeRequests() { return ACTIVE_REQUESTS; },
-                get history() { return HISTORY; },
+                // The offices gating *this* document, not all seven.
+                get selectedHolds() { return this.selectedEntry ? (this.selectedEntry.holds || []) : []; },
+                get selectedGates() { return this.selectedEntry ? (this.selectedEntry.clearance || []) : []; },
 
-                get steps() {
-                    return STEP_DEF.map((st, i) => {
-                        const done = st[2] === 'done';
-                        const block = st[2] === 'block';
-                        return {
-                            title: st[0], note: st[1],
-                            icon: done ? 'solar:check-circle-bold' : (block ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:minus-circle-linear'),
-                            dotBg: done ? '#0d4c8f' : (block ? '#fee2e2' : '#ffffff'),
-                            dotFg: done ? '#ffffff' : (block ? '#dc2626' : '#cbd5e1'),
-                            ring: done ? '#bfdbfe' : (block ? '#fecaca' : '#e2e8f0'),
-                            lineBg: done ? '#0d4c8f' : '#e2e8f0',
-                            last: i === STEP_DEF.length - 1,
-                            titleFg: done ? '#334155' : (block ? '#dc2626' : '#94a3b8'),
+                get docTabs() {
+                    return [
+                        { key: 'request', label: 'Request a document', icon: 'solar:file-send-bold', count: 0 },
+                        { key: 'active', label: 'My requests', icon: 'solar:clipboard-list-bold', count: this.docRequests.length },
+                        { key: 'history', label: 'History', icon: 'solar:history-bold', count: 0 },
+                    ];
+                },
+                goDocTab(key) { this.docTab = key; if (key !== 'active') this.docJustSubmitted = ''; },
+                get docHelpOpen() { return this.docHelpPinned || this.docHelpHover; },
+                toggleDocHelp() { this.docHelpPinned = !this.docHelpPinned; },
+
+                selectDoc(entry) {
+                    this.selectedDoc = entry.key;
+                    this.docError = '';
+                    if (!this.docPurpose) this.docPurpose = this.docPurposes[0] || '';
+                },
+
+                get docCanSubmit() {
+                    if (this.docBusy || !this.selectedDoc) return false;
+                    if (this.isSchoolToSchool) return this.s2sSchool.trim().length > 0 && this.s2sReason.trim().length > 0;
+                    return !!this.docPurpose && Number(this.docCopies) >= 1;
+                },
+
+                docStepMeta(state) {
+                    const done = state === 'done', block = state === 'block', now = state === 'now';
+                    return {
+                        icon: done ? 'solar:check-circle-bold' : (block ? 'solar:lock-keyhole-minimalistic-bold' : (now ? 'solar:clock-circle-bold' : 'solar:minus-circle-linear')),
+                        dotBg: done ? '#0d4c8f' : (block ? '#fee2e2' : (now ? '#fef9c3' : '#ffffff')),
+                        iconFg: done ? '#ffffff' : (block ? '#dc2626' : (now ? '#a16207' : '#cbd5e1')),
+                        ring: done ? '#bfdbfe' : (block ? '#fecaca' : (now ? '#fde68a' : '#e2e8f0')),
+                        line: done ? '#0d4c8f' : '#e2e8f0',
+                        fg: done ? '#334155' : (block ? '#dc2626' : (now ? '#a16207' : '#94a3b8')),
+                    };
+                },
+
+                async submitDocRequest() {
+                    if (!this.docCanSubmit) return;
+                    this.docBusy = true;
+                    this.docError = '';
+
+                    const url = this.isSchoolToSchool
+                        ? '{{ route('portal.document-requests.school-to-school') }}'
+                        : '{{ route('portal.document-requests.store') }}';
+
+                    const body = this.isSchoolToSchool
+                        ? {
+                            receiving_school: this.s2sSchool.trim(),
+                            receiving_contact: this.s2sContact.trim() || null,
+                            receiving_email: this.s2sEmail.trim() || null,
+                            transfer_reason: this.s2sReason.trim(),
+                            preferred_method: this.s2sMethod,
+                            note: this.docNote.trim() || null,
+                        }
+                        : {
+                            document_key: this.selectedDoc,
+                            purpose: this.docPurpose,
+                            copies: Number(this.docCopies),
+                            note: this.docNote.trim() || null,
                         };
-                    });
+
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body),
+                        });
+                        const data = await res.json();
+
+                        if (!res.ok) {
+                            this.docError = Object.values(data.errors || {}).flat()[0]
+                                || data.message || 'That request could not be filed.';
+                            return;
+                        }
+
+                        // Re-rendered from the server rather than spliced in
+                        // locally: filing changes the catalog's own gate state,
+                        // the active list and the history all at once.
+                        this._rec = { ...this._rec, documents: data.documents };
+                        this.docJustSubmitted = data.reference;
+                        this.selectedDoc = ''; this.docCopies = 1; this.docNote = '';
+                        this.s2sSchool = ''; this.s2sContact = ''; this.s2sEmail = ''; this.s2sReason = '';
+                        this.docTab = 'active';
+                    } catch (e) {
+                        this.docError = 'Could not reach the server. Please try again.';
+                    } finally { this.docBusy = false; }
+                },
+
+                async cancelDocRequest(id) {
+                    if (this.docBusy) return;
+                    this.docBusy = true;
+                    try {
+                        const res = await fetch('{{ url('my/document-requests') }}/' + id + '/cancel', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({}),
+                        });
+                        const data = await res.json();
+                        if (res.ok) this._rec = { ...this._rec, documents: data.documents };
+                    } catch (e) {
+                        // A failed cancel leaves the request exactly as it was.
+                    } finally { this.docBusy = false; }
                 },
 
                 get filteredNotices() {
@@ -430,14 +498,14 @@ $navGroups = [
 
                 // Counted off the record at request time, the same rule the
                 // Registrar's own screens follow.
-                get stats() { return REC ? REC.stats : []; },
+                get stats() { return this._rec ? this._rec.stats : []; },
 
                 // Only real items. An empty list is a common and legitimate
                 // answer, and the card says so rather than inventing chores.
-                get todo() { return REC ? REC.todo : []; },
+                get todo() { return this._rec ? this._rec.todo : []; },
 
                 quickActions: [
-                    { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents', extra: { docTab: 'request' } },
+                    { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents' },
                     { label: 'View my clearance', icon: 'solar:clipboard-check-bold', border: '#fdba74', fg: '#ea580c', screen: 'clearance' },
                     { label: 'Re-enroll for 2027–2028', icon: 'solar:restart-square-bold', border: '#d8b4fe', fg: '#9333ea', screen: 'reenroll' },
                     { label: 'Update my contact details', icon: 'solar:phone-bold', border: '#86efac', fg: '#16a34a', screen: 'settings' },
@@ -446,9 +514,9 @@ $navGroups = [
                 // My Information, straight from the Registrar's record. Rows
                 // carry their own `locked` flag so the card and the correction
                 // modal can never disagree about which fields need a ticket.
-                get profileCards() { return REC ? REC.profile_cards : []; },
-                get hasRecord() { return REC !== null; },
-                get record() { return REC; },
+                get profileCards() { return this._rec ? this._rec.profile_cards : []; },
+                get hasRecord() { return this._rec !== null; },
+                get record() { return this._rec; },
 
                 recordStrip: [
                     { label: 'School year', value: 'S.Y. 2026–2027' },
@@ -899,48 +967,58 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- DOCUMENTS --}}
+                {{-- DOCUMENTS — real. Backed by DocumentRequestPresenter::family();
+                     each document's gate comes from mmsc.documents.catalog, so
+                     this screen shows exactly the offices that document needs
+                     and never all seven. --}}
                 <div x-show="screen === 'documents'" x-cloak class="flex flex-col gap-5">
                     <div class="flex w-fit gap-1.5 rounded-[10px] bg-slate-100 p-1 dark:bg-slate-800">
-                        <button @click="docTab = 'request'" :class="docTab === 'request' ? 'bg-white text-mmsc-blue shadow-sm dark:bg-slate-700' : 'bg-transparent text-slate-500'" class="flex items-center gap-1.75 rounded-lg border-none px-4 py-2 text-[12.5px] font-semibold cursor-pointer">
-                            <iconify-icon icon="solar:file-send-bold" width="15"></iconify-icon>Request a document
-                        </button>
-                        <button @click="docTab = 'active'" :class="docTab === 'active' ? 'bg-white text-mmsc-blue shadow-sm dark:bg-slate-700' : 'bg-transparent text-slate-500'" class="flex items-center gap-1.75 rounded-lg border-none px-4 py-2 text-[12.5px] font-semibold cursor-pointer">
-                            <iconify-icon icon="solar:clipboard-list-bold" width="15"></iconify-icon>My requests
-                            <span class="rounded-full px-1.75 py-px text-[10px] font-bold" :class="docTab === 'active' ? 'bg-mmsc-blue text-white' : 'bg-slate-200 text-slate-500'" x-text="activeRequests.length"></span>
-                        </button>
-                        <button @click="docTab = 'history'" :class="docTab === 'history' ? 'bg-white text-mmsc-blue shadow-sm dark:bg-slate-700' : 'bg-transparent text-slate-500'" class="flex items-center gap-1.75 rounded-lg border-none px-4 py-2 text-[12.5px] font-semibold cursor-pointer">
-                            <iconify-icon icon="solar:history-bold" width="15"></iconify-icon>History
-                        </button>
+                        <template x-for="t in docTabs" :key="t.key">
+                            <button @click="goDocTab(t.key)" :class="docTab === t.key ? 'bg-white text-mmsc-blue dark:bg-slate-700' : 'bg-transparent text-slate-500 dark:text-slate-400'" class="flex cursor-pointer items-center gap-1.75 rounded-lg border-none px-4 py-2 text-[12.5px] font-semibold">
+                                <iconify-icon :icon="t.icon" width="15"></iconify-icon><span x-text="t.label"></span>
+                                <span x-show="t.count" class="rounded-full px-1.75 py-0.25 text-[10px] font-bold" :class="docTab === t.key ? 'bg-mmsc-blue text-white' : 'bg-slate-200 text-slate-500 dark:bg-slate-600'" x-text="t.count"></span>
+                            </button>
+                        </template>
                     </div>
 
                     {{-- Request a document --}}
-                    <div x-show="docTab === 'request'" x-cloak class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+                    <div x-show="docTab === 'request'" x-cloak class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
                         <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                             <div class="relative mb-4 flex items-center gap-2">
                                 <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-white">Choose a document</h3>
-                                <button @click="docHelpPinned = !docHelpPinned" @mouseenter="docHelpHover = true" @mouseleave="docHelpHover = false" title="Which documents can be requested here?" class="flex h-6 w-6 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-mmsc-blue cursor-pointer dark:border-slate-600 dark:bg-slate-900">
+                                <button @click="toggleDocHelp()" @mouseenter="docHelpHover = true" @mouseleave="docHelpHover = false" title="Which documents can be requested here?" class="flex h-6 w-6 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-mmsc-blue dark:bg-slate-900">
                                     <iconify-icon icon="solar:question-circle-bold" width="14"></iconify-icon>
                                 </button>
-                                <div x-show="docHelpPinned || docHelpHover" x-cloak @mouseenter="docHelpHover = true" @mouseleave="docHelpHover = false" class="absolute left-0 top-[calc(100%+8px)] z-20 w-90 max-w-[calc(100vw-60px)] rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_18px_40px_-12px_rgba(15,23,42,.3)] dark:border-slate-700 dark:bg-slate-800">
-                                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500 dark:text-slate-400">Only documents the Registrar's Office issues to enrolled learners are listed. Items marked <strong class="text-[#d97706]">clearance-gated</strong> will be logged but released only after the listed offices clear you. Items marked <strong class="text-[#b91c1c]">restricted</strong> cannot be requested here — DepEd rules require those to transmit school-to-school only.</p>
+                                <div x-show="docHelpOpen" x-cloak @mouseenter="docHelpHover = true" @mouseleave="docHelpHover = false" class="absolute left-0 top-[calc(100%+8px)] z-20 w-90 max-w-[calc(100vw-60px)] rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_18px_40px_-12px_rgba(15,23,42,.3)] dark:border-slate-700 dark:bg-slate-800">
+                                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500 dark:text-slate-400">Only documents the Registrar's Office issues to enrolled learners are listed. Items marked <strong class="text-[#d97706]">clearance-gated</strong> are logged straight away and released once the offices listed on them sign off — each document has its own, not all seven. <strong class="text-[#b91c1c]">SF10 / Form 137</strong> is the permanent academic record and is transferred school-to-school under DepEd Order No. 54 s. 2016.</p>
                                 </div>
                             </div>
                             <div class="flex flex-col gap-2.25">
-                                <template x-for="c in catalog" :key="c.label">
-                                    <button @click="selectDoc(c)" :style="'border-color:' + c.border + ';background:' + c.bg" :class="c.selectable ? 'cursor-pointer' : 'cursor-default'" class="flex w-full items-start gap-3 rounded-[10px] border-[1.5px] px-3.75 py-3.5 text-left">
-                                        <span class="mt-0.5 flex h-4.25 w-4.25 flex-none items-center justify-center rounded-full border-2" :style="'border-color:' + c.dotRing">
-                                            <span class="h-1.75 w-1.75 rounded-full" :style="'background:' + c.dotInner"></span>
+                                <template x-for="c in catalog" :key="c.key">
+                                    <button @click="selectDoc(c)" class="flex w-full cursor-pointer items-start gap-3 rounded-[10px] border-[1.5px] px-3.75 py-3.5 text-left" :style="{ borderColor: c.school_to_school ? (c.selected ? '#b91c1c' : '#fecaca') : (c.selected ? '#0d4c8f' : '#f1f5f9'), background: c.school_to_school ? '#fef2f2' : (c.selected ? '#eff6ff' : '#ffffff') }">
+                                        <span class="mt-0.25 flex h-4.25 w-4.25 flex-none items-center justify-center rounded-full border-2" :style="{ borderColor: c.school_to_school ? '#fca5a5' : (c.selected ? '#0d4c8f' : '#cbd5e1') }">
+                                            <span class="h-1.75 w-1.75 rounded-full" :style="{ background: c.selected ? (c.school_to_school ? '#b91c1c' : '#0d4c8f') : 'transparent' }"></span>
                                         </span>
                                         <div class="min-w-0 flex-1">
                                             <div class="flex flex-wrap items-center gap-2.25">
                                                 <span class="text-[13px] font-semibold text-slate-700 dark:text-slate-200" x-text="c.label"></span>
                                                 <span x-show="c.gated" class="rounded-full bg-[#fef9c3] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.04em] text-[#a16207]">Clearance-gated</span>
-                                                <span x-show="c.restricted" class="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.04em] text-[#b91c1c]">School-to-school only</span>
+                                                <span x-show="c.school_to_school" class="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.04em] text-[#b91c1c]">School-to-school only</span>
                                             </div>
                                             <div class="mt-0.75 text-[11.5px] text-slate-400" x-text="c.note"></div>
+                                            {{-- The offices this particular document waits on. --}}
+                                            <div x-show="c.gated" class="mt-1.5 flex flex-wrap items-center gap-1.25">
+                                                <span class="text-[10px] font-semibold uppercase tracking-[.05em] text-slate-400">Needs</span>
+                                                <template x-for="o in c.clearance" :key="o">
+                                                    <span class="rounded bg-slate-100 px-1.5 py-0.25 text-[10px] font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300" x-text="o"></span>
+                                                </template>
+                                            </div>
+                                            <div x-show="c.holds && c.holds.length" x-cloak class="mt-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#b91c1c]">
+                                                <iconify-icon icon="solar:danger-triangle-bold" width="12"></iconify-icon>
+                                                <span x-text="'On hold at ' + (c.holds || []).join(', ')"></span>
+                                            </div>
                                         </div>
-                                        <span class="flex-none text-[11.5px] font-semibold" :style="'color:' + c.daysColor" x-text="c.days"></span>
+                                        <span class="flex-none text-[11.5px] font-semibold" :style="{ color: c.school_to_school ? '#b91c1c' : '#64748b' }" x-text="c.turnaround"></span>
                                     </button>
                                 </template>
                             </div>
@@ -951,103 +1029,194 @@ $navGroups = [
                             <div class="flex flex-col gap-3.5">
                                 <div class="flex flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Selected document</label>
-                                    <div class="flex min-h-10 items-center rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200" x-text="selectedDoc"></div>
+                                    <div class="flex min-h-10 items-center rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 py-2.25 text-[12.5px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200" x-text="selectedLabel || 'Choose a document from the left'"></div>
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Purpose</label>
-                                    <select class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                        <option>Transferring to another school</option>
-                                        <option>Scholarship application</option>
-                                        <option>Personal file / requirement</option>
-                                        <option>Employment of parent or guardian</option>
-                                    </select>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Number of copies</label>
-                                    <input value="1" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                </div>
+
+                                {{-- SF10: a record transfer, so the form asks for the
+                                     receiving school rather than a copy count. --}}
+                                <template x-if="isSchoolToSchool">
+                                    <div class="flex flex-col gap-3.5">
+                                        <div class="flex items-start gap-2.5 rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.25 py-3">
+                                            <iconify-icon icon="solar:shield-warning-bold" width="16" class="mt-0.25 flex-none text-[#b91c1c]"></iconify-icon>
+                                            <span class="text-[11.5px] leading-relaxed text-[#991b1b]">This is the <strong>permanent academic record</strong>. It is transmitted school-to-school, not handed over the counter — tell us where it should go and the Registrar will coordinate the transfer.</span>
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Receiving school <span class="text-[#dc2626]">*</span></label>
+                                            <input x-model="s2sSchool" placeholder="e.g. Dasmariñas East Integrated HS" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Their registrar / contact person</label>
+                                            <input x-model="s2sContact" placeholder="Optional" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Their official email</label>
+                                            <input type="email" x-model="s2sEmail" placeholder="Optional" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Reason for transfer <span class="text-[#dc2626]">*</span></label>
+                                            <input x-model="s2sReason" placeholder="e.g. Family relocating" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Preferred transmittal</label>
+                                            <select x-model="s2sMethod" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                                <template x-for="(label, key) in s2sMethods" :key="key">
+                                                    <option :value="key" x-text="label"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                {{-- Everything else: an ordinary counter document. --}}
+                                <template x-if="!isSchoolToSchool">
+                                    <div class="flex flex-col gap-3.5">
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Purpose</label>
+                                            <select x-model="docPurpose" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                                <template x-for="p in docPurposes" :key="p">
+                                                    <option :value="p" x-text="p"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div class="flex flex-col gap-1.5">
+                                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Number of copies</label>
+                                            <input type="number" min="1" :max="docs.max_copies" x-model="docCopies" class="h-10 rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                        </div>
+                                    </div>
+                                </template>
+
                                 <div class="flex flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Note to the registrar</label>
-                                    <textarea rows="3" placeholder="Optional" class="resize-y rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                                    <textarea x-model="docNote" rows="3" placeholder="Optional" class="resize-y rounded-[9px] border border-slate-200 bg-slate-50 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
                                 </div>
-                                <div class="flex items-start gap-2.5 rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.25 py-3">
-                                    <iconify-icon icon="solar:danger-triangle-bold" width="16" class="mt-0.5 flex-none text-red-600"></iconify-icon>
-                                    <span class="text-[11.5px] leading-relaxed text-[#991b1b]">You have holds at the <strong>Accounting</strong> and <strong>Library</strong>. This request will be logged and tagged <strong>On hold — clearance pending</strong> until both offices clear you.</span>
+
+                                {{-- Only the offices that gate *this* document, and only
+                                     when they are genuinely holding the learner. --}}
+                                <div x-show="selectedHolds.length" x-cloak class="flex items-start gap-2.5 rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.25 py-3">
+                                    <iconify-icon icon="solar:danger-triangle-bold" width="16" class="mt-0.25 flex-none text-[#dc2626]"></iconify-icon>
+                                    <span class="text-[11.5px] leading-relaxed text-[#991b1b]">This document is gated by <strong x-text="selectedHolds.join(', ')"></strong>, which currently <span x-text="selectedHolds.length === 1 ? 'has' : 'have'"></span> a hold on this record. Your request will still be logged and tagged <strong>On Hold — Clearance Pending</strong> until it is settled.</span>
                                 </div>
-                                <button class="flex h-10 items-center justify-center gap-1.75 rounded-[9px] border-none bg-mmsc-blue text-[12.5px] font-semibold text-white cursor-pointer">
-                                    <iconify-icon icon="solar:file-send-bold" width="16"></iconify-icon>Submit request
+                                {{-- Waiting, not held: the offices simply have not signed
+                                     yet. Warned about before filing so the family is not
+                                     surprised, but explicitly told nothing is owed. --}}
+                                <div x-show="!selectedHolds.length && selectedEntry && selectedEntry.outcome === 'waiting'" x-cloak class="flex items-start gap-2.5 rounded-[9px] border border-[#fde68a] bg-[#fffbeb] px-3.25 py-3">
+                                    <iconify-icon icon="solar:clock-circle-bold" width="16" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
+                                    <span class="text-[11.5px] leading-relaxed text-[#92400e]">This document needs sign-off from <strong x-text="selectedGates.join(', ')"></strong> before it can be released. Your request will be logged now and released once the clearance round completes — <strong>nothing is owed and no payment is needed</strong>.</span>
+                                </div>
+
+                                <div x-show="docError" x-cloak class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.25 py-2.5 text-[11.5px] text-[#991b1b]" x-text="docError"></div>
+
+                                <button @click="submitDocRequest()" :disabled="!docCanSubmit" :class="docCanSubmit ? 'cursor-pointer bg-mmsc-blue' : 'cursor-not-allowed bg-slate-300 dark:bg-slate-600'" class="flex h-10 items-center justify-center gap-1.75 rounded-[9px] border-none text-[12.5px] font-semibold text-white">
+                                    <iconify-icon icon="solar:file-send-bold" width="16"></iconify-icon>
+                                    <span x-text="docBusy ? 'Submitting…' : (isSchoolToSchool ? 'Start school-to-school request' : 'Submit request')"></span>
                                 </button>
-                                <p class="m-0 text-center text-[11px] text-slate-400">Appears instantly in the registrar's <em>Learner requests</em> queue</p>
+                                <p class="m-0 text-center text-[11px] text-slate-400">Appears in the registrar's <em>Learner requests</em> queue straight away</p>
                             </div>
                         </div>
                     </div>
 
                     {{-- My requests --}}
                     <div x-show="docTab === 'active'" x-cloak class="flex flex-col gap-3.5">
-                        <template x-for="r in activeRequests" :key="r.ref">
+                        <div x-show="docJustSubmitted" x-cloak class="flex items-center gap-2.5 rounded-[10px] border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-[12px] font-semibold text-[#166534]">
+                            <iconify-icon icon="solar:check-circle-bold" width="16"></iconify-icon>
+                            <span>Request logged — <span x-text="docJustSubmitted"></span></span>
+                        </div>
+
+                        <template x-if="!docRequests.length">
+                            <div class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center dark:border-slate-600 dark:bg-slate-800">
+                                <iconify-icon icon="solar:clipboard-list-bold" width="28" class="text-slate-300"></iconify-icon>
+                                <div class="mt-2 text-[13px] font-semibold text-slate-500 dark:text-slate-300">No open requests</div>
+                                <p class="m-0 mt-1 text-[11.5px] text-slate-400">Anything you file will appear here with its progress.</p>
+                            </div>
+                        </template>
+
+                        <template x-for="r in docRequests" :key="r.id">
                             <div class="rounded-xl border border-slate-200 bg-white px-5.5 py-5 dark:border-slate-700 dark:bg-slate-800">
                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                     <div class="min-w-0">
-                                        <div class="text-[14px] font-semibold text-slate-900 dark:text-white" x-text="r.doc"></div>
-                                        <div class="mt-0.75 text-[11.5px] text-slate-400" x-text="r.ref + ' · ' + r.copies + ' · ' + r.purpose + ' · Filed ' + r.date"></div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-[14px] font-semibold text-slate-900 dark:text-white" x-text="r.doc"></span>
+                                            <span x-show="r.school_to_school" class="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.04em] text-[#b91c1c]">School-to-school</span>
+                                        </div>
+                                        <div class="mt-0.75 text-[11.5px] text-slate-400" x-text="r.reference + ' · ' + r.copies + ' · ' + r.purpose + ' · Filed ' + r.filed"></div>
+                                        <div x-show="r.receiving_school" x-cloak class="mt-0.5 text-[11.5px] text-slate-400" x-text="'To: ' + r.receiving_school"></div>
                                     </div>
-                                    <span class="rounded-full px-2.75 py-1 text-[10.5px] font-bold" :style="'background:' + r.chipBg + ';color:' + r.chipFg" x-text="r.status"></span>
+                                    <span class="flex-none rounded-full px-2.75 py-1 text-[10.5px] font-bold" :style="{ background: r.chipBg, color: r.chipFg }" x-text="r.status_label"></span>
                                 </div>
 
-                                <div class="mt-4.5 flex items-start overflow-x-auto">
-                                    <template x-for="t in r.track" :key="t.label">
-                                        <div class="flex min-w-30 flex-1 flex-col gap-2">
+                                <div class="mt-4.5 flex items-start">
+                                    <template x-for="(t, i) in r.track" :key="i">
+                                        <div class="flex min-w-0 flex-1 flex-col gap-2">
                                             <div class="flex items-center">
-                                                <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full border-2" :style="'background:' + t.dotBg + ';border-color:' + t.ring">
-                                                    <iconify-icon :icon="t.icon" width="13" :style="'color:' + t.iconFg"></iconify-icon>
+                                                <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full border-2" :style="{ background: docStepMeta(t.state).dotBg, borderColor: docStepMeta(t.state).ring }">
+                                                    <iconify-icon :icon="docStepMeta(t.state).icon" width="13" :style="{ color: docStepMeta(t.state).iconFg }"></iconify-icon>
                                                 </span>
-                                                <span x-show="!t.lineLast" class="h-0.5 flex-1" :style="'background:' + t.line"></span>
+                                                <span x-show="i < r.track.length - 1" class="h-0.5 flex-1" :style="{ background: docStepMeta(t.state).line }"></span>
                                             </div>
                                             <div class="pr-3.5">
-                                                <div class="text-[11.5px] font-semibold" :style="'color:' + t.fg" x-text="t.label"></div>
+                                                <div class="text-[11.5px] font-semibold" :style="{ color: docStepMeta(t.state).fg }" x-text="t.label"></div>
                                                 <div class="mt-0.25 text-[10.5px] text-slate-400" x-text="t.when"></div>
                                             </div>
                                         </div>
                                     </template>
                                 </div>
 
-                                <div class="mt-4 grid grid-cols-1 gap-4.5 border-t border-slate-100 pt-3.75 dark:border-slate-700 sm:grid-cols-[1.3fr_1fr]">
+                                <div class="mt-4 grid grid-cols-1 gap-4.5 border-t border-slate-100 pt-3.75 dark:border-slate-700 lg:grid-cols-[1.3fr_1fr]">
                                     <div>
                                         <div class="mb-2 text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Activity</div>
                                         <div class="flex flex-col gap-1.75">
-                                            <template x-for="l in r.log" :key="l.text">
-                                                <div class="flex gap-2.5">
+                                            <template x-for="(l, i) in r.log" :key="i">
+                                                <div class="flex items-baseline gap-2.5">
                                                     <span class="w-14.5 flex-none text-[10.5px] text-slate-400" x-text="l.date"></span>
                                                     <span class="text-[11.5px] text-slate-600 dark:text-slate-300" x-text="l.text"></span>
                                                 </div>
                                             </template>
                                         </div>
                                     </div>
-                                    <div x-show="r.hasBlockers" class="flex flex-col gap-2 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3.75 py-3.25">
+
+                                    {{-- Blocked: named offices, with what each one is owed. --}}
+                                    <div x-show="r.blockers.length" x-cloak class="flex flex-col gap-2 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3.75 py-3.25">
                                         <div class="text-[11px] font-bold uppercase tracking-[.05em] text-[#991b1b]">Blocked by clearance</div>
-                                        <template x-for="b in r.blockers" :key="b.text">
-                                            <div class="flex items-center gap-2 text-[11.5px] text-[#991b1b]">
-                                                <iconify-icon :icon="b.icon" width="14" class="flex-none"></iconify-icon><span x-text="b.text"></span>
+                                        <template x-for="(b, i) in r.blockers" :key="i">
+                                            <div class="flex items-start gap-2 text-[11.5px] text-[#991b1b]">
+                                                <iconify-icon icon="solar:danger-triangle-bold" width="14" class="mt-0.5 flex-none"></iconify-icon><span x-text="b.text"></span>
                                             </div>
                                         </template>
-                                        <button @click="go('clearance')" class="mt-1 flex h-7.5 items-center justify-center gap-1.5 rounded-lg border border-[#fecaca] bg-white text-[11px] font-semibold text-[#991b1b] cursor-pointer">
+                                        <button @click="go('clearance')" class="mt-1 flex h-7.5 items-center justify-center gap-1.5 rounded-lg border border-[#fecaca] bg-white text-[11px] font-semibold text-[#991b1b] dark:bg-slate-800">
                                             Open clearance <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon>
                                         </button>
                                     </div>
-                                    <div x-show="!r.hasBlockers" class="flex flex-col gap-2 rounded-[10px] border border-[#bbf7d0] bg-[#f0fdf4] px-3.75 py-3.25">
-                                        <div class="text-[11px] font-bold uppercase tracking-[.05em] text-[#166534]">Ready for release</div>
-                                        <div class="text-[11.5px] leading-relaxed text-[#15803d]">Claim at the Registrar's Office, Ground Floor — Mon to Fri, 8:00 AM to 4:00 PM. Bring your school ID.</div>
+
+                                    {{-- Waiting on an office that simply has not answered.
+                                         Deliberately not dressed up as a hold — nobody has
+                                         refused anything, and telling a family otherwise
+                                         sends them to settle a debt they do not have. --}}
+                                    <div x-show="!r.blockers.length && !r.ready && r.explanation" x-cloak class="flex flex-col gap-2 rounded-[10px] border border-[#fde68a] bg-[#fffbeb] px-3.75 py-3.25">
+                                        <div class="text-[11px] font-bold uppercase tracking-[.05em] text-[#a16207]">Cannot be released yet</div>
+                                        <div class="text-[11.5px] leading-relaxed text-[#a16207]" x-text="r.explanation"></div>
                                     </div>
+
+                                    <div x-show="r.ready" x-cloak class="flex flex-col gap-2 rounded-[10px] border border-[#bbf7d0] bg-[#f0fdf4] px-3.75 py-3.25">
+                                        <div class="text-[11px] font-bold uppercase tracking-[.05em] text-[#166534]">Ready for release</div>
+                                        <div class="text-[11.5px] leading-relaxed text-[#15803d]">Claim at the Registrar's Office, Ground Floor — Mon to Fri, 8:00 AM to 4:00 PM. Bring a valid ID.</div>
+                                    </div>
+                                </div>
+
+                                <div x-show="r.status === 'submitted' || r.status === 'on_hold' || r.status === 'processing'" x-cloak class="mt-3 flex justify-end">
+                                    <button @click="cancelDocRequest(r.id)" :disabled="docBusy" class="text-[11px] font-semibold text-slate-400 underline underline-offset-2 hover:text-[#dc2626]">Cancel this request</button>
                                 </div>
                             </div>
                         </template>
                     </div>
 
                     {{-- History --}}
-                    <div x-show="docTab === 'history'" x-cloak class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                    <div x-show="docTab === 'history'" x-cloak class="overflow-hidden rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                         <h3 class="m-0 mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-white">All registrar transactions</h3>
-                        <div class="overflow-x-auto">
-                        <table class="w-full border-collapse text-left text-[12.5px]">
+                        <template x-if="!docHistory.length">
+                            <p class="m-0 py-6 text-center text-[12px] text-slate-400">Nothing filed yet.</p>
+                        </template>
+                        <div x-show="docHistory.length" class="nsb overflow-x-auto">
+                        <table class="w-full min-w-150 border-collapse text-left text-[12.5px]">
                             <thead>
                                 <tr class="border-b border-slate-100 dark:border-slate-700">
                                     <th class="pb-2.5 text-[11px] font-semibold uppercase tracking-[.04em] text-slate-400">Reference</th>
@@ -1058,14 +1227,14 @@ $navGroups = [
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="h in history" :key="h.ref">
-                                    <tr class="border-b border-slate-100 last:border-0 dark:border-slate-700">
-                                        <td class="py-2.75 pr-2 font-semibold text-slate-700 dark:text-slate-200" x-text="h.ref"></td>
+                                <template x-for="h in docHistory" :key="h.reference">
+                                    <tr class="border-b border-slate-100 dark:border-slate-700">
+                                        <td class="py-2.75 pr-2 font-semibold text-slate-700 dark:text-slate-200" x-text="h.reference"></td>
                                         <td class="py-2.75 pr-2 text-slate-600 dark:text-slate-300" x-text="h.item"></td>
-                                        <td class="py-2.75 pr-2 text-slate-500 dark:text-slate-400" x-text="h.filed"></td>
-                                        <td class="py-2.75 pr-2 text-slate-500 dark:text-slate-400" x-text="h.closed"></td>
+                                        <td class="py-2.75 pr-2 text-slate-500" x-text="h.filed"></td>
+                                        <td class="py-2.75 pr-2 text-slate-500" x-text="h.closed"></td>
                                         <td class="py-2.75 text-right">
-                                            <span class="rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="'background:' + h.chipBg + ';color:' + h.chipFg" x-text="h.outcome"></span>
+                                            <span class="rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="{ background: h.chipBg, color: h.chipFg }" x-text="h.outcome"></span>
                                         </td>
                                     </tr>
                                 </template>
@@ -1075,99 +1244,13 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- RE-ENROLLMENT --}}
+                {{-- RE-ENROLLMENT — not yet wired to real data; see DOCUMENTS above. --}}
                 <div x-show="screen === 'reenroll'" x-cloak class="flex flex-col gap-5">
-                    <div class="flex flex-wrap items-center justify-between gap-5.5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
-                        <div class="min-w-70">
-                            <div class="text-[11px] font-semibold uppercase tracking-[.06em] text-slate-400">Incoming school year</div>
-                            <h2 class="m-0 mt-1.75 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white">S.Y. 2027–2028</h2>
-                            <p class="m-0 mt-1.75 text-[12.5px] text-slate-500 dark:text-slate-400" x-text="student.nextGrade + ' · Continuing learner'"></p>
-                        </div>
-                        <div class="flex flex-col items-end gap-2.5">
-                            <span class="rounded-full bg-[#fef9c3] px-3.25 py-1.25 text-[11px] font-bold uppercase tracking-[.04em] text-[#a16207]">Reservation open · blocked</span>
-                            <button disabled class="flex h-9.5 cursor-not-allowed items-center gap-2 rounded-[9px] border-none bg-slate-200 px-4.5 text-[12.5px] font-semibold text-slate-400 dark:bg-slate-700">
-                                <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="16"></iconify-icon>Proceed to re-enroll
-                            </button>
-                            <span class="text-[11px] text-slate-400">Unlocks when clearance reaches 7 of 7</span>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-5.5 py-5">
-                        <div class="mb-3.5 flex items-center gap-2.5">
-                            <iconify-icon icon="solar:shield-cross-bold" width="19" class="text-red-600"></iconify-icon>
-                            <h3 class="m-0 text-[14px] font-bold text-[#991b1b]">You cannot continue yet</h3>
-                        </div>
-                        <p class="m-0 mb-3.5 max-w-160 text-[12.5px] leading-relaxed text-[#991b1b]">Re-enrollment requires a complete clearance. Settle the following, then this page unlocks automatically — no need to visit the Registrar to have it lifted.</p>
-                        <div class="grid max-w-190 grid-cols-1 gap-2.75 sm:grid-cols-2">
-                            <template x-for="b in blockers" :key="b.office">
-                                <div class="flex items-start gap-2.75 rounded-[10px] border border-[#fecaca] bg-white px-3.75 py-3.25">
-                                    <iconify-icon :icon="b.icon" width="17" class="mt-0.5 flex-none text-red-600"></iconify-icon>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-900" x-text="b.office"></div>
-                                        <div class="mt-0.5 text-[11.5px] text-slate-500" x-text="b.text"></div>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                        <button @click="go('clearance')" class="mt-3.75 flex h-8.5 items-center gap-1.75 rounded-lg border border-[#fecaca] bg-white px-3.5 text-xs font-semibold text-[#991b1b] cursor-pointer">
-                            Open clearance monitor <iconify-icon icon="solar:arrow-right-linear" width="12"></iconify-icon>
-                        </button>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-700 dark:bg-slate-800">
-                        <h3 class="m-0 mb-5 text-[13.5px] font-semibold text-slate-900 dark:text-white">Re-enrollment progress</h3>
-                        <div class="flex items-start overflow-x-auto">
-                            <template x-for="st in steps" :key="st.title">
-                                <div class="flex min-w-36 flex-1 flex-col gap-2.5">
-                                    <div class="flex items-center">
-                                        <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full border-2" :style="'background:' + st.dotBg + ';border-color:' + st.ring">
-                                            <iconify-icon :icon="st.icon" width="16" :style="'color:' + st.dotFg"></iconify-icon>
-                                        </div>
-                                        <span x-show="!st.last" class="h-0.5 flex-1" :style="'background:' + st.lineBg"></span>
-                                    </div>
-                                    <div class="pr-4">
-                                        <div class="text-[12.5px] font-semibold" :style="'color:' + st.titleFg" x-text="st.title"></div>
-                                        <div class="mt-0.75 text-[11px] text-slate-400" x-text="st.note"></div>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                            <h3 class="m-0 mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-white">Confirm before you proceed</h3>
-                            <div class="flex flex-col gap-2.5">
-                                <template x-for="c in confirmItems" :key="c.label">
-                                    <div class="flex items-center gap-3 rounded-[10px] border border-slate-100 px-3.25 py-3 dark:border-slate-700">
-                                        <iconify-icon :icon="c.icon" width="17" class="flex-none" :style="'color:' + c.fg"></iconify-icon>
-                                        <div class="min-w-0 flex-1">
-                                            <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="c.label"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="c.value"></div>
-                                        </div>
-                                        <span class="flex-none rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="'background:' + c.chipBg + ';color:' + c.chipFg" x-text="c.status"></span>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                            <h3 class="m-0 mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-white">Key dates</h3>
-                            <div class="flex flex-col gap-2.5">
-                                <template x-for="k in keyDates" :key="k.title">
-                                    <div class="flex items-center gap-3 rounded-[10px] border border-slate-100 px-3 py-2.75 dark:border-slate-700">
-                                        <div class="w-11.5 flex-none rounded-lg py-1.5 text-center" :style="'background:' + k.bg">
-                                            <div class="text-[9.5px] font-bold uppercase tracking-[.06em]" :style="'color:' + k.fg" x-text="k.mon"></div>
-                                            <div class="text-base font-bold leading-tight" :style="'color:' + k.fg" x-text="k.day"></div>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="k.title"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="k.meta"></div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
+                    <x-coming-soon
+                        icon="solar:restart-square-bold"
+                        title="Re-enrollment — Coming Soon"
+                        note="Online re-enrollment for next school year isn't open in the portal yet. The Registrar's Office will announce when reservation opens."
+                    />
                 </div>
 
                 {{-- ANNOUNCEMENTS --}}

@@ -68,6 +68,12 @@ class AdmissionNotice extends Mailable
                 'callout' => $this->callout,
                 'action' => $this->action,
                 'referenceCode' => $this->referenceCode,
+                'contact' => [
+                    'registrar_email' => config('mmsc.school.registrar_email'),
+                    'registrar_phone' => config('mmsc.school.registrar_phone'),
+                    'it_support_email' => config('mmsc.school.it_support_email'),
+                    'office_hours' => config('mmsc.school.office_hours'),
+                ],
                 'accent' => match ($this->tone) {
                     'warning' => '#B45309',
                     'danger' => '#B91C1C',

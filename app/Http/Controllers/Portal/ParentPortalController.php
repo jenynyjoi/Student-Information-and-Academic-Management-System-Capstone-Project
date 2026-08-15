@@ -27,9 +27,24 @@ class ParentPortalController extends Controller
     {
         $children = self::childrenFor($request);
 
-        $active = $children->first();
+        return view('portal.parent', array_merge(self::payload($children), [
+            'activeChildId' => $children->first()?->id,
+        ]));
+    }
 
-        return view('portal.parent', [
+    /**
+     * The switcher list plus every child's full record payload, sent at once
+     * rather than fetched per switch — a guardian has a handful of children,
+     * not a page of them, so the switcher can afford to feel instant. Shared
+     * by {@see index()} and `FamilySyncController` so a background refetch
+     * can never return a different shape than the page that seeded it.
+     *
+     * @param  Collection<int, Student>  $children
+     * @return array<string, mixed>
+     */
+    public static function payload(Collection $children): array
+    {
+        return [
             'children' => $children->map(fn (Student $s) => [
                 'id' => $s->id,
                 'name' => trim($s->first_name.' '.$s->last_name),
@@ -41,15 +56,10 @@ class ParentPortalController extends Controller
                 'status_label' => $s->statusLabel(),
             ])->values()->all(),
 
-            // Every child's full payload is sent at once rather than fetched
-            // per switch: the switcher has to feel instant, and a guardian has
-            // a handful of children, not a page of them.
             'records' => $children
                 ->mapWithKeys(fn (Student $s) => [$s->id => FamilyPortalPresenter::payload($s, 'parent')])
                 ->all(),
-
-            'activeChildId' => $active?->id,
-        ]);
+        ];
     }
 
     /**

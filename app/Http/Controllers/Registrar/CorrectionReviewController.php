@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\DataCorrectionRequest;
 use App\Models\Student;
 use App\Support\PortalNotifier;
+use App\Support\RealtimeSync;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,6 +65,9 @@ class CorrectionReviewController extends Controller
 
         $this->notify($correction->fresh('student'), true);
 
+        RealtimeSync::registrar([RealtimeSync::CORRECTIONS, RealtimeSync::STUDENT_RECORDS]);
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
+
         return response()->json([
             'ok' => true,
             'message' => $correction->fieldLabel().' updated and the family notified.',
@@ -100,6 +104,9 @@ class CorrectionReviewController extends Controller
         );
 
         $this->notify($correction->fresh('student'), false);
+
+        RealtimeSync::registrar([RealtimeSync::CORRECTIONS]);
+        RealtimeSync::family($correction->student->user, $correction->student->parentUser, [RealtimeSync::FAMILY_RECORD]);
 
         return response()->json([
             'ok' => true,

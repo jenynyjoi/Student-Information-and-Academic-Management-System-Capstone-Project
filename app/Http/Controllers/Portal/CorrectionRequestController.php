@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DataCorrectionRequest;
 use App\Models\Student;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -89,6 +90,9 @@ class CorrectionRequestController extends Controller
             'records',
             'info'
         );
+
+        RealtimeSync::registrar([RealtimeSync::CORRECTIONS]);
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
 
         return response()->json([
             'ok' => true,

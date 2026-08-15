@@ -225,6 +225,20 @@ class Student extends Model
         return $this->hasMany(SectionTransferRequest::class);
     }
 
+    public function documentRequests(): HasMany
+    {
+        return $this->hasMany(DocumentRequest::class);
+    }
+
+    /**
+     * School-to-school transfers naming this learner, in either direction —
+     * records MMSC is chasing for them, and records other schools want from us.
+     */
+    public function recordRequests(): HasMany
+    {
+        return $this->hasMany(SchoolRecordRequest::class);
+    }
+
     /**
      * Whether this learner's family is waiting on the Registrar for anything
      * raised from their own portal.

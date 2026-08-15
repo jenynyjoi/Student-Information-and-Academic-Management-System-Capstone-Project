@@ -224,36 +224,8 @@ $clearanceRows = [
     ['name' => 'Danica Rose L. Mendoza', 'section' => 'Grade 4 — San Lorenzo', 'marks' => ['●','●','●','●','●','●'], 'pct' => '100%', 'progress' => '6/6', 'barColor' => '#22c55e', 'state' => 'CLEARED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d'],
 ];
 $reqTabs = ['Learner requests', 'Outbound — we are requesting', 'Inbound — requested from us'];
-$lrqLearnerOptions = collect($clearanceRows)->pluck('name')->values()->all();
-$lrqBase = [
-    ['id' => 'lrq-1', 'learner' => 'Kyla Marie D. Santos', 'sub' => 'Transferring out', 'doc' => 'Certificate of Good Moral Character', 'dateReq' => 'Jul 28, 2026', 'holds' => []],
-    ['id' => 'lrq-2', 'learner' => 'Precious Anne R. Lim', 'sub' => 'Scholarship application', 'doc' => 'Certificate of Enrollment', 'dateReq' => 'Jul 29, 2026', 'holds' => []],
-    ['id' => 'lrq-3', 'learner' => 'Lorenzo B. Macaraeg', 'sub' => 'End of quarter', 'doc' => 'Official Report Card (SF9)', 'dateReq' => 'Jul 27, 2026', 'holds' => []],
-    ['id' => 'lrq-4', 'learner' => 'Hannah Mae B. Solis', 'sub' => 'College application', 'doc' => 'Certificate of Good Moral Character', 'dateReq' => 'Jul 26, 2026', 'holds' => []],
-    ['id' => 'lrq-5', 'learner' => 'Rafael M. Aguilar', 'sub' => 'Transferring out', 'doc' => 'SF10 Transfer Slip', 'dateReq' => 'Jul 25, 2026', 'holds' => [['label' => 'Cashier / Finance clearance', 'category' => 'Clearance']]],
-    ['id' => 'lrq-6', 'learner' => 'Miguel Antonio F. Cruz', 'sub' => 'Scholarship application', 'doc' => 'Certificate of Enrollment', 'dateReq' => 'Jul 24, 2026', 'holds' => []],
-    ['id' => 'lrq-7', 'learner' => 'Ezekiel J. Domingo', 'sub' => 'College application', 'doc' => 'Certificate of Good Moral Character', 'dateReq' => 'Jul 23, 2026', 'holds' => []],
-];
-$schoolDirectory = [
-    ['name' => 'St. Jerome Academy', 'email' => 'registrar@stjerome.edu.ph', 'address' => '123 Aguinaldo Hwy, Dasmariñas, Cavite'],
-    ['name' => 'Cavite National High', 'email' => 'cavitenhs.records@deped.gov.ph', 'address' => 'Cavite City, Cavite'],
-    ['name' => 'Imus Institute', 'email' => 'records@imusinstitute.edu.ph', 'address' => 'Imus, Cavite'],
-    ['name' => 'Molino National HS', 'email' => 'molinonhs@deped.gov.ph', 'address' => 'Molino, Bacoor, Cavite'],
-];
-$outboundDocOptions = ['Form 137 / SF10', 'Good Moral Certificate', 'ESC / Voucher documents', 'PSA Birth Certificate'];
-$outboundBase = [
-    ['id' => 'ob-1', 'learner' => 'Kyla Marie D. Santos', 'level' => 'Grade 8', 'school' => 'St. Jerome Academy', 'contact' => 'registrar@stjerome.edu.ph', 'doc' => 'Form 137 / SF10', 'nextFollow' => 'Aug 05', 'nextFollowFg' => '#64748b', 'requested' => 'Jul 15, 2026', 'days' => '13 days ago', 'follows' => 2, 'state' => 'Overdue', 'chipBg' => '#fef3c7', 'chipFg' => '#a16207', 'received' => false],
-    ['id' => 'ob-2', 'learner' => 'Ezekiel J. Domingo', 'level' => 'Grade 10', 'school' => 'Cavite National High', 'contact' => '(046) 471-2288', 'doc' => 'Form 137 / SF10', 'nextFollow' => 'Aug 03', 'nextFollowFg' => '#64748b', 'requested' => 'Jul 20, 2026', 'days' => '8 days ago', 'follows' => 1, 'state' => 'Awaiting', 'chipBg' => '#dbeafe', 'chipFg' => '#1d4ed8', 'received' => false],
-    ['id' => 'ob-3', 'learner' => 'Sofia Isabel T. Reyes', 'level' => 'Grade 12', 'school' => 'Imus Institute', 'contact' => 'records@imusinstitute.edu.ph', 'doc' => 'Good Moral Certificate', 'nextFollow' => 'Overdue by 1 day', 'nextFollowFg' => '#dc2626', 'requested' => 'Jul 22, 2026', 'days' => '6 days ago', 'follows' => 0, 'state' => 'Awaiting', 'chipBg' => '#dbeafe', 'chipFg' => '#1d4ed8', 'received' => false],
-    ['id' => 'ob-4', 'learner' => 'Rafael M. Aguilar', 'level' => 'Grade 7', 'school' => 'Molino National HS', 'contact' => 'molinonhs@deped.gov.ph', 'doc' => 'Form 137 / SF10', 'nextFollow' => 'Aug 07', 'nextFollowFg' => '#64748b', 'requested' => 'Jul 10, 2026', 'days' => '18 days ago', 'follows' => 3, 'state' => 'Escalated', 'chipBg' => '#fee2e2', 'chipFg' => '#b91c1c', 'received' => false],
-    ['id' => 'ob-5', 'learner' => 'Jasmine Kaye O. Bermudez', 'level' => 'Grade 11', 'school' => 'MMSC Junior High', 'contact' => 'internal', 'doc' => 'Form 137 / SF10', 'nextFollow' => 'Received', 'nextFollowFg' => '#16a34a', 'requested' => 'Jul 18, 2026', 'days' => '10 days ago', 'follows' => 1, 'state' => 'Received', 'chipBg' => '#dcfce7', 'chipFg' => '#15803d', 'received' => true, 'receivedFile' => 'SF10_Bermudez_MMSCJHS.pdf'],
-];
-$inboundBase = [
-    ['learner' => 'Marc Gabriel L. Uy', 'doc' => 'Form 137 / SF10', 'school' => 'Dasmariñas East Integrated HS', 'received' => 'Jul 24, 2026', 'blocked' => false],
-    ['learner' => 'Trisha Anne V. Robles', 'doc' => 'Form 137 + Good Moral', 'school' => 'St. Augustine School', 'received' => 'Jul 25, 2026', 'blocked' => false],
-    ['learner' => 'Kyla Marie D. Santos', 'doc' => 'Form 137 / SF10', 'school' => 'Bacoor National HS', 'received' => 'Jul 26, 2026', 'blocked' => true, 'holdItems' => [['label' => 'Unpaid 2nd Quarter Tuition', 'amount' => '₱1,800'], ['label' => 'Miscellaneous Fee Balance', 'amount' => '₱600'], ['label' => '1 unreturned library book — Noli Me Tangere', 'amount' => '']]],
-    ['learner' => 'Kim Alexandra P. Yu', 'doc' => 'Certification of Enrollment', 'school' => 'Cavite State University', 'received' => 'Jul 27, 2026', 'blocked' => false],
-];
+// Document Requests is real now — its three queues come from the
+// controller ($docRequestsRaw / $recordTransfersRaw), not from fixtures.
 $setTabs = ['School Year & Periods', 'Requirements', 'Notifications', 'My Profile'];
 $periods = [
     ['name' => 'Reservation Period', 'window' => 'Jan 15 – Mar 31, 2027', 'state' => 'CLOSED', 'bg' => '#f1f5f9', 'fg' => '#64748b', 'note' => 'Runs during Q3/Q4 while classes continue. Gated on payment only.'],
@@ -427,6 +399,85 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             markAllNotifsRead() { this.notifItems.forEach(n => n.unread = false); },
             userMenuOpen: false,
             searchQuery: '',
+
+            // ============ REAL-TIME SYNC ============
+            // Reverb -> Echo -> here. A broadcast never carries data, only a
+            // topic name (App\Support\RealtimeSync) -- every handler below
+            // re-asks the server for that slice and re-renders from the
+            // response, never from the socket payload itself.
+            init() {
+                if (!window.MMSCRealtime) return;
+                const sync = window.MMSCRealtime.sync;
+                window.MMSCRealtime.onSync('registrar.workspace');
+                sync.register('registrar:admission-queue', () => this.syncAdmissionQueue());
+                sync.register('registrar:sectioning', () => this.syncSectioning());
+                sync.register('registrar:enrollment-status', () => this.syncEnrollment());
+                sync.register('registrar:student-records', () => this.syncRecords());
+                sync.register('registrar:corrections', () => this.syncCorrections());
+                sync.register('registrar:transfers', () => this.syncTransfers());
+                sync.register('registrar:document-requests', () => this.syncDocRequests());
+                sync.register('registrar:record-transfers', () => this.syncRecordTransfers());
+            },
+            async syncGet(path) {
+                try {
+                    const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+                    return res.ok ? await res.json() : null;
+                } catch (e) {
+                    return null;
+                }
+            },
+            async syncAdmissionQueue() {
+                const data = await this.syncGet('{{ route('registrar.sync.admission-queue') }}');
+                if (!data) return;
+                this.apps = data.applicationsRaw;
+                this.queueFilters = data.queueFiltersRaw;
+            },
+            async syncSectioning() {
+                const data = await this.syncGet('{{ route('registrar.sync.sectioning') }}');
+                if (data) this.applySectioning(data);
+            },
+            async syncEnrollment() {
+                const data = await this.syncGet('{{ route('registrar.sync.enrollment-status') }}');
+                if (!data) return;
+                this.enrCounts = data.counts;
+                this.enrRows = data.rows;
+                this.enrFilters = data.filters;
+                this.enrGrades = data.grades;
+                this.enrAutoDays = data.auto_reminder_days;
+            },
+            async syncRecords() {
+                const data = await this.syncGet('{{ route('registrar.sync.student-records') }}');
+                if (!data) return;
+                this.recordsRows = data.rows;
+                this.recordsGrades = data.grades;
+                this.recordsSections = data.sections;
+                this.recordsEnrollmentStatuses = data.enrollment_statuses;
+                this.recordsStudentStatuses = data.student_statuses;
+                this.recordsEosyStatuses = data.eosy_statuses;
+                this.recordsSf10Statuses = data.sf10_statuses;
+            },
+            async syncCorrections() {
+                const data = await this.syncGet('{{ route('registrar.sync.corrections') }}');
+                if (data) this.corrQueue = data.rows;
+            },
+            async syncTransfers() {
+                const data = await this.syncGet('{{ route('registrar.sync.transfers') }}');
+                if (data) this.transferQueue = data.rows;
+            },
+            // Reassigned wholesale rather than merged: both endpoints return
+            // exactly what index() seeds, so replacing the object is the only
+            // way a background refetch and a fresh page load stay identical.
+            // Note neither touches the modal/draft state beside them
+            // (lrqOverrideReason, fuNote, the New-outbound fields) — those are
+            // what the Registrar is actively typing.
+            async syncDocRequests() {
+                const data = await this.syncGet('{{ route('registrar.sync.document-requests') }}');
+                if (data) this.docQueue = data;
+            },
+            async syncRecordTransfers() {
+                const data = await this.syncGet('{{ route('registrar.sync.record-transfers') }}');
+                if (data) this.transfers = data;
+            },
 
             // dashboard registrar calendar
             dashCalMonth: 6, dashCalYear: 2026, dashSelDay: 28,
@@ -1288,10 +1339,85 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             toastTimer: null,
             flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
 
-            lrqBase: {{ Illuminate\Support\Js::from($lrqBase) }},
-            lrqOverrides: {},
-            lrqProcessed: {},
-            lrqReleases: {},
+            /* ================== DOCUMENT REQUESTS ======================
+             | Three workflows, and they are not variations of each other:
+             |
+             |   Learner Requests  a family asks MMSC for a document
+             |   Outbound          MMSC asks another school for a record
+             |   Inbound           another school asks MMSC for a record
+             |
+             | Direction is read from MMSC's own position throughout, so
+             | Outbound is an outgoing *request* — the records travel back the
+             | other way. All three are real; every mutation answers with the
+             | whole re-derived queue, so nothing here guesses at new state.
+             */
+            docQueue: {{ Illuminate\Support\Js::from($docRequestsRaw) }},
+            transfers: {{ Illuminate\Support\Js::from($recordTransfersRaw) }},
+            docBusy: false,
+
+            get lrqFilters() { return this.docQueue.filters; },
+            get lrqRows() {
+                const f = this.reqQFilter;
+                return this.docQueue.rows.filter(r => {
+                    if (f === 'Issued') return r.closed;
+                    if (r.closed) return false;
+                    if (f === 'Ready') return r.releasable;
+                    if (f === 'OnHold') return r.blocked;
+                    if (f === 'Waiting') return r.waiting;
+                    return true;
+                });
+            },
+            lrqFind(id) { return this.docQueue.rows.find(r => r.id === id); },
+
+            /* The status cell. Four outcomes, and the difference between the
+             | middle two matters: an office that has not answered yet has not
+             | refused anything, and calling that 'on hold' sends a family to
+             | settle a debt they do not have. */
+            lrqStatus(r) {
+                if (r.closed) {
+                    return { dot: '#94a3b8', fg: '#64748b', label: r.status_label,
+                        sub: r.released_to ? ('Released to ' + r.released_to.toLowerCase() + ' · ' + (r.released_on || '')) : '' };
+                }
+                if (r.blocked) {
+                    return { dot: '#dc2626', fg: '#b91c1c',
+                        label: r.holds.length + (r.holds.length === 1 ? ' Pending Hold' : ' Pending Holds'),
+                        sub: 'Missing ' + r.holds[0].label + (r.holds.length > 1 ? ' +' + (r.holds.length - 1) + ' more' : '') };
+                }
+                if (r.waiting) {
+                    return { dot: '#f59e0b', fg: '#a16207', label: 'Awaiting Clearance', sub: r.clearance_note };
+                }
+                return { dot: '#16a34a', fg: '#15803d', label: 'All Cleared',
+                    sub: r.overridden ? 'Cleared by override' : r.clearance_note };
+            },
+
+            async docPost(path, payload) {
+                if (this.docBusy) return null;
+                this.docBusy = true;
+                try {
+                    const res = await fetch('{{ url('registrar/document-requests') }}' + path, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify(payload || {}),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.status === 422) {
+                        this.flash(Object.values(data.errors || {}).flat()[0] || 'That could not be saved.');
+                        return null;
+                    }
+                    if (!res.ok) { this.flash(data.message || 'Something went wrong.'); return null; }
+                    this.docQueue = data.queue;
+                    if (data.message) this.flash(data.message);
+                    return data;
+                } catch (e) {
+                    this.flash('Network error — check your connection and try again.');
+                    return null;
+                } finally { this.docBusy = false; }
+            },
+
             lrqHoldsOpen: null,
             lrqOverrideOpen: null,
             lrqOverrideReason: '',
@@ -1299,287 +1425,244 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             lrqNotifyMessage: '',
             lrqReleaseOpen: null,
             lrqReleaseTo: 'Student',
-            lrqLearnerOptions: {{ Illuminate\Support\Js::from($lrqLearnerOptions) }},
-            get lrqCounts() {
-                const rows = this.lrqBase.map(r => ({ ...r, cleared: r.holds.length === 0 || !!this.lrqOverrides[r.id], processed: !!this.lrqProcessed[r.id] }));
-                return {
-                    All: rows.filter(x => !x.processed).length,
-                    Ready: rows.filter(x => !x.processed && x.cleared).length,
-                    OnHold: rows.filter(x => !x.processed && !x.cleared).length,
-                    Issued: rows.filter(x => x.processed).length,
-                };
-            },
-            get lrqFilters() {
-                const c = this.lrqCounts;
-                return [
-                    { key: 'All', label: 'All Requests', count: c.All },
-                    { key: 'Ready', label: 'Ready to Process', count: c.Ready },
-                    { key: 'OnHold', label: 'On Hold / Flagged', count: c.OnHold },
-                    { key: 'Issued', label: 'Issued', count: c.Issued },
-                ];
-            },
-            get lrqRows() {
-                const filt = this.reqQFilter;
-                return this.lrqBase.map(r => {
-                    const overridden = !!this.lrqOverrides[r.id];
-                    const processed = !!this.lrqProcessed[r.id];
-                    const cleared = r.holds.length === 0 || overridden;
-                    return { ...r, overridden, processed, cleared };
-                }).filter(x => {
-                    if (filt === 'Issued') return x.processed;
-                    if (x.processed) return false;
-                    return filt === 'All' || (filt === 'Ready' ? x.cleared : !x.cleared);
-                });
-            },
-            lrqStatus(r) {
-                if (r.processed) {
-                    const rel = this.lrqReleases[r.id] || {};
-                    return { dot: '#94a3b8', fg: '#64748b', label: 'Issued', sub: 'Released to ' + (rel.to || 'student').toLowerCase() + ' · ' + (rel.at || '') };
-                }
-                if (r.cleared) {
-                    return { dot: '#16a34a', fg: '#15803d', label: 'All Cleared', sub: r.overridden ? 'Cleared by override' : (r.holds.length === 0 ? 'No clearance required for this document' : 'All required clearances signed off') };
-                }
-                return { dot: '#dc2626', fg: '#b91c1c', label: r.holds.length + (r.holds.length === 1 ? ' Pending Hold' : ' Pending Holds'), sub: 'Missing ' + r.holds[0].label + (r.holds.length > 1 ? ' +' + (r.holds.length - 1) + ' more' : '') };
-            },
-            lrqFind(id) { return this.lrqBase.find(r => r.id === id); },
+            get lrqReleaseTargets() { return this.docQueue.release_targets; },
+
             openLrqHolds(id) { this.lrqHoldsOpen = id; },
             openLrqOverrideFromHolds() { this.lrqOverrideOpen = this.lrqHoldsOpen; this.lrqHoldsOpen = null; this.lrqOverrideReason = ''; },
             openLrqOverride(id) { this.lrqOverrideOpen = id; this.lrqOverrideReason = ''; },
             openLrqNotify(id) {
                 this.lrqNotifyOpen = id;
                 const r = this.lrqFind(id);
-                this.lrqNotifyMessage = r ? ('Hi, this is the Registrar\'s Office. Your requested ' + r.doc + ' for ' + r.learner + ' is being processed. We will notify you once it is ready for release.') : '';
+                this.lrqNotifyMessage = r
+                    ? ('Hi, this is the Registrar\'s Office. Your requested ' + r.doc + ' for ' + r.learner + ' is being processed. We will let you know once it is ready for release.')
+                    : '';
             },
             openLrqRelease(id) { this.lrqReleaseOpen = id; this.lrqReleaseTo = 'Student'; },
-            confirmLrqOverride() {
-                const id = this.lrqOverrideOpen; const reason = (this.lrqOverrideReason || '').trim();
-                if (!id || !reason) return;
-                this.lrqOverrides[id] = { by: 'R. Cruz (Registrar)', reason, at: 'Jul 30, 2026' };
-                this.lrqOverrideOpen = null; this.lrqOverrideReason = '';
-                this.flash('Override logged — authorized by R. Cruz (Registrar)');
-            },
-            confirmLrqNotify() {
-                const r = this.lrqFind(this.lrqNotifyOpen);
-                this.lrqNotifyOpen = null;
-                if (r) this.flash('SMS sent to parent/guardian of ' + r.learner);
-            },
-            confirmLrqRelease() {
-                const id = this.lrqReleaseOpen; const r = this.lrqFind(id);
-                if (!id) return;
-                this.lrqProcessed[id] = true;
-                this.lrqReleases[id] = { to: this.lrqReleaseTo, by: 'R. Cruz (Registrar)', at: 'Jul 30, 2026' };
-                this.lrqReleaseOpen = null;
-                this.flash('✅ ' + (r ? r.doc : 'Document') + ' released successfully');
-            },
 
-            outboundBase: {{ Illuminate\Support\Js::from($outboundBase) }},
-            outboundExtra: [],
-            receivedOutbound: {},
-            receivedFiles: {},
-            schoolDirectory: {{ Illuminate\Support\Js::from($schoolDirectory) }},
-            outboundDocOptions: {{ Illuminate\Support\Js::from($outboundDocOptions) }},
-            get allOutbound() { return this.outboundBase.concat(this.outboundExtra); },
-            get outboundRows() {
-                return this.allOutbound.map(o => {
-                    const received = !!o.received || !!this.receivedOutbound[o.id];
-                    const file = this.receivedFiles[o.id] || (o.receivedFile ? { name: o.receivedFile } : null);
-                    return {
-                        ...o, received,
-                        chipBg: received ? '#dcfce7' : o.chipBg, chipFg: received ? '#15803d' : o.chipFg,
-                        state: received ? 'Received' : o.state,
-                        nextFollow: received ? 'closed' : o.nextFollow,
-                        attachedLabel: file ? file.name : 'View attached document',
+            get lrqHoldsReq() { return this.lrqFind(this.lrqHoldsOpen) || {}; },
+            get lrqOverrideReq() { return this.lrqFind(this.lrqOverrideOpen) || {}; },
+            get lrqNotifyReq() { return this.lrqFind(this.lrqNotifyOpen) || {}; },
+            get lrqReleaseReq() { return this.lrqFind(this.lrqReleaseOpen) || {}; },
+            get lrqOverrideValid() { return (this.lrqOverrideReason || '').trim().length >= 10; },
+
+            async confirmLrqOverride() {
+                if (!this.lrqOverrideOpen || !this.lrqOverrideValid) return;
+                const done = await this.docPost('/' + this.lrqOverrideOpen + '/override', { reason: this.lrqOverrideReason.trim() });
+                if (done) { this.lrqOverrideOpen = null; this.lrqOverrideReason = ''; }
+            },
+            async confirmLrqNotify() {
+                if (!this.lrqNotifyOpen) return;
+                const done = await this.docPost('/' + this.lrqNotifyOpen + '/notify', { message: this.lrqNotifyMessage.trim() || null });
+                if (done) this.lrqNotifyOpen = null;
+            },
+            async confirmLrqRelease() {
+                if (!this.lrqReleaseOpen) return;
+                const done = await this.docPost('/' + this.lrqReleaseOpen + '/release', { released_to: this.lrqReleaseTo });
+                if (done) this.lrqReleaseOpen = null;
+            },
+            async markLrqClaimed(id) { await this.docPost('/' + id + '/claim', {}); },
+            async startLrqTransfer(id) { await this.docPost('/' + id + '/start-transfer', {}); },
+
+            /* ---------------- OUTBOUND — we are requesting --------------- */
+            get outboundRows() { return this.transfers.outbound.rows; },
+            get outboundOverdue() { return this.transfers.outbound.overdue; },
+            get transferDocOptions() { return this.transfers.documents; },
+            get transferMethods() { return this.transfers.methods; },
+            get outboundReasons() { return this.transfers.reasons; },
+            get transferLearners() { return this.transfers.learners; },
+
+            async transferPost(path, payload, asForm = false) {
+                if (this.docBusy) return null;
+                this.docBusy = true;
+                try {
+                    const opts = {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                            'Accept': 'application/json',
+                        },
                     };
-                });
+                    if (asForm) {
+                        opts.body = payload;
+                    } else {
+                        opts.headers['Content-Type'] = 'application/json';
+                        opts.body = JSON.stringify(payload || {});
+                    }
+                    const res = await fetch('{{ url('registrar/record-transfers') }}' + path, opts);
+                    const data = await res.json().catch(() => ({}));
+                    if (res.status === 422) {
+                        this.flash(Object.values(data.errors || {}).flat()[0] || 'That could not be saved.');
+                        return null;
+                    }
+                    if (!res.ok) { this.flash(data.message || 'Something went wrong.'); return null; }
+                    this.transfers = data.transfers;
+                    if (data.message) this.flash(data.message);
+                    return data;
+                } catch (e) {
+                    this.flash('Network error — check your connection and try again.');
+                    return null;
+                } finally { this.docBusy = false; }
             },
 
             newOutboundOpen: false,
-            noLearner: '', noSchool: '', noContact: '', noReason: 'Transfer in', noVia: 'Email', noNote: '',
-            noDocs: {}, noOpts: { letter: true, cert: false, gmail: true }, noAutofilled: false,
+            noLearner: '', noSchool: '', noAddress: '', noContact: '', noEmail: '', noPhone: '',
+            noReason: 'Transfer in', noMethod: 'email', noNote: '', noDocs: {}, noSendNow: true,
             openNewOutbound() {
                 this.newOutboundOpen = true;
-                this.noLearner = this.lrqLearnerOptions[0] || '';
-                this.noSchool = ''; this.noContact = ''; this.noReason = 'Transfer in'; this.noVia = 'Email'; this.noNote = '';
-                this.noDocs = { 'Form 137 / SF10': true }; this.noOpts = { letter: true, cert: false, gmail: true }; this.noAutofilled = false;
+                this.noLearner = this.transferLearners.length ? String(this.transferLearners[0].id) : '';
+                this.noSchool = ''; this.noAddress = ''; this.noContact = ''; this.noEmail = ''; this.noPhone = '';
+                this.noReason = this.outboundReasons[0] || 'Transfer in';
+                this.noMethod = 'email'; this.noNote = ''; this.noDocs = { sf10: true }; this.noSendNow = true;
             },
-            get noRecipientLabel() {
-                return this.noVia === 'Email' ? 'Recipient email' : this.noVia === 'Courier / LBC' ? 'School address' : this.noVia === 'Hand-carry' ? 'Receiving office' : 'Receiving school';
-            },
-            get noRecipientPlaceholder() {
-                return this.noVia === 'Email' ? 'registrar@school.edu.ph' : this.noVia === 'Courier / LBC' ? 'Street, barangay, city, province' : this.noVia === 'Hand-carry' ? 'e.g. Office of the Registrar' : 'e.g. St. Jerome Academy';
-            },
-            onNoSchoolInput() {
-                const hit = this.schoolDirectory.find(x => x.name.toLowerCase() === this.noSchool.toLowerCase());
-                if (hit) { this.noContact = this.noVia === 'Courier / LBC' ? hit.address : (this.noVia === 'Email' ? hit.email : hit.name); this.noAutofilled = true; }
-                else this.noAutofilled = false;
-            },
-            toggleNoDoc(label) { this.noDocs[label] = !this.noDocs[label]; },
-            toggleNoOpt(key) { this.noOpts[key] = !this.noOpts[key]; },
-            get noSubmitLabel() {
-                if (this.noVia === 'Email') return 'Generate letter & draft email';
-                if (this.noVia === 'DepEd LIS (manual tracking)') return 'Generate letter & record LIS transaction';
-                return 'Generate letter';
-            },
-            get noValid() { return !!((this.noSchool || '').trim() && (this.noContact || '').trim() && Object.values(this.noDocs).some(Boolean)); },
-            createNewOutbound() {
+            closeNewOutbound() { this.newOutboundOpen = false; },
+            toggleNoDoc(key) { this.noDocs[key] = !this.noDocs[key]; },
+            get noSelectedDocs() { return Object.keys(this.noDocs).filter(k => this.noDocs[k]); },
+            get noValid() { return !!(this.noLearner && (this.noSchool || '').trim() && this.noSelectedDocs.length); },
+            get noSubmitLabel() { return this.noSendNow ? 'Create & send request' : 'Save as draft'; },
+            async createNewOutbound() {
                 if (!this.noValid) return;
-                const docs = Object.keys(this.noDocs).filter(k => this.noDocs[k]);
-                const id = 'ob-new-' + Date.now();
-                const entry = { id, learner: this.noLearner, level: 'Enrolled', school: this.noSchool.trim(), contact: this.noContact.trim(), doc: docs.join(' + '), requested: 'Jul 30, 2026', days: '0 days ago', follows: 0, state: 'Draft', chipBg: '#dbeafe', chipFg: '#1d4ed8', nextFollow: 'Aug 06, 2026', nextFollowFg: '#64748b' };
-                this.outboundExtra.push(entry);
-                this.newOutboundOpen = false;
-                this.flash('Request created for ' + entry.learner + ' — letter drafted');
-                if (this.noOpts.gmail) this.openEmailDrawer(id);
+                const done = await this.transferPost('/outbound', {
+                    student_id: Number(this.noLearner),
+                    reason: this.noReason,
+                    school_name: this.noSchool.trim(),
+                    school_address: this.noAddress.trim() || null,
+                    contact_person: this.noContact.trim() || null,
+                    contact_email: this.noEmail.trim() || null,
+                    contact_phone: this.noPhone.trim() || null,
+                    documents: this.noSelectedDocs,
+                    method: this.noMethod,
+                    notes: this.noNote.trim() || null,
+                    send_now: this.noSendNow,
+                });
+                if (done) this.newOutboundOpen = false;
+            },
+            async sendOutbound(id) { await this.transferPost('/' + id + '/send', {}); },
+            async verifyOutbound(id) { await this.transferPost('/' + id + '/verify', {}); },
+            async closeTransfer(id) { await this.transferPost('/' + id + '/close', {}); },
+
+            // Follow-up drawer. Every chase is logged with its channel and what
+            // came of it — that log is the only evidence the work happened.
+            followupOf: null,
+            fuChannel: 'Email', fuOutcome: '', fuNote: '',
+            openFollowup(id) { this.followupOf = id; this.fuChannel = 'Email'; this.fuOutcome = ''; this.fuNote = ''; },
+            closeFollowup() { this.followupOf = null; },
+            get followupRow() { return this.outboundRows.find(o => o.id === this.followupOf) || {}; },
+            get fuValid() { return (this.fuNote || '').trim().length >= 3; },
+            async logFollowup() {
+                if (!this.followupOf || !this.fuValid) return;
+                const done = await this.transferPost('/' + this.followupOf + '/follow-up', {
+                    channel: this.fuChannel, outcome: this.fuOutcome.trim() || null, note: this.fuNote.trim(),
+                });
+                if (done) { this.fuNote = ''; this.fuOutcome = ''; }
             },
 
-            emailDrawerOf: null,
-            emailBody: '',
-            copyJustDone: false,
-            followupNote: '',
-            followupLog: {},
-            defaultRequestLetter(id) {
-                const o = this.allOutbound.find(x => x.id === id);
-                if (!o) return '';
-                return 'Dear Registrar of ' + o.school + ',\n\nWe would like to formally request the ' + o.doc + ' of ' + o.learner + ' (' + o.level + '), currently enrolled at My Messiah School of Cavite.\n\nPlease let us know if you require any additional information to process this request.\n\nThank you,\nOffice of the Registrar\nMy Messiah School of Cavite';
-            },
-            openEmailDrawer(id) { this.emailDrawerOf = id; this.emailBody = this.defaultRequestLetter(id); this.copyJustDone = false; },
-            closeEmailDrawer() { this.emailDrawerOf = null; this.emailBody = ''; this.copyJustDone = false; },
-            get emailData() {
-                const o = this.allOutbound.find(x => x.id === this.emailDrawerOf);
-                if (!o) return {};
-                return { learner: o.learner, school: o.school, contact: o.contact, doc: o.doc, days: o.days, subject: 'Records Request — ' + o.doc + ' for ' + o.learner };
-            },
-            get gmailHref() {
-                const o = this.allOutbound.find(x => x.id === this.emailDrawerOf);
-                if (!o) return '#';
-                const subject = encodeURIComponent('Records Request — ' + o.doc + ' for ' + o.learner);
-                const body = encodeURIComponent(this.emailBody || this.defaultRequestLetter(o.id));
-                const to = /@/.test(o.contact) ? encodeURIComponent(o.contact) : '';
-                return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + to + '&su=' + subject + '&body=' + body;
-            },
-            copyEmail() {
-                const text = this.emailBody || this.defaultRequestLetter(this.emailDrawerOf);
-                if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-                this.copyJustDone = true;
-                clearTimeout(this._copyT);
-                this._copyT = setTimeout(() => { this.copyJustDone = false; }, 1800);
-            },
-            get emailTimeline() {
-                const o = this.allOutbound.find(x => x.id === this.emailDrawerOf);
-                if (!o) return [];
-                const base = [{ label: 'Request sent to ' + o.school, date: o.requested, dot: '#0d4c8f' }];
-                for (let i = 0; i < (o.follows || 0); i++) base.push({ label: 'Follow-up sent', date: o.requested, dot: '#94a3b8' });
-                (this.followupLog[o.learner] || []).forEach(l => base.push({ label: l.note, date: l.date, dot: '#0d4c8f' }));
-                if (o.received || this.receivedOutbound[o.id]) base.push({ label: 'Documents received', date: 'Today', dot: '#16a34a' });
-                return base;
-            },
-            logFollowup() {
-                const note = (this.followupNote || '').trim();
-                const o = this.allOutbound.find(x => x.id === this.emailDrawerOf);
-                if (!note || !o) return;
-                if (!this.followupLog[o.learner]) this.followupLog[o.learner] = [];
-                this.followupLog[o.learner].push({ note, date: 'Today' });
-                this.followupNote = '';
-            },
-
+            // Receiving a record and verifying it are two acts: an envelope
+            // turning up is not the same as the history being confirmed.
             confirmReceiveOf: null,
             recvFile: null,
             recvDragOver: false,
             openConfirmReceive(id) { this.confirmReceiveOf = id; this.recvFile = null; this.recvDragOver = false; },
-            closeConfirmReceive() { this.confirmReceiveOf = null; this.recvFile = null; this.recvDragOver = false; },
-            onRecvDrop(e) { e.preventDefault(); this.recvDragOver = false; const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) this.recvFile = { name: f.name }; },
-            onRecvFile(e) { const f = e.target.files && e.target.files[0]; if (f) this.recvFile = { name: f.name }; },
+            closeConfirmReceive() { this.confirmReceiveOf = null; this.recvFile = null; },
+            onRecvDrop(e) { e.preventDefault(); this.recvDragOver = false; const f = e.dataTransfer?.files?.[0]; if (f) this.recvFile = f; },
+            onRecvFile(e) { const f = e.target.files?.[0]; if (f) this.recvFile = f; },
             clearRecvFile(e) { e.preventDefault(); e.stopPropagation(); this.recvFile = null; },
-            get confirmReceiveRow() { return this.allOutbound.find(x => x.id === this.confirmReceiveOf) || {}; },
-            doConfirmReceive() {
-                const id = this.confirmReceiveOf;
-                if (!id) return;
-                const o = this.allOutbound.find(x => x.id === id);
-                this.receivedOutbound[id] = true;
-                this.receivedFiles[id] = this.recvFile || { name: 'Received document.pdf' };
-                this.confirmReceiveOf = null; this.recvFile = null;
-                if (o) this.flash('Marked ' + o.doc + ' as received for ' + o.learner);
+            get confirmReceiveRow() { return this.outboundRows.find(o => o.id === this.confirmReceiveOf) || {}; },
+            async doConfirmReceive() {
+                if (!this.confirmReceiveOf) return;
+                const body = new FormData();
+                if (this.recvFile) body.append('attachment', this.recvFile);
+                const done = await this.transferPost('/' + this.confirmReceiveOf + '/received', body, true);
+                if (done) { this.confirmReceiveOf = null; this.recvFile = null; }
             },
 
-            inboundBase: {{ Illuminate\Support\Js::from($inboundBase) }},
-            inboundExtra: [],
-            inboundReleased: {},
-            inboundFilter: 'active',
-            get allInbound() { return this.inboundBase.concat(this.inboundExtra); },
+            /* ---------------- INBOUND — requested from us ---------------- */
+            inboundFilter: 'All',
             get inboundRows() {
-                const filter = this.inboundFilter;
-                return this.allInbound.map(i => {
-                    const key = i.learner + '|' + i.doc;
-                    const rel = this.inboundReleased[key];
-                    return {
-                        ...i, key, released: !!rel, releaseInfo: rel || null,
-                        state: rel ? 'RELEASED' : (i.blocked ? 'BLOCKED' : 'CLEAR TO RELEASE'),
-                        chipBg: rel ? '#e0e7ff' : (i.blocked ? '#fee2e2' : '#dcfce7'),
-                        chipFg: rel ? '#4338ca' : (i.blocked ? '#b91c1c' : '#15803d'),
-                        why: rel ? ('Dispatched ' + rel.date + ' via ' + rel.method) : (i.blocked ? ('Hold — ' + (i.holdItems && i.holdItems[0] ? i.holdItems[0].label : 'clearance not settled')) : 'No outstanding hold — clear to release'),
-                        whyFg: rel ? '#4338ca' : (i.blocked ? '#b91c1c' : '#64748b'),
-                        releasedNote: rel ? ('Released to ' + rel.releasedTo + (rel.proof ? ' · proof attached' : '')) : '',
-                        btnLabel: rel ? 'Released' : (i.blocked ? 'Blocked by clearance' : 'Log Release'),
-                        btnBg: rel ? '#f8fafc' : (i.blocked ? '#fff' : '#0d4c8f'),
-                        btnFg: rel ? '#94a3b8' : (i.blocked ? '#b91c1c' : '#fff'),
-                        btnBorder: rel ? '#e2e8f0' : (i.blocked ? '#fecaca' : '#0d4c8f'),
-                    };
-                }).filter(i => filter === 'released' ? i.released : !i.released);
+                const f = this.inboundFilter;
+                return this.transfers.inbound.rows.filter(i => {
+                    if (f === 'Closed') return i.closed;
+                    if (i.closed) return false;
+                    if (f === 'Blocked') return i.blocked;
+                    if (f === 'Clear') return !i.blocked;
+                    return true;
+                });
             },
-            get inboundFilters() {
-                const rel = this.inboundReleased;
-                const flags = this.allInbound.map(i => !!rel[i.learner + '|' + i.doc]);
-                const releasedN = flags.filter(Boolean).length;
-                return [
-                    { key: 'active', label: 'Active Requests', count: flags.length - releasedN },
-                    { key: 'released', label: 'Released / History', count: releasedN },
-                ];
-            },
+            get inboundFilters() { return this.transfers.inbound.filters; },
             get inboundEmpty() { return this.inboundRows.length === 0; },
-            onInboundAction(row) {
-                if (row.released) return;
-                if (row.blocked) this.clearHoldOpen = row.learner;
-                else this.openSf10Release(row.key);
+
+            logInboundOpen: false,
+            liLearner: '', liSchool: '', liContact: '', liEmail: '', liPhone: '',
+            liDocs: {}, liDate: '', liNote: '', liFile: null,
+            openLogInbound() {
+                this.logInboundOpen = true;
+                this.liLearner = this.transferLearners.length ? String(this.transferLearners[0].id) : '';
+                this.liSchool = ''; this.liContact = ''; this.liEmail = ''; this.liPhone = '';
+                this.liDocs = { sf10: true };
+                this.liDate = new Date().toISOString().slice(0, 10);
+                this.liNote = ''; this.liFile = null;
             },
+            closeLogInbound() { this.logInboundOpen = false; },
+            toggleLiDoc(key) { this.liDocs[key] = !this.liDocs[key]; },
+            get liSelectedDocs() { return Object.keys(this.liDocs).filter(k => this.liDocs[k]); },
+            onLiDrop(e) { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) this.liFile = f; },
+            onLiFile(e) { const f = e.target.files?.[0]; if (f) this.liFile = f; },
+            clearLiFile(e) { e.preventDefault(); e.stopPropagation(); this.liFile = null; },
+            // The receiving school's official request is what authorises the
+            // transfer, so it is required rather than optional.
+            get liValid() { return !!(this.liLearner && (this.liSchool || '').trim() && this.liSelectedDocs.length && this.liFile); },
+            async createLogInbound() {
+                if (!this.liValid) return;
+                const body = new FormData();
+                body.append('student_id', this.liLearner);
+                body.append('school_name', this.liSchool.trim());
+                if (this.liContact.trim()) body.append('contact_person', this.liContact.trim());
+                if (this.liEmail.trim()) body.append('contact_email', this.liEmail.trim());
+                if (this.liPhone.trim()) body.append('contact_phone', this.liPhone.trim());
+                this.liSelectedDocs.forEach(d => body.append('documents[]', d));
+                body.append('received_at', this.liDate);
+                if (this.liNote.trim()) body.append('notes', this.liNote.trim());
+                body.append('attachment', this.liFile);
+                const done = await this.transferPost('/inbound', body, true);
+                if (done) this.logInboundOpen = false;
+            },
+
+            async prepareInbound(id) { await this.transferPost('/' + id + '/prepare', {}); },
+            async acknowledgeInbound(id) { await this.transferPost('/' + id + '/acknowledge', {}); },
 
             clearHoldOpen: null,
             get clearHoldInfo() {
-                const rec = this.allInbound.find(i => i.learner === this.clearHoldOpen);
-                return { learner: this.clearHoldOpen, items: (rec && rec.holdItems) || [] };
-            },
-
-            logInboundOpen: false,
-            liLearner: '', liSchool: '', liDocs: {}, liDate: '', liFile: null,
-            liDocOptions: ['SF10 / Form 137', 'Good Moral Certificate', 'Diploma Copy'],
-            openLogInbound() {
-                this.logInboundOpen = true; this.liLearner = ''; this.liSchool = '';
-                this.liDocs = { 'SF10 / Form 137': true }; this.liDate = new Date().toISOString().slice(0, 10); this.liFile = null;
-            },
-            toggleLiDoc(label) { this.liDocs[label] = !this.liDocs[label]; },
-            onLiDrop(e) { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) this.liFile = { name: f.name }; },
-            onLiFile(e) { const f = e.target.files && e.target.files[0]; if (f) this.liFile = { name: f.name }; },
-            get liValid() { return !!((this.liLearner || '').trim() && (this.liSchool || '').trim() && Object.values(this.liDocs).some(Boolean)); },
-            createLogInbound() {
-                if (!this.liValid) return;
-                const docs = Object.keys(this.liDocs).filter(k => this.liDocs[k]);
-                this.inboundExtra.push({ learner: this.liLearner.trim(), school: this.liSchool.trim(), doc: docs.join(' + '), received: this.liDate || new Date().toISOString().slice(0, 10), blocked: false });
-                this.logInboundOpen = false;
-                this.flash('Inbound request logged for ' + this.liLearner.trim());
+                const r = this.transfers.inbound.rows.find(i => i.id === this.clearHoldOpen);
+                return r ? { learner: r.learner, note: r.hold_note, offices: r.hold_offices || [] } : { learner: '', note: '', offices: [] };
             },
 
             sf10ReleaseOpen: null,
-            srMethod: '', srReleasedTo: '', srDate: '', srFile: null,
-            openSf10Release(key) { this.sf10ReleaseOpen = key; this.srMethod = ''; this.srReleasedTo = ''; this.srDate = new Date().toISOString().slice(0, 10); this.srFile = null; },
+            srMethod: '', srReleasedTo: '', srNote: '',
+            openSf10Release(id) { this.sf10ReleaseOpen = id; this.srMethod = 'sealed'; this.srReleasedTo = ''; this.srNote = ''; },
             closeSf10Release() { this.sf10ReleaseOpen = null; },
-            onSrDrop(e) { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) this.srFile = { name: f.name }; },
-            onSrFile(e) { const f = e.target.files && e.target.files[0]; if (f) this.srFile = { name: f.name }; },
+            get sf10ReleaseRow() { return this.transfers.inbound.rows.find(i => i.id === this.sf10ReleaseOpen) || {}; },
             get srValid() { return !!((this.srMethod || '').trim() && (this.srReleasedTo || '').trim()); },
-            confirmSf10Release() {
-                const key = this.sf10ReleaseOpen;
-                if (!key || !this.srValid) return;
-                this.inboundReleased[key] = { method: this.srMethod.trim(), releasedTo: this.srReleasedTo.trim(), date: this.srDate, proof: this.srFile };
-                this.sf10ReleaseOpen = null;
-                this.flash('SF10 release logged for ' + key.split('|')[0]);
+            async confirmSf10Release() {
+                if (!this.sf10ReleaseOpen || !this.srValid) return;
+                const done = await this.transferPost('/' + this.sf10ReleaseOpen + '/release', {
+                    release_method: this.srMethod, released_to: this.srReleasedTo.trim(), release_note: this.srNote.trim() || null,
+                });
+                if (done) this.sf10ReleaseOpen = null;
+            },
+            onInboundAction(row) {
+                if (row.closed) return;
+                if (row.blocked) { this.clearHoldOpen = row.id; return; }
+                if (row.status === 'logged') { this.prepareInbound(row.id); return; }
+                if (row.status === 'transmitted') { this.acknowledgeInbound(row.id); return; }
+                if (row.status === 'acknowledged') { this.closeTransfer(row.id); return; }
+                this.openSf10Release(row.id);
+            },
+            inboundActionLabel(row) {
+                if (row.closed) return 'Closed';
+                if (row.blocked) return 'Blocked by clearance';
+                if (row.status === 'logged') return 'Verify & prepare';
+                if (row.status === 'transmitted') return 'Record acknowledgment';
+                if (row.status === 'acknowledged') return 'Close request';
+                return 'Log Release';
             },
 
             // settings
@@ -5307,11 +5390,11 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         @endforeach
                     </div>
 
-                    {{-- Tab 0: Learner Requests --}}
+                    {{-- Tab 0: Learner Requests — filed by families from their own portals --}}
                     <template x-if="reqTab === 0">
                         <div>
                             <div class="relative flex flex-wrap items-center justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <div class="min-w-65 flex-1 text-[11.5px] leading-relaxed text-slate-500">Requests submitted through the parent/student portal. Documents release automatically once clearance is settled — or a Registrar can override.</div>
+                                <div class="min-w-65 flex-1 text-[11.5px] leading-relaxed text-slate-500">Requests submitted through the parent/student portal. Each document is gated by its own offices — not all seven — and releases as soon as those are signed, or on a recorded override.</div>
                                 <div class="flex flex-wrap items-center gap-2.5">
                                     <template x-for="f in lrqFilters" :key="f.key">
                                         <button @click="reqQFilter = f.key" :style="{ borderColor: reqQFilter === f.key ? '#0d4c8f' : (f.key === 'OnHold' ? '#fecaca' : '#e2e8f0'), background: reqQFilter === f.key ? '#0d4c8f' : '#fff', color: reqQFilter === f.key ? '#fff' : (f.key === 'OnHold' ? '#dc2626' : '#64748b') }" class="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[11.5px] font-semibold"><span x-text="f.label"></span><span class="opacity-65" x-text="f.count"></span></button>
@@ -5323,7 +5406,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <x-registrar-doc-matrix />
                             </div>
                             <div class="nsb overflow-x-auto">
-                            <table class="w-full min-w-170 border-collapse text-[12.5px]">
+                            <table class="w-full min-w-190 border-collapse text-[12.5px]">
                                 <thead>
                                     <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
                                         <th class="px-5.5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Student</th>
@@ -5337,33 +5420,52 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                     <template x-for="r in lrqRows" :key="r.id">
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5.5 py-3">
-                                                <div class="font-medium uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="r.learner"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="r.sub"></div>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="font-medium uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="r.learner"></span>
+                                                    <span x-show="r.school_to_school" class="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.04em] text-[#b91c1c]">School-to-school</span>
+                                                </div>
+                                                <div class="text-[11px] text-slate-400" x-text="r.reference + ' · ' + r.sub"></div>
                                             </td>
-                                            <td class="px-3 py-3 text-slate-600 dark:text-slate-400" x-text="r.doc"></td>
-                                            <td class="whitespace-nowrap px-3 py-3 text-slate-500" x-text="r.dateReq"></td>
+                                            <td class="px-3 py-3">
+                                                <div class="text-slate-600 dark:text-slate-400" x-text="r.doc"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="r.copies + (r.copies === 1 ? ' copy · ' : ' copies · ') + r.purpose"></div>
+                                            </td>
+                                            <td class="whitespace-nowrap px-3 py-3 text-slate-500" x-text="r.date_req"></td>
                                             <td class="px-3 py-3">
                                                 <div class="inline-flex items-center gap-1.5">
                                                     <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: lrqStatus(r).dot }"></span>
                                                     <span class="font-semibold" :style="{ color: lrqStatus(r).fg }" x-text="lrqStatus(r).label"></span>
                                                 </div>
-                                                <div class="mt-0.5 text-[11px] text-slate-400" x-text="lrqStatus(r).sub"></div>
+                                                <div class="mt-0.5 max-w-70 text-[11px] text-slate-400" x-text="lrqStatus(r).sub"></div>
                                             </td>
                                             <td class="px-5.5 py-3 text-right">
                                                 <div class="flex flex-col items-end gap-1.5">
-                                                    <template x-if="!r.processed && !r.cleared">
+                                                    {{-- SF10 never releases over the counter — it becomes an Inbound transfer. --}}
+                                                    <template x-if="!r.closed && r.school_to_school">
+                                                        <button @click="startLrqTransfer(r.id)" :disabled="docBusy || r.record_request_id" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-[#bfdbfe] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] disabled:opacity-50 dark:bg-slate-800">
+                                                            <iconify-icon icon="solar:transfer-horizontal-bold" width="12"></iconify-icon>
+                                                            <span x-text="r.record_request_id ? 'Transfer opened' : 'Start school-to-school transfer'"></span>
+                                                        </button>
+                                                    </template>
+                                                    <template x-if="!r.closed && !r.school_to_school && (r.blocked || r.waiting)">
                                                         <div class="flex flex-col items-end gap-1.5">
                                                             <button @click="openLrqHolds(r.id)" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-[#fecaca] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#dc2626] dark:bg-slate-800"><iconify-icon icon="solar:danger-triangle-bold" width="12"></iconify-icon>View Holds</button>
                                                             <button @click="openLrqOverride(r.id)" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-[#bfdbfe] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-800"><iconify-icon icon="solar:shield-check-bold" width="12"></iconify-icon>Override &amp; Issue</button>
-                                                            <button @click="openLrqNotify(r.id)" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:chat-round-dots-bold" width="12"></iconify-icon>Notify Parent</button>
+                                                            <button @click="openLrqNotify(r.id)" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:chat-round-dots-bold" width="12"></iconify-icon>Notify Family</button>
                                                         </div>
                                                     </template>
-                                                    <template x-if="!r.processed && r.cleared">
+                                                    <template x-if="!r.closed && r.releasable && r.status !== 'ready'">
                                                         <button @click="openLrqRelease(r.id)" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-[#bbf7d0] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#16a34a] dark:bg-slate-800"><iconify-icon icon="solar:inbox-out-bold" width="12"></iconify-icon>Release Document</button>
+                                                    </template>
+                                                    <template x-if="r.status === 'ready'">
+                                                        <button @click="markLrqClaimed(r.id)" :disabled="docBusy" class="flex items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] disabled:opacity-50 dark:bg-slate-800"><iconify-icon icon="solar:check-circle-bold" width="12"></iconify-icon>Mark claimed</button>
                                                     </template>
                                                 </div>
                                             </td>
                                         </tr>
+                                    </template>
+                                    <template x-if="!lrqRows.length">
+                                        <tr><td colspan="5" class="px-5.5 py-10 text-center text-[12.5px] text-slate-400">No requests in this view.</td></tr>
                                     </template>
                                 </tbody>
                             </table>
@@ -5371,12 +5473,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         </div>
                     </template>
 
-                    {{-- Tab 1: Outbound --}}
+                    {{-- Tab 1: Outbound — MMSC requesting FROM another school --}}
                     <template x-if="reqTab === 1">
                         <div>
                             <div class="relative flex flex-wrap items-center justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <div class="min-w-55 flex-1 text-[11.5px] leading-relaxed text-slate-500">Chasing these records is what keeps learners Temporarily Enrolled. Every follow-up is logged with date and outcome.</div>
+                                <div class="min-w-55 flex-1 text-[11.5px] leading-relaxed text-slate-500">Records <strong>we</strong> are chasing from a previous school. This is what keeps a transferee on Temporarily Enrolled, so every follow-up is logged with its date and outcome.</div>
                                 <div class="flex flex-none items-center gap-2.5">
+                                    <span x-show="outboundOverdue" x-cloak class="rounded-full bg-[#fee2e2] px-2.5 py-1 text-[10.5px] font-bold text-[#b91c1c]" x-text="outboundOverdue + ' overdue'"></span>
                                     <button @click="toggleDocMatrix()" @mouseenter="docMatrixHover = true" @mouseleave="docMatrixHover = false" title="Document Access Matrix" class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0d4c8f] dark:bg-slate-800">
                                         <iconify-icon icon="solar:question-circle-bold" width="17"></iconify-icon>
                                     </button>
@@ -5401,33 +5504,43 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5.5 py-3">
                                                 <div class="font-medium uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="o.learner"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="o.level"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="o.reference + ' · ' + o.level"></div>
                                             </td>
                                             <td class="px-3 py-3">
                                                 <div class="text-slate-600 dark:text-slate-400" x-text="o.school"></div>
                                                 <div class="text-[11px] text-slate-400" x-text="o.contact"></div>
                                             </td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="o.doc"></td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="o.doc_line"></td>
                                             <td class="px-3 py-3">
-                                                <div class="font-semibold" :style="{ color: o.nextFollowFg }" x-text="o.nextFollow"></div>
-                                                <div class="text-[11px] text-slate-400">sent <span x-text="o.requested"></span> &middot; <span x-text="o.days"></span></div>
+                                                <div class="font-semibold" :style="{ color: o.overdue ? '#dc2626' : '#64748b' }" x-text="o.record_received_on ? 'Received ' + o.record_received_on : (o.next_followup || '—')"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="o.sent_on ? ('sent ' + o.sent_on + ' · ' + (o.days_elapsed ?? 0) + ' days ago') : 'not sent yet'"></div>
                                             </td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="o.follows + '×'"></td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="o.followups + '×'"></td>
                                             <td class="px-5.5 py-3 text-right">
-                                                <div class="inline-flex items-center gap-2">
-                                                    <span class="rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="{ background: o.chipBg, color: o.chipFg }" x-text="o.state"></span>
-                                                    <template x-if="!o.received">
+                                                <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                                    <span class="rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="{ background: o.chipBg, color: o.chipFg }" x-text="o.status_label"></span>
+                                                    <template x-if="o.status === 'draft'">
+                                                        <button @click="sendOutbound(o.id)" :disabled="docBusy" class="flex items-center gap-1.25 rounded-[7px] border border-[#bfdbfe] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] disabled:opacity-50 dark:bg-slate-800"><iconify-icon icon="solar:plain-bold" width="12"></iconify-icon>Send</button>
+                                                    </template>
+                                                    <template x-if="o.status !== 'draft' && !o.record_received_on">
                                                         <div class="inline-flex items-center gap-2">
-                                                            <button @click="openEmailDrawer(o.id)" class="flex items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:letter-bold" width="12"></iconify-icon>Follow up</button>
+                                                            <button @click="openFollowup(o.id)" class="flex items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:letter-bold" width="12"></iconify-icon>Follow up</button>
                                                             <button @click="openConfirmReceive(o.id)" class="flex items-center gap-1.25 rounded-[7px] border border-[#bbf7d0] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#16a34a] dark:bg-slate-800"><iconify-icon icon="solar:inbox-in-linear" width="12"></iconify-icon>Mark received</button>
                                                         </div>
                                                     </template>
-                                                    <template x-if="o.received">
-                                                        <button @click="openEmailDrawer(o.id)" class="flex items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-800"><iconify-icon icon="solar:file-check-linear" width="12"></iconify-icon><span x-text="o.attachedLabel"></span></button>
+                                                    <template x-if="o.record_received_on && o.status === 'received'">
+                                                        <button @click="verifyOutbound(o.id)" :disabled="docBusy" class="flex items-center gap-1.25 rounded-[7px] border border-[#bbf7d0] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#16a34a] disabled:opacity-50 dark:bg-slate-800"><iconify-icon icon="solar:check-circle-bold" width="12"></iconify-icon>Verify record</button>
                                                     </template>
+                                                    <template x-if="o.status === 'verified'">
+                                                        <button @click="closeTransfer(o.id)" :disabled="docBusy" class="flex items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 disabled:opacity-50 dark:bg-slate-800">Close</button>
+                                                    </template>
+                                                    <a x-show="o.has_attachment" :href="'{{ url('registrar/record-transfers') }}/' + o.id + '/attachment'" target="_blank" class="flex items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-800"><iconify-icon icon="solar:file-check-linear" width="12"></iconify-icon><span x-text="o.attachment_name || 'Attachment'"></span></a>
                                                 </div>
                                             </td>
                                         </tr>
+                                    </template>
+                                    <template x-if="!outboundRows.length">
+                                        <tr><td colspan="6" class="px-5.5 py-10 text-center text-[12.5px] text-slate-400">Nothing being chased right now.</td></tr>
                                     </template>
                                 </tbody>
                             </table>
@@ -5435,13 +5548,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         </div>
                     </template>
 
-                    {{-- Tab 2: Inbound --}}
+                    {{-- Tab 2: Inbound — another school requesting FROM MMSC --}}
                     <template x-if="reqTab === 2">
                         <div class="px-5.5 py-5">
                             <div class="relative mb-3.5 flex flex-wrap items-center justify-between gap-3.5">
                                 <div class="flex flex-wrap items-center gap-2.5">
                                     <template x-for="f in inboundFilters" :key="f.key">
-                                        <button @click="inboundFilter = f.key" :style="{ borderColor: inboundFilter === f.key ? '#0d4c8f' : '#e2e8f0', background: inboundFilter === f.key ? '#0d4c8f' : '#fff', color: inboundFilter === f.key ? '#fff' : '#64748b' }" class="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[11.5px] font-semibold"><span x-text="f.label"></span><span class="opacity-65" x-text="f.count"></span></button>
+                                        <button @click="inboundFilter = f.key" :style="{ borderColor: inboundFilter === f.key ? '#0d4c8f' : (f.key === 'Blocked' ? '#fecaca' : '#e2e8f0'), background: inboundFilter === f.key ? '#0d4c8f' : '#fff', color: inboundFilter === f.key ? '#fff' : (f.key === 'Blocked' ? '#dc2626' : '#64748b') }" class="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[11.5px] font-semibold"><span x-text="f.label"></span><span class="opacity-65" x-text="f.count"></span></button>
                                     </template>
                                     <button @click="toggleDocMatrix()" @mouseenter="docMatrixHover = true" @mouseleave="docMatrixHover = false" title="Document Access Matrix" class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0d4c8f] dark:bg-slate-800">
                                         <iconify-icon icon="solar:question-circle-bold" width="17"></iconify-icon>
@@ -5451,20 +5564,24 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <x-registrar-doc-matrix :school-to-school="true" />
                             </div>
                             <div class="flex flex-col gap-2.75">
-                                <template x-for="i in inboundRows" :key="i.key">
-                                    <div class="flex flex-wrap items-start gap-4 rounded-[10px] border border-slate-200 p-4 dark:border-slate-800">
+                                <template x-for="i in inboundRows" :key="i.id">
+                                    <div class="flex flex-wrap items-start gap-4 rounded-[10px] border p-4" :style="{ borderColor: i.blocked ? '#fecaca' : '#e2e8f0' }">
                                         <div class="min-w-0 flex-1">
                                             <div class="flex flex-wrap items-center gap-2.25">
                                                 <span class="text-[13px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="i.learner"></span>
-                                                <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold" :style="{ background: i.chipBg, color: i.chipFg }" x-text="i.state"></span>
+                                                <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold" :style="{ background: i.chipBg, color: i.chipFg }" x-text="i.status_label"></span>
                                             </div>
-                                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="i.doc"></span> &middot; requested by <span x-text="i.school"></span> &middot; received <span x-text="i.received"></span></div>
-                                            <div class="mt-1 text-[11.5px] font-medium" :style="{ color: i.whyFg }" x-text="i.why"></div>
-                                            <template x-if="i.releasedNote">
-                                                <div class="mt-1 text-[11.5px] font-medium text-[#16a34a]" x-text="i.releasedNote"></div>
-                                            </template>
+                                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="i.reference"></span> &middot; <span x-text="i.doc_line"></span> &middot; requested by <span x-text="i.school"></span> &middot; received <span x-text="i.received_on || '—'"></span></div>
+                                            {{-- The hold is MMSC's own policy, and says so. DepEd's
+                                                 transfer procedure imposes no such condition. --}}
+                                            <div x-show="i.blocked" x-cloak class="mt-1 text-[11.5px] font-medium text-[#b91c1c]" x-text="i.hold_note"></div>
+                                            <div x-show="!i.blocked && i.released_to" x-cloak class="mt-1 text-[11.5px] font-medium text-[#16a34a]" x-text="'Released to ' + i.released_to + ' via ' + (i.method || '—')"></div>
+                                            <div x-show="!i.blocked && !i.released_to" x-cloak class="mt-1 text-[11.5px] font-medium text-slate-500">No outstanding hold — clear to release.</div>
                                         </div>
-                                        <button @click="onInboundAction(i)" :disabled="i.released" class="flex-none whitespace-nowrap rounded-lg border px-3.5 py-2.25 text-xs font-semibold" :style="{ borderColor: i.btnBorder, background: i.btnBg, color: i.btnFg }" x-text="i.btnLabel"></button>
+                                        <div class="flex flex-none flex-col items-end gap-2">
+                                            <button @click="onInboundAction(i)" :disabled="docBusy || i.closed" class="whitespace-nowrap rounded-lg border px-3.5 py-2.25 text-xs font-semibold disabled:opacity-60" :style="{ borderColor: i.closed ? '#e2e8f0' : (i.blocked ? '#fecaca' : '#0d4c8f'), background: i.closed ? '#f8fafc' : (i.blocked ? '#fff' : '#0d4c8f'), color: i.closed ? '#94a3b8' : (i.blocked ? '#b91c1c' : '#fff') }" x-text="inboundActionLabel(i)"></button>
+                                            <a x-show="i.has_attachment" :href="'{{ url('registrar/record-transfers') }}/' + i.id + '/attachment'" target="_blank" class="text-[11px] font-semibold text-[#0d4c8f] underline underline-offset-2">View request letter</a>
+                                        </div>
                                     </div>
                                 </template>
                                 <template x-if="inboundEmpty">
@@ -5475,566 +5592,416 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </template>
                 </div>
 
-                {{-- Send reminder modal --}}
-                <div x-show="reminderConfirmOpen" x-cloak @click="reminderConfirmOpen = false" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="flex max-h-full w-130 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dbeafe]"><iconify-icon icon="solar:letter-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Send document reminder</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="enrReminderTargets.length"></span> parent(s) / guardian(s) will be emailed — only learners with something still outstanding</div>
-                            </div>
-                        </div>
-                        <div class="nsb flex flex-1 flex-col gap-2.5 overflow-y-auto px-5.5 py-4">
-                            <template x-for="r in enrReminderTargets" :key="r.id">
-                                <div class="rounded-[9px] border border-slate-200 p-2.75 dark:border-slate-800">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-[12.5px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="r.name"></span>
-                                        <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="{ background: r.state_bg, color: r.state_fg }" x-text="r.state_label"></span>
-                                    </div>
-                                    <div class="mt-0.5 text-[11px] text-slate-400"><span x-text="r.grade_level"></span><template x-if="r.section"><span> — <span x-text="r.section"></span></span></template></div>
-                                    <div class="mt-1.25 text-[11px] text-slate-500" x-text="(r.guardian || 'Parent / Guardian') + ' · ' + (r.guardian_email || 'no email on file')"></div>
-                                    <div class="mt-1.5 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400">
-                                        <span x-text="r.name"></span> currently has an outstanding enrollment document: <strong class="text-slate-700 dark:text-slate-300" x-text="r.document"></strong>. Submission deadline <strong class="text-slate-700 dark:text-slate-300" x-text="r.deadline || 'not set'"></strong><template x-if="r.deadline_note"><span> (<span x-text="r.deadline_note"></span>)</span></template>.
-                                    </div>
-                                </div>
-                            </template>
-                            <template x-if="!enrReminderTargets.length">
-                                <div class="py-6 text-center text-[12.5px] text-slate-400">Nothing outstanding — there is nobody to remind.</div>
-                            </template>
-                            <div class="mt-1">
-                                <label class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Add general note (appended to every message)</label>
-                                <textarea x-model="reminderNote" placeholder="e.g. Please submit the original document to the Registrar's Office during office hours." class="mt-1.5 box-border min-h-13 w-full resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800"></textarea>
-                                <div class="mt-1 text-[10.5px] text-slate-400">Each message is generated per learner — name, document, deadline and days remaining are filled in automatically.</div>
-                            </div>
-                        </div>
-                        <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                            <button @click="reminderConfirmOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="doSendReminders()" :disabled="!enrReminderTargets.length || enrBusy" :class="enrReminderTargets.length ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-bold text-white">Send Reminders</button>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Learner request: View Holds modal --}}
+                {{-- Holds detail — which offices, and what each is owed --}}
                 <div x-show="lrqHoldsOpen" x-cloak @click="lrqHoldsOpen = null" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <template x-if="lrqHoldsOpen">
-                            <div>
-                                <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                                    <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fee2e2]"><iconify-icon icon="solar:danger-triangle-bold" width="18" class="text-[#dc2626]"></iconify-icon></div>
-                                    <div>
-                                        <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Holds on this request</div>
-                                        <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="lrqFind(lrqHoldsOpen)?.learner"></span> &middot; <span x-text="lrqFind(lrqHoldsOpen)?.doc"></span></div>
-                                    </div>
-                                </div>
-                                <div class="flex flex-col gap-2.5 px-5 py-4">
-                                    <template x-for="h in (lrqFind(lrqHoldsOpen)?.holds || [])" :key="h.label">
-                                        <div class="flex items-center gap-2.5 rounded-lg border border-slate-200 p-2.75 dark:border-slate-700">
-                                            <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold" :class="h.category === 'Records' ? 'bg-[#fef3c7] text-[#a16207]' : 'bg-[#fee2e2] text-[#b91c1c]'" x-text="h.category"></span>
-                                            <span class="text-[12.5px] text-slate-700 dark:text-slate-300" x-text="h.label"></span>
-                                        </div>
-                                    </template>
-                                    <div class="text-[11px] leading-relaxed text-slate-400">Release is blocked until every hold above clears — or a Registrar overrides with a reason on file.</div>
-                                </div>
-                                <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
-                                    <button @click="lrqHoldsOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Close</button>
-                                    <button @click="openLrqOverrideFromHolds()" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Override &amp; Issue</button>
-                                </div>
+                    <div @click.stop class="flex max-h-full w-120 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="lrqHoldsReq.learner"></div>
+                                <div class="mt-0.75 text-[11.5px] text-slate-400">Requested: <span x-text="lrqHoldsReq.doc"></span></div>
                             </div>
-                        </template>
+                            <button @click="lrqHoldsOpen = null" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
+                        </div>
+                        <div class="nsb flex-1 overflow-y-auto px-5.5 py-4.5">
+                            <div class="mb-3 flex items-start gap-2.5 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3">
+                                <iconify-icon icon="solar:danger-triangle-bold" width="16" class="mt-0.25 flex-none text-[#dc2626]"></iconify-icon>
+                                <div class="text-[11.5px] leading-relaxed text-[#7f1d1d]">Issuance is blocked until these are resolved, or a Registrar records an override.</div>
+                            </div>
+                            {{-- Every office this document depends on, including the
+                                 ones already signed — the Registrar needs the whole
+                                 picture, not just the failures. --}}
+                            <div class="flex flex-col gap-2.25">
+                                <template x-for="o in (lrqHoldsReq.offices || []).filter(x => x.required)" :key="o.key">
+                                    <div class="flex items-start gap-2.5 rounded-[9px] border border-slate-200 px-3.25 py-2.75 dark:border-slate-700">
+                                        <iconify-icon :icon="o.state === 'cleared' ? 'solar:check-circle-bold' : (o.state === 'on_hold' ? 'solar:danger-triangle-bold' : 'solar:clock-circle-bold')" width="16" class="mt-0.25 flex-none" :style="{ color: o.state === 'cleared' ? '#16a34a' : (o.state === 'on_hold' ? '#dc2626' : '#a16207') }"></iconify-icon>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="o.label"></span>
+                                                <span class="rounded-full px-1.75 py-0.25 text-[9px] font-bold uppercase tracking-[.03em]" :style="{ background: o.state === 'cleared' ? '#dcfce7' : (o.state === 'on_hold' ? '#fee2e2' : '#fef3c7'), color: o.state === 'cleared' ? '#15803d' : (o.state === 'on_hold' ? '#b91c1c' : '#a16207') }" x-text="o.state_label"></span>
+                                            </div>
+                                            <div class="mt-0.5 text-[11.5px] leading-snug text-slate-500" x-text="o.reason || (o.state === 'cleared' ? 'Signed off.' : 'No response recorded yet.')"></div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
+                            <span class="text-[11px] text-slate-400">Overriding logs who authorised the exception.</span>
+                            <button @click="openLrqOverrideFromHolds()" class="flex items-center gap-1.75 whitespace-nowrap rounded-lg border border-[#0d4c8f] bg-[#0d4c8f] px-3.5 py-2.25 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:shield-check-bold" width="15"></iconify-icon>Override &amp; Issue</button>
+                        </div>
                     </div>
                 </div>
 
-                {{-- Learner request: Override & Issue modal --}}
+                {{-- Override & Issue — an exception, and recorded as one --}}
                 <div x-show="lrqOverrideOpen" x-cloak @click="lrqOverrideOpen = null" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]"><iconify-icon icon="solar:shield-check-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Override &amp; Issue</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="lrqFind(lrqOverrideOpen)?.learner"></span> &middot; <span x-text="lrqFind(lrqOverrideOpen)?.doc"></span></div>
-                            </div>
+                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Override &amp; issue</div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="lrqOverrideReq.doc"></span> — <span x-text="lrqOverrideReq.learner"></span></div>
                         </div>
-                        <div class="flex flex-col gap-2.5 px-5 py-4">
-                            <div class="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-2.75 py-2 text-[11px] leading-relaxed text-[#b91c1c]">This bypasses outstanding clearance holds. The override is permanently logged to the Audit Log with your name.</div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Reason for override (required)</label>
-                                <textarea x-model="lrqOverrideReason" placeholder="e.g. Cashier confirmed balance settled in cash, awaiting system update" class="mt-1.5 box-border min-h-20 w-full resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800"></textarea>
-                            </div>
+                        <div class="flex flex-col gap-2.75 px-5.5 py-4.5">
+                            <div class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400">This bypasses the outstanding clearance on this document. The exception, your name and the holds being bypassed are all written to the audit log.</div>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Reason for override</span>
+                                <textarea x-model="lrqOverrideReason" rows="3" placeholder="e.g. School Head authorised release — scholarship deadline is tomorrow" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            </label>
                         </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="lrqOverrideOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="confirmLrqOverride()" :disabled="!lrqOverrideReason.trim()" :class="lrqOverrideReason.trim() ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Confirm Override</button>
+                            <button @click="confirmLrqOverride()" :disabled="!lrqOverrideValid || docBusy" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-3.75 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50"><iconify-icon icon="solar:shield-check-bold" width="15"></iconify-icon>Confirm override</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Data correction review. Two panes on purpose: the values
-                     side by side on the left, the family's evidence on the
-                     right. Deciding this without reading the document is the
-                     one thing the screen must not make easy. --}}
-                <div x-show="corrOpenId" x-cloak class="fixed inset-0 z-[210] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 sm:p-8">
-                    <template x-if="corrCurrent">
-                        <div @click.outside="closeCorrection()" class="my-auto w-full max-w-[980px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.35)] dark:bg-slate-900">
-                            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <div>
-                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Review record correction</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">
-                                        <span x-text="corrCurrent.learner"></span> · <span x-text="corrCurrent.student_no"></span> ·
-                                        filed by <span x-text="corrCurrent.requester"></span> (<span x-text="corrCurrent.requester_role"></span>)
-                                    </div>
-                                </div>
-                                <button @click="closeCorrection()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
-                                    <iconify-icon icon="solar:close-circle-linear" width="19"></iconify-icon>
-                                </button>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-0 lg:grid-cols-2">
-                                {{-- Left: what is being asked --}}
-                                <div class="flex flex-col gap-4 border-b border-slate-100 p-5.5 dark:border-slate-800 lg:border-b-0 lg:border-r">
-                                    <div>
-                                        <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Field</div>
-                                        <div class="mt-1 text-[13px] font-semibold text-slate-800 dark:text-slate-100" x-text="corrCurrent.field"></div>
-                                    </div>
-                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <div class="rounded-[10px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
-                                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Currently on file</div>
-                                            <div class="mt-1 text-[12.5px] text-slate-600 dark:text-slate-300" x-text="corrCurrent.current_value"></div>
-                                        </div>
-                                        <div class="rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] p-3 dark:border-slate-700 dark:bg-slate-800">
-                                            <div class="text-[10px] font-bold uppercase tracking-wide text-[#2563eb]">Requested</div>
-                                            <div class="mt-1 text-[12.5px] font-semibold text-slate-800 dark:text-slate-100" x-text="corrCurrent.requested_value"></div>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason given</div>
-                                        <p class="m-0 mt-1 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300" x-text="corrCurrent.reason"></p>
-                                    </div>
-
-                                    {{-- Approving writes the value. A full name is
-                                         stored as parts, so the Registrar splits it
-                                         rather than the system guessing where a
-                                         compound Filipino name divides. --}}
-                                    <template x-if="corrMode === 'approve' && corrCurrent.field_key === 'full_name'">
-                                        <div class="grid grid-cols-1 gap-2.5 rounded-[10px] border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-700">
-                                            <div class="sm:col-span-2 text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Split the corrected name</div>
-                                            <input x-model="corrParts.first_name" placeholder="First name" class="w-full min-w-0 rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800">
-                                            <input x-model="corrParts.middle_name" placeholder="Middle name (blank clears it)" class="w-full min-w-0 rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800">
-                                            <input x-model="corrParts.last_name" placeholder="Last name" class="w-full min-w-0 rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800">
-                                            <input x-model="corrParts.suffix" placeholder="Suffix (Jr., III)" class="w-full min-w-0 rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800">
-                                        </div>
-                                    </template>
-                                    <template x-if="corrMode === 'approve' && corrCurrent.field_key !== 'full_name'">
-                                        <div class="flex flex-col gap-1.5">
-                                            <label class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Value to write</label>
-                                            <input x-model="corrApplied" class="w-full min-w-0 rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800">
-                                        </div>
-                                    </template>
-
-                                    <div class="flex flex-col gap-1.5">
-                                        <label class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400"
-                                               x-text="corrMode === 'reject' ? 'Reason for rejection (required)' : 'Note to the family (optional)'"></label>
-                                        <textarea x-model="corrNote" rows="2" :placeholder="corrMode === 'reject' ? 'e.g. The uploaded document is illegible — please re-scan the PSA certificate.' : ''" class="w-full min-w-0 resize-y rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800"></textarea>
-                                    </div>
-                                </div>
-
-                                {{-- Right: the evidence --}}
-                                <div class="flex flex-col p-5.5">
-                                    <div class="mb-2 flex items-center justify-between gap-2">
-                                        <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Supporting document</div>
-                                        <a :href="corrCurrent.document_url" target="_blank" class="text-[11px] font-semibold text-[#0d4c8f]">Open in new tab</a>
-                                    </div>
-                                    <div class="min-h-75 flex-1 overflow-hidden rounded-[10px] border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-                                        <template x-if="(corrCurrent.document_mime || '').startsWith('image/')">
-                                            <img :src="corrCurrent.document_url" :alt="corrCurrent.document_name" class="h-full max-h-125 w-full object-contain">
-                                        </template>
-                                        <template x-if="!(corrCurrent.document_mime || '').startsWith('image/')">
-                                            <iframe :src="corrCurrent.document_url" class="h-125 w-full border-none"></iframe>
-                                        </template>
-                                    </div>
-                                    <div class="mt-1.5 truncate text-[11px] text-slate-400" x-text="corrCurrent.document_name"></div>
-                                </div>
-                            </div>
-
-                            <div class="flex flex-wrap justify-end gap-2.5 border-t border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <button @click="closeCorrection()" class="rounded-[9px] border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
-                                <template x-if="corrMode === 'review'">
-                                    <div class="flex gap-2.5">
-                                        <button @click="corrMode = 'reject'" class="rounded-[9px] border border-[#fecaca] bg-white px-4 py-2.5 text-[12.5px] font-semibold text-[#dc2626]">Reject…</button>
-                                        <button @click="corrMode = 'approve'" class="rounded-[9px] border-none bg-[#16a34a] px-4 py-2.5 text-[12.5px] font-semibold text-white">Approve…</button>
-                                    </div>
-                                </template>
-                                <template x-if="corrMode === 'reject'">
-                                    <button @click="decideCorrection('reject')" :disabled="corrBusy" class="rounded-[9px] border-none bg-[#dc2626] px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-60" x-text="corrBusy ? 'Rejecting…' : 'Confirm rejection'"></button>
-                                </template>
-                                <template x-if="corrMode === 'approve'">
-                                    <button @click="decideCorrection('approve')" :disabled="corrBusy" class="rounded-[9px] border-none bg-[#16a34a] px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-60" x-text="corrBusy ? 'Updating…' : 'Approve & update record'"></button>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-
-                {{-- Section transfer review. The capacity badge is counted at
-                     render and re-counted under a lock at approval — deciding on
-                     "32/35" needs that to be true now, not an hour ago. --}}
-                <div x-show="trOpenId" x-cloak class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <template x-if="trCurrent">
-                        <div @click.outside="closeTransferReview()" class="w-full max-w-[560px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.35)] dark:bg-slate-900">
-                            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <div>
-                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Review section transfer</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="trCurrent.learner"></span> · <span x-text="trCurrent.student_no"></span></div>
-                                </div>
-                                <button @click="closeTransferReview()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
-                                    <iconify-icon icon="solar:close-circle-linear" width="19"></iconify-icon>
-                                </button>
-                            </div>
-                            <div class="flex flex-col gap-4 px-5.5 py-5">
-                                <div class="flex flex-wrap items-center gap-2.5">
-                                    <span class="rounded-[8px] border border-slate-200 px-3 py-1.75 text-[12px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" x-text="trCurrent.from"></span>
-                                    <iconify-icon icon="solar:arrow-right-linear" width="16" class="text-slate-400"></iconify-icon>
-                                    <span class="rounded-[8px] border px-3 py-1.75 text-[12px] font-semibold"
-                                          :class="trCurrent.to_full ? 'border-[#fecaca] bg-[#fef2f2] text-[#dc2626]' : 'border-[#bfdbfe] bg-[#eff6ff] text-[#2563eb]'">
-                                        <span x-text="trCurrent.to"></span>
-                                        <span class="ml-1 opacity-80" x-text="'(' + trCurrent.to_capacity_label + ')'"></span>
-                                    </span>
-                                </div>
-                                <template x-if="trCurrent.to_full">
-                                    <div class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.75 text-[11.5px] font-medium text-[#b91c1c]">
-                                        This section is at capacity. Approving is refused until its capacity is raised — reject with a reason instead.
-                                    </div>
-                                </template>
-                                <div>
-                                    <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason given</div>
-                                    <p class="m-0 mt-1 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300" x-text="trCurrent.reason"></p>
-                                    <div class="mt-1.5 text-[11px] text-slate-400">Filed by <span x-text="trCurrent.requester"></span> (<span x-text="trCurrent.requester_role"></span>) on <span x-text="trCurrent.filed_on"></span></div>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Note to the family (required to reject)</label>
-                                    <textarea x-model="trNote" rows="2" placeholder="e.g. Target section has reached its maximum of 35 students." class="w-full min-w-0 resize-y rounded-[7px] border border-slate-200 px-2.5 py-2 text-[12px] dark:border-slate-600 dark:bg-slate-800"></textarea>
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap justify-end gap-2.5 border-t border-slate-100 px-5.5 py-4 dark:border-slate-800">
-                                <button @click="closeTransferReview()" class="rounded-[9px] border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
-                                <button @click="decideTransfer('reject')" :disabled="trBusy" class="rounded-[9px] border border-[#fecaca] bg-white px-4 py-2.5 text-[12.5px] font-semibold text-[#dc2626] disabled:opacity-60">Reject</button>
-                                <button @click="decideTransfer('approve')" :disabled="trBusy || trCurrent.to_full" class="rounded-[9px] border-none bg-[#16a34a] px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50" x-text="trBusy ? 'Moving…' : 'Approve transfer'"></button>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-
-                {{-- Learner request: Notify Parent modal --}}
+                {{-- Notify the family --}}
                 <div x-show="lrqNotifyOpen" x-cloak @click="lrqNotifyOpen = null" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#f1f5f9]"><iconify-icon icon="solar:chat-round-dots-bold" width="18" class="text-slate-500"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Notify Parent</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Parent/Guardian of <span x-text="lrqFind(lrqNotifyOpen)?.learner"></span></div>
+                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Notify parent / guardian</div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="lrqNotifyReq.doc"></span> — <span x-text="lrqNotifyReq.learner"></span></div>
+                        </div>
+                        <div class="flex flex-col gap-2.75 px-5.5 py-4.5">
+                            <div class="rounded-[10px] border border-slate-200 bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">To</span>
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="lrqNotifyReq.guardian_email || 'Guardian on file'"></span>
+                                </div>
+                                <div class="mt-2 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700">
+                                    <textarea x-model="lrqNotifyMessage" rows="4" class="w-full resize-y border-none bg-transparent p-0 text-[12.5px] leading-relaxed text-slate-700 outline-none dark:text-slate-300"></textarea>
+                                </div>
                             </div>
+                            <div class="text-[11px] leading-relaxed text-slate-400">The email also names the offices currently holding this document, so the family knows what to settle.</div>
                         </div>
-                        <div class="flex flex-col gap-2.5 px-5 py-4">
-                            <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">SMS message</label>
-                            <textarea x-model="lrqNotifyMessage" class="box-border min-h-24 w-full resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800"></textarea>
-                        </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="lrqNotifyOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="confirmLrqNotify()" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Send SMS</button>
+                            <button @click="confirmLrqNotify()" :disabled="docBusy" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-3.75 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50"><iconify-icon icon="solar:letter-bold" width="15"></iconify-icon>Send message</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Learner request: Release Document modal --}}
+                {{-- Release --}}
                 <div x-show="lrqReleaseOpen" x-cloak @click="lrqReleaseOpen = null" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-105 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dcfce7]"><iconify-icon icon="solar:inbox-out-bold" width="18" class="text-[#16a34a]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Release Document</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="lrqFind(lrqReleaseOpen)?.learner"></span> &middot; <span x-text="lrqFind(lrqReleaseOpen)?.doc"></span></div>
-                            </div>
+                    <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Release document</div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="lrqReleaseReq.doc"></span> — <span x-text="lrqReleaseReq.learner"></span></div>
                         </div>
-                        <div class="flex flex-col gap-2.5 px-5 py-4">
-                            <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Release to</label>
-                            <select x-model="lrqReleaseTo" class="h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <option>Student</option>
-                                <option>Parent/Guardian</option>
-                                <option>Authorized Representative</option>
-                            </select>
-                        </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
-                            <button @click="lrqReleaseOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="confirmLrqRelease()" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Confirm Release</button>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- New outbound request modal --}}
-                <div x-show="newOutboundOpen" x-cloak @click="newOutboundOpen = false" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="nsb flex max-h-full w-130 max-w-full flex-col overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]"><iconify-icon icon="solar:add-circle-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">New outbound request</div>
-                        </div>
-                        <div class="flex flex-col gap-3.25 px-5.5 py-4">
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Learner</label>
-                                <select x-model="noLearner" class="mt-1.5 h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    @foreach ($lrqLearnerOptions as $n)
-                                        <option value="{{ $n }}">{{ $n }}</option>
-                                    @endforeach
+                        <div class="flex flex-col gap-2.75 px-5.5 py-4.5">
+                            <div class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400">Marks the document ready and records who it is for. The family is emailed that it is waiting at the counter.</div>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Released to</span>
+                                <select x-model="lrqReleaseTo" class="h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <template x-for="t in lrqReleaseTargets" :key="t"><option :value="t" x-text="t"></option></template>
                                 </select>
-                            </div>
-                            <div class="grid grid-cols-1 gap-2.75 sm:grid-cols-2">
-                                <div>
-                                    <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Reason</label>
-                                    <select x-model="noReason" class="mt-1.5 h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                        <option>Transfer in</option>
-                                        <option>Transfer out</option>
-                                        <option>Scholarship</option>
-                                        <option>Evaluation</option>
-                                        <option>Other</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Via</label>
-                                    <select x-model="noVia" @change="onNoSchoolInput()" class="mt-1.5 h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                        <option>Email</option>
-                                        <option>Courier / LBC</option>
-                                        <option>Hand-carry</option>
-                                        <option>DepEd LIS (manual tracking)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">School</label>
-                                <input x-model="noSchool" @input="onNoSchoolInput()" list="school-directory-options" placeholder="Type or pick a school" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <datalist id="school-directory-options">
-                                    @foreach ($schoolDirectory as $sd)
-                                        <option value="{{ $sd['name'] }}"></option>
-                                    @endforeach
-                                </datalist>
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400" x-text="noRecipientLabel"></label>
-                                <input x-model="noContact" :placeholder="noRecipientPlaceholder" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <div x-show="noAutofilled" class="mt-1 text-[10.5px] text-[#16a34a]">Auto-filled from the school directory</div>
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Documents requested</label>
-                                <div class="mt-1.5 flex flex-col gap-1.5">
-                                    @foreach ($outboundDocOptions as $doc)
-                                        <button type="button" @click="toggleNoDoc('{{ $doc }}')" :class="noDocs['{{ $doc }}'] ? 'bg-[#eff6ff] border-[#bfdbfe]' : 'bg-white border-slate-200'" class="flex items-center gap-2.25 rounded-lg border px-3 py-2 text-left dark:bg-slate-800">
-                                            <iconify-icon :icon="noDocs['{{ $doc }}'] ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" :style="{ color: noDocs['{{ $doc }}'] ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
-                                            <span class="text-xs text-slate-700 dark:text-slate-300">{{ $doc }}</span>
-                                        </button>
-                                    @endforeach
-                                </div>
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <button type="button" @click="toggleNoOpt('letter')" class="flex items-center gap-2.25 text-left">
-                                    <iconify-icon :icon="noOpts.letter ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" :style="{ color: noOpts.letter ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
-                                    <span class="text-xs text-slate-700 dark:text-slate-300">Generate official request letter</span>
-                                </button>
-                                <button type="button" @click="toggleNoOpt('cert')" class="flex items-center gap-2.25 text-left">
-                                    <iconify-icon :icon="noOpts.cert ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" :style="{ color: noOpts.cert ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
-                                    <span class="text-xs text-slate-700 dark:text-slate-300">Generate enrollment certification</span>
-                                </button>
-                                <button type="button" @click="toggleNoOpt('gmail')" class="flex items-center gap-2.25 text-left">
-                                    <iconify-icon :icon="noOpts.gmail ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" :style="{ color: noOpts.gmail ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
-                                    <span class="text-xs text-slate-700 dark:text-slate-300">Open the email draft after creation</span>
-                                </button>
-                            </div>
+                            </label>
                         </div>
-                        <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                            <button @click="newOutboundOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="createNewOutbound()" :disabled="!noValid" :class="noValid ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white" x-text="noSubmitLabel"></button>
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
+                            <button @click="lrqReleaseOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                            <button @click="confirmLrqRelease()" :disabled="docBusy" class="flex items-center gap-1.75 rounded-lg border-none bg-[#16a34a] px-3.75 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50"><iconify-icon icon="solar:inbox-out-bold" width="15"></iconify-icon>Release document</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Outbound follow-up / email drawer --}}
-                <div x-show="emailDrawerOf" x-cloak @click="closeEmailDrawer()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="nsb flex max-h-full w-130 max-w-full flex-col overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dbeafe]"><iconify-icon icon="solar:letter-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="emailData.subject"></div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="emailData.school + ' · ' + emailData.contact"></div>
+                {{-- New outbound request --}}
+                <div x-show="newOutboundOpen" x-cloak @click="closeNewOutbound()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                    <div @click.stop class="flex max-h-full w-130 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">New records request</div>
+                                <div class="mt-0.75 text-[11.5px] text-slate-400">We are asking a previous school for a joining learner's records</div>
+                            </div>
+                            <button @click="closeNewOutbound()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
+                        </div>
+                        <div class="nsb flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Learner</span>
+                                    <select x-model="noLearner" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        <template x-for="l in transferLearners" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+                                    </select>
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Reason for request</span>
+                                    <select x-model="noReason" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        <template x-for="r in outboundReasons" :key="r"><option :value="r" x-text="r"></option></template>
+                                    </select>
+                                </label>
+                            </div>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Previous school</span>
+                                <input x-model="noSchool" placeholder="e.g. St. Jerome Academy" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">School address</span>
+                                <input x-model="noAddress" placeholder="Optional" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Contact person</span>
+                                    <input x-model="noContact" placeholder="Their registrar" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Official email</span>
+                                    <input type="email" x-model="noEmail" placeholder="registrar@school.edu.ph" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Telephone</span>
+                                    <input x-model="noPhone" placeholder="Optional" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                            </div>
+                            <div class="flex flex-col gap-1.75">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Documents requested</span>
+                                <div class="grid grid-cols-1 gap-1.75 sm:grid-cols-2">
+                                    <template x-for="(label, key) in transferDocOptions" :key="key">
+                                        <button @click="toggleNoDoc(key)" class="flex items-center gap-2 rounded-lg border px-2.75 py-2.25 text-left" :style="{ borderColor: noDocs[key] ? '#0d4c8f' : '#e2e8f0', background: noDocs[key] ? '#eff6ff' : '#fff' }">
+                                            <iconify-icon :icon="noDocs[key] ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" class="flex-none" :style="{ color: noDocs[key] ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
+                                            <span class="text-xs font-medium text-slate-700 dark:text-slate-300" x-text="label"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Transmittal</span>
+                                <select x-model="noMethod" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <template x-for="(label, key) in transferMethods" :key="key"><option :value="key" x-text="label"></option></template>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Notes (optional)</span>
+                                <textarea x-model="noNote" rows="2" placeholder="e.g. Parent already informed; follow up after Aug 5" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            </label>
+                            {{-- The follow-up clock starts from despatch, so a letter
+                                 still in drafts must not have the system chasing a
+                                 school nobody has written to. --}}
+                            <button @click="noSendNow = !noSendNow" class="flex items-center gap-2.25 py-0.5 text-left">
+                                <iconify-icon :icon="noSendNow ? 'solar:check-square-bold' : 'solar:stop-linear'" width="16" class="flex-none" :style="{ color: noSendNow ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
+                                <span class="text-xs text-slate-600 dark:text-slate-400">Send now and start the follow-up clock</span>
+                            </button>
+                            <div class="flex items-start gap-2.5 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-3.5 py-3">
+                                <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.25 flex-none text-[#0d4c8f]"></iconify-icon>
+                                <div class="text-[11.5px] leading-relaxed text-slate-600">MMSC tracks this request and its follow-ups. You still send it through the transmittal method above. The learner stays <strong class="text-slate-700">Temporarily Enrolled</strong> until the records arrive.</div>
                             </div>
                         </div>
-                        <div class="flex flex-col gap-3 px-5.5 py-4">
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
+                            <button @click="closeNewOutbound()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                            <button @click="createNewOutbound()" :disabled="!noValid || docBusy" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-3.75 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50"><iconify-icon icon="solar:file-text-bold" width="15"></iconify-icon><span x-text="noSubmitLabel"></span></button>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Follow-up log --}}
+                <div x-show="followupOf" x-cloak @click="closeFollowup()" class="fixed inset-0 z-[200] flex justify-end bg-slate-900/55">
+                    <div @click.stop class="flex h-full w-130 max-w-full flex-col bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <iconify-icon icon="solar:letter-bold" width="16" class="text-[#0d4c8f]"></iconify-icon>
+                                    <span class="text-[11px] font-bold uppercase tracking-[.06em] text-slate-400">Records request</span>
+                                </div>
+                                <div class="mt-1 text-[14.5px] font-bold text-slate-900 dark:text-slate-100" x-text="followupRow.learner"></div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="followupRow.doc_line"></span> · requested from <span x-text="followupRow.school"></span></div>
+                            </div>
+                            <button @click="closeFollowup()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
+                        </div>
+                        <div class="nsb flex flex-1 flex-col gap-5 overflow-y-auto px-5.5 py-5">
                             <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Request letter</label>
-                                <textarea x-model="emailBody" class="mt-1.5 box-border min-h-40 w-full resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-xs leading-relaxed text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800"></textarea>
-                            </div>
-                            <div class="flex items-center gap-2.25">
-                                <a :href="gmailHref" target="_blank" class="flex items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2.25 text-xs font-semibold text-white"><iconify-icon icon="solar:letter-bold" width="14"></iconify-icon>Open in Gmail</a>
-                                <button @click="copyEmail()" class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-xs font-semibold text-slate-600 dark:bg-slate-800">
-                                    <iconify-icon :icon="copyJustDone ? 'solar:check-circle-bold' : 'solar:copy-linear'" width="14"></iconify-icon><span x-text="copyJustDone ? 'Copied' : 'Copy email'"></span>
-                                </button>
-                            </div>
-                            <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
-                                <div class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Follow-up timeline</div>
-                                <div class="flex flex-col gap-2">
-                                    <template x-for="(ev, i) in emailTimeline" :key="i">
-                                        <div class="flex items-start gap-2.25">
-                                            <span class="mt-1 h-1.75 w-1.75 flex-none rounded-full" :style="{ background: ev.dot }"></span>
-                                            <div class="text-[11.5px] text-slate-600 dark:text-slate-400"><span x-text="ev.label"></span> &middot; <span class="text-slate-400" x-text="ev.date"></span></div>
+                                <div class="mb-2.25 flex items-center justify-between">
+                                    <div class="text-[10.5px] font-bold uppercase tracking-[.05em] text-slate-400">Communication timeline</div>
+                                    <span class="text-[11px] text-slate-400" x-text="(followupRow.days_elapsed ?? 0) + ' days elapsed'"></span>
+                                </div>
+                                <div class="flex flex-col">
+                                    <template x-for="(ev, idx) in (followupRow.timeline || [])" :key="idx">
+                                        <div class="flex gap-2.75">
+                                            <div class="flex flex-none flex-col items-center">
+                                                <span class="mt-1 h-2.25 w-2.25 flex-none rounded-full bg-[#0d4c8f]"></span>
+                                                <span x-show="idx < (followupRow.timeline || []).length - 1" class="w-0.5 flex-1 bg-slate-200"></span>
+                                            </div>
+                                            <div class="min-w-0 pb-4">
+                                                <div class="text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="ev.label"></div>
+                                                <div class="mt-0.5 text-[11px] text-slate-400">
+                                                    <span x-text="ev.date"></span>
+                                                    <span x-show="ev.channel" x-text="' · ' + ev.channel"></span>
+                                                    <span x-show="ev.outcome" x-text="' · ' + ev.outcome"></span>
+                                                </div>
+                                            </div>
                                         </div>
                                     </template>
                                 </div>
-                                <div class="mt-2.5 flex items-center gap-2">
-                                    <input x-model="followupNote" @keydown.enter="logFollowup()" placeholder="Log a manual follow-up…" class="flex-1 rounded-lg border border-slate-200 px-2.75 py-1.75 text-[11.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800">
-                                    <button @click="logFollowup()" class="flex-none rounded-lg border border-slate-200 bg-white px-2.75 py-1.75 text-[11px] font-semibold text-slate-600 dark:bg-slate-800">Log</button>
+                            </div>
+                            <div class="rounded-[10px] border border-slate-200 px-3.5 py-3.5 dark:border-slate-700">
+                                <div class="mb-2.25 text-[10.5px] font-bold uppercase tracking-[.05em] text-slate-400">Log a follow-up</div>
+                                <div class="flex flex-col gap-2.5">
+                                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-semibold text-slate-500">Channel</span>
+                                            <select x-model="fuChannel" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <option>Email</option><option>Phone</option><option>In person</option><option>Courier</option><option>DepEd LIS</option>
+                                            </select>
+                                        </label>
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-semibold text-slate-500">Outcome</span>
+                                            <input x-model="fuOutcome" placeholder="e.g. Promised by Friday" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        </label>
+                                    </div>
+                                    <textarea x-model="fuNote" rows="2" placeholder="What happened, so the next person picking this up knows where it stands" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                                    <button @click="logFollowup()" :disabled="!fuValid || docBusy" class="self-end rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2.25 text-xs font-semibold text-white disabled:opacity-50">Log follow-up</button>
                                 </div>
                             </div>
                         </div>
-                        <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                            <button @click="closeEmailDrawer()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Close</button>
+                        <div class="flex justify-end border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
+                            <button @click="closeFollowup()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Close</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Outbound: Mark received modal --}}
+                {{-- Mark received --}}
                 <div x-show="confirmReceiveOf" x-cloak @click="closeConfirmReceive()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dbeafe]"><iconify-icon icon="solar:inbox-in-linear" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Mark Received</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="confirmReceiveRow.learner"></span> &middot; <span x-text="confirmReceiveRow.doc"></span></div>
-                            </div>
+                    <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Mark record received</div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400"><span x-text="confirmReceiveRow.doc_line"></span> — <span x-text="confirmReceiveRow.learner"></span></div>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4">
-                            <div @dragover="onRecvDrop ? $event.preventDefault() : null" @dragover.prevent="recvDragOver = true" @dragleave.prevent="recvDragOver = false" @drop="onRecvDrop($event)" :class="recvFile ? 'border-[#bbf7d0] bg-[#f0fdf4]' : (recvDragOver ? 'border-[#0d4c8f] bg-[#eff6ff]' : 'border-slate-300 bg-[#f8fafc]')" class="relative rounded-lg border-[1.5px] border-dashed p-3.5 text-center dark:border-slate-600 dark:bg-slate-800">
-                                <input type="file" @change="onRecvFile($event)" class="absolute inset-0 cursor-pointer opacity-0">
-                                <iconify-icon :icon="recvFile ? 'solar:file-check-bold' : 'solar:cloud-upload-bold'" width="20" :style="{ color: recvFile ? '#16a34a' : '#94a3b8' }"></iconify-icon>
-                                <div class="mt-1 text-[11.5px] text-slate-600 dark:text-slate-400" x-text="recvFile ? recvFile.name : 'Drag & drop or click to upload'"></div>
-                                <button x-show="recvFile" @click="clearRecvFile($event)" class="relative z-10 mt-1 text-[10.5px] font-semibold text-[#dc2626]">Remove</button>
-                            </div>
-                            <div class="text-[11px] leading-relaxed text-slate-400">Logging receipt marks this document as complete and converts the student to <strong class="text-slate-700">Officially Enrolled</strong>.</div>
+                        <div class="flex flex-col gap-2.75 px-5.5 py-4.5">
+                            <div class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400">Receiving and verifying are separate: this records that the record arrived. You confirm it is complete and for the right learner afterwards.</div>
+                            <label @dragover.prevent="recvDragOver = true" @dragleave="recvDragOver = false" @drop="onRecvDrop($event)" class="flex cursor-pointer flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Scan (optional)</span>
+                                <div class="flex items-center gap-2.5 rounded-[9px] border-[1.5px] border-dashed px-3.5 py-3.5" :style="{ borderColor: recvDragOver ? '#0d4c8f' : '#e2e8f0', background: recvDragOver ? '#eff6ff' : '#f8fafc' }">
+                                    <iconify-icon :icon="recvFile ? 'solar:file-check-bold' : 'solar:upload-minimalistic-bold'" width="18" class="flex-none" :style="{ color: recvFile ? '#16a34a' : '#94a3b8' }"></iconify-icon>
+                                    <div class="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-400" x-text="recvFile ? recvFile.name : 'Drop a PDF or image here, or click to choose'"></div>
+                                    <button x-show="recvFile" @click="clearRecvFile($event)" class="flex h-6 w-6 flex-none items-center justify-center rounded-md border-none bg-[#fee2e2] text-[#dc2626]"><iconify-icon icon="solar:close-circle-linear" width="13"></iconify-icon></button>
+                                </div>
+                                <input type="file" @change="onRecvFile($event)" class="hidden">
+                            </label>
                         </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="closeConfirmReceive()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="doConfirmReceive()" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white" x-text="recvFile ? 'Confirm & Save' : 'Confirm'"></button>
+                            <button @click="doConfirmReceive()" :disabled="docBusy" class="flex items-center gap-1.75 rounded-lg border-none bg-[#16a34a] px-3.75 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-50"><iconify-icon icon="solar:inbox-in-linear" width="15"></iconify-icon>Mark received</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Inbound: Log Inbound Request modal --}}
-                <div x-show="logInboundOpen" x-cloak @click="logInboundOpen = false" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]"><iconify-icon icon="solar:add-circle-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
-                            <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Log Inbound Request</div>
+                {{-- Log inbound request --}}
+                <div x-show="logInboundOpen" x-cloak @click="closeLogInbound()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                    <div @click.stop class="flex max-h-full w-130 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Log Inbound Request</div>
+                                <div class="mt-0.75 text-[11.5px] text-slate-400">A request letter or email received from another school</div>
+                            </div>
+                            <button @click="closeLogInbound()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5.5 py-4">
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Learner</label>
-                                <input x-model="liLearner" list="li-learner-options" placeholder="Type or pick a learner" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <datalist id="li-learner-options">
-                                    @foreach ($lrqLearnerOptions as $n)
-                                        <option value="{{ $n }}"></option>
-                                    @endforeach
-                                </datalist>
+                        <div class="nsb flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Learner</span>
+                                <select x-model="liLearner" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <template x-for="l in transferLearners" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Requesting school</span>
+                                <input x-model="liSchool" placeholder="e.g. Dasmariñas East Integrated HS" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Contact person</span>
+                                    <input x-model="liContact" placeholder="Optional" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Official email</span>
+                                    <input type="email" x-model="liEmail" placeholder="Optional" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1.25">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Telephone</span>
+                                    <input x-model="liPhone" placeholder="Optional" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
                             </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Requested by (school)</label>
-                                <input x-model="liSchool" placeholder="e.g. St. Jerome Academy" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <div class="flex flex-col gap-1.75">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Document(s) requested</span>
+                                <template x-for="(label, key) in transferDocOptions" :key="key">
+                                    <button @click="toggleLiDoc(key)" class="flex items-center gap-2.25 py-0.5 text-left">
+                                        <iconify-icon :icon="liDocs[key] ? 'solar:check-square-bold' : 'solar:stop-linear'" width="16" class="flex-none" :style="{ color: liDocs[key] ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
+                                        <span class="text-[12.5px] text-slate-700 dark:text-slate-300" x-text="label"></span>
+                                    </button>
+                                </template>
                             </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date received</label>
-                                <input type="date" x-model="liDate" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Documents requested</label>
-                                <div class="mt-1.5 flex flex-col gap-1.5">
-                                    @foreach (['SF10 / Form 137', 'Good Moral Certificate', 'Diploma Copy'] as $doc)
-                                        <button type="button" @click="toggleLiDoc('{{ $doc }}')" :class="liDocs['{{ $doc }}'] ? 'bg-[#eff6ff] border-[#bfdbfe]' : 'bg-white border-slate-200'" class="flex items-center gap-2.25 rounded-lg border px-3 py-2 text-left dark:bg-slate-800">
-                                            <iconify-icon :icon="liDocs['{{ $doc }}'] ? 'solar:check-square-bold' : 'solar:stop-linear'" width="15" :style="{ color: liDocs['{{ $doc }}'] ? '#0d4c8f' : '#cbd5e1' }"></iconify-icon>
-                                            <span class="text-xs text-slate-700 dark:text-slate-300">{{ $doc }}</span>
-                                        </button>
-                                    @endforeach
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Date received</span>
+                                <input type="date" x-model="liDate" class="h-9.5 max-w-55 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                            {{-- Required, not optional: releasing a permanent record on a
+                                 phone call leaves nothing on file to show why it went out. --}}
+                            <label class="flex cursor-pointer flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Official request letter <span class="text-[#dc2626]">*</span></span>
+                                <div class="flex items-center gap-2.5 rounded-[9px] border-[1.5px] border-dashed border-slate-200 bg-[#f8fafc] px-3.5 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                                    <iconify-icon :icon="liFile ? 'solar:file-check-bold' : 'solar:upload-minimalistic-bold'" width="18" class="flex-none" :style="{ color: liFile ? '#16a34a' : '#94a3b8' }"></iconify-icon>
+                                    <div class="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-400" x-text="liFile ? liFile.name : 'Attach the letter or email (PDF or image)'"></div>
+                                    <button x-show="liFile" @click="clearLiFile($event)" class="flex h-6 w-6 flex-none items-center justify-center rounded-md border-none bg-[#fee2e2] text-[#dc2626]"><iconify-icon icon="solar:close-circle-linear" width="13"></iconify-icon></button>
                                 </div>
-                            </div>
-                            <div @dragover.prevent @drop="onLiDrop($event)" class="relative rounded-lg border-[1.5px] border-dashed p-3.5 text-center dark:border-slate-600 dark:bg-slate-800" :class="liFile ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-300 bg-[#f8fafc]'">
-                                <input type="file" @change="onLiFile($event)" class="absolute inset-0 cursor-pointer opacity-0">
-                                <iconify-icon :icon="liFile ? 'solar:file-check-bold' : 'solar:cloud-upload-bold'" width="20" :style="{ color: liFile ? '#16a34a' : '#94a3b8' }"></iconify-icon>
-                                <div class="mt-1 text-[11.5px] text-slate-600 dark:text-slate-400" x-text="liFile ? liFile.name : 'Drag & drop or click to upload a scan'"></div>
-                            </div>
+                                <input type="file" @change="onLiFile($event)" class="hidden">
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Notes (optional)</span>
+                                <textarea x-model="liNote" rows="2" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            </label>
                         </div>
-                        <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                            <button @click="logInboundOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="createLogInbound()" :disabled="!liValid" :class="liValid ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Log request</button>
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
+                            <button @click="closeLogInbound()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                            <button @click="createLogInbound()" :disabled="!liValid || docBusy" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-bold text-white disabled:opacity-50">Log Request</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Inbound: SF10 Release modal --}}
+                {{-- Log release --}}
                 <div x-show="sf10ReleaseOpen" x-cloak @click="closeSf10Release()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-110 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dcfce7]"><iconify-icon icon="solar:inbox-out-bold" width="18" class="text-[#16a34a]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Log SF10 Release</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="(sf10ReleaseOpen || '').split('|')[0]"></div>
+                    <div @click.stop class="flex max-h-full w-115 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Log release — <span x-text="sf10ReleaseRow.learner"></span></div>
+                                <div class="mt-0.75 text-[11.5px] text-slate-400">Requested by <span x-text="sf10ReleaseRow.school"></span> · <span x-text="sf10ReleaseRow.doc_line"></span></div>
                             </div>
+                            <button @click="closeSf10Release()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5.5 py-4">
-                            <div class="grid grid-cols-1 gap-2.75 sm:grid-cols-2">
-                                <div>
-                                    <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Method</label>
-                                    <select x-model="srMethod" class="mt-1.5 h-9.5 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                        <option value="">Select method</option>
-                                        <option>Courier / LBC</option>
-                                        <option>Hand-carry</option>
-                                        <option>Registered Mail</option>
-                                        <option>DepEd LIS</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date</label>
-                                    <input type="date" x-model="srDate" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                </div>
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Released to (receiving school office)</label>
-                                <input x-model="srReleasedTo" placeholder="e.g. Office of the Registrar" class="mt-1.5 w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            </div>
-                            <div @dragover.prevent @drop="onSrDrop($event)" class="relative rounded-lg border-[1.5px] border-dashed p-3.5 text-center dark:border-slate-600 dark:bg-slate-800" :class="srFile ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-300 bg-[#f8fafc]'">
-                                <input type="file" @change="onSrFile($event)" class="absolute inset-0 cursor-pointer opacity-0">
-                                <iconify-icon :icon="srFile ? 'solar:file-check-bold' : 'solar:cloud-upload-bold'" width="20" :style="{ color: srFile ? '#16a34a' : '#94a3b8' }"></iconify-icon>
-                                <div class="mt-1 text-[11.5px] text-slate-600 dark:text-slate-400" x-text="srFile ? srFile.name : 'Drag & drop or click to upload proof of release'"></div>
-                            </div>
+                        <div class="nsb flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Dispatch method <span class="text-[#dc2626]">*</span></span>
+                                <select x-model="srMethod" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <template x-for="(label, key) in transferMethods" :key="key"><option :value="key" x-text="label"></option></template>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Released to / tracking <span class="text-[#dc2626]">*</span></span>
+                                <input x-model="srReleasedTo" placeholder="e.g. Mrs. Elena Uy (Mother), or LBC #123456" class="h-9.5 rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Note (optional)</span>
+                                <textarea x-model="srNote" rows="2" class="resize-y rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            </label>
                         </div>
-                        <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                        <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="closeSf10Release()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="confirmSf10Release()" :disabled="!srValid" :class="srValid ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Confirm Release</button>
+                            <button @click="confirmSf10Release()" :disabled="!srValid || docBusy" class="rounded-lg border-none bg-[#16a34a] px-4 py-2.5 text-[12.5px] font-bold text-white disabled:opacity-50">Confirm &amp; mark released</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Inbound: Blocked by clearance detail modal --}}
+                {{-- Why this transfer is held --}}
                 <div x-show="clearHoldOpen" x-cloak @click="clearHoldOpen = null" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-105 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fee2e2]"><iconify-icon icon="solar:danger-triangle-bold" width="18" class="text-[#dc2626]"></iconify-icon></div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Blocked by clearance</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="clearHoldInfo.learner"></div>
-                            </div>
+                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Release on hold — <span x-text="clearHoldInfo.learner"></span></div>
+                            <div class="mt-0.75 text-[11.5px] text-slate-400">MMSC institutional policy, not a DepEd condition</div>
                         </div>
-                        <div class="flex flex-col gap-2 px-5 py-4">
-                            <template x-for="(it, i) in clearHoldInfo.items" :key="i">
-                                <div class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-2.75 py-2 dark:border-slate-700">
-                                    <span class="text-[12.5px] text-slate-700 dark:text-slate-300" x-text="it.label"></span>
-                                    <span x-show="it.amount" class="flex-none text-[12.5px] font-semibold text-[#b91c1c]" x-text="it.amount"></span>
+                        <div class="flex flex-col gap-2.75 px-5.5 py-4.5">
+                            <div class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400" x-text="clearHoldInfo.note"></div>
+                            <template x-for="o in clearHoldInfo.offices" :key="o">
+                                <div class="flex items-center gap-2.5 rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.25 py-2.5">
+                                    <iconify-icon icon="solar:danger-triangle-bold" width="15" class="flex-none text-[#dc2626]"></iconify-icon>
+                                    <span class="text-[12px] font-semibold text-[#991b1b]" x-text="o"></span>
                                 </div>
                             </template>
+                            <div class="text-[11px] leading-relaxed text-slate-400">Art. XIII of the Manual of Regulations for Private Schools permits a private school to withhold transfer credentials for an unsettled financial or property obligation. The hold lifts automatically once the office clears the learner.</div>
                         </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                        <div class="flex justify-end border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="clearHoldOpen = null" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Close</button>
                         </div>
                     </div>

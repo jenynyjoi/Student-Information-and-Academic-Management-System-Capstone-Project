@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Support\AdmissionAssessor;
 use App\Support\AdmissionNotifier;
 use App\Support\AdmissionPaymentPresenter;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -184,6 +185,10 @@ class AdmissionPaymentController extends Controller
         AdmissionNotifier::paymentCleared($application->fresh(['documents', 'assessment', 'payments']));
 
         $this->log($application, 'Payment cleared — released to the Registrar for final processing');
+
+        // The one Accounting action the Registrar's queue actually depends
+        // on — `confirmEnrollment` is gated on this exact status change.
+        RealtimeSync::registrar([RealtimeSync::ADMISSION_QUEUE]);
 
         return $this->fresh($application, 'Payment cleared — returned to the Registrar queue');
     }

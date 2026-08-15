@@ -11,6 +11,7 @@ use App\Support\AdmissionEnroller;
 use App\Support\AdmissionNotifier;
 use App\Support\AdmissionReviewPresenter;
 use App\Support\OnsiteScheduler;
+use App\Support\RealtimeSync;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -504,7 +505,11 @@ class AdmissionReviewController extends Controller
 
             $this->log($application, 'Enrolled temporarily — outstanding document still tracked', 'warning');
 
-            return $this->fresh($application, 'Temporarily enrolled — added to the roster, outstanding document still tracked');
+            return $this->fresh(
+                $application,
+                'Temporarily enrolled — added to the roster, outstanding document still tracked',
+                [RealtimeSync::STUDENT_RECORDS, RealtimeSync::ENROLLMENT_STATUS, RealtimeSync::SECTIONING]
+            );
         }
 
         $credentials = AdmissionEnroller::enroll($application, Student::OFFICIALLY_ENROLLED);
@@ -521,7 +526,11 @@ class AdmissionReviewController extends Controller
 
         $this->log($application, 'Officially enrolled — student record created, portal access issued');
 
-        return $this->fresh($application, 'Officially enrolled — the learner is now available to Sectioning');
+        return $this->fresh(
+            $application,
+            'Officially enrolled — the learner is now available to Sectioning',
+            [RealtimeSync::STUDENT_RECORDS, RealtimeSync::ENROLLMENT_STATUS, RealtimeSync::SECTIONING]
+        );
     }
 
     public function reject(Request $request, AdmissionApplication $application): JsonResponse
@@ -642,9 +651,20 @@ class AdmissionReviewController extends Controller
         );
     }
 
-    private function fresh(AdmissionApplication $application, ?string $message = null): JsonResponse
+    /**
+     * Every mutating action in this controller returns through here, which
+     * makes it the one place a real-time sync trigger has to be added — see
+     * App\Support\RealtimeSync. `$extraTopics` covers the handful of actions
+     * (confirming enrollment) whose effect reaches beyond the review queue
+     * itself, into Student Records or Enrollment Status.
+     *
+     * @param  array<int, string>  $extraTopics
+     */
+    private function fresh(AdmissionApplication $application, ?string $message = null, array $extraTopics = []): JsonResponse
     {
         $fresh = $application->fresh('documents');
+
+        RealtimeSync::registrar([RealtimeSync::ADMISSION_QUEUE, ...$extraTopics]);
 
         // Recomputed on every single-row refresh, not just the initial portal
         // load — otherwise the very first mutating action after page load

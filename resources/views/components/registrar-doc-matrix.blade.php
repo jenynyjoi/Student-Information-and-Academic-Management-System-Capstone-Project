@@ -14,6 +14,6 @@
         <div class="mb-2 text-[11.5px] leading-relaxed text-slate-700 dark:text-slate-300"><strong>SF10 / Form 137</strong> — under DepEd Order No. 54 s. 2016 &amp; No. 11 s. 2018, transmitted strictly school-to-school.</div>
         <div class="mb-2 text-[11px] leading-relaxed text-slate-500"><strong class="text-slate-600 dark:text-slate-400">Standard:</strong> receiving school issues an official Request Form 137-A/SF10.</div>
         <div class="mb-2 text-[11px] leading-relaxed text-slate-500"><strong class="text-slate-600 dark:text-slate-400">Hand-carry exception:</strong> must be in an officially signed and sealed envelope.</div>
-        <div class="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-2.5 py-2 text-[11px] leading-relaxed text-[#b91c1c]"><strong>Holds:</strong> Sec. 128, Manual of Regulations for Private Schools — schools may hold SF10 for unsettled balances or unreturned property.</div>
+        <div class="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-2.5 py-2 text-[11px] leading-relaxed text-[#b91c1c]"><strong>Holds:</strong> Art. XIII, Manual of Regulations for Private Schools — a private school may withhold transfer credentials for an unsettled financial or property obligation. This is MMSC policy, not a DepEd condition on the transfer itself.</div>
     @endif
 </div>

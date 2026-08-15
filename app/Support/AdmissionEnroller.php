@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Console\Commands\ActivatePendingPortalAccounts;
 use App\Models\AdmissionApplication;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
@@ -266,7 +267,7 @@ final class AdmissionEnroller
         // rather than inheriting a login the parent already uses.
         $email = self::uniqueEmail(self::studentEmail($application));
 
-        $password = self::studentPassword($application);
+        $password = self::studentPassword($application->date_of_birth);
 
         $user = User::create([
             'name' => $application->full_name,
@@ -337,17 +338,26 @@ final class AdmissionEnroller
         ];
     }
 
+    /**
+     * lastname + firstname + middle-initial, e.g. Jenny Joy A. Orquiola ->
+     * orquiolajennyjoya@mmsc.edu.ph — no dots, no spaces, one run-on handle.
+     */
     private static function studentEmail(AdmissionApplication $application): string
     {
-        $domain = config('mmsc.admission.student_email_domain', 'student.mmsc.edu.ph');
+        $domain = config('mmsc.admission.student_email_domain', 'mmsc.edu.ph');
 
-        $handle = Str::of($application->first_name.' '.$application->last_name)
+        $clean = fn (?string $value) => Str::of((string) $value)
             ->trim()
             ->lower()
             ->ascii()
-            ->replaceMatches('/[^a-z0-9]+/', '.')
-            ->trim('.')
+            ->replaceMatches('/[^a-z0-9]+/', '')
             ->value();
+
+        $last = $clean($application->last_name);
+        $first = $clean($application->first_name);
+        $middleInitial = mb_substr($clean($application->middle_name), 0, 1);
+
+        $handle = $last.$first.$middleInitial;
 
         return ($handle ?: 'learner').'@'.$domain;
     }
@@ -381,18 +391,23 @@ final class AdmissionEnroller
     | allowed to survive it.
     */
 
-    /** MMSC-2018-X9k2 — school, the learner's birth year, four random. */
-    private static function studentPassword(AdmissionApplication $application): string
+    /**
+     * MMSC-2018-X9k2 — school, the learner's birth year, four random.
+     *
+     * Public: {@see ActivatePendingPortalAccounts} issues
+     * a fresh one for an account created before `portal_access_enabled` was
+     * flipped on, and needs the identical pattern a family already recognises
+     * from every other credential email — not a second implementation of it.
+     */
+    public static function studentPassword(?\DateTimeInterface $dateOfBirth = null): string
     {
-        $year = $application->date_of_birth
-            ? $application->date_of_birth->format('Y')
-            : now()->format('Y');
+        $year = $dateOfBirth?->format('Y') ?? now()->format('Y');
 
         return implode('-', [self::schoolAbbr(), $year, self::token('student_random_length', 4)]);
     }
 
-    /** MMSC-P-72a91b — school, the parent marker, six random. */
-    private static function parentPassword(): string
+    /** MMSC-P-72a91b — school, the parent marker, six random. Public for the same reason as {@see studentPassword()}. */
+    public static function parentPassword(): string
     {
         return implode('-', [self::schoolAbbr(), 'P', self::token('parent_random_length', 6)]);
     }

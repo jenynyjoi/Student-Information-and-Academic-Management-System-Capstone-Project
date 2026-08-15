@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Student;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -62,6 +63,8 @@ class PortalPreferenceController extends Controller
             'records',
             'info'
         );
+
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
 
         return response()->json([
             'ok' => true,

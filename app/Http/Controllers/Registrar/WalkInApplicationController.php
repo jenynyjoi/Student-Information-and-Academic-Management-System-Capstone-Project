@@ -9,6 +9,7 @@ use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
 use App\Support\AdmissionNotifier;
 use App\Support\AdmissionReviewPresenter;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +175,11 @@ class WalkInApplicationController extends Controller
             'admission',
             'info'
         );
+
+        // First moment this application exists in the shared review queue —
+        // before submit() it was a private draft only this Registrar's own
+        // tab could see.
+        RealtimeSync::registrar([RealtimeSync::ADMISSION_QUEUE]);
 
         return response()->json([
             'ok' => true,

@@ -8,6 +8,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Support\ClassRosterPresenter;
 use App\Support\PdfRenderer;
+use App\Support\RealtimeSync;
 use App\Support\SectioningPresenter;
 use App\Support\Sf1Exporter;
 use Illuminate\Http\JsonResponse;
@@ -158,7 +159,10 @@ class SectioningController extends Controller
 
         $this->log("Dissolved section {$name} — {$returned} learner(s) returned to unassigned", 'warning');
 
-        return $this->fresh("{$name} dissolved — its learners are back in the unassigned pool");
+        return $this->fresh(
+            "{$name} dissolved — its learners are back in the unassigned pool",
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /**
@@ -220,7 +224,10 @@ class SectioningController extends Controller
             'warning'
         );
 
-        return $this->fresh("{$name} merged into {$target->displayName()}");
+        return $this->fresh(
+            "{$name} merged into {$target->displayName()}",
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /**
@@ -264,7 +271,10 @@ class SectioningController extends Controller
 
         $this->log($students->count().' learner(s) assigned to '.$section->displayName());
 
-        return $this->fresh($students->count().' learner(s) assigned to '.$section->displayName());
+        return $this->fresh(
+            $students->count().' learner(s) assigned to '.$section->displayName(),
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /** Return a learner to the unassigned pool. */
@@ -281,7 +291,10 @@ class SectioningController extends Controller
 
         $this->log($student->fullName().' removed from '.($from ?? 'their section'));
 
-        return $this->fresh($student->fullName().' returned to the unassigned pool');
+        return $this->fresh(
+            $student->fullName().' returned to the unassigned pool',
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /**
@@ -333,9 +346,12 @@ class SectioningController extends Controller
 
         $this->log("Auto-balanced sections — {$moved} learner(s) moved");
 
-        return $this->fresh($moved
-            ? "Auto-Balance applied — {$moved} learner(s) moved"
-            : 'Sections are already evenly balanced');
+        return $this->fresh(
+            $moved
+                ? "Auto-Balance applied — {$moved} learner(s) moved"
+                : 'Sections are already evenly balanced',
+            $moved ? [RealtimeSync::STUDENT_RECORDS] : []
+        );
     }
 
     /**
@@ -373,7 +389,10 @@ class SectioningController extends Controller
 
         $this->log("Sectioning finalized for {$year} — {$count} section(s) published to Teacher, Student and Parent portals");
 
-        return $this->fresh('Sectioning finalized — sections are now official and visible to advisers and families');
+        return $this->fresh(
+            'Sectioning finalized — sections are now official and visible to advisers and families',
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /**
@@ -413,7 +432,10 @@ class SectioningController extends Controller
             'warning'
         );
 
-        return $this->fresh('Sectioning reopened — sections are drafts again and no longer visible downstream');
+        return $this->fresh(
+            'Sectioning reopened — sections are drafts again and no longer visible downstream',
+            [RealtimeSync::STUDENT_RECORDS]
+        );
     }
 
     /* ------------------------------------------------------------------
@@ -536,8 +558,18 @@ class SectioningController extends Controller
         AuditLog::record($action, 'Sectioning · '.$this->academicYear(), 'sectioning', $severity);
     }
 
-    private function fresh(?string $message = null): JsonResponse
+    /**
+     * Every mutating action in this controller returns through here — the
+     * one place a real-time sync trigger belongs. `$extraTopics` covers
+     * finalize/reopen, whose effect on `officialSection()` reaches into
+     * Student Records too, not just this screen.
+     *
+     * @param  array<int, string>  $extraTopics
+     */
+    private function fresh(?string $message = null, array $extraTopics = []): JsonResponse
     {
+        RealtimeSync::registrar([RealtimeSync::SECTIONING, ...$extraTopics]);
+
         return response()->json([
             'ok' => true,
             'message' => $message,

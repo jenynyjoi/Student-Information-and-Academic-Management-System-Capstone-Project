@@ -31,6 +31,16 @@ return [
         'deped_id' => env('MMSC_DEPED_SCHOOL_ID', ''),
         'division' => env('MMSC_DIVISION', ''),
         'district' => env('MMSC_DISTRICT', ''),
+
+        // The footer every outgoing email closes with — who a family actually
+        // calls when a login or a credential doesn't work. Kept here rather
+        // than hardcoded in the email template so a change of office hours or
+        // number is a config edit, not a template edit.
+        'address' => env('MMSC_SCHOOL_ADDRESS', ''),
+        'registrar_email' => env('MMSC_REGISTRAR_EMAIL', 'registrar@mmsc.edu.ph'),
+        'registrar_phone' => env('MMSC_REGISTRAR_PHONE', ''),
+        'it_support_email' => env('MMSC_IT_SUPPORT_EMAIL', 'itsupport@mmsc.edu.ph'),
+        'office_hours' => env('MMSC_OFFICE_HOURS', 'Monday to Friday, 7:00 AM – 5:00 PM'),
     ],
 
     /*
@@ -233,7 +243,7 @@ return [
 
         // Domain for the generated student login when the admission account's
         // Google address belongs to the parent rather than the learner.
-        'student_email_domain' => 'student.mmsc.edu.ph',
+        'student_email_domain' => env('MMSC_STUDENT_EMAIL_DOMAIN', 'mmsc.edu.ph'),
 
         /*
         | Whether an enrolled family's portal accounts go live immediately.
@@ -347,6 +357,149 @@ return [
             'adviser' => 'Class Adviser',
             'school_head' => 'School Head',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Document requests
+    |--------------------------------------------------------------------------
+    |
+    | What a family may ask the Registrar for, and — per document — which of
+    | the seven clearance offices must sign off before it can be released.
+    |
+    | The per-document `clearance` list is the whole point of this table. It
+    | would be far easier to check all seven offices for everything, and it
+    | would be wrong: a Certificate of Enrollment answers "is this learner
+    | enrolled?", and an unreturned library book is no reason to refuse to
+    | answer it. Each list here is MMSC institutional policy — not a DepEd
+    | rule — so it is config a school can change, never logic in a class.
+    |
+    | `gate` is what the request *is*, and decides which workflow it enters:
+    |
+    |   none              Registrar verifies and releases. No clearance.
+    |   clearance         Released once every office in `clearance` is signed.
+    |   school_to_school  Not an over-the-counter document at all. SF10 is the
+    |                     learner's permanent academic record and moves school
+    |                     to school (DepEd Order No. 54 s. 2016), so the portal
+    |                     collects the receiving school instead of a copy count
+    |                     and the Registrar runs it through Inbound.
+    |
+    */
+
+    'documents' => [
+        'catalog' => [
+            'enrollment_cert' => [
+                'label' => 'Certificate of Enrollment',
+                'note' => 'Proof that the learner is currently enrolled this school year',
+                'turnaround' => '2–3 days',
+                'gate' => 'none',
+                'clearance' => [],
+                'copies' => true,
+            ],
+
+            'good_moral' => [
+                'label' => 'Certificate of Good Moral Character',
+                'note' => 'Signed by Guidance and the Principal',
+                'turnaround' => '3–5 days',
+                'gate' => 'clearance',
+                // Conduct and class record, certified by the Registrar and
+                // signed by the School Head. Money and property offices are
+                // deliberately absent — an unpaid canteen tab says nothing
+                // about a learner's conduct.
+                'clearance' => ['guidance', 'adviser', 'registrar', 'school_head'],
+                'copies' => true,
+            ],
+
+            'sf9_ctc' => [
+                'label' => 'Certified Copy of SF9 (Report Card)',
+                'note' => 'Certified true copy of the learner\'s latest report card',
+                'turnaround' => '3–5 days',
+                'gate' => 'clearance',
+                // An academic record: the adviser confirms the marks, the
+                // Registrar certifies the copy. Nothing else gates it.
+                'clearance' => ['adviser', 'registrar'],
+                'copies' => true,
+            ],
+
+            'good_standing' => [
+                'label' => 'Certificate of Good Standing',
+                'note' => 'States the learner has no outstanding obligation',
+                'turnaround' => '3–5 days',
+                'gate' => 'clearance',
+                // The one document whose entire meaning *is* the clearance
+                // sweep, so here the long list is the point rather than an
+                // over-reach. School Head signs at the end of it.
+                'clearance' => ['adviser', 'accounting', 'canteen', 'guidance', 'library', 'registrar', 'school_head'],
+                'copies' => true,
+            ],
+
+            'completion_cert' => [
+                'label' => 'Certification of Grade Level Completion',
+                'note' => 'For learners who finished the previous grade level',
+                'turnaround' => '3–5 days',
+                'gate' => 'clearance',
+                'clearance' => ['adviser', 'registrar', 'school_head'],
+                'copies' => true,
+            ],
+
+            'sf10' => [
+                'label' => 'SF10 / Form 137 (Permanent Record)',
+                'note' => 'The learner\'s permanent academic record. Transferred school-to-school under DepEd Order No. 54 s. 2016 — the receiving school requests it officially.',
+                'turnaround' => 'School-to-school',
+                'gate' => 'school_to_school',
+                // Release is still subject to MMSC's own hold policy — see
+                // `mmsc.sf10.release_hold_departments`, which is a separate
+                // question from the DepEd transfer procedure and must not be
+                // presented to a family as though DepEd imposed it.
+                'clearance' => [],
+                'copies' => false,
+            ],
+        ],
+
+        // Offered in the portal's "Purpose" dropdown. Free text would make
+        // the Registrar's queue unsortable; this keeps it countable.
+        'purposes' => [
+            'Transferring to another school',
+            'Scholarship application',
+            'Personal file / requirement',
+            'Employment of parent or guardian',
+        ],
+
+        'max_copies' => 10,
+
+        // What MMSC may ask another school for, and what another school may
+        // ask MMSC for. Same list both directions — a record transfer is the
+        // same set of paperwork whichever end of it you are standing on.
+        'transfer_documents' => [
+            'sf10' => 'SF10 / Form 137',
+            'sf9' => 'SF9 / Report Card',
+            'good_moral' => 'Good Moral Certificate',
+            'other' => 'Other supporting school records',
+        ],
+
+        'transfer_methods' => [
+            'email' => 'Official school email',
+            'lis' => 'DepEd LIS record-transfer facility',
+            'sealed' => 'Sealed physical document',
+            'courier' => 'Courier',
+            'hand_carry' => 'Hand-carried (signed and sealed envelope)',
+        ],
+
+        'outbound_reasons' => [
+            'Transfer in',
+            'New enrollment',
+            'Continuing record completion',
+            'Temporarily enrolled — follow-up',
+            'Other',
+        ],
+
+        // Days after a request is sent before the Registrar is prompted to
+        // chase it, and the point at which an unanswered one is called
+        // overdue. Chasing a previous school is what keeps a transferee on
+        // Temporarily Enrolled, so the follow-up clock is the whole workflow.
+        'followup_days' => 7,
+
+        'escalate_after_days' => 30,
     ],
 
     /*

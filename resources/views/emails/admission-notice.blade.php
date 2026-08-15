@@ -71,6 +71,25 @@
 </tr>
 @endif
 
+@if ($contact['registrar_email'] || $contact['it_support_email'])
+<tr>
+<td style="padding:20px 32px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eef0f2;padding-top:18px;">
+<tr><td style="font-size:12.5px;font-weight:700;color:#334153;padding-bottom:8px;">Need assistance?</td></tr>
+@if ($contact['registrar_email'])
+<tr><td style="font-size:12.5px;line-height:1.7;color:#697585;">Registrar's Office: <a href="mailto:{{ $contact['registrar_email'] }}" style="color:#0D4C8F;text-decoration:none;">{{ $contact['registrar_email'] }}</a>@if ($contact['registrar_phone']) &bull; {{ $contact['registrar_phone'] }}@endif</td></tr>
+@endif
+@if ($contact['it_support_email'])
+<tr><td style="font-size:12.5px;line-height:1.7;color:#697585;">IT Support: <a href="mailto:{{ $contact['it_support_email'] }}" style="color:#0D4C8F;text-decoration:none;">{{ $contact['it_support_email'] }}</a></td></tr>
+@endif
+@if ($contact['office_hours'])
+<tr><td style="font-size:12.5px;line-height:1.7;color:#697585;">Office hours: {{ $contact['office_hours'] }}</td></tr>
+@endif
+</table>
+</td>
+</tr>
+@endif
+
 <tr>
 <td style="padding:26px 32px 32px;">
 <p style="margin:22px 0 2px;padding-top:20px;border-top:1px solid #eef0f2;font-size:13px;line-height:1.6;color:#334153;">Thank you,</p>

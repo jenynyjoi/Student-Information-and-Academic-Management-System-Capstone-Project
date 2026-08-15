@@ -501,7 +501,7 @@ class AdmissionReviewTest extends TestCase
         $this->assertNotNull($application->student_user_id);
         $student = User::find($application->student_user_id);
         $this->assertSame('student', $student->role);
-        $this->assertStringEndsWith('@student.mmsc.edu.ph', $student->email);
+        $this->assertStringEndsWith('@mmsc.edu.ph', $student->email);
     }
 
     public function test_elementary_enrollment_issues_the_parent_portal_account(): void

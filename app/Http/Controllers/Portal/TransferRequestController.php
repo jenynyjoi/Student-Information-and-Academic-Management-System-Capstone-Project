@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Section;
 use App\Models\SectionTransferRequest;
 use App\Models\Student;
+use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -76,6 +77,9 @@ class TransferRequestController extends Controller
             'sectioning',
             'info'
         );
+
+        RealtimeSync::registrar([RealtimeSync::TRANSFERS]);
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
 
         return response()->json([
             'ok' => true,

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\SectionTransferRequest;
 use App\Support\PortalNotifier;
+use App\Support\RealtimeSync;
 use App\Support\SectioningPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,9 @@ class TransferReviewController extends Controller
 
         PortalNotifier::transferDecided($transfer->fresh('student'), true);
 
+        RealtimeSync::registrar([RealtimeSync::TRANSFERS, RealtimeSync::SECTIONING, RealtimeSync::STUDENT_RECORDS]);
+        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
+
         return response()->json([
             'ok' => true,
             'message' => $student->fullName().' moved to '.$transfer->to_section_label.'.',
@@ -111,6 +115,9 @@ class TransferReviewController extends Controller
         );
 
         PortalNotifier::transferDecided($transfer->fresh('student'), false);
+
+        RealtimeSync::registrar([RealtimeSync::TRANSFERS]);
+        RealtimeSync::family($transfer->student->user, $transfer->student->parentUser, [RealtimeSync::FAMILY_RECORD]);
 
         return response()->json([
             'ok' => true,

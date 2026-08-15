@@ -16,6 +16,8 @@ use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Portal\CorrectionRequestController;
+use App\Http\Controllers\Portal\DocumentRequestController;
+use App\Http\Controllers\Portal\FamilySyncController;
 use App\Http\Controllers\Portal\ParentPortalController;
 use App\Http\Controllers\Portal\PortalPreferenceController;
 use App\Http\Controllers\Portal\StudentPortalController;
@@ -23,8 +25,11 @@ use App\Http\Controllers\Portal\TransferRequestController;
 use App\Http\Controllers\Registrar\AdmissionReviewController;
 use App\Http\Controllers\Registrar\ApplicationFormController;
 use App\Http\Controllers\Registrar\CorrectionReviewController;
+use App\Http\Controllers\Registrar\DocumentRequestReviewController;
 use App\Http\Controllers\Registrar\EnrollmentStatusController;
+use App\Http\Controllers\Registrar\RecordTransferController;
 use App\Http\Controllers\Registrar\RegistrarPortalController;
+use App\Http\Controllers\Registrar\RegistrarSyncController;
 use App\Http\Controllers\Registrar\SchoolCalendarController;
 use App\Http\Controllers\Registrar\SectioningController;
 use App\Http\Controllers\Registrar\StudentRecordController;
@@ -109,6 +114,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
 Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('registrar.')->group(function () {
     Route::get('/', [RegistrarPortalController::class, 'index'])->name('portal');
+
+    // Real-time sync background refetches — one GET per topic, see
+    // App\Support\RealtimeSync and resources/js/realtime.js.
+    Route::prefix('sync')->name('sync.')->group(function () {
+        Route::get('/admission-queue', [RegistrarSyncController::class, 'admissionQueue'])->name('admission-queue');
+        Route::get('/sectioning', [RegistrarSyncController::class, 'sectioning'])->name('sectioning');
+        Route::get('/enrollment-status', [RegistrarSyncController::class, 'enrollmentStatus'])->name('enrollment-status');
+        Route::get('/student-records', [RegistrarSyncController::class, 'studentRecords'])->name('student-records');
+        Route::get('/corrections', [RegistrarSyncController::class, 'corrections'])->name('corrections');
+        Route::get('/transfers', [RegistrarSyncController::class, 'transfers'])->name('transfers');
+        Route::get('/document-requests', [RegistrarSyncController::class, 'documentRequests'])->name('document-requests');
+        Route::get('/record-transfers', [RegistrarSyncController::class, 'recordTransfers'])->name('record-transfers');
+    });
 
     // The applicant's official Application Form, opened from the review screen.
     Route::get('/applications/{application}/form', [ApplicationFormController::class, 'show'])->name('applications.form');
@@ -221,6 +239,44 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::post('/{transfer}/approve', [TransferReviewController::class, 'approve'])->name('approve');
         Route::post('/{transfer}/reject', [TransferReviewController::class, 'reject'])->name('reject');
     });
+
+    /*
+    | Document Requests — three workflows on one screen, and they are not
+    | variations of each other:
+    |
+    |   Learner Requests   a family asks MMSC for a document (below)
+    |   Outbound           MMSC asks another school for a record
+    |   Inbound            another school asks MMSC for a record
+    |
+    | Direction is always read from MMSC's position, so Outbound is an
+    | outgoing *request* — the records travel back the other way.
+    */
+    Route::prefix('document-requests')->name('document-requests.')->group(function () {
+        Route::post('/{documentRequest}/release', [DocumentRequestReviewController::class, 'release'])->name('release');
+        Route::post('/{documentRequest}/claim', [DocumentRequestReviewController::class, 'claim'])->name('claim');
+        Route::post('/{documentRequest}/override', [DocumentRequestReviewController::class, 'override'])->name('override');
+        Route::post('/{documentRequest}/notify', [DocumentRequestReviewController::class, 'notify'])->name('notify');
+
+        // SF10 came in through the portal as a school-to-school ask; this is
+        // where it becomes a tracked Inbound transfer with its own reference.
+        Route::post('/{documentRequest}/start-transfer', [DocumentRequestReviewController::class, 'startTransfer'])->name('start-transfer');
+    });
+
+    Route::prefix('record-transfers')->name('record-transfers.')->group(function () {
+        Route::post('/outbound', [RecordTransferController::class, 'storeOutbound'])->name('outbound.store');
+        Route::post('/{transfer}/send', [RecordTransferController::class, 'send'])->name('send');
+        Route::post('/{transfer}/follow-up', [RecordTransferController::class, 'followUp'])->name('follow-up');
+        Route::post('/{transfer}/received', [RecordTransferController::class, 'markReceived'])->name('received');
+        Route::post('/{transfer}/verify', [RecordTransferController::class, 'verify'])->name('verify');
+
+        Route::post('/inbound', [RecordTransferController::class, 'storeInbound'])->name('inbound.store');
+        Route::post('/{transfer}/prepare', [RecordTransferController::class, 'prepare'])->name('prepare');
+        Route::post('/{transfer}/release', [RecordTransferController::class, 'logRelease'])->name('release');
+        Route::post('/{transfer}/acknowledge', [RecordTransferController::class, 'acknowledge'])->name('acknowledge');
+
+        Route::post('/{transfer}/close', [RecordTransferController::class, 'close'])->name('close');
+        Route::get('/{transfer}/attachment', [RecordTransferController::class, 'attachment'])->name('attachment');
+    });
 });
 
 Route::middleware(['auth', 'role:student'])->group(function () {
@@ -240,7 +296,16 @@ Route::middleware(['auth', 'role:student,parent'])->prefix('my')->name('portal.'
     Route::post('/corrections', [CorrectionRequestController::class, 'store'])->name('corrections.store');
     Route::get('/corrections/{correction}/document', [CorrectionRequestController::class, 'download'])->name('corrections.document');
     Route::post('/transfers', [TransferRequestController::class, 'store'])->name('transfers.store');
+
+    // Document requests. The ordinary counter documents and SF10 take separate
+    // endpoints because they are separate things: SF10 is the permanent
+    // academic record and moves school-to-school, so it collects a receiving
+    // school rather than a number of copies.
+    Route::post('/document-requests', [DocumentRequestController::class, 'store'])->name('document-requests.store');
+    Route::post('/document-requests/school-to-school', [DocumentRequestController::class, 'storeSchoolToSchool'])->name('document-requests.school-to-school');
+    Route::post('/document-requests/{documentRequest}/cancel', [DocumentRequestController::class, 'cancel'])->name('document-requests.cancel');
     Route::patch('/parent-access', [PortalPreferenceController::class, 'updateParentAccess'])->name('parent-access');
+    Route::get('/sync/record', [FamilySyncController::class, 'record'])->name('sync.record');
 });
 
 Route::middleware(['auth', 'role:accounting'])->prefix('accounting')->name('accounting.')->group(function () {

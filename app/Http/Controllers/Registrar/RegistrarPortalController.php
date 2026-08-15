@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Support\AdmissionReviewPresenter;
+use App\Support\DocumentRequestPresenter;
 use App\Support\EnrollmentStatusPresenter;
 use App\Support\OnsiteScheduler;
+use App\Support\RecordTransferPresenter;
 use App\Support\SectioningPresenter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Contracts\View\View;
@@ -26,6 +28,36 @@ class RegistrarPortalController extends Controller
 {
     public function index(): View
     {
+        return view('portal.registrar', array_merge(self::queuePayload(), [
+            'sectioningRaw' => SectioningPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+            'enrollmentRaw' => EnrollmentStatusPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+            'recordsRaw' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+
+            // Raised by families from their own portals. Both are queues of
+            // requests, never of changes already made — nothing here has
+            // touched a learner record until the Registrar decides it.
+            'correctionsRaw' => CorrectionReviewController::queuePayload(),
+            'transfersRaw' => TransferReviewController::queuePayload(),
+
+            // The three document workflows. Learner Requests comes from the
+            // family portals; the other two are school-to-school, named from
+            // MMSC's own position (Outbound = we are the ones asking).
+            'docRequestsRaw' => DocumentRequestPresenter::registrarQueue(),
+            'recordTransfersRaw' => RecordTransferPresenter::payload(),
+        ]));
+    }
+
+    /**
+     * The Admission Review queue and everything computed from it — the five
+     * statistic cards, "Needs Attention", the status donut and the filter
+     * chips. Pulled out of {@see index()} so `RegistrarSyncController` can
+     * serve the identical payload on a background refetch without the two
+     * ever drifting apart.
+     *
+     * @return array<string, mixed>
+     */
+    public static function queuePayload(): array
+    {
         $applications = AdmissionApplication::query()
             ->with('documents')
             ->whereNotNull('submitted_at')
@@ -41,23 +73,14 @@ class RegistrarPortalController extends Controller
 
         $rows = $applications->map(fn (AdmissionApplication $a) => AdmissionReviewPresenter::application($a, $onsiteRecommendation));
 
-        return view('portal.registrar', [
+        return [
             'applicationsRaw' => $rows->all(),
-            'statsRaw' => $this->stats($applications, $rows),
-            'alertsRaw' => $this->alerts($applications),
-            'statusOverviewRaw' => $this->statusOverview($rows),
-            'queueFiltersRaw' => $this->queueFilters($rows),
-            'gradeFiltersRaw' => $this->gradeFilters($rows),
-            'sectioningRaw' => SectioningPresenter::payload(config('mmsc.academic_year', '2026-2027')),
-            'enrollmentRaw' => EnrollmentStatusPresenter::payload(config('mmsc.academic_year', '2026-2027')),
-            'recordsRaw' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
-
-            // Raised by families from their own portals. Both are queues of
-            // requests, never of changes already made — nothing here has
-            // touched a learner record until the Registrar decides it.
-            'correctionsRaw' => CorrectionReviewController::queuePayload(),
-            'transfersRaw' => TransferReviewController::queuePayload(),
-        ]);
+            'statsRaw' => self::stats($applications, $rows),
+            'alertsRaw' => self::alerts($applications),
+            'statusOverviewRaw' => self::statusOverview($rows),
+            'queueFiltersRaw' => self::queueFilters($rows),
+            'gradeFiltersRaw' => self::gradeFilters($rows),
+        ];
     }
 
     /**
@@ -68,7 +91,7 @@ class RegistrarPortalController extends Controller
      * @param  Collection<int, array<string, mixed>>  $rows
      * @return array<int, array<string, mixed>>
      */
-    private function stats(Collection $applications, Collection $rows): array
+    private static function stats(Collection $applications, Collection $rows): array
     {
         $byStatus = fn (string $status) => $rows->where('review_status', $status)->count();
 
@@ -128,7 +151,7 @@ class RegistrarPortalController extends Controller
      * @param  Collection<int, AdmissionApplication>  $applications
      * @return array<int, array<string, mixed>>
      */
-    private function alerts(Collection $applications): array
+    private static function alerts(Collection $applications): array
     {
         $stale = $applications->filter(
             fn (AdmissionApplication $a) => $a->review_status === AdmissionApplication::REVIEW_PENDING
@@ -175,7 +198,7 @@ class RegistrarPortalController extends Controller
      * @param  Collection<int, array<string, mixed>>  $rows
      * @return array<string, mixed>
      */
-    private function statusOverview(Collection $rows): array
+    private static function statusOverview(Collection $rows): array
     {
         $palette = [
             AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED => '#22c55e',
@@ -228,7 +251,7 @@ class RegistrarPortalController extends Controller
      * @param  Collection<int, array<string, mixed>>  $rows
      * @return array<int, array<string, mixed>>
      */
-    private function queueFilters(Collection $rows): array
+    private static function queueFilters(Collection $rows): array
     {
         $filters = [['label' => 'All', 'status' => null, 'resubmission' => null, 'count' => $rows->count()]];
 
@@ -258,7 +281,7 @@ class RegistrarPortalController extends Controller
      * @param  Collection<int, array<string, mixed>>  $rows
      * @return array<int, string>
      */
-    private function gradeFilters(Collection $rows): array
+    private static function gradeFilters(Collection $rows): array
     {
         return collect(['All grade levels'])
             ->merge($rows->pluck('grade_filter')->unique()->filter()->sort()->values())

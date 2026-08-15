@@ -1,4 +1,5 @@
 import './bootstrap';
+import './realtime';
 import Alpine from 'alpinejs';
 import persist from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
