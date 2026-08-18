@@ -304,9 +304,29 @@ class StudentWithdrawalTest extends TestCase
 
         $opened = StudentClearance::where('student_id', $student->id)->pluck('status', 'department');
 
+        // Every office gets a row, and none of them starts cleared — filing a
+        // withdrawal must never hand out a sign-off nobody gave.
         foreach (StudentWithdrawal::clearanceOffices() as $office) {
-            $this->assertSame(StudentClearance::PENDING, $opened[$office] ?? null, "{$office} was not routed");
+            $this->assertArrayHasKey($office, $opened->all(), "{$office} was not routed");
+            $this->assertNotSame(StudentClearance::CLEARED, $opened[$office], "{$office} was pre-cleared");
         }
+
+        // Most offices have nothing identified against the learner yet, so
+        // Pending — "we have not looked" — is the honest answer.
+        foreach (['accounting', 'library', 'adviser', 'registrar'] as $office) {
+            $this->assertSame(StudentClearance::PENDING, $opened[$office]);
+        }
+
+        // Guidance is the exception, and deliberately so: filing raises its
+        // exit-interview task in the same breath, which is a real outstanding
+        // obligation rather than an unanswered question. Recording that as
+        // Pending would tell a family nothing is owed when something is.
+        // See App\Support\GuidanceClearance.
+        $this->assertSame(StudentClearance::UNCLEARED, $opened['guidance']);
+        $this->assertSame(
+            'Exit interview pending',
+            StudentClearance::where('student_id', $student->id)->where('department', 'guidance')->value('reason')
+        );
     }
 
     public function test_filing_never_wipes_a_sign_off_an_office_already_gave(): void

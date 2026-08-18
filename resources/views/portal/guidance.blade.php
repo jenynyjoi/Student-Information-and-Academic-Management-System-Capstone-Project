@@ -1,14 +1,32 @@
 @php
+/*
+ | Guidance Portal.
+ |
+ | Wired to real data through App\Support\GuidancePortalPresenter.
+ |
+ | Two rules this screen holds to, both from the module spec:
+ |
+ |  - A learner having a guidance record is not a learner with a problem. The
+ |    clearance table counts only cases that actually bear on clearance, and
+ |    routine counseling appears nowhere near a blocker.
+ |
+ |  - Confidential notes appear on the Counseling Log and nowhere else. They
+ |    are not in the clearance table, not in the learner drawer, and not in any
+ |    payload another office can reach.
+ |
+ | There is deliberately no "clear all eligible" control.
+ */
 $navGroups = [
     ['title' => 'Overview', 'items' => [
-        ['tab' => 'dashboard', 'icon' => 'solar:widget-5-bold', 'label' => 'Dashboard', 'count' => null],
+        ['tab' => 'dashboard', 'icon' => 'solar:widget-5-bold', 'label' => 'Dashboard'],
     ]],
     ['title' => 'Casework', 'items' => [
-        ['tab' => 'cases', 'icon' => 'solar:folder-with-files-bold', 'label' => 'Case Records', 'count' => null],
-        ['tab' => 'sessions', 'icon' => 'solar:chat-round-line-bold', 'label' => 'Counseling Log', 'count' => null],
+        ['tab' => 'cases', 'icon' => 'solar:folder-with-files-bold', 'label' => 'Case Records'],
+        ['tab' => 'sessions', 'icon' => 'solar:chat-round-line-bold', 'label' => 'Counseling Log'],
     ]],
     ['title' => 'Sign-off', 'items' => [
-        ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Guidance Clearance', 'count' => null],
+        ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Guidance Clearance'],
+        ['tab' => 'moral', 'icon' => 'solar:medal-star-bold', 'label' => 'Good Moral Review'],
     ]],
 ];
 @endphp
@@ -20,58 +38,54 @@ $navGroups = [
 
     <script>
         function guidancePortalData() {
-            const ROSTER = [
-                { sid: '2024-0148', name: 'Rafael M. Aguilar', level: 'Grade 7 — St. Francis', svcReq: 8, svcDone: 4, remark: 'Community service in progress' },
-                { sid: '2023-0091', name: 'Hannah Mae B. Solis', level: 'Grade 11 — STEM B', svcReq: 0, svcDone: 0, remark: '' },
-                { sid: '2025-0512', name: 'Precious Anne R. Lim', level: 'Grade 11 — Aquinas', svcReq: 0, svcDone: 0, remark: '' },
-                { sid: '2024-0338', name: 'Kyla Marie D. Santos', level: 'Grade 8 — St. Agnes', svcReq: 4, svcDone: 4, remark: 'Service completed Jul 24' },
-                { sid: '2023-0271', name: 'Ezekiel J. Domingo', level: 'Grade 10 — St. Dominic', svcReq: 0, svcDone: 0, remark: 'Awaiting records review sign-off' },
-                { sid: '2025-0119', name: 'Lorenzo B. Macaraeg', level: 'Grade 11 — STEM A', svcReq: 0, svcDone: 0, remark: '' },
-                { sid: '2022-0407', name: 'Miguel Antonio F. Cruz', level: 'Grade 6 — Sto. Niño', svcReq: 0, svcDone: 0, remark: '' },
-                { sid: '2025-0388', name: 'Danica Rose L. Mendoza', level: 'Grade 4 — San Lorenzo', svcReq: 0, svcDone: 0, remark: '' },
-            ];
+            // Reactive property below, not read from this const directly — a
+            // background sync reassigns it, and only a tracked property
+            // re-renders when that happens.
+            const PORTAL = @json($portal);
 
-            const SEED_CASES = [
-                { no: 'GC-26-0118', sid: '2024-0148', category: 'Attendance', incident: 'Three unexcused absences in the second week of classes', referredBy: 'Mrs. Liwayway Pascual', filed: 'Aug 03, 2026', status: 'Open' },
-                { no: 'GC-26-0117', sid: '2023-0271', category: 'Records review', incident: 'Pending records review before guidance sign-off', referredBy: 'Ma. Rosario Cruz', filed: 'Aug 02, 2026', status: 'Open' },
-                { no: 'GC-26-0114', sid: '2024-0338', category: 'Conduct', incident: 'Classroom disruption — resolved with parent conference', referredBy: 'Ms. Grace Tolentino', filed: 'Jul 21, 2026', status: 'Resolved' },
-                { no: 'GC-26-0111', sid: '2025-0119', category: 'Academic concern', incident: 'Referred for study-habit counseling after Q4 remedial', referredBy: 'Mr. Joel Ramirez', filed: 'Jul 15, 2026', status: 'Resolved' },
-                { no: 'GC-26-0109', sid: '2023-0091', category: 'Conduct', incident: 'Tardiness pattern — counselling completed', referredBy: 'Mr. Paolo Diaz', filed: 'Jul 10, 2026', status: 'Resolved' },
-            ];
-
-            const SEED_SESSIONS = [
-                { sid: '2024-0148', type: 'Discipline conference', date: 'Aug 04, 2026', counselor: 'Ms. Cherry Ilagan', notes: 'Attendance contract signed with guardian; 8 hours of community service assigned.' },
-                { sid: '2023-0271', type: 'Routine counseling', date: 'Aug 03, 2026', counselor: 'Ms. Cherry Ilagan', notes: 'Discussed transfer records; awaiting Registrar confirmation before clearance.' },
-                { sid: '2024-0338', type: 'Parent conference', date: 'Jul 22, 2026', counselor: 'Ms. Cherry Ilagan', notes: 'Guardian briefed on classroom conduct; service hours completed.' },
-                { sid: '2025-0119', type: 'Routine counseling', date: 'Jul 16, 2026', counselor: 'Ms. Cherry Ilagan', notes: 'Study plan agreed for General Mathematics remedial.' },
-            ];
-
-            const SES_ICON = {
-                'Routine counseling': ['solar:chat-round-line-bold', '#eff6ff', '#0d4c8f'],
-                'Discipline conference': ['solar:danger-triangle-bold', '#fff7ed', '#c2410c'],
-                'Parent conference': ['solar:users-group-rounded-bold', '#f0fdf4', '#15803d'],
-                'Exit interview': ['solar:exit-bold', '#fef3c7', '#a16207'],
+            const R = {
+                sync: '{{ route('guidance.sync') }}',
+                learner: (id) => '{{ url('guidance/learners') }}/' + id,
+                case: (id) => '{{ url('guidance/cases') }}/' + id,
+                requirement: (id) => '{{ url('guidance/requirements') }}/' + id,
             };
 
-            const ST = { Open: ['#fff7ed', '#c2410c'], Resolved: ['#f0fdf4', '#15803d'] };
-
-            const TODAY = 'Aug 07, 2026';
-
             return {
-                screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false, query: '',
-                caseFilter: 'All', clearanceFilter: 'All',
-                cases: SEED_CASES.slice(), sessions: SEED_SESSIONS.slice(),
-                clearance: {}, wdCleared: {}, wdInterview: {}, confirm: null, overrideReason: '',
-                sesSid: ROSTER[0].sid, sesQuery: '', sesDropdownOpen: false, sesType: 'Routine counseling', sesNotes: '',
-                toast: '', toastTimer: null,
-                prefs: { notifyAdviser: true, notifyRegistrar: true, notifyParent: false, confidentialMode: true },
-                profile: { name: 'Ms. Cherry Ilagan', email: 'guidance@mmsc.edu.ph', ini: 'CI' },
-                wdTasks: [
-                    { sid: '2024-0148', date: '2026-08-11', reason: 'Transfer to another school', dest: 'ABC Academy, Dasmariñas City' },
-                    { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' },
-                ],
-                confirmReasonOptions: ['Case Deferred to Next Quarter', 'Service Hours Waived by School Head', 'Special Registrar Exemption'],
+                _data: PORTAL,
+
+                screen: 'dashboard',
+                collapsed: true,
+                mobileSidebarOpen: false,
+                sidebarHover: false,
+                sidebarHoverTimer: null,
+                userMenuOpen: false,
+                query: '',
+                toast: '',
+                toastError: false,
+                toastTimer: null,
+                busy: false,
+
+                caseFilter: 'All',
+                clearanceFilter: 'All',
+                sessionSid: null,
+
+                // What the counselor is typing. Kept apart from `_data` so a
+                // background refetch never wipes a half-written note.
+                drawerId: null,
+                caseOpen: false,
+                caseForm: { category: '', incident: '', referred_by: '', clearance_impact: 'none', hold_reason: '' },
+                sesOpen: false,
+                sesForm: { session_type: '', service_classification: '', confidential_notes: '', follow_up_required: false },
+                reqOpen: false,
+                reqForm: { kind: 'intervention', title: '', assigned_hours: '', due_at: '', remarks: '' },
+                hoursOpen: false,
+                hoursId: null,
+                hoursValue: 0,
+                confirm: null,
+                confirmReason: '',
+                formError: '',
+
+                /* ---------------- shell ---------------- */
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -83,285 +97,231 @@ $navGroups = [
                     clearTimeout(this.sidebarHoverTimer);
                     this.sidebarHover = false;
                 },
+                get navGroupsCounts() {
+                    return {
+                        cases: this.openCases.length,
+                        clearance: this.stats.pending_clearance,
+                        moral: this.goodMoral.length,
+                    };
+                },
 
-                go(screen) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
-                flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
+                init() {
+                    if (!window.MMSCRealtime) return;
+                    const sync = window.MMSCRealtime.sync;
+                    window.MMSCRealtime.onSync('guidance.{{ auth()->id() }}');
+                    ['guidance:cases', 'guidance:clearance']
+                        .forEach(t => sync.register(t, () => this.syncPortal()));
+                },
+                async syncPortal() {
+                    try {
+                        const res = await fetch(R.sync, { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        this._data = (await res.json()).portal;
+                    } catch (e) { /* a missed background refresh is not worth surfacing */ }
+                },
+
+                /* ---------------- reads ---------------- */
+
+                get learners() { return this._data.learners; },
+                get stats() { return this._data.stats; },
+                get options() { return this._data.options; },
+                get policy() { return this._data.policy; },
+                get offices() { return this._data.offices; },
+                get goodMoral() { return this._data.good_moral; },
+                get exitQueue() { return this._data.exit_queue; },
+                get openCases() { return this._data.cases.filter(c => c.outstanding); },
+
+                find(id) { return this.learners.find(l => l.id === id) || null; },
+                get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
+
+                matches(l) {
+                    const q = this.query.trim().toLowerCase();
+                    if (!q) return true;
+                    return l.name.toLowerCase().includes(q)
+                        || (l.student_no || '').toLowerCase().includes(q)
+                        || (l.level || '').toLowerCase().includes(q);
+                },
+
+                get clearanceRows() {
+                    return this.learners.filter(l => {
+                        if (!this.matches(l)) return false;
+                        if (this.clearanceFilter === 'All') return true;
+                        if (this.clearanceFilter === 'Cleared') return l.clearance.state === 'cleared';
+                        if (this.clearanceFilter === 'Requirement Due') return l.clearance.state === 'requirement_due';
+                        if (this.clearanceFilter === 'On Hold') return l.clearance.state === 'guidance_hold';
+                        return l.clearance.state === 'pending_review';
+                    });
+                },
+                get caseRows() {
+                    return this._data.cases.filter(c => {
+                        const q = this.query.trim().toLowerCase();
+                        if (q && !(c.student.toLowerCase().includes(q) || c.case_no.toLowerCase().includes(q))) return false;
+                        if (this.caseFilter === 'All') return true;
+                        if (this.caseFilter === 'Open') return c.outstanding;
+                        if (this.caseFilter === 'Blocking') return c.blocks;
+                        return !c.outstanding;
+                    });
+                },
+                get sessionLearner() {
+                    return this.sessionSid ? this.find(this.sessionSid) : (this.learners[0] || null);
+                },
+                get sessionRows() {
+                    const id = this.sessionLearner ? this.sessionLearner.id : null;
+                    return this._data.sessions.filter(s => s.student_id === id);
+                },
 
                 get pageTitle() {
-                    const map = { dashboard: 'Guidance Dashboard', cases: 'Case Records', sessions: 'Counseling Log', clearance: 'Guidance Clearance', settings: 'Profile & Settings' };
-                    return map[this.screen] || map.dashboard;
+                    return {
+                        dashboard: 'Guidance Dashboard', cases: 'Case Records',
+                        sessions: 'Counseling Log', clearance: 'Guidance Clearance',
+                        moral: 'Good Moral Review', settings: 'Profile',
+                    }[this.screen] || 'Guidance Dashboard';
                 },
                 get pageSubtitle() {
-                    const map = {
-                        dashboard: 'Case records, counseling sessions, and clearance standing for S.Y. 2026–2027',
-                        cases: 'Discipline referrals, records reviews, and their resolution status',
-                        sessions: "Session notes filed under each learner's guidance record",
-                        clearance: 'Toggle each learner Cleared or Pending for the guidance sign-off',
-                        settings: 'Your account details and guidance office preferences',
-                    };
-                    return map[this.screen] || map.dashboard;
+                    return {
+                        dashboard: 'Casework, counseling and clearance standing for S.Y. ' + this._data.academic_year,
+                        cases: 'A case bears on clearance only when it is marked to',
+                        sessions: 'Confidential — visible to the Guidance Office only',
+                        clearance: 'Your office is one of ' + this.offices.length + ' required before a learner is cleared',
+                        moral: 'Certificate of Good Moral Character requests waiting on Guidance',
+                        settings: 'Guidance account details',
+                    }[this.screen] || '';
                 },
 
-                find(sid) { return ROSTER.find(r => r.sid === sid); },
-                nameOf(sid) { return (this.find(sid) || {}).name || sid; },
-                levelOf(sid) { return (this.find(sid) || {}).level || ''; },
-                lastSession(sid) { const x = this.sessions.filter(y => y.sid === sid)[0]; return x ? x.date : '—'; },
-                ini(name) { return name.split(' ').map(w => w[0]).slice(0, 2).join(''); },
+                /* ---------------- ui ---------------- */
 
-                openCasesFor(sid) { return this.cases.filter(c => c.sid === sid && c.status === 'Open').length; },
-                serviceOwed(r) { return Math.max(0, r.svcReq - r.svcDone); },
-                blockers(r) { return this.openCasesFor(r.sid) + (this.serviceOwed(r) > 0 ? 1 : 0); },
-                isCleared(r) {
-                    const manual = this.clearance[r.sid];
-                    if (manual) return manual === 'Cleared';
-                    return this.blockers(r) === 0;
+                go(s) { this.screen = s; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
+                flash(msg, err = false) {
+                    this.toast = msg; this.toastError = err;
+                    clearTimeout(this.toastTimer);
+                    this.toastTimer = setTimeout(() => { this.toast = ''; }, 3600);
                 },
+                openLearner(id) { this.drawerId = id; },
+                jumpToClearance(id) { this.screen = 'clearance'; this.query = this.find(id) ? this.find(id).name : ''; },
 
-                toggleClearance(r) {
-                    const cleared = this.isCleared(r);
-                    if (!cleared && this.blockers(r) > 0) {
-                        this.flash('Cannot clear ' + r.name.split(' ')[0] + ' — open guidance requirement');
-                        return;
+                /* ---------------- writes ---------------- */
+
+                async post(path, body = {}, method = 'POST') {
+                    if (this.busy) return null;
+                    this.busy = true;
+                    try {
+                        const res = await fetch(path, {
+                            method,
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            return { error: Object.values(data.errors || {}).flat()[0] || data.message || 'That action could not be completed.' };
+                        }
+                        if (data.portal) this._data = data.portal;
+                        return data;
+                    } catch (e) {
+                        return { error: 'Could not reach the server. Please try again.' };
+                    } finally {
+                        this.busy = false;
                     }
-                    this.confirm = { kind: cleared ? 'revert' : 'clear', sid: r.sid };
-                    this.overrideReason = '';
                 },
-                commitClearance() {
-                    if (!this.confirm) return;
-                    if (this.confirm.kind === 'bulk') {
-                        const targets = ROSTER.filter(r => !this.isCleared(r) && this.blockers(r) === 0);
-                        targets.forEach(r => { this.clearance[r.sid] = 'Cleared'; });
-                        this.confirm = null;
-                        this.flash(targets.length + ' learners cleared — Registrar notified');
-                        return;
-                    }
-                    const r = ROSTER.find(x => x.sid === this.confirm.sid);
-                    const to = this.confirm.kind === 'revert' ? 'Pending' : 'Cleared';
-                    if (to === 'Cleared' && this.blockers(r) > 0 && !this.overrideReason) return;
-                    this.clearance[r.sid] = to;
-                    this.flash(r.name + ' marked ' + to + (this.overrideReason ? ' (override: ' + this.overrideReason + ')' : '') + ' — Registrar notified');
-                    this.confirm = null; this.overrideReason = '';
+                handle(res, closeKey) {
+                    if (!res) return false;
+                    if (res.error) { this.formError = res.error; this.flash(res.error, true); return false; }
+                    if (closeKey) this[closeKey] = false;
+                    this.formError = '';
+                    this.flash(res.message);
+                    return true;
                 },
 
-                get enriched() { return ROSTER.map(r => ({ r, open: this.openCasesFor(r.sid), owed: this.serviceOwed(r), cleared: this.isCleared(r) })); },
-                get pendingCount() { return this.enriched.filter(e => !e.cleared).length; },
-                get clearedCount() { return this.enriched.length - this.pendingCount; },
-                get openCases() { return this.cases.filter(c => c.status === 'Open'); },
+                /* --- cases --- */
 
-                matches(sid) {
-                    const q = this.query.trim().toLowerCase();
-                    return !q || this.nameOf(sid).toLowerCase().includes(q) || sid.toLowerCase().includes(q) || this.levelOf(sid).toLowerCase().includes(q);
+                openCaseForm(id) {
+                    this.drawerId = id;
+                    this.caseForm = { category: this.options.case_categories[0] || '', incident: '', referred_by: '', clearance_impact: 'none', hold_reason: '' };
+                    this.formError = '';
+                    this.caseOpen = true;
                 },
-
-                get navGroupsCounts() {
-                    return { cases: this.openCases.length, clearance: this.pendingCount };
+                async submitCase() {
+                    const res = await this.post(R.learner(this.drawerId) + '/cases', this.caseForm);
+                    this.handle(res, 'caseOpen');
                 },
-
-                get stats() {
-                    return [
-                        { label: 'Open cases', value: String(this.openCases.length), sub: 'Awaiting resolution', icon: 'solar:folder-with-files-bold', tileBg: '#fff7ed', tileFg: '#c2410c' },
-                        { label: 'Sessions logged', value: String(this.sessions.length), sub: 'This quarter', icon: 'solar:chat-round-line-bold', tileBg: '#eff6ff', tileFg: '#0d4c8f' },
-                        { label: 'Pending clearance', value: String(this.pendingCount), sub: 'Awaiting guidance sign-off', icon: 'solar:hourglass-line-bold', tileBg: '#fffbeb', tileFg: '#a16207' },
-                        { label: 'Exit interviews due', value: String(this.wdTasks.filter(w => !this.wdInterview[w.sid]).length), sub: 'Routed by the Registrar', icon: 'solar:exit-bold', tileBg: '#fef2f2', tileFg: '#b91c1c' },
-                    ];
+                async setCaseStatus(id, status) {
+                    this.handle(await this.post(R.case(id) + '/status', { status }, 'PATCH'));
+                },
+                async setCaseImpact(id, impact, reason) {
+                    this.handle(await this.post(R.case(id) + '/impact', { clearance_impact: impact, hold_reason: reason || null }, 'PATCH'));
                 },
 
-                get openCaseRows() {
-                    return this.openCases.map(c => ({ no: c.no, student: this.nameOf(c.sid), category: c.category, filed: c.filed, status: c.status, stBg: ST[c.status][0], stFg: ST[c.status][1] }));
-                },
-                get serviceRows() {
-                    return this.enriched.filter(e => e.owed > 0).map(e => ({ ini: this.ini(e.r.name), name: e.r.name, level: e.r.level, hours: e.owed + ' hrs left', sid: e.r.sid }));
-                },
-                openServiceRow(sid) { this.screen = 'clearance'; this.query = this.nameOf(sid); },
+                /* --- sessions --- */
 
-                get progressCards() {
-                    return [
-                        { label: 'Quarterly Clearance', sub: this.clearedCount + ' cleared · ' + this.pendingCount + ' pending', pct: Math.round(this.clearedCount / this.enriched.length * 100), color: '#0d4c8f' },
-                        { label: 'Withdrawal Sign-offs', sub: this.wdTasks.filter(w => this.wdCleared[w.sid]).length + ' of ' + this.wdTasks.length + ' signed off', pct: this.wdTasks.length ? Math.round(this.wdTasks.filter(w => this.wdCleared[w.sid]).length / this.wdTasks.length * 100) : 0, color: '#c2410c' },
-                    ];
+                openSessionForm(id) {
+                    this.sessionSid = id;
+                    this.sesForm = { session_type: this.options.session_types[0] || '', service_classification: '', confidential_notes: '', follow_up_required: false };
+                    this.formError = '';
+                    this.sesOpen = true;
+                },
+                async submitSession() {
+                    const res = await this.post(R.learner(this.sessionSid) + '/sessions', this.sesForm);
+                    this.handle(res, 'sesOpen');
                 },
 
-                get caseVisible() {
-                    return this.cases.filter(c => {
-                        if (!this.matches(c.sid)) return false;
-                        if (this.caseFilter === 'Open') return c.status === 'Open';
-                        if (this.caseFilter === 'Resolved') return c.status === 'Resolved';
-                        return true;
-                    });
+                /* --- requirements --- */
+
+                openReqForm(id) {
+                    this.drawerId = id;
+                    this.reqForm = { kind: 'intervention', title: '', assigned_hours: '', due_at: '', remarks: '' };
+                    this.formError = '';
+                    this.reqOpen = true;
                 },
-                get caseCountLabel() { return this.caseVisible.length + ' of ' + this.cases.length + ' cases'; },
-                get caseRows() {
-                    return this.caseVisible.map(c => {
-                        const open = c.status === 'Open';
-                        return {
-                            no: c.no, filed: c.filed, student: this.nameOf(c.sid), level: this.levelOf(c.sid),
-                            category: c.category, incident: c.incident, referredBy: c.referredBy,
-                            status: c.status, stBg: ST[c.status][0], stFg: ST[c.status][1],
-                            btnLabel: open ? 'Resolve' : 'Reopen',
-                            btnBg: open ? '#0d4c8f' : '#fff', btnFg: open ? '#fff' : '#475569', btnBorder: open ? '#0d4c8f' : '#e2e8f0',
-                        };
-                    });
+                get reqHasHours() { return this.reqForm.kind === 'community_service'; },
+                async submitReq() {
+                    const body = { ...this.reqForm };
+                    body.assigned_hours = this.reqHasHours && body.assigned_hours ? Number(body.assigned_hours) : null;
+                    if (!body.due_at) body.due_at = null;
+                    const res = await this.post(R.learner(this.drawerId) + '/requirements', body);
+                    this.handle(res, 'reqOpen');
                 },
-                toggleCase(no) {
-                    const c = this.cases.find(x => x.no === no);
-                    const open = c.status === 'Open';
-                    c.status = open ? 'Resolved' : 'Open';
-                    this.flash(no + (open ? ' resolved' : ' reopened') + ' — ' + this.nameOf(c.sid).split(' ')[0]);
+                async completeReq(id) { this.handle(await this.post(R.requirement(id) + '/complete')); },
+                openHours(r) { this.hoursId = r.id; this.hoursValue = r.rendered_hours || 0; this.formError = ''; this.hoursOpen = true; },
+                async submitHours() {
+                    const res = await this.post(R.requirement(this.hoursId) + '/hours', { hours: Number(this.hoursValue) });
+                    this.handle(res, 'hoursOpen');
                 },
 
-                get sesTarget() { return this.find(this.sesSid) || ROSTER[0]; },
-                get sesInputValue() { return this.sesDropdownOpen ? this.sesQuery : (this.sesTarget.name + ' · ' + this.sesTarget.level); },
-                get sesStudentOptions() {
-                    const sq = (this.sesQuery || '').trim().toLowerCase();
-                    return ROSTER.filter(r => !sq || r.name.toLowerCase().includes(sq) || r.sid.toLowerCase().includes(sq)).map(r => ({ sid: r.sid, label: r.name + ' · ' + r.level }));
-                },
-                get sesNoMatch() { return !this.sesStudentOptions.length; },
-                pickSesStudent(sid) { this.sesSid = sid; this.sesQuery = ''; this.sesDropdownOpen = false; },
-                get sesTargetBreakdown() {
-                    const t = this.sesTarget;
-                    return [
-                        { label: 'Open cases', value: String(this.openCasesFor(t.sid)), color: this.openCasesFor(t.sid) > 0 ? '#b91c1c' : '#15803d' },
-                        { label: 'Community service', value: t.svcReq ? t.svcDone + ' / ' + t.svcReq + ' hrs' : 'Not required', color: this.serviceOwed(t) > 0 ? '#c2410c' : '#15803d' },
-                        { label: 'Guidance clearance', value: this.isCleared(t) ? 'Cleared' : 'Pending', color: this.isCleared(t) ? '#15803d' : '#a16207' },
-                    ];
-                },
-                get logBtnBg() { return this.sesNotes.trim() ? '#0d4c8f' : '#94a3b8'; },
-                get logBtnCursor() { return this.sesNotes.trim() ? 'pointer' : 'not-allowed'; },
-                logSession() {
-                    if (!this.sesNotes.trim()) return;
-                    const t = this.sesTarget;
-                    const entry = { sid: t.sid, type: this.sesType, date: TODAY, counselor: 'Ms. Cherry Ilagan', notes: this.sesNotes.trim() };
-                    this.sessions.unshift(entry);
-                    if (this.sesType === 'Exit interview') this.wdInterview[t.sid] = true;
-                    this.sesNotes = '';
-                    this.flash(this.sesType + ' logged for ' + t.name.split(' ')[0]);
-                },
-                get sesHistory() {
-                    return this.sessions.filter(x => x.sid === this.sesTarget.sid).map(x => {
-                        const ic = SES_ICON[x.type] || SES_ICON['Routine counseling'];
-                        return { type: x.type, date: x.date, counselor: x.counselor, notes: x.notes, icon: ic[0], iconBg: ic[1], iconFg: ic[2] };
-                    });
-                },
-                get noSesHistory() { return !this.sesHistory.length; },
+                /* --- clearance --- */
 
-                get wdQueueLabel() { return this.wdTasks.filter(w => !this.wdCleared[w.sid]).length + ' awaiting guidance sign-off'; },
-                get wdQueueEmpty() { return !this.wdTasks.length; },
-                get wdQueue() {
-                    return this.wdTasks.map(w => {
-                        const r = this.find(w.sid);
-                        if (!r) return null;
-                        const done = !!this.wdInterview[w.sid];
-                        const on = !!this.wdCleared[w.sid];
-                        const blocked = !on && !done;
-                        return {
-                            sid: r.sid, name: r.name, level: r.level,
-                            date: new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-                            reason: w.reason, destSuffix: w.dest ? ' → ' + w.dest : '',
-                            interviewDone: done,
-                            interviewLabel: done ? 'Conducted & logged' : 'Not yet conducted',
-                            interviewFg: done ? '#15803d' : '#b91c1c',
-                            on, blocked,
-                            btnLabel: on ? 'Cleared' : (blocked ? 'Interview due' : 'Sign off'),
-                            btnIcon: on ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
-                            btnBg: on ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
-                            btnFg: on ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
-                            btnBorder: on ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
-                            btnCursor: blocked ? 'not-allowed' : 'pointer',
-                            btnTitle: blocked ? 'Conduct and log the exit interview first' : (on ? 'Revert guidance sign-off' : 'Sign off guidance clearance for this withdrawal'),
-                            dashTag: on ? 'CLEARED' : (blocked ? 'INTERVIEW DUE' : 'AWAITING SIGN-OFF'),
-                            tagFg: on ? '#15803d' : (blocked ? '#b91c1c' : '#a16207'),
-                        };
-                    }).filter(Boolean);
+                askClear(l) {
+                    this.confirm = { kind: 'clear', id: l.id, learner: l };
+                    this.confirmReason = '';
+                    this.formError = '';
                 },
-                logInterview(sid) {
-                    const r = this.find(sid);
-                    this.wdInterview[sid] = true;
-                    this.sessions.unshift({ sid, type: 'Exit interview', date: TODAY, counselor: 'Ms. Cherry Ilagan', notes: 'Exit interview conducted for withdrawal.' });
-                    this.flash('Exit interview logged for ' + r.name.split(' ')[0]);
-                },
-                toggleWithdrawal(w) {
-                    if (w.blocked) { this.flash('Exit interview must be conducted and logged first'); return; }
-                    this.wdCleared[w.sid] = !this.wdCleared[w.sid];
-                    const r = this.find(w.sid);
-                    this.flash(r.name + (w.on ? ' withdrawal clearance reverted' : ' cleared for withdrawal — Registrar notified'));
-                },
+                askHold(l) { this.confirm = { kind: 'hold', id: l.id, learner: l }; this.confirmReason = ''; this.formError = ''; },
+                askRevert(l) { this.confirm = { kind: 'revert', id: l.id, learner: l }; this.confirmReason = ''; this.formError = ''; },
 
-                get eligibleCount() { return this.enriched.filter(e => !e.cleared && this.blockers(e.r) === 0).length; },
-                clearAllEligible() {
-                    if (!this.eligibleCount) { this.flash('No eligible learners left to clear'); return; }
-                    this.confirm = { kind: 'bulk' };
-                },
-
-                get clearanceVisible() {
-                    return this.enriched.filter(e => {
-                        if (!this.matches(e.r.sid)) return false;
-                        if (this.clearanceFilter === 'Pending') return !e.cleared;
-                        if (this.clearanceFilter === 'Cleared') return e.cleared;
-                        return true;
-                    });
-                },
-                get clearanceRows() {
-                    return this.clearanceVisible.map(e => {
-                        const cleared = e.cleared;
-                        const blocked = !cleared && this.blockers(e.r) > 0;
-                        return {
-                            sid: e.r.sid, name: e.r.name, level: e.r.level,
-                            openCases: e.open, caseColor: e.open > 0 ? '#b91c1c' : '#15803d',
-                            hours: e.r.svcReq ? e.r.svcDone + ' / ' + e.r.svcReq : '—',
-                            hoursColor: e.owed > 0 ? '#c2410c' : '#64748b',
-                            lastSession: this.lastSession(e.r.sid),
-                            remark: e.r.remark || (e.open > 0 ? 'Open case pending resolution' : ''),
-                            tgLabel: cleared ? 'Cleared' : (blocked ? 'Requirement due' : 'Sign off'),
-                            tgIcon: cleared ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
-                            tgBg: cleared ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
-                            tgFg: cleared ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
-                            tgBorder: cleared ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
-                            toggleTitle: cleared ? 'Revert guidance sign-off' : (blocked ? 'Open requirement — override available' : 'Sign off guidance clearance'),
-                        };
-                    });
-                },
-
-                get confirmOpen() { return !!this.confirm; },
-                closeConfirm() { this.confirm = null; },
-                get confirmSubjectRow() { return this.confirm && this.confirm.sid ? ROSTER.find(x => x.sid === this.confirm.sid) : null; },
-                get confirmTitle() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Clear all eligible learners?';
-                    return this.confirm.kind === 'revert' ? 'Revert this clearance to Pending?' : 'Issue guidance clearance?';
-                },
-                get confirmBody() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') {
-                        return this.eligibleCount + ' learners with no open case and no outstanding service hours will be signed off at once. Each sign-off is logged and released to the Registrar immediately.';
-                    }
-                    const r = this.confirmSubjectRow || {};
-                    if (this.confirm.kind === 'revert') return 'Reverting ' + r.name + ' to Pending will block document release until the guidance sign-off is issued again. The reversal is logged.';
-                    return 'This confirms ' + r.name + ' has no open discipline case and has completed any required community service. The Registrar and the parent portal see the cleared status right away.';
-                },
-                get confirmSubject() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Bulk guidance sign-off';
-                    const r = this.confirmSubjectRow || {};
-                    return r.name + ' · ' + r.sid;
-                },
-                get confirmMeta() {
-                    if (!this.confirm || this.confirm.kind === 'bulk') return 'Ms. Cherry Ilagan · Guidance Office';
-                    const r = this.confirmSubjectRow || {};
-                    return r.level + ' · ' + this.openCasesFor(r.sid) + ' open case(s) · ' + this.serviceOwed(r) + ' hrs owed';
-                },
-                get confirmIcon() { return this.confirm && this.confirm.kind === 'revert' ? 'solar:undo-left-round-bold' : 'solar:verified-check-bold'; },
-                get confirmIconBg() { return this.confirm && this.confirm.kind === 'revert' ? '#fffbeb' : '#f0fdf4'; },
-                get confirmIconFg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
-                get confirmBtnLabel() { return this.confirm && this.confirm.kind === 'revert' ? 'Revert to Pending' : 'Confirm clearance'; },
-                get confirmBtnBg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
+                // The override branch is reachable now: it is gated on school
+                // policy rather than on a client condition that could never be
+                // true, which is what made it dead in the mockup.
                 get confirmNeedsReason() {
-                    if (!this.confirm || this.confirm.kind !== 'clear') return false;
-                    const r = this.confirmSubjectRow;
-                    return !!(r && this.blockers(r) > 0);
+                    if (!this.confirm) return false;
+                    if (this.confirm.kind !== 'clear') return true;
+                    return !this.confirm.learner.clearance.can_clear && this.policy.require_override_reason;
                 },
-                get confirmBtnDisabled() { return this.confirmNeedsReason && !this.overrideReason; },
-
-                togglePref(key) { this.prefs[key] = !this.prefs[key]; },
+                get confirmReady() {
+                    if (!this.confirm) return false;
+                    if (!this.confirmNeedsReason) return true;
+                    return this.confirmReason.trim().length >= (this.confirm.kind === 'clear' ? 1 : 5);
+                },
+                async commitConfirm() {
+                    if (!this.confirm) return;
+                    const { kind, id } = this.confirm;
+                    const body = kind === 'clear'
+                        ? (this.confirmReason ? { override_reason: this.confirmReason } : {})
+                        : { reason: this.confirmReason };
+                    const res = await this.post(R.learner(id) + '/clearance/' + kind, body);
+                    if (this.handle(res)) this.confirm = null;
+                },
             };
         }
     </script>
@@ -369,25 +329,21 @@ $navGroups = [
     <div x-data="guidancePortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
-        {{-- SIDEBAR BACKDROP (mobile only) --}}
         <div x-show="mobileSidebarOpen" x-cloak x-transition.opacity @click="mobileSidebarOpen = false" class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
 
         {{-- SIDEBAR --}}
         <aside
             :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
-            @mouseenter="sidebarMouseEnter()"
-            @mouseleave="sidebarMouseLeave()"
+            @mouseenter="sidebarMouseEnter()" @mouseleave="sidebarMouseLeave()"
             class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
         >
-            <div
-                :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-64 lg:shadow-2xl' : 'w-full'"
-                class="relative z-10 flex h-full flex-col border-r border-slate-100 bg-white transition-[width] duration-150 ease-out dark:border-slate-800 dark:bg-slate-950"
-            >
+            <div :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-64 lg:shadow-2xl' : 'w-full'"
+                 class="relative z-10 flex h-full flex-col border-r border-slate-100 bg-white transition-[width] duration-150 ease-out dark:border-slate-800 dark:bg-slate-950">
                 <div :class="!navExpanded ? 'lg:justify-center lg:px-2' : ''" class="flex h-17 flex-none items-center justify-start px-4 gap-2.5">
                     <x-mmsc-logo class="h-10 w-10 flex-none" />
                     <div :class="!navExpanded ? 'lg:hidden' : ''" class="flex min-w-0 flex-1 flex-col leading-tight">
                         <span class="text-[18px] font-bold tracking-tight text-[#0A3E76] dark:text-white">MMSC</span>
-                        <span class="text-[11px] font-semibold text-[#2080C2] dark:text-mmsc-sky">Guidance</span>
+                        <span class="text-[11px] font-semibold text-[#2080C2] dark:text-mmsc-sky">Guidance Office</span>
                     </div>
                     <button @click="mobileSidebarOpen = false" class="w-8 h-8 flex-none flex items-center justify-center rounded-lg border-none bg-transparent text-slate-400 cursor-pointer lg:hidden" aria-label="Close menu">
                         <iconify-icon icon="solar:close-circle-linear" width="20"></iconify-icon>
@@ -403,21 +359,15 @@ $navGroups = [
                             </div>
                             <div x-show="!navExpanded" x-cloak class="mx-2 mb-1.5 mt-1 h-px bg-slate-100 dark:bg-slate-800"></div>
                             @foreach ($g['items'] as $n)
-                                <button
-                                    @click="go('{{ $n['tab'] }}')"
+                                <button @click="go('{{ $n['tab'] }}')"
                                     :class="[navExpanded ? 'justify-start' : 'justify-center', screen === '{{ $n['tab'] }}' ? 'bg-[#eff6ff] text-[#0d4c8f] dark:bg-slate-800' : 'bg-transparent text-slate-500 dark:text-slate-400']"
-                                    class="group relative flex h-10 w-full items-center gap-3 rounded-lg border-none px-3 text-left text-[13.5px] font-medium"
-                                >
+                                    class="group relative flex h-10 w-full items-center gap-3 rounded-lg border-none px-3 text-left text-[13.5px] font-medium">
                                     <iconify-icon icon="{{ $n['icon'] }}" width="18" class="flex-none" :style="screen === '{{ $n['tab'] }}' ? 'color:#0d4c8f' : 'color:#94a3b8'"></iconify-icon>
                                     <span x-show="navExpanded" x-cloak class="flex-1">{{ $n['label'] }}</span>
                                     <template x-if="navExpanded && navGroupsCounts['{{ $n['tab'] }}']">
                                         <span :class="screen === '{{ $n['tab'] }}' ? 'bg-mmsc-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'" class="flex-none rounded-full px-1.5 py-0.5 text-[10.5px] font-bold" x-text="navGroupsCounts['{{ $n['tab'] }}']"></span>
                                     </template>
-                                    <span
-                                        x-show="collapsed && !sidebarHover"
-                                        x-cloak
-                                        class="pointer-events-none absolute left-full top-1/2 z-[70] ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 dark:bg-slate-700 px-2.5 py-1.5 text-[11.5px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
-                                    >{{ $n['label'] }}</span>
+                                    <span x-show="collapsed && !sidebarHover" x-cloak class="pointer-events-none absolute left-full top-1/2 z-[70] ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 dark:bg-slate-700 px-2.5 py-1.5 text-[11.5px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">{{ $n['label'] }}</span>
                                 </button>
                             @endforeach
                         </div>
@@ -431,9 +381,7 @@ $navGroups = [
             </div>
         </aside>
 
-        {{-- MAIN COLUMN --}}
         <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-            {{-- HEADER --}}
             <header class="flex min-h-16 flex-none flex-wrap items-center justify-between gap-y-2.5 border-b border-[#0a3a6e] bg-[#0D4C8F] px-3 sm:px-6 py-3">
                 <div class="flex items-center gap-2.5 flex-1 min-w-[150px] sm:min-w-55">
                     <button @click="mobileSidebarOpen = true" class="w-9 h-9 flex-none flex items-center justify-center rounded-lg border-none bg-white/10 text-white cursor-pointer lg:hidden" aria-label="Open menu">
@@ -447,31 +395,22 @@ $navGroups = [
                 <div class="flex flex-wrap items-center justify-end gap-3">
                     <div class="relative hidden h-9.5 w-55 max-w-full flex-none sm:block">
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
-                        <input x-model="query" placeholder="Search name, student no.." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
+                        <input x-model="query" placeholder="Search learner or student no." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
                     </div>
                     <div class="hidden h-9.5 items-center gap-1.75 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
                         <span class="h-1.75 w-1.75 flex-none rounded-full bg-emerald-400"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. 2026–2027</span>
-                    </div>
-                    <div class="flex items-center gap-0.5">
-                        <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
-                            <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
-                        </button>
-                        <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
-                            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
-                        </button>
+                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_data.academic_year"></span></span>
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/22 bg-white/10 py-1 pl-1 pr-2 cursor-pointer">
-                            <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-[11.5px] font-bold text-white" x-text="profile.ini"></div>
+                            <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-[11.5px] font-bold text-white">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</div>
                             <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="flex-none text-blue-200"></iconify-icon>
                         </button>
                         <div x-show="userMenuOpen" x-cloak x-transition class="absolute right-0 top-11.5 z-60 w-60 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800">
                             <div class="mb-1.25 border-b border-slate-100 px-2.5 pb-2.25 pt-2.5 dark:border-slate-700">
-                                <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="profile.name"></div>
-                                <div class="text-[11px] text-slate-400" x-text="profile.email + ' · Guidance Office'"></div>
+                                <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">{{ auth()->user()->name }}</div>
+                                <div class="text-[11px] text-slate-400">{{ auth()->user()->email }}</div>
                             </div>
                             <button @click="go('settings')" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
                                 <iconify-icon icon="solar:user-linear" width="15" class="flex-none"></iconify-icon>My profile
@@ -487,479 +426,691 @@ $navGroups = [
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
 
-                {{-- DASHBOARD --}}
+                {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="s in stats" :key="s.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
-                                <div class="mb-3 flex items-center justify-between gap-2.5">
-                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.tileBg">
-                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.tileFg"></iconify-icon>
-                                    </div>
-                                    <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="s.value"></h3>
+                 <div class="grid grid-cols-5 gap-4">
+                    <template x-for="s in [
+                        { label: 'Open cases', value: stats.open_cases, sub: 'Awaiting resolution', icon: 'solar:folder-with-files-bold', bg: '#fff7ed', fg: '#c2410c' },
+                        { label: 'Pending clearance', value: stats.pending_clearance, sub: 'Awaiting Guidance sign-off', icon: 'solar:verified-check-bold', bg: '#eff6ff', fg: '#0d4c8f' },
+                        { label: 'Exit interviews due', value: stats.exit_interviews_due, sub: 'Routed by the Registrar', icon: 'solar:import-bold', bg: '#fffbeb', fg: '#d97706' },
+                        { label: 'Active interventions', value: stats.active_interventions, sub: 'Assigned and outstanding', icon: 'solar:hand-heart-bold', bg: '#faf5ff', fg: '#7e22ce' },
+                        { label: 'On Guidance hold', value: stats.on_hold, sub: 'Placed by this office', icon: 'solar:lock-keyhole-minimalistic-bold', bg: '#fef2f2', fg: '#b91c1c' },
+                    ]" :key="s.label">
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-3 flex items-center justify-between gap-2.5">
+                                <div
+                                    class="flex h-10 w-10 flex-none items-center justify-center rounded-lg"
+                                    :style="'background:' + s.bg"
+                                >
+                                    <iconify-icon
+                                        :icon="s.icon"
+                                        width="20"
+                                        :style="'color:' + s.fg"
+                                    ></iconify-icon>
                                 </div>
-                                <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200" x-text="s.label"></p>
-                                <p class="m-0 mt-0.5 text-[11.5px] text-slate-400" x-text="s.sub"></p>
+
+                                <h3
+                                    class="m-0 text-[26px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100"
+                                    x-text="s.value"
+                                ></h3>
                             </div>
-                        </template>
+
+                            <p
+                                class="m-0 text-[13px] font-medium text-slate-700 dark:text-slate-300"
+                                x-text="s.label"
+                            ></p>
+
+                            <p
+                                class="mt-0.5 text-[11.5px] text-slate-400"
+                                x-text="s.sub"
+                            ></p>
+                        </div>
+                    </template>
+                </div>
+
+                    {{-- The rule stated on the screen itself, so nobody has to
+                         infer it from the numbers above. --}}
+                    <div class="flex items-start gap-2.5 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3">
+                        <iconify-icon icon="solar:shield-check-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
+                        <p class="text-[12px] leading-relaxed text-[#1e40af]">
+                            A learner having a guidance record does not hold their clearance. Only an <strong>outstanding requirement</strong> or a case explicitly marked as bearing on clearance does — routine counseling never appears here as a blocker.
+                            Counseling notes stay inside this office and are never shown to another department.
+                        </p>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.35fr_1fr]">
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div>
-                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Open case records</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Discipline referrals and pending records reviews</div>
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center gap-2.75 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                <iconify-icon icon="solar:folder-with-files-bold" width="17" class="flex-none text-[#c2410c]"></iconify-icon>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Open case records</div>
+                                    <div class="mt-0.25 text-[11.5px] text-slate-400">Only those marked as bearing on clearance hold a sign-off</div>
                                 </div>
-                                <button @click="go('cases')" class="flex h-8.25 flex-none items-center gap-1.5 rounded-lg border-none bg-mmsc-blue px-3.25 text-xs font-semibold text-white cursor-pointer">
-                                    <iconify-icon icon="solar:folder-with-files-bold" width="14"></iconify-icon>Open case records
-                                </button>
+                                <button @click="go('cases')" class="h-8 flex-none rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">Open</button>
                             </div>
-                            <div class="overflow-x-auto">
-                                <table class="w-full min-w-190 border-collapse text-[12.5px]">
-                                    <thead>
-                                        <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Case no.</th>
-                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Category</th>
-                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Filed</th>
-                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template x-for="c in openCaseRows" :key="c.no">
-                                            <tr class="border-t border-slate-100 dark:border-slate-700">
-                                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="c.no"></td>
-                                                <td class="px-3 py-3 text-slate-700 dark:text-slate-200" x-text="c.student"></td>
-                                                <td class="px-3 py-3 text-slate-500" x-text="c.category"></td>
-                                                <td class="px-3 py-3 text-slate-500" x-text="c.filed"></td>
-                                                <td class="px-5 py-3">
-                                                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + c.stBg + ';color:' + c.stFg" x-text="c.status"></span>
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                                <div x-show="!openCaseRows.length" x-cloak class="px-5 py-6.5 text-center text-xs text-slate-400">No open cases</div>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col gap-4">
-                            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Community service outstanding</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Guidance sign-off stays on hold until hours are completed</div>
-                                </div>
-                                <div class="flex flex-col px-5 pb-4 pt-1">
-                                    <template x-for="b in serviceRows" :key="b.sid">
-                                        <button @click="openServiceRow(b.sid)" class="flex w-full items-center gap-3 border-b border-[#f8fafc] py-2.75 text-left last:border-0 dark:border-slate-700" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer">
-                                            <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#fff7ed] text-[11px] font-bold text-[#c2410c]" x-text="b.ini"></div>
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="b.name"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="b.level"></div>
-                                            </div>
-                                            <div class="flex-none text-[12.5px] font-bold text-[#c2410c]" x-text="b.hours"></div>
-                                        </button>
-                                    </template>
-                                    <div x-show="!serviceRows.length" x-cloak class="py-4 text-center text-xs text-slate-400">All required hours completed</div>
-                                </div>
-                            </div>
-
-                            <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
-                                <div class="flex items-center gap-2.5 border-b border-[#fed7aa] px-5 py-4">
-                                    <iconify-icon icon="solar:forbidden-circle-bold" width="17" class="flex-none text-[#c2410c]"></iconify-icon>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[13.5px] font-semibold text-[#9a3412]">Exit Interview Tasks</div>
-                                        <div class="mt-0.5 text-[11.5px] text-[#a16207]" x-text="wdQueueLabel"></div>
-                                    </div>
-                                </div>
-                                <div class="flex flex-col px-5 pb-3.5 pt-1">
-                                    <template x-for="w in wdQueue" :key="w.sid">
-                                        <div class="flex items-center gap-3 border-b border-[#fef3c7] py-2.75 last:border-0">
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-semibold text-slate-900" x-text="w.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="'Effective ' + w.date"></div>
-                                            </div>
-                                            <div class="flex-none text-[10.5px] font-bold" :style="'color:' + w.tagFg" x-text="w.dashTag"></div>
+                            <div class="flex flex-col px-5 pb-4 pt-1">
+                                <template x-for="c in openCases.slice(0, 5)" :key="c.id">
+                                    <div class="flex items-center gap-3 border-b border-slate-100 py-2.75 dark:border-slate-800">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="truncate text-[12.5px] font-semibold text-slate-800 dark:text-slate-200" x-text="c.student"></div>
+                                            <div class="mt-0.25 truncate text-[11px] text-slate-400"><span x-text="c.case_no"></span> · <span x-text="c.category"></span></div>
                                         </div>
-                                    </template>
-                                    <div x-show="wdQueueEmpty" x-cloak class="py-4.5 text-center text-xs text-[#a16207]">No withdrawal tasks routed to Guidance.</div>
-                                    <button @click="go('clearance')" class="mt-3 flex h-8.5 items-center justify-center gap-1.75 rounded-lg border border-[#fdba74] bg-white text-xs font-semibold text-[#c2410c] cursor-pointer">
-                                        <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon>Open Guidance Clearance
-                                    </button>
+                                        <span class="flex-none rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + c.impact_bg + ';color:' + c.impact_fg" x-text="c.blocks ? 'BLOCKS' : 'NO IMPACT'"></span>
+                                    </div>
+                                </template>
+                                <template x-if="!openCases.length">
+                                    <div class="py-6 text-center text-[12px] text-slate-400">No open cases.</div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
+                            <div class="flex items-center gap-2.75 border-b border-[#fed7aa] px-5 py-4">
+                                <iconify-icon icon="solar:import-bold" width="17" class="flex-none text-[#c2410c]"></iconify-icon>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[13.5px] font-semibold text-[#9a3412]">Exit interview tasks</div>
+                                    <div class="mt-0.25 text-[11.5px] text-[#a16207]">Raised when a learner files to leave — a task, not a finding</div>
                                 </div>
+                            </div>
+                            <div class="flex flex-col px-5 pb-4 pt-1">
+                                <template x-for="e in exitQueue" :key="e.student_id">
+                                    <div class="flex items-center gap-3 border-b border-[#fef3c7] py-2.75">
+                                        <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#ffedd5] text-[11px] font-bold text-[#c2410c]" x-text="e.initials"></div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="truncate text-[12.5px] font-semibold text-slate-900" x-text="e.name"></div>
+                                            <div class="mt-0.25 truncate text-[11px] text-slate-500"><span x-text="e.reason || 'Withdrawal'"></span><span x-show="e.effective_date" x-text="' · effective ' + e.effective_date"></span></div>
+                                        </div>
+                                        <button x-show="!e.interview_done" @click="openSessionForm(e.student_id)" class="flex-none rounded-[7px] border border-[#fdba74] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#c2410c]">Log interview</button>
+                                        <span x-show="e.interview_done" class="flex-none rounded-full bg-[#dcfce7] px-2.25 py-0.75 text-[10px] font-bold text-[#15803d]">DONE</span>
+                                    </div>
+                                </template>
+                                <template x-if="!exitQueue.length">
+                                    <div class="py-6 text-center text-[12px] text-[#a16207]">No exit interview tasks.</div>
+                                </template>
                             </div>
                         </div>
                     </div>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <template x-for="p in progressCards" :key="p.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                                <div class="flex items-baseline justify-between gap-2.5">
-                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white" x-text="p.label"></div>
-                                    <div class="text-xs font-bold" :style="'color:' + p.color" x-text="p.pct + '%'"></div>
-                                </div>
-                                <div class="mb-3 mt-0.75 text-[11.5px] text-slate-400" x-text="p.sub"></div>
-                                <div class="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                                    <div class="h-full rounded-full transition-[width]" :style="'width:' + p.pct + '%;background:' + p.color"></div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
                 </div>
 
-                {{-- CASE RECORDS --}}
+                {{-- ================= CASE RECORDS ================= --}}
                 <div x-show="screen === 'cases'" x-cloak class="flex flex-col gap-3.5">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <div class="flex h-8.5 min-w-60 max-w-85 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
-                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name or student no.." class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
-                        </div>
-                        <template x-for="f in ['All', 'Open', 'Resolved']" :key="f">
-                            <button @click="caseFilter = f" :class="caseFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
-                        </template>
-                        <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="caseCountLabel"></span>
+                    <div class="flex items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
+                        <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
+                        <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
+                            <strong>Clearance impact is a separate decision from case status.</strong> A case is a record; it holds a learner's clearance only when it is marked to.
+                            Keep the incident line administrative — other offices read it. Anything discussed in session belongs in the Counseling Log, which never leaves Guidance.
+                        </p>
                     </div>
 
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-225 border-collapse text-[12.5px]">
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="f in ['All', 'Open', 'Blocking', 'Resolved']" :key="f">
+                                    <button @click="caseFilter = f" :class="caseFilter === f ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-500 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11.5px] font-semibold" x-text="f"></button>
+                                </template>
+                            </div>
+                            <span class="text-[11.5px] text-slate-400" x-text="caseRows.length + ' of ' + _data.cases.length + ' cases'"></span>
+                        </div>
+                        <div class="nsb overflow-x-auto">
+                            <table class="w-full min-w-230 border-collapse text-[12.5px]">
                                 <thead>
-                                    <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Case no.</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Category</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Incident</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Referred by</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
-                                        <th class="px-5 py-2.75"></th>
+                                    <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                        <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Case no.</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Student</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Category</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Incident</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Clearance impact</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Status</th>
+                                        <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="c in caseRows" :key="c.no">
-                                        <tr class="border-t border-slate-100 dark:border-slate-700">
+                                    <template x-for="c in caseRows" :key="c.id">
+                                        <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5 py-3">
-                                                <div class="font-semibold text-slate-900 dark:text-white" x-text="c.no"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="c.filed"></div>
+                                                <div class="font-semibold text-slate-700 dark:text-slate-300" x-text="c.case_no"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="c.filed"></div>
                                             </td>
                                             <td class="px-3 py-3">
-                                                <div class="font-semibold text-slate-900 dark:text-white" x-text="c.student"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="c.level"></div>
+                                                <button @click="openLearner(c.student_id)" class="text-left font-medium text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300" x-text="c.student"></button>
+                                                <div class="text-[11px] text-slate-400" x-text="c.level"></div>
                                             </td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="c.category"></td>
-                                            <td class="max-w-65 px-3 py-3 text-slate-500" x-text="c.incident"></td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="c.referredBy"></td>
+                                            <td class="px-3 py-3 text-slate-600 dark:text-slate-300" x-text="c.category"></td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="c.incident"></td>
                                             <td class="px-3 py-3">
-                                                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + c.stBg + ';color:' + c.stFg">
-                                                    <span class="h-1.5 w-1.5 rounded-full" :style="'background:' + c.stFg"></span><span x-text="c.status"></span>
-                                                </span>
+                                                <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + c.impact_bg + ';color:' + c.impact_fg" x-text="c.impact_label"></span>
+                                                <div x-show="c.hold_reason" class="mt-1 text-[10.5px] text-slate-400" x-text="c.hold_reason"></div>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + c.status_bg + ';color:' + c.status_fg" x-text="c.status_label"></span>
                                             </td>
                                             <td class="px-5 py-3 text-right">
-                                                <button @click="toggleCase(c.no)" class="h-7.5 rounded-lg border px-3 text-[11.5px] font-semibold cursor-pointer" :style="'border-color:' + c.btnBorder + ';background:' + c.btnBg + ';color:' + c.btnFg" x-text="c.btnLabel"></button>
+                                                <button x-show="c.outstanding" @click="setCaseStatus(c.id, 'resolved')" class="rounded-[7px] border-none bg-[#0d4c8f] px-2.5 py-1.5 text-[11.5px] font-semibold text-white">Resolve</button>
+                                                <button x-show="!c.outstanding" @click="setCaseStatus(c.id, 'open')" class="rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-500 dark:bg-slate-800">Reopen</button>
                                             </td>
                                         </tr>
+                                    </template>
+                                    <template x-if="!caseRows.length">
+                                        <tr><td colspan="7" class="px-5 py-10 text-center text-[12px] text-slate-400">No cases match this filter.</td></tr>
                                     </template>
                                 </tbody>
                             </table>
                         </div>
-                        <div x-show="!caseRows.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">No cases match this filter</div>
                     </div>
                 </div>
 
-                {{-- COUNSELING LOG --}}
-                <div x-show="screen === 'sessions'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[400px_1fr]">
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Log a counseling session</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Routine, referral, or exit interview — filed under the learner's record</div>
-                        </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4.5">
-                            <div class="relative flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Student</span>
-                                <div class="relative">
-                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                    <input
-                                        x-model="sesQuery"
-                                        @focus="sesDropdownOpen = true"
-                                        @blur="setTimeout(() => sesDropdownOpen = false, 150)"
-                                        :placeholder="sesTarget.name + ' · ' + sesTarget.level"
-                                        class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-7.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                    <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="pointer-events-none absolute right-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                </div>
-                                <div x-show="sesDropdownOpen" x-cloak class="absolute top-full z-20 mt-1 max-h-50 w-full overflow-y-auto rounded-[9px] border border-slate-200 bg-white p-1.25 shadow-[0_12px_28px_-6px_rgba(15,23,42,.18)] dark:border-slate-600 dark:bg-slate-800">
-                                    <template x-for="o in sesStudentOptions" :key="o.sid">
-                                        <button @mousedown.prevent="pickSesStudent(o.sid)" class="block w-full rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] text-slate-800 cursor-pointer hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700" x-text="o.label"></button>
-                                    </template>
-                                    <div x-show="sesNoMatch" class="px-2.5 py-2.25 text-[11.5px] text-slate-400">No student matches that search</div>
-                                </div>
-                            </div>
-                            <div class="flex flex-col gap-1.5 rounded-[9px] border border-[#eef2f7] bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-900">
-                                <template x-for="b in sesTargetBreakdown" :key="b.label">
+                {{-- ================= COUNSELING LOG ================= --}}
+                <div x-show="screen === 'sessions'" x-cloak class="flex flex-col gap-3.5">
+                    <div class="flex items-start gap-3 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3.5">
+                        <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="17" class="mt-0.25 flex-none text-[#b91c1c]"></iconify-icon>
+                        <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#991b1b]">
+                            <strong>Confidential.</strong> Session notes are visible to the Guidance Office only — they are not shown to the Registrar, Class Adviser, Accounting, Library, Canteen, the School Head, or the family, and never appear in a clearance reason.
+                            Logging a session <strong>never</strong> affects a learner's clearance.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+                        <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-2.5 text-[12.5px] font-semibold text-slate-900 dark:text-slate-100">Learner</div>
+                            <select x-model.number="sessionSid" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <template x-for="l in learners" :key="l.id">
+                                    <option :value="l.id" x-text="l.name + ' · ' + l.level"></option>
+                                </template>
+                            </select>
+                            <template x-if="sessionLearner">
+                                <div class="mt-4 flex flex-col gap-2">
                                     <div class="flex items-center justify-between text-[11.5px]">
-                                        <span class="text-slate-500 dark:text-slate-400" x-text="b.label"></span>
-                                        <span class="font-bold" :style="'color:' + b.color" x-text="b.value"></span>
+                                        <span class="text-slate-400">Guidance clearance</span>
+                                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold" :style="'background:' + sessionLearner.clearance.bg + ';color:' + sessionLearner.clearance.fg" x-text="sessionLearner.clearance.label"></span>
                                     </div>
-                                </template>
-                            </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Session type</span>
-                                <select x-model="sesType" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                    <option value="Routine counseling">Routine counseling</option>
-                                    <option value="Discipline conference">Discipline conference</option>
-                                    <option value="Parent conference">Parent conference</option>
-                                    <option value="Exit interview">Exit interview</option>
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Notes</span>
-                                <textarea x-model="sesNotes" rows="4" placeholder="Summary of the session and agreed next steps" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2.25 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
-                            </label>
-                            <button @click="logSession()" :style="'background:' + logBtnBg + ';cursor:' + logBtnCursor" class="flex h-10 items-center justify-center gap-2 rounded-[9px] border-none text-[12.5px] font-bold text-white">
-                                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Log session
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white" x-text="sesTarget.name"></div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="sesTarget.level"></div>
-                        </div>
-                        <div class="flex flex-col px-5 pb-4 pt-1">
-                            <template x-for="(h, i) in sesHistory" :key="i">
-                                <div class="flex items-start gap-3 border-b border-[#f8fafc] py-3 last:border-0 dark:border-slate-700">
-                                    <div class="flex h-7 w-7 flex-none items-center justify-center rounded-lg" :style="'background:' + h.iconBg">
-                                        <iconify-icon :icon="h.icon" width="14" :style="'color:' + h.iconFg"></iconify-icon>
+                                    <div class="flex items-center justify-between text-[11.5px]">
+                                        <span class="text-slate-400">Sessions logged</span>
+                                        <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="sessionLearner.session_count"></span>
                                     </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-xs font-semibold text-slate-900 dark:text-white" x-text="h.type"></div>
-                                        <div class="mt-0.25 text-[11px] text-slate-400" x-text="h.date + ' · ' + h.counselor"></div>
-                                        <div class="mt-1 text-[11.5px] leading-relaxed text-slate-500 dark:text-slate-400" x-text="h.notes"></div>
-                                    </div>
+                                    <button @click="openSessionForm(sessionLearner.id)" class="mt-2 flex h-9 w-full items-center justify-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] text-[12px] font-semibold text-white">
+                                        <iconify-icon icon="solar:pen-new-square-bold" width="14"></iconify-icon>Log a session
+                                    </button>
                                 </div>
                             </template>
-                            <div x-show="noSesHistory" x-cloak class="py-5 text-center text-xs text-slate-400">No sessions logged yet</div>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100" x-text="sessionLearner ? sessionLearner.name : 'Counseling history'"></div>
+                            <div class="flex flex-col gap-3">
+                                <template x-for="s in sessionRows" :key="s.id">
+                                    <div class="rounded-[10px] border border-slate-200 p-3.5 dark:border-slate-700">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="rounded-full bg-[#eff6ff] px-2.25 py-0.75 text-[10px] font-bold text-[#0d4c8f]" x-text="s.type"></span>
+                                            <span class="text-[11px] text-slate-400"><span x-text="s.date"></span><span x-show="s.counselor" x-text="' · ' + s.counselor"></span></span>
+                                            <span x-show="s.case_no" class="text-[11px] text-slate-400" x-text="'· ' + s.case_no"></span>
+                                        </div>
+                                        <p x-show="s.confidential_notes" class="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300" x-text="s.confidential_notes"></p>
+                                        <p x-show="!s.confidential_notes" class="mt-2 text-[11.5px] italic text-slate-400">No notes recorded.</p>
+                                        <div x-show="s.follow_up_required" class="mt-2 text-[10.5px] font-semibold text-[#a16207]">Follow-up required<span x-show="s.next_action_at" x-text="' · ' + s.next_action_at"></span></div>
+                                    </div>
+                                </template>
+                                <template x-if="!sessionRows.length">
+                                    <div class="py-8 text-center text-[12px] text-slate-400">No sessions logged for this learner.</div>
+                                </template>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- GUIDANCE CLEARANCE --}}
+                {{-- ================= CLEARANCE ================= --}}
                 <div x-show="screen === 'clearance'" x-cloak class="flex flex-col gap-3.5">
-                    <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-4">
-                        <iconify-icon icon="solar:verified-check-bold" width="20" class="flex-none text-mmsc-blue"></iconify-icon>
-                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">Guidance sign-off is one of seven department clearances — Accounting, Registrar, Canteen, Guidance, Librarian, School Head and the Class Adviser — the Registrar needs before releasing report cards or a Certificate of Enrolment each quarter. Toggle a student to <strong>Cleared</strong> once every discipline case is closed and required community service hours are completed.</div>
-                        <button @click="clearAllEligible()" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">
-                            <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all eligible (<span x-text="eligibleCount"></span>)
-                        </button>
+                    <div class="flex items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
+                        <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
+                        <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
+                            Guidance is <strong>one of <span x-text="offices.length"></span></strong> (<span x-text="offices.map(o => o.label).join(', ')"></span>) — clearing your part does not clear the learner overall.
+                            Each sign-off is an individual, recorded decision; there is no bulk clear.
+                        </p>
                     </div>
 
-                    <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
-                        <div class="flex flex-wrap items-center gap-3 border-b border-[#fed7aa] px-5 py-3.75">
-                            <iconify-icon icon="solar:forbidden-circle-bold" width="19" class="flex-none text-[#c2410c]"></iconify-icon>
-                            <div class="min-w-60 flex-1">
-                                <div class="text-[13px] font-bold text-[#9a3412]">Withdrawal Clearance Tasks — Exit Interview</div>
-                                <div class="mt-0.5 text-[11.5px] leading-relaxed text-[#a16207]">Routed by the Registrar when a learner withdraws. Guidance is one of five offices — Librarian, Canteen, Guidance, Accounting, School Head — that must sign off before the withdrawal finalizes. The exit interview must be conducted and logged before Guidance can sign off.</div>
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="f in ['All', 'Pending Review', 'Requirement Due', 'On Hold', 'Cleared']" :key="f">
+                                    <button @click="clearanceFilter = f" :class="clearanceFilter === f ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-500 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11.5px] font-semibold" x-text="f"></button>
+                                </template>
                             </div>
-                            <span class="flex-none text-[11.5px] font-bold text-[#c2410c]" x-text="wdQueueLabel"></span>
+                            <span class="text-[11.5px] text-slate-400" x-text="stats.cleared + ' cleared · ' + stats.pending_clearance + ' outstanding'"></span>
                         </div>
-                        <div class="flex flex-col">
-                            <template x-for="w in wdQueue" :key="w.sid">
-                                <div class="flex flex-wrap items-center gap-4 border-b border-[#fed7aa] bg-white px-5 py-3.5">
-                                    <div class="min-w-50 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-900" x-text="w.name"></div>
-                                        <div class="mt-0.5 text-[11px] text-slate-400" x-text="w.level + ' · ' + w.sid + ' · Effective ' + w.date"></div>
-                                        <div class="mt-0.75 text-[11px] text-[#a16207]" x-text="w.reason + w.destSuffix"></div>
-                                    </div>
-                                    <div class="min-w-42.5 flex-none text-right">
-                                        <div class="text-[10px] font-bold uppercase tracking-[.05em] text-slate-400">Exit interview</div>
-                                        <div class="mt-0.5 text-[12.5px] font-bold" :style="'color:' + w.interviewFg" x-text="w.interviewLabel"></div>
-                                    </div>
-                                    <button x-show="!w.interviewDone" x-cloak @click="logInterview(w.sid)" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.25 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                                        <iconify-icon icon="solar:chat-round-line-linear" width="14"></iconify-icon>Log interview
-                                    </button>
-                                    <button @click="toggleWithdrawal(w)" :title="w.btnTitle" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg px-3.5 text-xs font-semibold" :style="'border:1px solid ' + w.btnBorder + ';background:' + w.btnBg + ';color:' + w.btnFg + ';cursor:' + w.btnCursor">
-                                        <iconify-icon :icon="w.btnIcon" width="14"></iconify-icon><span x-text="w.btnLabel"></span>
-                                    </button>
-                                </div>
-                            </template>
-                            <div x-show="wdQueueEmpty" x-cloak class="bg-white px-5 py-6.5 text-center text-[12.5px] text-slate-400">No withdrawal clearance tasks routed to Guidance.</div>
-                        </div>
-                        <div class="flex items-start gap-2.25 bg-[#fffbeb] px-5 py-2.75">
-                            <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
-                            <div class="text-[10.5px] leading-relaxed text-[#a16207]">Exit interviews are filed under the learner's guidance record and released to the Registrar with the sign-off. Overrides require a documented reason and are visible to the School Head.</div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                        <template x-for="f in ['All', 'Pending', 'Cleared']" :key="f">
-                            <button @click="clearanceFilter = f" :class="clearanceFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
-                        </template>
-                        <div class="flex h-8.5 min-w-65 max-w-90 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
-                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name, student no., or level" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
-                        </div>
-                        <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="clearedCount + ' cleared · ' + pendingCount + ' pending'"></span>
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-205 border-collapse text-[12.5px]">
+                        <div class="nsb overflow-x-auto">
+                            <table class="w-full min-w-230 border-collapse text-[12.5px]">
                                 <thead>
-                                    <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Open cases</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Service hours</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Last session</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Remarks</th>
-                                        <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Guidance sign-off</th>
+                                    <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                        <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Student</th>
+                                        <th class="px-3 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Blocking cases</th>
+                                        <th class="px-3 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Service hours</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Outstanding</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Guidance clearance</th>
+                                        <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="c in clearanceRows" :key="c.sid">
-                                        <tr class="border-t border-slate-100 dark:border-slate-700">
+                                    <template x-for="l in clearanceRows" :key="l.id">
+                                        <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5 py-3">
-                                                <div class="font-semibold text-slate-900 dark:text-white" x-text="c.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="c.sid + ' · ' + c.level"></div>
+                                                <button @click="openLearner(l.id)" class="text-left font-medium text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300" x-text="l.name"></button>
+                                                <div class="text-[11px] text-slate-400"><span x-text="l.student_no"></span> · <span x-text="l.level"></span></div>
                                             </td>
-                                            <td class="px-3 py-3 text-right font-bold" :style="'color:' + c.caseColor" x-text="c.openCases"></td>
-                                            <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.hoursColor" x-text="c.hours"></td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="c.lastSession"></td>
-                                            <td class="max-w-57.5 px-3 py-3 text-[11.5px] text-slate-400" x-text="c.remark"></td>
+                                            <td class="px-3 py-3 text-center">
+                                                <span :class="l.blocking_cases ? 'font-bold text-[#b91c1c]' : 'text-slate-300'" x-text="l.blocking_cases || '—'"></span>
+                                            </td>
+                                            <td class="px-3 py-3 text-center">
+                                                <span x-show="l.service" :class="l.service && l.service.owed ? 'font-semibold text-[#c2410c]' : 'text-slate-500'" x-text="l.service ? (l.service.rendered + ' / ' + l.service.assigned) : ''"></span>
+                                                <span x-show="!l.service" class="text-slate-300">—</span>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <span class="text-[11.5px] text-slate-500" x-text="l.clearance.reason || '—'"></span>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + l.clearance.bg + ';color:' + l.clearance.fg" x-text="l.clearance.label"></span>
+                                            </td>
                                             <td class="px-5 py-3 text-right">
-                                                <button @click="toggleClearance(clearanceVisible.find(e => e.r.sid === c.sid).r)" :title="c.toggleTitle" class="inline-flex h-8 min-w-33 items-center justify-center gap-1.75 rounded-full px-3.25 text-[11.5px] font-bold cursor-pointer" :style="'border:1px solid ' + c.tgBorder + ';background:' + c.tgBg + ';color:' + c.tgFg">
-                                                    <iconify-icon :icon="c.tgIcon" width="14"></iconify-icon><span x-text="c.tgLabel"></span>
-                                                </button>
+                                                <div class="inline-flex gap-1.5">
+                                                    <button x-show="l.clearance.state !== 'cleared'" @click="askClear(l)"
+                                                            :class="l.clearance.can_clear ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-[#fde68a] bg-[#fffbeb] text-[#a16207]'"
+                                                            class="rounded-[7px] border px-2.5 py-1.5 text-[11.5px] font-semibold"
+                                                            x-text="l.clearance.can_clear ? 'Sign off' : 'Override…'"></button>
+                                                    <button x-show="l.clearance.state === 'pending_review' || l.clearance.state === 'requirement_due'" @click="askHold(l)" title="Place a Guidance hold" class="rounded-[7px] border border-slate-200 bg-white px-2 py-1.5 text-slate-400 dark:bg-slate-800">
+                                                        <iconify-icon icon="solar:lock-keyhole-minimalistic-linear" width="14"></iconify-icon>
+                                                    </button>
+                                                    <button x-show="l.clearance.state === 'cleared' || l.clearance.state === 'guidance_hold'" @click="askRevert(l)" class="rounded-[7px] border border-[#fecaca] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#b91c1c]">Withdraw</button>
+                                                </div>
                                             </td>
                                         </tr>
+                                    </template>
+                                    <template x-if="!clearanceRows.length">
+                                        <tr><td colspan="6" class="px-5 py-10 text-center text-[12px] text-slate-400">No learners match this filter.</td></tr>
                                     </template>
                                 </tbody>
                             </table>
                         </div>
-                        <div x-show="!clearanceRows.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">No learners match this filter</div>
                     </div>
                 </div>
 
-                {{-- SETTINGS --}}
-                <div x-show="screen === 'settings'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_1fr]">
-                    <div class="flex flex-col gap-4">
-                        <div class="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-5.5 text-center dark:border-slate-700 dark:bg-slate-800">
-                            <div class="flex h-18 w-18 items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-2xl font-bold text-white" x-text="profile.ini"></div>
-                            <div class="mt-3.25 text-[15px] font-bold text-slate-900 dark:text-white" x-text="profile.name"></div>
-                            <div class="mt-0.5 text-xs text-slate-400" x-text="profile.email"></div>
-                            <div class="mt-2.75 flex flex-wrap justify-center gap-1.75">
-                                <span class="rounded-full bg-[#fef3c7] px-2.75 py-1 text-[11px] font-bold text-[#a16207]">Guidance Counselor</span>
-                                <span class="rounded-full bg-[#f0fdf4] px-2.75 py-1 text-[11px] font-bold text-[#15803d]">Active</span>
-                            </div>
-                        </div>
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-3.75 text-[13px] font-semibold text-slate-900 dark:border-slate-700 dark:text-white">Account details</div>
-                            <div class="px-5 pb-4 pt-2">
-                                <template x-for="f in [
-                                    { label: 'Employee no.', value: 'MMSC-EMP-0122' },
-                                    { label: 'Office', value: 'Guidance Office' },
-                                    { label: 'Role', value: 'Guidance Counselor' },
-                                    { label: 'Reports to', value: 'Dr. Ramon B. Aquino' },
-                                    { label: 'Contact', value: '0917 448 2290' },
-                                    { label: 'Last sign-in', value: 'Today, 7:15 AM' },
-                                ]" :key="f.label">
-                                    <div class="flex items-center justify-between gap-3 border-b border-[#f8fafc] py-2.5 dark:border-slate-700">
-                                        <span class="text-[11.5px] text-slate-400" x-text="f.label"></span>
-                                        <span class="text-right text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="f.value"></span>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
+                {{-- ================= GOOD MORAL ================= --}}
+                <div x-show="screen === 'moral'" x-cloak class="flex flex-col gap-3.5">
+                    <div class="flex items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
+                        <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
+                        <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
+                            <strong>MMSC policy</strong>, not a DepEd requirement: the Registrar issues a Certificate of Good Moral Character only once Guidance has completed its review.
+                            Endorsing <em>is</em> your clearance sign-off — there is no separate endorsement to keep in step with it.
+                        </p>
                     </div>
 
-                    <div class="flex flex-col gap-4">
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Notification preferences</div>
-                            </div>
-                            <div class="px-5 pb-4 pt-2">
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Notify class adviser on case updates</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Sends a summary when a case is opened or resolved</div>
-                                    </div>
-                                    <button @click="togglePref('notifyAdviser')" :class="prefs.notifyAdviser ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Notify Registrar on clearance change</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Alerts records when a learner is cleared or reverted</div>
-                                    </div>
-                                    <button @click="togglePref('notifyRegistrar')" :class="prefs.notifyRegistrar ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Notify parent on session logged</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Pushes a short notice to the Parent Portal</div>
-                                    </div>
-                                    <button @click="togglePref('notifyParent')" :class="prefs.notifyParent ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 py-3.25">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Confidential notes by default</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Session notes stay visible to Guidance and the School Head only</div>
-                                    </div>
-                                    <button @click="togglePref('confidentialMode')" :class="prefs.confidentialMode ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Account security</div>
-                            </div>
-                            <div class="flex flex-wrap gap-2.5 px-5 py-4.5">
-                                <button @click="flash('Password change link sent to ' + profile.email)" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Change password</button>
-                                <button @click="flash('Two-factor re-enrolment requested — Admin will approve')" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Reset two-factor enrolment</button>
-                            </div>
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <div class="nsb overflow-x-auto">
+                            <table class="w-full min-w-200 border-collapse text-[12.5px]">
+                                <thead>
+                                    <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                        <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Reference</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Student</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Purpose</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Guidance position</th>
+                                        <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="g in goodMoral" :key="g.id">
+                                        <tr class="border-b border-slate-100 dark:border-slate-800">
+                                            <td class="px-5 py-3">
+                                                <div class="font-semibold text-slate-700 dark:text-slate-300" x-text="g.reference"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="g.filed"></div>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <button @click="openLearner(g.student_id)" class="text-left font-medium text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300" x-text="g.name"></button>
+                                                <div class="text-[11px] text-slate-400" x-text="g.level"></div>
+                                            </td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="g.purpose"></td>
+                                            <td class="px-3 py-3">
+                                                <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + g.clearance.bg + ';color:' + g.clearance.fg" x-text="g.clearance.label"></span>
+                                                <div x-show="g.clearance.reason" class="mt-1 text-[10.5px] text-slate-400" x-text="g.clearance.reason"></div>
+                                            </td>
+                                            <td class="px-5 py-3 text-right">
+                                                <button x-show="g.clearance.state !== 'cleared'" @click="askClear(find(g.student_id))" class="rounded-[7px] border-none bg-[#0d4c8f] px-2.5 py-1.5 text-[11.5px] font-semibold text-white">Endorse</button>
+                                                <span x-show="g.clearance.state === 'cleared'" class="text-[11.5px] font-semibold text-[#15803d]">Endorsed</span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <template x-if="!goodMoral.length">
+                                        <tr><td colspan="5" class="px-5 py-10 text-center text-[12px] text-slate-400">No Good Moral requests are waiting on Guidance.</td></tr>
+                                    </template>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
 
+                {{-- ================= SETTINGS ================= --}}
+                <div x-show="screen === 'settings'" x-cloak class="grid max-w-200 grid-cols-1 gap-4">
+                    <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-800 dark:bg-slate-900">
+                        <h3 class="mb-4 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Guidance profile</h3>
+                        <div class="flex flex-col gap-3">
+                            @foreach ([
+                                ['Full name', auth()->user()->name],
+                                ['Role', auth()->user()->staff_title ?: 'Guidance Counselor'],
+                                ['School email', auth()->user()->email],
+                            ] as $f)
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                                    <span class="text-[11.5px] font-medium text-slate-400">{{ $f[0] }}</span>
+                                    <span class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">{{ $f[1] }}</span>
+                                </div>
+                            @endforeach
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+                                <span class="text-[11.5px] font-medium text-slate-400">School year</span>
+                                <span class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="_data.academic_year"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- The three policy switches, shown rather than hidden: a
+                         counselor should know which rules their school has on. --}}
+                    <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-800 dark:bg-slate-900">
+                        <h3 class="mb-1 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Clearance policy</h3>
+                        <p class="mb-4 text-[11.5px] text-slate-400">Set by the school in configuration, not from this screen.</p>
+                        <div class="flex flex-col gap-3">
+                            <template x-for="p in [
+                                { on: policy.require_no_open_case, label: 'Outstanding requirements block sign-off', note: 'When off, they are shown as advice and the counselor decides' },
+                                { on: policy.require_exit_interview, label: 'Departing learners owe an exit interview', note: 'Raises a task when a withdrawal is filed' },
+                                { on: policy.require_override_reason, label: 'Overriding a requirement needs a reason', note: 'The reason is recorded in the audit log' },
+                            ]" :key="p.label">
+                                <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                                    <div class="min-w-0">
+                                        <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="p.label"></div>
+                                        <div class="mt-0.25 text-[11px] text-slate-400" x-text="p.note"></div>
+                                    </div>
+                                    <span class="flex-none rounded-full px-2.25 py-0.75 text-[10px] font-bold" :class="p.on ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-slate-100 text-slate-500'" x-text="p.on ? 'ON' : 'OFF'"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
             </main>
         </div>
 
-        {{-- CONFIRM DIALOG --}}
-        <div x-show="confirmOpen" x-cloak @click="closeConfirm()" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/50 p-8">
-            <div @click.stop class="w-full max-w-110 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.32)] dark:bg-slate-900">
-                <div class="flex items-start gap-3.5 px-6 pb-4.5 pt-5.5">
-                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-[10px]" :style="'background:' + confirmIconBg">
-                        <iconify-icon :icon="confirmIcon" width="20" :style="'color:' + confirmIconFg"></iconify-icon>
+        {{-- ================= LEARNER DRAWER ================= --}}
+        <template x-if="drawer">
+            <div class="fixed inset-0 z-80 flex justify-end">
+                <div @click="drawerId = null" class="absolute inset-0 bg-slate-900/40"></div>
+                <div class="nsb relative flex h-full w-full max-w-110 flex-col overflow-y-auto bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-start gap-3 bg-[#0D4C8F] px-5 py-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[15px] font-bold text-white" x-text="drawer.name"></div>
+                            <div class="mt-0.5 text-[11px] text-blue-200"><span x-text="drawer.student_no"></span> · <span x-text="drawer.level"></span></div>
+                        </div>
+                        <button @click="drawerId = null" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-white/10 text-white">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[14.5px] font-bold text-slate-900 dark:text-white" x-text="confirmTitle"></div>
-                        <div class="mt-0.75 text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="confirmSubject"></div>
-                        <div class="mt-0.25 text-[11.5px] text-slate-400" x-text="confirmMeta"></div>
-                    </div>
-                </div>
-                <div class="px-6 pb-4.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300" x-text="confirmBody"></div>
-                <div x-show="confirmNeedsReason" class="px-6 pb-4.5">
-                    <div class="mb-2 text-[11.5px] font-bold text-[#b91c1c]">Open requirement override — select a reason:</div>
-                    <div class="flex flex-col gap-1.5">
-                        <template x-for="ro in confirmReasonOptions" :key="ro">
-                            <button @click="overrideReason = ro" :class="overrideReason === ro ? 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="flex h-9 items-center gap-2 rounded-lg border px-3 text-left text-xs font-semibold cursor-pointer">
-                                <iconify-icon :icon="overrideReason === ro ? 'solar:check-circle-bold' : 'solar:record-circle-linear'" width="14" class="flex-none"></iconify-icon><span x-text="ro"></span>
+
+                    <div class="flex flex-col gap-5 p-5">
+                        {{-- Administrative clearance summary. No counseling
+                             content appears in this drawer at all. --}}
+                        <div class="rounded-[10px] border border-slate-200 p-4 dark:border-slate-700">
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">Guidance clearance</span>
+                                <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + drawer.clearance.bg + ';color:' + drawer.clearance.fg" x-text="drawer.clearance.label"></span>
+                            </div>
+                            <p class="text-[11.5px] text-slate-500" x-text="drawer.clearance.reason || 'No outstanding Guidance requirement.'"></p>
+                            <div x-show="drawer.clearance.cleared_at" class="mt-1.5 text-[10.5px] text-slate-400">
+                                Cleared <span x-text="drawer.clearance.cleared_at"></span><span x-show="drawer.clearance.cleared_by" x-text="' by ' + drawer.clearance.cleared_by"></span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="mb-2 flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">Requirements</span>
+                                <button @click="openReqForm(drawer.id)" class="rounded-[7px] border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-800">Assign</button>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <template x-for="r in drawer.requirements" :key="r.id">
+                                    <div class="rounded-[9px] border border-slate-200 p-3 dark:border-slate-700">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-[12px] font-semibold text-slate-700 dark:text-slate-200" x-text="r.kind_label"></span>
+                                            <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="'background:' + r.status_bg + ';color:' + r.status_fg" x-text="r.status_label"></span>
+                                        </div>
+                                        <div class="mt-1 text-[11.5px] text-slate-500" x-text="r.title"></div>
+                                        <div x-show="r.has_hours" class="mt-1 text-[11px] font-semibold" :class="r.hours_owed ? 'text-[#c2410c]' : 'text-[#15803d]'">
+                                            <span x-text="r.rendered_hours + ' of ' + r.assigned_hours + ' hours'"></span>
+                                        </div>
+                                        <div x-show="r.outstanding" class="mt-2 flex gap-1.5">
+                                            <button x-show="r.has_hours" @click="openHours(r)" class="rounded-[6px] border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">Record hours</button>
+                                            <button x-show="!r.has_hours" @click="completeReq(r.id)" class="rounded-[6px] border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-semibold text-[#15803d] dark:bg-slate-800">Mark complete</button>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template x-if="!drawer.requirements.length">
+                                    <div class="rounded-[9px] border border-dashed border-slate-200 py-4 text-center text-[11.5px] text-slate-400 dark:border-slate-700">Nothing outstanding.</div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button @click="openCaseForm(drawer.id)" class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
+                                <iconify-icon icon="solar:folder-with-files-bold" width="14"></iconify-icon>Open a case
                             </button>
-                        </template>
+                            <button @click="drawerId = null; openSessionForm(drawer.id)" class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] text-[12px] font-semibold text-white">
+                                <iconify-icon icon="solar:chat-round-line-bold" width="14"></iconify-icon>Log a session
+                            </button>
+                        </div>
                     </div>
-                </div>
-                <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-6 py-3.5 dark:border-slate-700 dark:bg-slate-800/40">
-                    <button @click="closeConfirm()" class="h-9 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900">Cancel</button>
-                    <button @click="commitClearance()" :disabled="confirmBtnDisabled" :style="'background:' + confirmBtnBg + ';opacity:' + (confirmBtnDisabled ? '.5' : '1') + ';cursor:' + (confirmBtnDisabled ? 'not-allowed' : 'pointer')" class="h-9 rounded-lg border-none px-4 text-[12.5px] font-bold text-white" x-text="confirmBtnLabel"></button>
                 </div>
             </div>
-        </div>
+        </template>
+
+        {{-- ================= MODALS ================= --}}
+
+        {{-- Open a case --}}
+        <template x-if="caseOpen && drawer">
+            <div class="fixed inset-0 z-90 flex items-center justify-center p-4">
+                <div @click="caseOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-125 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Open a guidance case</div>
+                        <div class="text-[11px] text-slate-400" x-text="drawer.name"></div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Category</label>
+                            <select x-model="caseForm.category" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <template x-for="c in options.case_categories" :key="c"><option :value="c" x-text="c"></option></template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Incident summary</label>
+                            <input x-model="caseForm.incident" maxlength="180" placeholder="One administrative line" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <p class="mt-1 text-[10.5px] text-slate-400">Other offices read this line. Keep counseling detail out of it — that belongs in a session note.</p>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Referred by</label>
+                            <input x-model="caseForm.referred_by" placeholder="Adviser, parent, self-referral…" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Clearance impact</label>
+                            <select x-model="caseForm.clearance_impact" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <template x-for="i in options.impacts" :key="i.key"><option :value="i.key" x-text="i.label"></option></template>
+                            </select>
+                            <p class="mt-1 text-[10.5px] text-slate-400">Defaults to none. A case is a record; it holds a clearance only if you say it does.</p>
+                        </div>
+                        <div x-show="caseForm.clearance_impact === 'hold'">
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Hold reason</label>
+                            <input x-model="caseForm.hold_reason" maxlength="180" placeholder="What another office should tell the family" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+                        <div x-show="formError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="caseOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="submitCase()" :disabled="busy || !caseForm.incident" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white disabled:bg-slate-200 disabled:text-slate-400">Open case</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Log a session --}}
+        <template x-if="sesOpen">
+            <div class="fixed inset-0 z-90 flex items-center justify-center p-4">
+                <div @click="sesOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-125 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Log a counseling session</div>
+                        <div class="text-[11px] text-slate-400" x-text="sessionLearner ? sessionLearner.name : ''"></div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Session type</label>
+                            <select x-model="sesForm.session_type" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <template x-for="t in options.session_types" :key="t"><option :value="t" x-text="t"></option></template>
+                            </select>
+                            <p x-show="sesForm.session_type === 'Exit interview'" class="mt-1 text-[10.5px] text-[#15803d]">This closes the learner's exit interview task.</p>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Service classification (optional)</label>
+                            <input x-model="sesForm.service_classification" placeholder="How this session is classified for reporting" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Confidential notes</label>
+                            <textarea x-model="sesForm.confidential_notes" rows="5" placeholder="Visible to the Guidance Office only" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                            <p class="mt-1 text-[10.5px] text-[#b91c1c]">Never shown to another office, to the family, or in a clearance reason.</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-[12px] text-slate-600 dark:text-slate-300">
+                            <input type="checkbox" x-model="sesForm.follow_up_required" class="h-4 w-4"> Follow-up required
+                        </label>
+                        <div x-show="formError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="sesOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="submitSession()" :disabled="busy" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white">Log session</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Assign a requirement --}}
+        <template x-if="reqOpen && drawer">
+            <div class="fixed inset-0 z-90 flex items-center justify-center p-4">
+                <div @click="reqOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="relative w-full max-w-115 rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Assign a requirement</div>
+                        <div class="text-[11px] text-slate-400" x-text="drawer.name"></div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Kind</label>
+                            <select x-model="reqForm.kind" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <template x-for="k in options.requirement_kinds" :key="k.key"><option :value="k.key" x-text="k.label"></option></template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Title</label>
+                            <input x-model="reqForm.title" maxlength="180" placeholder="What the learner has to do" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+                        <div x-show="reqHasHours">
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Assigned hours</label>
+                            <input x-model="reqForm.assigned_hours" type="number" min="1" max="500" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <p class="mt-1 text-[10.5px] text-slate-400">Only community service carries hours, and only where a school intervention actually assigned them.</p>
+                        </div>
+                        <div x-show="formError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="reqOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="submitReq()" :disabled="busy || !reqForm.title" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white disabled:bg-slate-200 disabled:text-slate-400">Assign</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Record hours --}}
+        <template x-if="hoursOpen">
+            <div class="fixed inset-0 z-90 flex items-center justify-center p-4">
+                <div @click="hoursOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="relative w-full max-w-100 rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 text-[14px] font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">Record service hours</div>
+                    <div class="flex flex-col gap-3 p-5">
+                        <input x-model="hoursValue" type="number" min="0" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <p class="text-[10.5px] text-slate-400">Total hours rendered so far. Reaching the assigned total settles the requirement.</p>
+                        <div x-show="formError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="hoursOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="submitHours()" :disabled="busy" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white">Save</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Clearance confirm --}}
+        <template x-if="confirm">
+            <div class="fixed inset-0 z-90 flex items-center justify-center p-4">
+                <div @click="confirm = null" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-120 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <iconify-icon :icon="confirm.kind === 'clear' ? 'solar:verified-check-bold' : (confirm.kind === 'hold' ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:undo-left-round-bold')"
+                                      width="19" class="flex-none" :style="'color:' + (confirm.kind === 'clear' ? '#15803d' : '#b91c1c')"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100"
+                                 x-text="confirm.kind === 'clear' ? 'Issue Guidance clearance?' : (confirm.kind === 'hold' ? 'Place a Guidance hold?' : 'Withdraw this Guidance decision?')"></div>
+                            <div class="text-[11px] text-slate-400"><span x-text="confirm.learner.name"></span> · <span x-text="confirm.learner.student_no"></span></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <p class="text-[12px] leading-relaxed text-slate-500"
+                           x-text="confirm.kind === 'clear'
+                               ? 'This records the Guidance Office\'s sign-off. It is one of the offices required — the learner is not cleared overall until the rest have signed.'
+                               : (confirm.kind === 'hold'
+                                   ? 'The reason is shown to other offices and to the family. Keep it administrative — no counseling detail.'
+                                   : 'Something may already have relied on this decision. Say why you are withdrawing it.')"></p>
+
+                        {{-- Outstanding obligations, named. Reachable now — in
+                             the mockup this branch could never render. --}}
+                        <template x-if="confirm.kind === 'clear' && confirm.learner.clearance.obligations.length">
+                            <div class="rounded-[9px] border border-[#fde68a] bg-[#fffbeb] px-3.5 py-3">
+                                <div class="text-[11.5px] font-semibold text-[#92400e]">Still outstanding</div>
+                                <ul class="mt-1 list-inside list-disc text-[11.5px] text-[#a16207]">
+                                    <template x-for="o in confirm.learner.clearance.obligations" :key="o.type + o.id">
+                                        <li x-text="o.reason"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </template>
+
+                        <template x-if="confirm.kind === 'clear' && confirmNeedsReason">
+                            <div>
+                                <label class="mb-1.5 block text-[11.5px] font-semibold text-[#b91c1c]">Override reason — required</label>
+                                <div class="flex flex-col gap-1.5">
+                                    <template x-for="r in options.override_reasons" :key="r">
+                                        <button @click="confirmReason = r" :class="confirmReason === r ? 'border-[#0d4c8f] bg-[#eff6ff] text-[#0d4c8f]' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-800'" class="rounded-[8px] border px-3 py-2 text-left text-[12px] font-medium" x-text="r"></button>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template x-if="confirm.kind !== 'clear'">
+                            <div>
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Reason</label>
+                                <textarea x-model="confirmReason" rows="3" maxlength="180" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                            </div>
+                        </template>
+
+                        <div x-show="formError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="confirm = null" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="commitConfirm()" :disabled="!confirmReady || busy"
+                                :class="confirmReady ? (confirm.kind === 'clear' ? 'bg-[#15803d]' : 'bg-[#b91c1c]') + ' text-white' : 'bg-slate-100 text-slate-300 cursor-not-allowed'"
+                                class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-semibold"
+                                x-text="confirm.kind === 'clear' ? 'Confirm clearance' : (confirm.kind === 'hold' ? 'Place hold' : 'Withdraw')"></button>
+                    </div>
+                </div>
+            </div>
+        </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
-            <iconify-icon icon="solar:check-circle-bold" width="16" class="text-emerald-400"></iconify-icon><span x-text="toast"></span>
-        </div>
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-95 -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
+             :class="toastError ? 'bg-[#b91c1c]' : 'bg-slate-800'" x-text="toast"></div>
     </div>
 </x-layout>

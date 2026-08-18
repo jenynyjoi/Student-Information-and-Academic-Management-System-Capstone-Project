@@ -1,15 +1,33 @@
 @php
+/*
+ | Canteen Portal.
+ |
+ | Wired to real data through App\Support\CanteenPortalPresenter.
+ |
+ | Three rules this screen holds to, all from the module spec:
+ |
+ |  - **A prepaid credit is never shown as a balance.** A family holding unused
+ |    credit is owed money by the school, and the two are reported separately
+ |    everywhere on this page.
+ |  - **A charge is a meal served, not a negative collection.** Payments and
+ |    top-ups read `+₱500`; charges read as charges.
+ |  - **The counter cannot write off a balance.** There is no adjustment kind in
+ |    the Post Transaction form and no Force Clear on the sign-off. Both roads
+ |    past a balance are a request Accounting decides.
+ |
+ | The dashboard's Pending count and the clearance table are derived from one
+ | array in one payload, so the two cannot disagree.
+ */
 $navGroups = [
     ['title' => 'Overview', 'items' => [
-        ['tab' => 'dashboard', 'icon' => 'solar:widget-5-bold', 'label' => 'Dashboard', 'count' => null],
+        ['tab' => 'dashboard', 'icon' => 'solar:widget-5-bold', 'label' => 'Dashboard'],
     ]],
-    ['title' => 'Charge Accounts', 'items' => [
-        ['tab' => 'accounts', 'icon' => 'solar:bill-list-bold', 'label' => 'Charge Accounts', 'count' => null],
-        ['tab' => 'post', 'icon' => 'solar:card-recive-bold', 'label' => 'Post Transaction', 'count' => null],
+    ['title' => 'Accounts', 'items' => [
+        ['tab' => 'accounts', 'icon' => 'solar:bill-list-bold', 'label' => 'Charge Accounts'],
+        ['tab' => 'post', 'icon' => 'solar:card-recive-bold', 'label' => 'Post Transaction'],
     ]],
     ['title' => 'Sign-off', 'items' => [
-        ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Canteen Clearance', 'count' => null],
-        ['tab' => 'documents', 'icon' => 'solar:document-text-bold', 'label' => 'Certifications', 'count' => null],
+        ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Canteen Clearance'],
     ]],
 ];
 @endphp
@@ -21,62 +39,56 @@ $navGroups = [
 
     <script>
         function canteenPortalData() {
-            const ROSTER = [
-                { sid: '2024-0148', name: 'Rafael M. Aguilar', level: 'Grade 7 — St. Francis', plan: 'Charge Tab', t: 1850, tp: 1850, remark: 'Settled Jul 15' },
-                { sid: '2023-0091', name: 'Hannah Mae B. Solis', level: 'Grade 11 — STEM B', plan: 'Charge Tab', t: 2600, tp: 1950, remark: 'Outstanding canteen account' },
-                { sid: '2025-0512', name: 'Precious Anne R. Lim', level: 'Grade 11 — Aquinas', plan: 'Prepaid Card', t: 2100, tp: 2100, remark: '' },
-                { sid: '2024-0338', name: 'Kyla Marie D. Santos', level: 'Grade 8 — St. Agnes', plan: 'Charge Tab', t: 1400, tp: 1400, remark: 'Settled Jul 22' },
-                { sid: '2023-0271', name: 'Ezekiel J. Domingo', level: 'Grade 10 — St. Dominic', plan: 'Prepaid Card', t: 1980, tp: 1980, remark: '' },
-                { sid: '2025-0119', name: 'Lorenzo B. Macaraeg', level: 'Grade 11 — STEM A', plan: 'Charge Tab', t: 3100, tp: 2300, remark: 'Outstanding canteen account' },
-                { sid: '2022-0407', name: 'Miguel Antonio F. Cruz', level: 'Grade 6 — Sto. Niño', plan: 'Prepaid Card', t: 1250, tp: 1250, remark: '' },
-                { sid: '2025-0388', name: 'Danica Rose L. Mendoza', level: 'Grade 4 — San Lorenzo', plan: 'Prepaid Card', t: 980, tp: 980, remark: '' },
-            ];
+            // Reactive property below, not read from this const directly — a
+            // background sync reassigns it, and only a tracked property
+            // re-renders when that happens.
+            const PORTAL = @json($portal);
 
-            const SEED_TX = [
-                { ref: 'CT-26-2117', sid: '2025-0512', particular: 'Top-up', mode: 'GCash', amount: 500, date: 'Aug 07, 2026' },
-                { ref: 'CT-26-2116', sid: '2022-0407', particular: 'Top-up', mode: 'Cash', amount: 300, date: 'Aug 07, 2026' },
-                { ref: 'CT-26-2115', sid: '2025-0119', particular: 'Payment', mode: 'Cash', amount: 200, date: 'Aug 07, 2026' },
-                { ref: 'CT-26-2114', sid: '2023-0271', particular: 'Top-up', mode: 'Parent portal top-up', amount: 400, date: 'Aug 05, 2026' },
-                { ref: 'CT-26-2113', sid: '2024-0338', particular: 'Top-up', mode: 'Cash', amount: 350, date: 'Aug 05, 2026' },
-                { ref: 'CT-26-2112', sid: '2023-0091', particular: 'Payment', mode: 'Cash', amount: 150, date: 'Aug 04, 2026' },
-            ];
-
-            const SEED_DOCS = [
-                { type: 'Canteen Account Statement', student: 'Miguel Antonio F. Cruz', date: 'Aug 04, 2026', no: 'CAS-0081' },
-                { type: 'Certificate of No Outstanding Balance', student: 'Precious Anne R. Lim', date: 'Aug 03, 2026', no: 'CNB-0044' },
-                { type: 'Canteen Account Statement', student: 'Danica Rose L. Mendoza', date: 'Jul 30, 2026', no: 'CAS-0080' },
-            ];
-
-            const TODAY = 'Aug 07, 2026';
-            const peso = (n) => '₱' + Math.round(n).toLocaleString('en-US');
-
-            const TX_ICON = {
-                'Top-up': ['solar:card-recive-bold', '#f0fdf4', '#15803d'],
-                'Payment': ['solar:hand-money-bold', '#f0fdf4', '#15803d'],
-                'Meal charge': ['solar:chef-hat-bold', '#fef2f2', '#b91c1c'],
+            const R = {
+                sync: '{{ route('canteen.sync') }}',
+                transactions: '{{ route('canteen.transactions.store') }}',
+                transaction: (id) => '{{ url('canteen/transactions') }}/' + id,
+                adjustments: '{{ route('canteen.adjustments.request') }}',
+                account: '{{ route('canteen.accounts.upsert') }}',
+                escalate: '{{ route('canteen.accounts.escalate') }}',
+                learner: (id) => '{{ url('canteen/learners') }}/' + id,
             };
 
             return {
-                screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false, query: '',
-                acctFilter: 'All', clearanceFilter: 'All',
-                tx: SEED_TX.slice(), ticketSeq: 2118,
-                clearance: {}, wdCleared: {}, confirm: null, overrideReason: '',
-                paySid: ROSTER[0].sid, payQuery: '', payDropdownOpen: false, payParticular: 'Top-up', payAmount: '', payMode: 'Cash', payRemark: '',
-                docSid: ROSTER[0].sid, docQuery: '', docDropdownOpen: false, docType: 'Canteen Account Statement', docs: SEED_DOCS.slice(), docSeq: 82,
-                toast: '', toastTimer: null,
-                prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false },
-                profile: { name: 'Teresita M. Gomez', email: 'canteen@mmsc.edu.ph', ini: 'TG' },
-                wdTasks: [
-                    { sid: '2024-0148', date: '2026-08-11', reason: 'Transfer to another school', dest: 'ABC Academy, Dasmariñas City' },
-                    { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' },
-                ],
-                confirmReasonOptions: ['Parent Promised Settlement', 'Management Approved Waiver', 'Special Registrar Exemption'],
-                seriesCards: [
-                    { label: 'Current series', value: 'CT-26' },
-                    { label: 'Next number', value: 'CT-26-2118' },
-                    { label: 'Booklet ends at', value: 'CT-26-3000' },
-                ],
+                _data: PORTAL,
+
+                screen: 'dashboard',
+                collapsed: true,
+                mobileSidebarOpen: false,
+                sidebarHover: false,
+                sidebarHoverTimer: null,
+                userMenuOpen: false,
+                query: '',
+                toast: '',
+                toastError: false,
+                toastTimer: null,
+                busy: false,
+
+                accountFilter: 'All',
+                clearanceFilter: 'All',
+
+                // What the cashier is typing. Kept apart from `_data` so a
+                // background refetch never wipes a half-written form.
+                drawerId: null,
+                postSid: null,
+                postQuery: '',
+                postDropdownOpen: false,
+                postForm: { kind: 'charge', particular: '', amount: '', payment_mode: 'cash' },
+                adjOpen: false,
+                adjForm: { kind: 'correction', amount: '', reason: '', canteen_transaction_id: null },
+                acctOpen: false,
+                acctForm: { type: 'charge', credit_limit: '', notes: '' },
+                confirm: null,
+                confirmReason: '',
+                formError: '',
+                profile: { name: @js(auth()->user()->name), email: @js(auth()->user()->email) },
+
+                /* ---------------- shell ---------------- */
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -88,309 +100,265 @@ $navGroups = [
                     clearTimeout(this.sidebarHoverTimer);
                     this.sidebarHover = false;
                 },
+                get navGroupsCounts() {
+                    return {
+                        accounts: this.stats.accounts_with_balance,
+                        clearance: this.stats.pending_clearance,
+                    };
+                },
 
-                go(screen) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
-                flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
+                init() {
+                    if (this.learners.length) this.postSid = this.learners[0].id;
+                    if (!window.MMSCRealtime) return;
+                    const sync = window.MMSCRealtime.sync;
+                    window.MMSCRealtime.onSync('canteen.workspace');
+                    ['canteen:accounts', 'canteen:clearance']
+                        .forEach(t => sync.register(t, () => this.syncPortal()));
+                },
+                async syncPortal() {
+                    try {
+                        const res = await fetch(R.sync, { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        this._data = (await res.json()).portal;
+                    } catch (e) { /* a missed background refresh is not worth surfacing */ }
+                },
+
+                /* ---------------- reads ---------------- */
+
+                get learners() { return this._data.learners; },
+                get stats() { return this._data.stats; },
+                get options() { return this._data.options; },
+                get policy() { return this._data.policy; },
+                get offices() { return this._data.offices; },
+                get exitQueue() { return this._data.exit_queue; },
+                get allRequests() { return this._data.requests; },
+                get pendingRequests() { return this._data.requests.filter(r => r.pending); },
+
+                find(id) { return this.learners.find(l => l.id === id) || null; },
+                get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
+                initials(name) { return (name || '').split(' ').map(w => w[0]).slice(0, 2).join(''); },
+
+                matches(l) {
+                    const q = this.query.trim().toLowerCase();
+                    if (!q) return true;
+                    return l.name.toLowerCase().includes(q)
+                        || (l.student_no || '').toLowerCase().includes(q)
+                        || (l.level_label || '').toLowerCase().includes(q);
+                },
+
+                get statCards() {
+                    const s = this.stats;
+                    return [
+                        { label: "Today's collections", value: s.collections_today_label, sub: 'Payments and top-ups taken today', icon: 'solar:card-recive-bold', bg: '#f0fdf4', fg: '#15803d' },
+                        { label: 'Outstanding balance', value: s.outstanding_label, sub: 'Across all charge accounts', icon: 'solar:wallet-money-bold', bg: '#fef2f2', fg: '#b91c1c' },
+                        { label: 'Accounts with balance', value: String(s.accounts_with_balance), sub: s.awaiting_accounting + ' escalated to Accounting', icon: 'solar:bill-list-bold', bg: '#fff7ed', fg: '#c2410c' },
+                        { label: 'Pending clearance', value: String(s.pending_clearance), sub: s.cleared + ' signed off this year', icon: 'solar:hourglass-line-bold', bg: '#fffbeb', fg: '#a16207' },
+                    ];
+                },
+
+                get recentTransactions() {
+                    const q = this.query.trim().toLowerCase();
+                    return this._data.transactions.filter(t => !q
+                        || (t.student_name || '').toLowerCase().includes(q)
+                        || (t.ticket_no || '').toLowerCase().includes(q)
+                        || (t.particular || '').toLowerCase().includes(q));
+                },
+
+                get accountRows() {
+                    return this.learners.filter(l => {
+                        if (!l.has_account) return false;
+                        if (!this.matches(l)) return false;
+                        if (this.accountFilter === 'All') return true;
+                        if (this.accountFilter === 'Balance Due') return l.outstanding > 0;
+                        if (this.accountFilter === 'In Credit') return l.credit > 0;
+                        return l.outstanding === 0 && l.credit === 0;
+                    });
+                },
+
+                get clearanceRows() {
+                    return this.learners.filter(l => {
+                        if (!this.matches(l)) return false;
+                        if (this.clearanceFilter === 'All') return true;
+                        if (this.clearanceFilter === 'Cleared') return l.clearance.state === 'cleared';
+                        if (this.clearanceFilter === 'Balance Due') return l.clearance.state === 'balance_due';
+                        if (this.clearanceFilter === 'On Hold') return l.clearance.state === 'canteen_hold';
+                        return l.clearance.state === 'pending_review';
+                    });
+                },
 
                 get pageTitle() {
-                    const map = { dashboard: 'Canteen Dashboard', accounts: 'Charge Accounts', post: 'Post Transaction', clearance: 'Canteen Clearance', documents: 'Canteen Certifications', settings: 'Profile & Settings' };
-                    return map[this.screen] || map.dashboard;
+                    return {
+                        dashboard: 'Canteen Dashboard', accounts: 'Charge Accounts',
+                        post: 'Post Transaction', clearance: 'Canteen Clearance',
+                        settings: 'Profile',
+                    }[this.screen] || 'Canteen Dashboard';
                 },
                 get pageSubtitle() {
-                    const map = {
-                        dashboard: 'Charge accounts, counter transactions, and clearance standing for S.Y. 2026–2027',
-                        accounts: 'Meal charges, top-ups, and running balances per student',
-                        post: 'Encode counter top-ups, payments, and meal charges',
-                        clearance: 'Toggle each student Cleared or Pending for the canteen sign-off',
-                        documents: 'Account statements and no-outstanding-balance certificates',
-                        settings: 'Your account details and canteen office preferences',
+                    return {
+                        dashboard: 'Accounts, collections and clearance for S.Y. ' + this._data.academic_year,
+                        accounts: 'Every canteen account and where its balance stands',
+                        post: 'Record a charge, payment, top-up or refund at the counter',
+                        clearance: 'Your office is one of ' + Object.keys(this.offices).length + ' required before a learner is cleared',
+                        settings: 'Canteen account details',
+                    }[this.screen] || '';
+                },
+
+                /* ---------------- post transaction ---------------- */
+
+                get postTarget() { return this.postSid ? this.find(this.postSid) : null; },
+                get postStudentOptions() {
+                    const q = (this.postQuery || '').trim().toLowerCase();
+                    return this.learners
+                        .filter(l => !q || l.name.toLowerCase().includes(q) || (l.student_no || '').toLowerCase().includes(q))
+                        .slice(0, 30);
+                },
+                pickPostStudent(id) { this.postSid = id; this.postQuery = ''; this.postDropdownOpen = false; },
+                get postNeedsMode() { return ['payment', 'topup'].includes(this.postForm.kind); },
+                get postReady() {
+                    return !!(this.postTarget
+                        && this.postForm.particular.trim()
+                        && parseInt(this.postForm.amount, 10) > 0
+                        && (!this.postNeedsMode || this.postForm.payment_mode)
+                        && !(this.postTarget.pending_requests > 0));
+                },
+
+                /* ---------------- writes ---------------- */
+
+                async send(path, body = {}, method = 'POST') {
+                    if (this.busy) return null;
+                    this.busy = true;
+                    try {
+                        const res = await fetch(path, {
+                            method,
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            return { error: Object.values(data.errors || {}).flat()[0] || data.message || 'That action could not be completed.' };
+                        }
+                        if (data.portal) this._data = data.portal;
+                        return data;
+                    } catch (e) {
+                        return { error: 'Could not reach the server. Please try again.' };
+                    } finally {
+                        this.busy = false;
+                    }
+                },
+                handle(res, closeKey) {
+                    if (!res) return false;
+                    if (res.error) { this.formError = res.error; this.flash(res.error, true); return false; }
+                    if (closeKey) this[closeKey] = false;
+                    this.formError = '';
+                    this.flash(res.message);
+                    return true;
+                },
+                flash(msg, err = false) {
+                    this.toast = msg; this.toastError = err;
+                    clearTimeout(this.toastTimer);
+                    this.toastTimer = setTimeout(() => { this.toast = ''; }, 3800);
+                },
+                go(s) { this.screen = s; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
+
+                async postTransaction() {
+                    if (!this.postReady) return;
+                    const res = await this.send(R.transactions, {
+                        student_id: this.postTarget.id,
+                        kind: this.postForm.kind,
+                        particular: this.postForm.particular,
+                        amount: parseInt(this.postForm.amount, 10),
+                        payment_mode: this.postNeedsMode ? this.postForm.payment_mode : null,
+                    });
+                    if (this.handle(res)) {
+                        this.postForm.particular = '';
+                        this.postForm.amount = '';
+                    }
+                },
+                async voidTransaction(id) {
+                    const reason = this.confirmReason.trim();
+                    const res = await this.send(R.transaction(id) + '/void', { reason });
+                    if (this.handle(res)) this.confirm = null;
+                },
+
+                openAdjustment(learner, kind, transactionId = null) {
+                    this.drawerId = learner.id;
+                    this.adjOpen = true;
+                    this.adjForm = {
+                        kind,
+                        amount: kind === 'waiver' ? String(learner.outstanding) : '',
+                        reason: '',
+                        canteen_transaction_id: transactionId,
                     };
-                    return map[this.screen] || map.dashboard;
+                    this.formError = '';
                 },
-
-                find(sid) { return ROSTER.find(r => r.sid === sid); },
-                extra(sid, particular) { return this.tx.filter(t => t.sid === sid && t.particular === particular).reduce((a, b) => a + b.amount, 0); },
-                calc(r) {
-                    const paid = r.tp + this.extra(r.sid, 'Top-up') + this.extra(r.sid, 'Payment');
-                    const charged = r.t + this.extra(r.sid, 'Meal charge');
-                    return { charged, paid, balance: Math.max(0, charged - paid) };
+                get adjReady() {
+                    return parseInt(this.adjForm.amount, 10) > 0 && this.adjForm.reason.trim().length >= 10;
                 },
-                isCleared(r) {
-                    const manual = this.clearance[r.sid];
-                    if (manual) return manual === 'Cleared';
-                    return this.calc(r).balance === 0;
-                },
-
-                toggleClearance(r) {
-                    const cleared = this.isCleared(r);
-                    if (!cleared && this.calc(r).balance > 0) {
-                        this.flash('Cannot clear ' + r.name.split(' ')[0] + ' — balance still outstanding');
-                        return;
-                    }
-                    this.confirm = { kind: cleared ? 'revert' : 'clear', sid: r.sid };
-                    this.overrideReason = '';
-                },
-                commitClearance() {
-                    if (!this.confirm) return;
-                    if (this.confirm.kind === 'bulk') {
-                        const targets = ROSTER.filter(r => !this.isCleared(r) && this.calc(r).balance === 0);
-                        targets.forEach(r => { this.clearance[r.sid] = 'Cleared'; });
-                        this.confirm = null;
-                        this.flash(targets.length + ' accounts cleared — Registrar notified');
-                        return;
-                    }
-                    const r = ROSTER.find(x => x.sid === this.confirm.sid);
-                    const to = this.confirm.kind === 'revert' ? 'Pending' : 'Cleared';
-                    if (to === 'Cleared' && this.calc(r).balance > 0 && !this.overrideReason) return;
-                    this.clearance[r.sid] = to;
-                    this.flash(r.name + ' marked ' + to + (this.overrideReason ? ' (override: ' + this.overrideReason + ')' : '') + ' — Registrar notified');
-                    this.confirm = null; this.overrideReason = '';
-                },
-
-                get enriched() { return ROSTER.map(r => ({ r, c: this.calc(r), cleared: this.isCleared(r) })); },
-                get pendingCount() { return this.enriched.filter(e => !e.cleared).length; },
-                get clearedCount() { return this.enriched.length - this.pendingCount; },
-
-                matches(e) {
-                    const q = this.query.trim().toLowerCase();
-                    return !q || e.r.name.toLowerCase().includes(q) || e.r.sid.toLowerCase().includes(q) || e.r.level.toLowerCase().includes(q);
-                },
-
-                get todayTxAll() { return this.tx.filter(x => x.date === TODAY); },
-                get collectedToday() { return this.todayTxAll.filter(x => x.particular !== 'Meal charge').reduce((a, b) => a + b.amount, 0); },
-                get heldCount() { return this.enriched.filter(e => e.c.balance > 0).length; },
-                get outstanding() { return this.enriched.reduce((a, e) => a + e.c.balance, 0); },
-
-                get navGroupsCounts() {
-                    return { accounts: ROSTER.length, clearance: this.pendingCount };
-                },
-
-                get stats() {
-                    return [
-                        { label: "Today's collections", value: peso(this.collectedToday), sub: this.todayTxAll.length + ' tickets posted', icon: 'solar:wallet-money-bold', tileBg: '#eff6ff', tileFg: '#0d4c8f' },
-                        { label: 'Outstanding balance', value: peso(this.outstanding), sub: 'Across all charge accounts', icon: 'solar:danger-triangle-bold', tileBg: '#fef2f2', tileFg: '#b91c1c' },
-                        { label: 'Accounts on hold', value: String(this.heldCount), sub: 'Balance greater than zero', icon: 'solar:lock-keyhole-minimalistic-bold', tileBg: '#fff7ed', tileFg: '#c2410c' },
-                        { label: 'Pending clearance', value: String(this.pendingCount), sub: 'Awaiting canteen sign-off', icon: 'solar:hourglass-line-bold', tileBg: '#fffbeb', tileFg: '#a16207' },
-                    ];
-                },
-
-                get todayTxRows() {
-                    return this.todayTxAll.map(x => ({
-                        ref: x.ref, student: (this.find(x.sid) || {}).name || x.sid, particular: x.particular, mode: x.mode,
-                        amount: (x.particular === 'Meal charge' ? '+' : '−') + peso(x.amount),
-                        amtColor: x.particular === 'Meal charge' ? '#b91c1c' : '#15803d',
-                    }));
-                },
-                get topBalances() {
-                    return this.enriched.filter(e => e.c.balance > 0).sort((a, b) => b.c.balance - a.c.balance).slice(0, 5).map(e => ({
-                        ini: e.r.name.split(' ').map(w => w[0]).slice(0, 2).join(''), name: e.r.name, level: e.r.level,
-                        balance: peso(e.c.balance), sid: e.r.sid,
-                    }));
-                },
-                openBalanceRow(sid) { this.screen = 'accounts'; this.query = this.find(sid).name; },
-
-                get progressCards() {
-                    return [
-                        { label: 'Quarterly Clearance', sub: this.clearedCount + ' cleared · ' + this.pendingCount + ' pending', pct: Math.round(this.clearedCount / this.enriched.length * 100), color: '#0d4c8f' },
-                        { label: 'Withdrawal Sign-offs', sub: this.wdTasks.filter(w => this.wdCleared[w.sid]).length + ' of ' + this.wdTasks.length + ' signed off', pct: this.wdTasks.length ? Math.round(this.wdTasks.filter(w => this.wdCleared[w.sid]).length / this.wdTasks.length * 100) : 0, color: '#c2410c' },
-                    ];
-                },
-
-                get acctVisible() {
-                    return this.enriched.filter(e => {
-                        if (!this.matches(e)) return false;
-                        if (this.acctFilter === 'On hold') return e.c.balance > 0;
-                        if (this.acctFilter === 'Cleared') return e.c.balance === 0;
-                        return true;
+                async submitAdjustment() {
+                    if (!this.adjReady) return;
+                    const res = await this.send(R.adjustments, {
+                        student_id: this.drawerId,
+                        kind: this.adjForm.kind,
+                        amount: parseInt(this.adjForm.amount, 10),
+                        reason: this.adjForm.reason,
+                        canteen_transaction_id: this.adjForm.canteen_transaction_id,
                     });
+                    this.handle(res, 'adjOpen');
                 },
-                get acctCountLabel() { return this.acctVisible.length + ' of ' + this.enriched.length + ' accounts'; },
-                get acctRows() {
-                    return this.acctVisible.map(e => {
-                        const cleared = e.cleared;
-                        return {
-                            sid: e.r.sid, name: e.r.name, level: e.r.level, plan: e.r.plan,
-                            charged: peso(e.c.charged), paid: peso(e.c.paid),
-                            balance: peso(e.c.balance), balColor: e.c.balance > 0 ? '#b91c1c' : '#15803d',
-                            clearance: cleared ? 'Cleared' : 'Pending', clrBg: cleared ? '#f0fdf4' : '#fffbeb', clrFg: cleared ? '#15803d' : '#a16207',
-                        };
+
+                openAccountForm(learner) {
+                    this.drawerId = learner.id;
+                    this.acctOpen = true;
+                    this.acctForm = {
+                        type: learner.account_type || this.policy.default_account_type,
+                        credit_limit: learner.credit_limit != null ? String(learner.credit_limit) : '',
+                        notes: '',
+                    };
+                    this.formError = '';
+                },
+                async saveAccount() {
+                    const raw = String(this.acctForm.credit_limit).trim();
+                    const res = await this.send(R.account, {
+                        student_id: this.drawerId,
+                        type: this.acctForm.type,
+                        credit_limit: raw === '' ? null : parseInt(raw, 10),
+                        notes: this.acctForm.notes || null,
                     });
+                    this.handle(res, 'acctOpen');
                 },
-                postFor(sid) { this.screen = 'post'; this.paySid = sid; },
-
-                get payTarget() { return this.find(this.paySid) || ROSTER[0]; },
-                get payTargetCalc() { return this.calc(this.payTarget); },
-                get payInputValue() { return this.payDropdownOpen ? this.payQuery : (this.payTarget.name + ' · ' + this.payTarget.level); },
-                get payStudentOptions() {
-                    const pq = (this.payQuery || '').trim().toLowerCase();
-                    return ROSTER.filter(r => !pq || r.name.toLowerCase().includes(pq) || r.sid.toLowerCase().includes(pq)).map(r => ({ sid: r.sid, label: r.name + ' · ' + r.level }));
-                },
-                get payNoMatch() { return !this.payStudentOptions.length; },
-                pickPayStudent(sid) { this.paySid = sid; this.payQuery = ''; this.payDropdownOpen = false; },
-                get payTargetBreakdown() {
-                    const c = this.payTargetCalc;
-                    return [
-                        { label: 'Charged this quarter', value: peso(c.charged), color: '#334155' },
-                        { label: 'Paid / topped up', value: peso(c.paid), color: '#15803d' },
-                        { label: 'Current balance', value: peso(c.balance), color: c.balance > 0 ? '#b91c1c' : '#15803d' },
-                    ];
-                },
-                get postBtnBg() { return (parseFloat(this.payAmount) > 0) ? '#0d4c8f' : '#94a3b8'; },
-                get postBtnCursor() { return (parseFloat(this.payAmount) > 0) ? 'pointer' : 'not-allowed'; },
-                postTransaction() {
-                    const amt = parseFloat(this.payAmount);
-                    if (!(amt > 0)) return;
-                    const t = this.payTarget;
-                    const ref = 'CT-26-' + this.ticketSeq;
-                    this.tx.unshift({ ref, sid: t.sid, particular: this.payParticular, mode: this.payMode, amount: amt, date: TODAY, remark: this.payRemark });
-                    this.ticketSeq += 1;
-                    this.flash(t.name.split(' ')[0] + ' · ' + this.payParticular.toLowerCase() + ' of ' + peso(amt) + ' posted');
-                    this.payAmount = ''; this.payRemark = '';
-                },
-                get payTargetName() { return this.payTarget.name; },
-                get payTargetLevel() { return this.payTarget.level + ' · ' + this.payTarget.sid; },
-                get payTargetHistory() {
-                    return this.tx.filter(x => x.sid === this.payTarget.sid).map(x => {
-                        const ic = TX_ICON[x.particular] || TX_ICON['Top-up'];
-                        return { particular: x.particular, date: x.date, mode: x.mode, ref: x.ref, icon: ic[0], iconBg: ic[1], iconFg: ic[2], amount: (x.particular === 'Meal charge' ? '−' : '+') + peso(x.amount), amtColor: x.particular === 'Meal charge' ? '#b91c1c' : '#15803d' };
-                    });
-                },
-                get noPayHistory() { return !this.tx.some(x => x.sid === this.payTarget.sid); },
-
-                get wdQueueLabel() { return this.wdTasks.filter(w => !this.wdCleared[w.sid]).length + ' awaiting canteen sign-off'; },
-                get wdQueueEmpty() { return !this.wdTasks.length; },
-                get wdQueue() {
-                    return this.wdTasks.map(w => {
-                        const r = this.find(w.sid);
-                        if (!r) return null;
-                        const c = this.calc(r);
-                        const on = !!this.wdCleared[w.sid];
-                        const blocked = !on && c.balance > 0;
-                        return {
-                            sid: r.sid, name: r.name, level: r.level,
-                            date: new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-                            reason: w.reason, destSuffix: w.dest ? ' → ' + w.dest : '',
-                            balance: peso(c.balance), balColor: c.balance > 0 ? '#b91c1c' : '#15803d',
-                            on, blocked,
-                            btnLabel: on ? 'Cleared' : (blocked ? 'Balance due' : 'Sign off'),
-                            btnIcon: on ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
-                            btnBg: on ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
-                            btnFg: on ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
-                            btnBorder: on ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
-                            btnCursor: blocked ? 'not-allowed' : 'pointer',
-                            btnTitle: blocked ? 'Settle the outstanding canteen balance first' : (on ? 'Revert canteen sign-off' : 'Sign off canteen clearance for this withdrawal'),
-                            dashTag: on ? 'CLEARED' : (blocked ? 'BALANCE DUE' : 'AWAITING SIGN-OFF'),
-                            tagFg: on ? '#15803d' : (blocked ? '#b91c1c' : '#a16207'),
-                        };
-                    }).filter(Boolean);
-                },
-                toggleWithdrawal(w) {
-                    if (w.blocked) { this.flash('Balance outstanding — settle the canteen tab first'); return; }
-                    this.wdCleared[w.sid] = !this.wdCleared[w.sid];
-                    const r = this.find(w.sid);
-                    this.flash(r.name + (w.on ? ' withdrawal clearance reverted' : ' cleared for withdrawal — Registrar notified'));
+                async escalate(learner) {
+                    this.handle(await this.send(R.escalate, { student_id: learner.id }));
                 },
 
-                get eligibleCount() { return this.enriched.filter(e => !e.cleared && e.c.balance === 0).length; },
-                clearAllEligible() {
-                    if (!this.eligibleCount) { this.flash('No zero-balance accounts left to clear'); return; }
-                    this.confirm = { kind: 'bulk' };
-                },
+                /* --- clearance --- */
 
-                get clearanceVisible() {
-                    return this.enriched.filter(e => {
-                        if (!this.matches(e)) return false;
-                        if (this.clearanceFilter === 'Pending') return !e.cleared;
-                        if (this.clearanceFilter === 'Cleared') return e.cleared;
-                        return true;
-                    });
+                openConfirm(kind, learner, extra = {}) {
+                    this.confirm = { kind, learner, ...extra };
+                    this.confirmReason = '';
+                    this.formError = '';
                 },
-                get clearanceRows() {
-                    return this.clearanceVisible.map(e => {
-                        const cleared = e.cleared;
-                        const blocked = !cleared && e.c.balance > 0;
-                        return {
-                            sid: e.r.sid, name: e.r.name, level: e.r.level,
-                            charged: peso(e.c.charged), paid: peso(e.c.paid),
-                            balance: peso(e.c.balance), balColor: e.c.balance > 0 ? '#b91c1c' : '#15803d',
-                            remark: e.r.remark || (e.c.balance > 0 ? 'Outstanding canteen balance' : ''),
-                            tgLabel: cleared ? 'Cleared' : (blocked ? 'Balance due' : 'Sign off'),
-                            tgIcon: cleared ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
-                            tgBg: cleared ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
-                            tgFg: cleared ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
-                            tgBorder: cleared ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
-                            toggleTitle: cleared ? 'Revert canteen sign-off' : (blocked ? 'Balance outstanding — override available' : 'Sign off canteen clearance'),
-                        };
-                    });
+                get confirmReady() {
+                    if (!this.confirm) return false;
+                    if (this.confirm.kind === 'clear') return true;
+                    return this.confirmReason.trim().length >= 5;
                 },
-
-                get confirmOpen() { return !!this.confirm; },
-                closeConfirm() { this.confirm = null; },
-                get confirmSubjectRow() { return this.confirm && this.confirm.sid ? ROSTER.find(x => x.sid === this.confirm.sid) : null; },
-                get confirmTitle() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Clear all zero-balance accounts?';
-                    return this.confirm.kind === 'revert' ? 'Revert this clearance to Pending?' : 'Issue canteen clearance?';
+                async commitConfirm() {
+                    if (!this.confirm || !this.confirmReady) return;
+                    if (this.confirm.kind === 'void') { await this.voidTransaction(this.confirm.transactionId); return; }
+                    const id = this.confirm.learner.id;
+                    const paths = { clear: '/clearance/clear', hold: '/clearance/hold', revert: '/clearance/revert' };
+                    const bodies = {
+                        clear: {},
+                        hold: { reason: this.confirmReason },
+                        revert: { reason: this.confirmReason },
+                    };
+                    const res = await this.send(R.learner(id) + paths[this.confirm.kind], bodies[this.confirm.kind]);
+                    if (this.handle(res)) this.confirm = null;
                 },
-                get confirmBody() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') {
-                        return this.eligibleCount + ' accounts with a zero balance will be signed off at once. Each sign-off is logged and released to the Registrar immediately.';
-                    }
-                    const r = this.confirmSubjectRow || {};
-                    if (this.confirm.kind === 'revert') return 'Reverting ' + r.name + ' to Pending will block document release until the canteen sign-off is issued again. The reversal is logged.';
-                    return 'This confirms ' + r.name + "'s canteen account carries no outstanding balance. The Registrar and the parent portal see the cleared status right away.";
-                },
-                get confirmSubject() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Bulk canteen sign-off';
-                    const r = this.confirmSubjectRow || {};
-                    return r.name + ' · ' + r.sid;
-                },
-                get confirmMeta() {
-                    if (!this.confirm || this.confirm.kind === 'bulk') return 'Teresita M. Gomez · Canteen Office';
-                    const r = this.confirmSubjectRow || {};
-                    return r.level + ' · outstanding ' + peso(this.calc(r).balance);
-                },
-                get confirmIcon() { return this.confirm && this.confirm.kind === 'revert' ? 'solar:undo-left-round-bold' : 'solar:verified-check-bold'; },
-                get confirmIconBg() { return this.confirm && this.confirm.kind === 'revert' ? '#fffbeb' : '#f0fdf4'; },
-                get confirmIconFg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
-                get confirmBtnLabel() { return this.confirm && this.confirm.kind === 'revert' ? 'Revert to Pending' : 'Confirm clearance'; },
-                get confirmBtnBg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
-                get confirmNeedsReason() {
-                    if (!this.confirm || this.confirm.kind !== 'clear') return false;
-                    const r = this.confirmSubjectRow;
-                    return !!(r && this.calc(r).balance > 0);
-                },
-                get confirmBtnDisabled() { return this.confirmNeedsReason && !this.overrideReason; },
-
-                get docTarget() { return this.find(this.docSid) || ROSTER[0]; },
-                get docCalc() { return this.calc(this.docTarget); },
-                get docInputValue() { return this.docDropdownOpen ? this.docQuery : (this.docTarget.name + ' · ' + this.docTarget.level); },
-                get docStudentOptions() {
-                    const dq = (this.docQuery || '').trim().toLowerCase();
-                    return ROSTER.filter(r => !dq || r.name.toLowerCase().includes(dq) || r.sid.toLowerCase().includes(dq)).map(r => ({ sid: r.sid, label: r.name + ' · ' + r.level }));
-                },
-                get docNoMatch() { return !this.docStudentOptions.length; },
-                pickDocStudent(sid) { this.docSid = sid; this.docQuery = ''; this.docDropdownOpen = false; },
-                get docStudentLine() { const t = this.docTarget; return t.name + ' · ' + t.level + ' · ' + t.sid; },
-                get docLines() {
-                    const c = this.docCalc;
-                    return [
-                        { label: 'Charged this quarter', value: peso(c.charged), color: '#334155' },
-                        { label: 'Paid / topped up', value: peso(c.paid), color: '#15803d' },
-                        { label: 'Outstanding balance', value: peso(c.balance), color: c.balance > 0 ? '#b91c1c' : '#15803d' },
-                        { label: 'Canteen clearance', value: this.isCleared(this.docTarget) ? 'Cleared' : 'Pending', color: this.isCleared(this.docTarget) ? '#15803d' : '#a16207' },
-                    ];
-                },
-                issueDoc() {
-                    const no = (this.docType === 'Canteen Account Statement' ? 'CAS-' : 'CNB-') + String(this.docSeq).padStart(4, '0');
-                    this.docs.unshift({ type: this.docType, student: this.docTarget.name, date: TODAY, no });
-                    this.docSeq += 1;
-                    this.flash(this.docType + ' issued for ' + this.docTarget.name.split(' ')[0]);
-                },
-
-                togglePref(key) { this.prefs[key] = !this.prefs[key]; },
             };
         }
     </script>
@@ -462,7 +430,6 @@ $navGroups = [
 
         {{-- MAIN COLUMN --}}
         <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-            {{-- HEADER --}}
             <header class="flex min-h-16 flex-none flex-wrap items-center justify-between gap-y-2.5 border-b border-[#0a3a6e] bg-[#0D4C8F] px-3 sm:px-6 py-3">
                 <div class="flex items-center gap-2.5 flex-1 min-w-[150px] sm:min-w-55">
                     <button @click="mobileSidebarOpen = true" class="w-9 h-9 flex-none flex items-center justify-center rounded-lg border-none bg-white/10 text-white cursor-pointer lg:hidden" aria-label="Open menu">
@@ -480,27 +447,21 @@ $navGroups = [
                     </div>
                     <div class="hidden h-9.5 items-center gap-1.75 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
                         <span class="h-1.75 w-1.75 flex-none rounded-full bg-emerald-400"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. 2026–2027</span>
+                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_data.academic_year"></span></span>
                     </div>
-                    <div class="flex items-center gap-0.5">
-                        <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
-                            <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
-                        </button>
-                        <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
-                            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
-                        </button>
-                    </div>
+                    <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
+                        <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
+                    </button>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/22 bg-white/10 py-1 pl-1 pr-2 cursor-pointer">
-                            <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-[11.5px] font-bold text-white" x-text="profile.ini"></div>
+                            <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-[11.5px] font-bold text-white" x-text="initials(profile.name)"></div>
                             <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="flex-none text-blue-200"></iconify-icon>
                         </button>
                         <div x-show="userMenuOpen" x-cloak x-transition class="absolute right-0 top-11.5 z-60 w-60 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800">
                             <div class="mb-1.25 border-b border-slate-100 px-2.5 pb-2.25 pt-2.5 dark:border-slate-700">
                                 <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="profile.name"></div>
-                                <div class="text-[11px] text-slate-400" x-text="profile.email + ' · Canteen Office'"></div>
+                                <div class="text-[11px] text-slate-400" x-text="profile.email + ' · Canteen'"></div>
                             </div>
                             <button @click="go('settings')" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
                                 <iconify-icon icon="solar:user-linear" width="15" class="flex-none"></iconify-icon>My profile
@@ -516,16 +477,16 @@ $navGroups = [
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
 
-                {{-- DASHBOARD --}}
+                {{-- ============ DASHBOARD ============ --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="s in stats" :key="s.label">
+                        <template x-for="s in statCards" :key="s.label">
                             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
-                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.tileBg">
-                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.tileFg"></iconify-icon>
+                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.bg">
+                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.fg"></iconify-icon>
                                     </div>
-                                    <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="s.value"></h3>
+                                    <h3 class="m-0 text-[24px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="s.value"></h3>
                                 </div>
                                 <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200" x-text="s.label"></p>
                                 <p class="m-0 mt-0.5 text-[11.5px] text-slate-400" x-text="s.sub"></p>
@@ -534,11 +495,12 @@ $navGroups = [
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.35fr_1fr]">
+                        {{-- Counter transactions --}}
                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
                                 <div>
-                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Counter transactions today</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Top-ups and meal charges recorded at the canteen window</div>
+                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Counter transactions</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Payments and top-ups show as money in; a charge is a meal served</div>
                                 </div>
                                 <button @click="go('post')" class="flex h-8.25 flex-none items-center gap-1.5 rounded-lg border-none bg-mmsc-blue px-3.25 text-xs font-semibold text-white cursor-pointer">
                                     <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Post transaction
@@ -548,552 +510,679 @@ $navGroups = [
                                 <table class="w-full min-w-190 border-collapse text-[12.5px]">
                                     <thead>
                                         <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Ticket no.</th>
-                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
+                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Ticket</th>
+                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
                                             <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Particular</th>
+                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Type</th>
                                             <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Mode</th>
                                             <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Amount</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <template x-for="t in todayTxRows" :key="t.ref">
-                                            <tr class="border-t border-slate-100 dark:border-slate-700">
-                                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="t.ref"></td>
-                                                <td class="px-3 py-3 text-slate-700 dark:text-slate-200" x-text="t.student"></td>
+                                        <template x-for="t in recentTransactions.slice(0, 12)" :key="t.id">
+                                            <tr class="border-t border-slate-100 dark:border-slate-700" :class="t.voided ? 'opacity-50' : ''">
+                                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" :class="t.voided ? 'line-through' : ''" x-text="t.ticket_no"></td>
+                                                <td class="px-3 py-3 text-slate-700 dark:text-slate-200" x-text="t.student_name"></td>
                                                 <td class="px-3 py-3 text-slate-500" x-text="t.particular"></td>
-                                                <td class="px-3 py-3 text-slate-500" x-text="t.mode"></td>
-                                                <td class="px-5 py-3 text-right font-bold" :style="'color:' + t.amtColor" x-text="t.amount"></td>
+                                                <td class="px-3 py-3">
+                                                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + t.kind_bg + ';color:' + t.kind_fg" x-text="t.kind_label"></span>
+                                                </td>
+                                                <td class="px-3 py-3 text-slate-500" x-text="t.payment_mode_label || '—'"></td>
+                                                <td class="px-5 py-3 text-right font-bold" :style="'color:' + t.kind_fg" x-text="t.display_amount"></td>
                                             </tr>
                                         </template>
                                     </tbody>
                                 </table>
-                                <div x-show="!todayTxRows.length" x-cloak class="px-5 py-6.5 text-center text-xs text-slate-400">No transactions posted yet today</div>
+                                <div x-show="!recentTransactions.length" x-cloak class="px-5 py-10 text-center text-xs text-slate-400">No transactions on file yet.</div>
                             </div>
                         </div>
 
                         <div class="flex flex-col gap-4">
+                            {{-- Outstanding accounts --}}
                             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                                 <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Largest outstanding balances</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Canteen sign-off stays on hold until settled</div>
+                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Outstanding accounts</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Canteen clearance stays on hold until settled</div>
                                 </div>
-                                <div class="flex flex-col px-5 pb-4 pt-1">
-                                    <template x-for="b in topBalances" :key="b.sid">
-                                        <button @click="openBalanceRow(b.sid)" class="flex w-full items-center gap-3 border-b border-[#f8fafc] py-2.75 text-left last:border-0 dark:border-slate-700" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer">
-                                            <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#fef2f2] text-[11px] font-bold text-[#b91c1c]" x-text="b.ini"></div>
+                                <div class="nsb max-h-72 overflow-y-auto px-5 pb-4 pt-1">
+                                    <template x-for="l in learners.filter(x => x.outstanding > 0)" :key="l.id">
+                                        <button @click="drawerId = l.id" class="flex w-full items-center gap-3 border-b border-slate-50 py-2.75 text-left last:border-0 dark:border-slate-700" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer">
+                                            <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#fef2f2] text-[11px] font-bold text-[#b91c1c]" x-text="l.initials"></div>
                                             <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="b.name"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="b.level"></div>
+                                                <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="l.name"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="l.level_label + ' · ' + l.account_type_label"></div>
                                             </div>
-                                            <div class="flex-none text-[13px] font-bold text-[#b91c1c]" x-text="b.balance"></div>
+                                            <div class="flex-none text-right">
+                                                <div class="text-[13px] font-bold text-[#b91c1c]" x-text="l.outstanding_label"></div>
+                                                <div class="text-[10px] font-bold uppercase" :style="'color:' + l.clearance.fg" x-text="l.clearance.label"></div>
+                                            </div>
                                         </button>
                                     </template>
-                                    <div x-show="!topBalances.length" x-cloak class="py-4 text-center text-xs text-slate-400">Every account is settled</div>
+                                    <div x-show="!learners.filter(x => x.outstanding > 0).length" x-cloak class="py-8 text-center text-xs text-slate-400">No account carries a balance.</div>
                                 </div>
                             </div>
 
+                            {{-- Awaiting Accounting --}}
+                            <div x-show="pendingRequests.length" x-cloak class="overflow-hidden rounded-xl border border-[#fde68a] bg-[#fffbeb]">
+                                <div class="border-b border-[#fde68a] px-5 py-4">
+                                    <div class="text-[13.5px] font-semibold text-[#92400e]">Awaiting Accounting</div>
+                                    <div class="mt-0.5 text-[11.5px] text-[#a16207]">Corrections and waivers the Canteen cannot decide itself</div>
+                                </div>
+                                <div class="flex flex-col px-5 pb-4 pt-1">
+                                    <template x-for="r in pendingRequests" :key="r.id">
+                                        <div class="flex items-center gap-3 border-b border-[#fef3c7] py-2.75 last:border-0">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-[12.5px] font-semibold text-slate-900"><span x-text="r.reference"></span> · <span x-text="r.kind_label"></span></div>
+                                                <div class="text-[11px] text-slate-500" x-text="r.student_name + ' · ' + r.amount_label"></div>
+                                            </div>
+                                            <span class="flex-none rounded-full px-2.5 py-1 text-[10.5px] font-bold" :style="'background:' + r.status_bg + ';color:' + r.status_fg" x-text="r.status_label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            {{-- Exit clearance tasks --}}
                             <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
                                 <div class="flex items-center gap-2.5 border-b border-[#fed7aa] px-5 py-4">
                                     <iconify-icon icon="solar:forbidden-circle-bold" width="17" class="flex-none text-[#c2410c]"></iconify-icon>
                                     <div class="min-w-0 flex-1">
-                                        <div class="text-[13.5px] font-semibold text-[#9a3412]">Withdrawal Clearance Tasks</div>
-                                        <div class="mt-0.5 text-[11.5px] text-[#a16207]" x-text="wdQueueLabel"></div>
+                                        <div class="text-[13.5px] font-semibold text-[#9a3412]">Withdrawal &amp; Transfer-Out Tasks</div>
+                                        <div class="mt-0.5 text-[11.5px] text-[#a16207]"><span x-text="exitQueue.filter(w => !w.signed).length"></span> awaiting the Canteen sign-off</div>
                                     </div>
                                 </div>
-                                <div class="flex flex-col px-5 pb-3.5 pt-1">
-                                    <template x-for="w in wdQueue" :key="w.sid">
-                                        <div class="flex items-center gap-3 border-b border-[#fef3c7] py-2.75 last:border-0">
+                                <div class="flex flex-col px-5 pb-4 pt-1">
+                                    <template x-for="w in exitQueue" :key="w.student_id">
+                                        <div class="flex items-center gap-3 border-b border-[#fef3c7] py-3 last:border-0">
                                             <div class="min-w-0 flex-1">
                                                 <div class="text-[12.5px] font-semibold text-slate-900" x-text="w.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="'Effective ' + w.date"></div>
+                                                <div class="mt-0.25 text-[11px] text-slate-500" x-text="w.level_label + ' · ' + w.exit_type + ' · ' + (w.effective || '')"></div>
                                             </div>
-                                            <div class="flex-none text-right">
-                                                <div class="text-[12.5px] font-bold text-[#9a3412] [font-variant-numeric:tabular-nums]" x-text="w.balance"></div>
-                                                <div class="mt-0.25 text-[10.5px] font-bold" :style="'color:' + w.tagFg" x-text="w.dashTag"></div>
+                                            <div class="flex flex-none items-center gap-2">
+                                                <div class="text-right">
+                                                    <div class="text-[12.5px] font-bold" :style="w.outstanding > 0 ? 'color:#b91c1c' : 'color:#15803d'" x-text="w.balance_label"></div>
+                                                    <div class="text-[10px] font-bold uppercase" :style="'color:' + w.state_fg" x-text="w.state_label"></div>
+                                                </div>
+                                                <button @click="screen = 'clearance'; drawerId = w.student_id" class="h-8 rounded-lg border border-[#fdba74] bg-white px-3 text-[11.5px] font-semibold text-[#c2410c] cursor-pointer">Review</button>
                                             </div>
                                         </div>
                                     </template>
-                                    <div x-show="wdQueueEmpty" x-cloak class="py-4.5 text-center text-xs text-[#a16207]">No withdrawal tasks routed to the Canteen.</div>
-                                    <button @click="go('clearance')" class="mt-3 flex h-8.5 items-center justify-center gap-1.75 rounded-lg border border-[#fdba74] bg-white text-xs font-semibold text-[#c2410c] cursor-pointer">
-                                        <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon>Open Canteen Clearance
-                                    </button>
+                                    <div x-show="!exitQueue.length" x-cloak class="py-8 text-center text-xs text-[#a16207]">No withdrawal tasks routed to the Canteen.</div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <template x-for="p in progressCards" :key="p.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                                <div class="flex items-baseline justify-between gap-2.5">
-                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white" x-text="p.label"></div>
-                                    <div class="text-xs font-bold" :style="'color:' + p.color" x-text="p.pct + '%'"></div>
-                                </div>
-                                <div class="mb-3 mt-0.75 text-[11.5px] text-slate-400" x-text="p.sub"></div>
-                                <div class="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                                    <div class="h-full rounded-full transition-[width]" :style="'width:' + p.pct + '%;background:' + p.color"></div>
-                                </div>
-                            </div>
-                        </template>
+                    <div class="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+                        <div class="flex items-center gap-2">
+                            <iconify-icon icon="solar:info-circle-bold" width="16" class="text-slate-400"></iconify-icon>
+                            <span class="text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Counter policy</span>
+                        </div>
+                        <span class="text-[12.5px] text-slate-600 dark:text-slate-300">Credit limit <b x-text="policy.credit_limit_label"></b></span>
+                        <span class="text-[12.5px] text-slate-600 dark:text-slate-300">Sign-off requires zero balance <b x-text="policy.require_zero_balance ? 'Yes' : 'No — advisory'"></b></span>
+                        <span class="flex-1"></span>
+                        {{-- Says out loud that this is the school's own rule. --}}
+                        <span class="rounded-full bg-[#eff6ff] px-3 py-1 text-[11px] font-semibold text-[#0d4c8f]">MMSC institutional clearance</span>
                     </div>
                 </div>
 
-                {{-- CHARGE ACCOUNTS --}}
+                {{-- ============ CHARGE ACCOUNTS ============ --}}
                 <div x-show="screen === 'accounts'" x-cloak class="flex flex-col gap-3.5">
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex h-8.5 min-w-60 max-w-85 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
                             <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name or student no.." class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
+                            <input x-model="query" placeholder="Search learner or student number.." class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
                         </div>
-                        <template x-for="f in ['All', 'On hold', 'Cleared']" :key="f">
-                            <button @click="acctFilter = f" :class="acctFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
+                        <template x-for="f in ['All', 'Balance Due', 'In Credit', 'Settled']" :key="f">
+                            <button @click="accountFilter = f" :class="accountFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
                         </template>
                         <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="acctCountLabel"></span>
+                        <span class="text-xs text-slate-400"><span x-text="accountRows.length"></span> accounts</span>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="overflow-x-auto">
-                            <table class="w-full min-w-205 border-collapse text-[12.5px]">
+                            <table class="w-full min-w-235 border-collapse text-[12.5px]">
                                 <thead>
                                     <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Account type</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Charged</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Paid / topped up</th>
+                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
+                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Level</th>
+                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Account</th>
+                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Charges</th>
+                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Paid / Loaded</th>
                                         <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Balance</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Clearance</th>
-                                        <th class="px-5 py-2.75"></th>
+                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Standing</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="r in acctRows" :key="r.sid">
-                                        <tr class="border-t border-slate-100 dark:border-slate-700">
+                                    <template x-for="l in accountRows" :key="l.id">
+                                        <tr class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40" @click="drawerId = l.id">
                                             <td class="px-5 py-3">
-                                                <div class="font-semibold text-slate-900 dark:text-white" x-text="r.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="r.sid + ' · ' + r.level"></div>
+                                                <div class="text-[12.5px] font-semibold text-[#0d4c8f]" x-text="l.name"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="l.student_no"></div>
                                             </td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="r.plan"></td>
-                                            <td class="px-3 py-3 text-right text-slate-500" x-text="r.charged"></td>
-                                            <td class="px-3 py-3 text-right font-semibold text-[#15803d]" x-text="r.paid"></td>
-                                            <td class="px-3 py-3 text-right font-bold" :style="'color:' + r.balColor" x-text="r.balance"></td>
-                                            <td class="px-3 py-3">
-                                                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + r.clrBg + ';color:' + r.clrFg">
-                                                    <span class="h-1.5 w-1.5 rounded-full" :style="'background:' + r.clrFg"></span><span x-text="r.clearance"></span>
-                                                </span>
+                                            <td class="px-3 py-3 text-slate-500" x-text="l.level_label"></td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="l.account_type_label"></td>
+                                            <td class="px-3 py-3 text-right text-slate-700 dark:text-slate-200" x-text="l.total_charges_label"></td>
+                                            <td class="px-3 py-3 text-right text-slate-700 dark:text-slate-200" x-text="l.total_settled_label"></td>
+                                            <td class="px-3 py-3 text-right font-bold">
+                                                {{-- Owed and credit are never the same figure in the
+                                                     same colour. Credit is money the school holds. --}}
+                                                <template x-if="l.outstanding > 0">
+                                                    <span style="color:#b91c1c" x-text="l.outstanding_label"></span>
+                                                </template>
+                                                <template x-if="l.outstanding === 0 && l.credit > 0">
+                                                    <span style="color:#0d4c8f" x-text="l.credit_label + ' credit'"></span>
+                                                </template>
+                                                <template x-if="l.outstanding === 0 && l.credit === 0">
+                                                    <span style="color:#15803d">₱0</span>
+                                                </template>
                                             </td>
-                                            <td class="px-5 py-3 text-right whitespace-nowrap">
-                                                <button @click="postFor(r.sid)" class="h-7.5 rounded-lg border-none bg-mmsc-blue px-2.75 text-[11.5px] font-semibold text-white cursor-pointer">Post entry</button>
+                                            <td class="px-5 py-3">
+                                                <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + l.clearance.bg + ';color:' + l.clearance.fg" x-text="l.clearance.label"></span>
                                             </td>
                                         </tr>
                                     </template>
                                 </tbody>
                             </table>
+                            <div x-show="!accountRows.length" x-cloak class="px-5 py-12 text-center text-xs text-slate-400">
+                                No canteen accounts match this view. An account is opened the first time a learner buys something.
+                            </div>
                         </div>
-                        <div x-show="!acctRows.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">No students match this filter</div>
                     </div>
                 </div>
 
-                {{-- POST TRANSACTION --}}
-                <div x-show="screen === 'post'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[400px_1fr]">
+                {{-- ============ POST TRANSACTION ============ --}}
+                <div x-show="screen === 'post'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[420px_1fr]">
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Post a canteen transaction</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Top-ups, over-the-counter payments, or meal charges applied to an account</div>
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Post a transaction</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400">Charges, payments, top-ups and refunds</div>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4.5">
-                            <div class="relative flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Student</span>
-                                <div class="relative">
-                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                    <input
-                                        x-model="payQuery"
-                                        @focus="payDropdownOpen = true"
-                                        @blur="setTimeout(() => payDropdownOpen = false, 150)"
-                                        :placeholder="payTarget.name + ' · ' + payTarget.level"
-                                        class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-7.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                    <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="pointer-events-none absolute right-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                </div>
-                                <div x-show="payDropdownOpen" x-cloak class="absolute top-full z-20 mt-1 max-h-50 w-full overflow-y-auto rounded-[9px] border border-slate-200 bg-white p-1.25 shadow-[0_12px_28px_-6px_rgba(15,23,42,.18)] dark:border-slate-600 dark:bg-slate-800">
-                                    <template x-for="o in payStudentOptions" :key="o.sid">
-                                        <button @mousedown.prevent="pickPayStudent(o.sid)" class="block w-full rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] text-slate-800 cursor-pointer hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700" x-text="o.label"></button>
+                        <div class="flex flex-col gap-3.5 p-5">
+                            <div class="relative" @click.outside="postDropdownOpen = false">
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Learner</label>
+                                <input
+                                    :value="postDropdownOpen ? postQuery : (postTarget ? postTarget.name + ' · ' + postTarget.level_label : '')"
+                                    @input="postQuery = $event.target.value"
+                                    @focus="postDropdownOpen = true; postQuery = ''"
+                                    placeholder="Search name or student number.."
+                                    class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <div x-show="postDropdownOpen" x-cloak class="absolute left-0 right-0 top-[68px] z-40 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                                    <template x-for="o in postStudentOptions" :key="o.id">
+                                        <button @click="pickPostStudent(o.id)" class="flex w-full flex-col border-none bg-transparent px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700">
+                                            <span class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="o.name"></span>
+                                            <span class="text-[11px] text-slate-400" x-text="o.student_no + ' · ' + o.level_label"></span>
+                                        </button>
                                     </template>
-                                    <div x-show="payNoMatch" class="px-2.5 py-2.25 text-[11.5px] text-slate-400">No student matches that search</div>
+                                    <div x-show="!postStudentOptions.length" x-cloak class="px-3 py-3 text-center text-[11.5px] text-slate-400">No learner matches.</div>
                                 </div>
                             </div>
-                            <div class="flex flex-col gap-1.5 rounded-[9px] border border-[#eef2f7] bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-900">
-                                <template x-for="b in payTargetBreakdown" :key="b.label">
-                                    <div class="flex items-center justify-between text-[11.5px]">
-                                        <span class="text-slate-500 dark:text-slate-400" x-text="b.label"></span>
-                                        <span class="font-bold" :style="'color:' + b.color" x-text="b.value"></span>
-                                    </div>
-                                </template>
+
+                            <div>
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Transaction type</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    {{-- `adjustment` is deliberately not offered. It is
+                                         written only when Accounting approves a request. --}}
+                                    <template x-for="(label, key) in options.kinds" :key="key">
+                                        <button @click="postForm.kind = key" :class="postForm.kind === key ? 'border-[#0d4c8f] bg-[#eff6ff] text-[#0d4c8f]' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-800 dark:text-slate-300'" class="rounded-full border px-3 py-1.5 text-[11.5px] font-semibold" x-text="label"></button>
+                                    </template>
+                                </div>
                             </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Particular</span>
-                                <select x-model="payParticular" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                    <option value="Top-up">Top-up (adds to balance available)</option>
-                                    <option value="Payment">Payment (settles outstanding tab)</option>
-                                    <option value="Meal charge">Meal charge (adds to outstanding tab)</option>
-                                </select>
-                            </label>
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <label class="flex flex-col gap-1.5">
-                                    <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Amount (₱)</span>
-                                    <input x-model="payAmount" placeholder="0.00" inputmode="numeric" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                </label>
-                                <label class="flex flex-col gap-1.5">
-                                    <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Mode</span>
-                                    <select x-model="payMode" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                        <option value="Cash">Cash</option>
-                                        <option value="GCash">GCash</option>
-                                        <option value="Parent portal top-up">Parent portal top-up</option>
+
+                            <div>
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Particular</label>
+                                <input x-model="postForm.particular" maxlength="180" placeholder="e.g. Meal Set A + drink"
+                                       class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div class="min-w-0">
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Amount (₱)</label>
+                                    <input x-model="postForm.amount" type="number" min="1"
+                                           class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+                                <div class="min-w-0" x-show="postNeedsMode" x-cloak>
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Payment mode</label>
+                                    <select x-model="postForm.payment_mode" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        <template x-for="(label, key) in options.payment_modes" :key="key">
+                                            <option :value="key" x-text="label"></option>
+                                        </template>
                                     </select>
-                                </label>
+                                </div>
                             </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Remark (optional)</span>
-                                <input x-model="payRemark" placeholder="e.g. Weekly allowance top-up" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                            </label>
-                            <button @click="postTransaction()" :style="'background:' + postBtnBg + ';cursor:' + postBtnCursor" class="flex h-10 items-center justify-center gap-2 rounded-[9px] border-none text-[12.5px] font-bold text-white">
-                                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Post &amp; issue ticket
+
+                            <template x-if="postTarget && postTarget.pending_requests > 0">
+                                <div class="rounded-[9px] border border-[#fde68a] bg-[#fffbeb] px-3.5 py-3 text-[11.5px] text-[#a16207]">
+                                    This account has a correction or waiver awaiting Accounting. Nothing further can be posted
+                                    against it until that is decided — otherwise the balance under dispute moves before anybody rules on it.
+                                </div>
+                            </template>
+
+                            <button @click="postTransaction()" :disabled="!postReady || busy"
+                                    :class="postReady ? 'bg-[#0d4c8f] text-white' : 'bg-slate-100 text-slate-300 cursor-not-allowed'"
+                                    class="flex h-10 items-center justify-center gap-2 rounded-lg border-none text-[13px] font-semibold">
+                                <iconify-icon icon="solar:add-circle-bold" width="16"></iconify-icon>Post transaction
                             </button>
                         </div>
                     </div>
 
+                    {{-- Selected learner's account --}}
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white" x-text="payTargetName"></div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="payTargetLevel"></div>
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Current canteen account</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="postTarget ? postTarget.name + ' · ' + postTarget.student_no : 'Select a learner'"></div>
                         </div>
-                        <div class="flex flex-col px-5 pb-4 pt-1">
-                            <template x-for="(h, i) in payTargetHistory" :key="i">
-                                <div class="flex items-center gap-3 border-b border-[#f8fafc] py-2.5 last:border-0 dark:border-slate-700">
-                                    <div class="flex h-7 w-7 flex-none items-center justify-center rounded-lg" :style="'background:' + h.iconBg">
-                                        <iconify-icon :icon="h.icon" width="14" :style="'color:' + h.iconFg"></iconify-icon>
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-xs font-semibold text-slate-900 dark:text-white" x-text="h.particular"></div>
-                                        <div class="mt-0.25 text-[11px] text-slate-400" x-text="h.date + ' · ' + h.mode + ' · ' + h.ref"></div>
-                                    </div>
-                                    <span class="flex-none text-[12.5px] font-bold" :style="'color:' + h.amtColor" x-text="h.amount"></span>
+                        <template x-if="postTarget">
+                            <div class="flex flex-col gap-4 p-5">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span class="rounded-full px-3 py-1.5 text-[11.5px] font-bold" :style="'background:' + postTarget.clearance.bg + ';color:' + postTarget.clearance.fg" x-text="postTarget.clearance.label"></span>
+                                    <span class="rounded-full bg-slate-100 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300" x-text="postTarget.account_type_label"></span>
+                                    <span class="flex-1"></span>
+                                    <button @click="openAccountForm(postTarget)" class="h-8 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Account settings</button>
                                 </div>
-                            </template>
-                            <div x-show="noPayHistory" x-cloak class="py-5 text-center text-xs text-slate-400">No transactions recorded yet</div>
-                        </div>
+
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div class="rounded-[9px] border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Total charges</div>
+                                        <div class="mt-0.5 text-[16px] font-bold text-slate-900 dark:text-white" x-text="postTarget.total_charges_label"></div>
+                                    </div>
+                                    <div class="rounded-[9px] border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Paid / loaded</div>
+                                        <div class="mt-0.5 text-[16px] font-bold text-[#15803d]" x-text="postTarget.total_settled_label"></div>
+                                    </div>
+                                    <div class="rounded-[9px] border border-slate-200 px-3 py-2.5 dark:border-slate-700">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400" x-text="postTarget.credit > 0 ? 'In credit' : 'Balance'"></div>
+                                        <div class="mt-0.5 text-[16px] font-bold"
+                                             :style="postTarget.outstanding > 0 ? 'color:#b91c1c' : (postTarget.credit > 0 ? 'color:#0d4c8f' : 'color:#15803d')"
+                                             x-text="postTarget.outstanding > 0 ? postTarget.outstanding_label : (postTarget.credit > 0 ? postTarget.credit_label : '₱0')"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Recent transactions</div>
+                                    <div class="nsb max-h-96 overflow-y-auto">
+                                        <template x-for="t in postTarget.transactions.slice(0, 25)" :key="t.id">
+                                            <div class="flex items-center gap-3 border-b border-slate-50 py-2.5 last:border-0 dark:border-slate-700" :class="t.voided ? 'opacity-50' : ''">
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="truncate text-[12.5px] font-medium text-slate-700 dark:text-slate-200" :class="t.voided ? 'line-through' : ''" x-text="t.particular"></div>
+                                                    <div class="text-[11px] text-slate-400"><span x-text="t.ticket_no"></span> · <span x-text="t.transacted_at"></span></div>
+                                                    <div x-show="t.accounting_reference" x-cloak class="text-[10.5px] text-[#0d4c8f]" x-text="'Accounting ref ' + t.accounting_reference"></div>
+                                                </div>
+                                                <div class="flex flex-none items-center gap-2">
+                                                    <span class="text-[12.5px] font-bold" :style="'color:' + t.kind_fg" x-text="t.display_amount"></span>
+                                                    <template x-if="t.voidable">
+                                                        <button @click="openConfirm('void', postTarget, { transactionId: t.id, ticket: t.ticket_no })" class="h-7 rounded-lg border border-[#fecaca] bg-white px-2 text-[10.5px] font-semibold text-[#b91c1c] cursor-pointer">Void</button>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <div x-show="!postTarget.transactions.length" x-cloak class="py-8 text-center text-xs text-slate-400">Nothing posted against this learner yet.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="!postTarget" x-cloak class="px-5 py-16 text-center text-xs text-slate-400">Search for a learner to see their account.</div>
                     </div>
                 </div>
 
-                {{-- CANTEEN CLEARANCE --}}
+                {{-- ============ CANTEEN CLEARANCE ============ --}}
                 <div x-show="screen === 'clearance'" x-cloak class="flex flex-col gap-3.5">
-                    <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-4">
-                        <iconify-icon icon="solar:verified-check-bold" width="20" class="flex-none text-mmsc-blue"></iconify-icon>
-                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">Canteen sign-off is one of seven department clearances — Accounting, Registrar, Canteen, Guidance, Librarian, School Head and the Class Adviser — the Registrar needs before releasing report cards or a Certificate of Enrolment each quarter. Toggle a student to <strong>Cleared</strong> once the canteen account carries no outstanding balance.</div>
-                        <button @click="clearAllEligible()" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">
-                            <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all zero-balance (<span x-text="eligibleCount"></span>)
-                        </button>
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
-                        <div class="flex flex-wrap items-center gap-3 border-b border-[#fed7aa] px-5 py-3.75">
-                            <iconify-icon icon="solar:forbidden-circle-bold" width="19" class="flex-none text-[#c2410c]"></iconify-icon>
-                            <div class="min-w-60 flex-1">
-                                <div class="text-[13px] font-bold text-[#9a3412]">Withdrawal Clearance Tasks</div>
-                                <div class="mt-0.5 text-[11.5px] leading-relaxed text-[#a16207]">Routed by the Registrar when a learner withdraws. The Canteen is one of five offices — Librarian, Canteen, Guidance, Accounting, School Head — that must sign off before the withdrawal finalizes. Once all five sign off, the record moves to Withdrawn / Transferred Out.</div>
-                            </div>
-                            <span class="flex-none text-[11.5px] font-bold text-[#c2410c]" x-text="wdQueueLabel"></span>
-                        </div>
-                        <div class="flex flex-col">
-                            <template x-for="w in wdQueue" :key="w.sid">
-                                <div class="flex flex-wrap items-center gap-4 border-b border-[#fed7aa] bg-white px-5 py-3.5">
-                                    <div class="min-w-50 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-900" x-text="w.name"></div>
-                                        <div class="mt-0.5 text-[11px] text-slate-400" x-text="w.level + ' · ' + w.sid + ' · Effective ' + w.date"></div>
-                                        <div class="mt-0.75 text-[11px] text-[#a16207]" x-text="w.reason + w.destSuffix"></div>
-                                    </div>
-                                    <div class="min-w-37.5 flex-none text-right">
-                                        <div class="text-[10px] font-bold uppercase tracking-[.05em] text-slate-400">Outstanding balance</div>
-                                        <div class="mt-0.5 text-sm font-bold [font-variant-numeric:tabular-nums]" :style="'color:' + w.balColor" x-text="w.balance"></div>
-                                    </div>
-                                    <button @click="toggleWithdrawal(w)" :title="w.btnTitle" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg px-3.5 text-xs font-semibold" :style="'border:1px solid ' + w.btnBorder + ';background:' + w.btnBg + ';color:' + w.btnFg + ';cursor:' + w.btnCursor">
-                                        <iconify-icon :icon="w.btnIcon" width="14"></iconify-icon><span x-text="w.btnLabel"></span>
-                                    </button>
-                                </div>
-                            </template>
-                            <div x-show="wdQueueEmpty" x-cloak class="bg-white px-5 py-6.5 text-center text-[12.5px] text-slate-400">No withdrawal clearance tasks routed to the Canteen.</div>
-                        </div>
-                        <div class="flex items-start gap-2.25 bg-[#fffbeb] px-5 py-2.75">
-                            <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
-                            <div class="text-[10.5px] leading-relaxed text-[#a16207]">The canteen tab must read zero before sign-off. The Canteen may override for a documented reason; overrides are logged and visible to the Registrar and Accounting.</div>
-                        </div>
-                    </div>
-
                     <div class="flex flex-wrap items-center gap-2">
-                        <template x-for="f in ['All', 'Pending', 'Cleared']" :key="f">
+                        <div class="flex h-8.5 min-w-60 max-w-85 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
+                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
+                            <input x-model="query" placeholder="Search name or student number.." class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
+                        </div>
+                        <template x-for="f in ['All', 'Pending', 'Balance Due', 'On Hold', 'Cleared']" :key="f">
                             <button @click="clearanceFilter = f" :class="clearanceFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
                         </template>
-                        <div class="flex h-8.5 min-w-65 max-w-90 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
-                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name, student no., or level" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
-                        </div>
                         <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="clearedCount + ' cleared · ' + pendingCount + ' pending'"></span>
+                        <span class="text-xs text-slate-400"><span x-text="clearanceRows.length"></span> learners</span>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="overflow-x-auto">
-                            <table class="w-full min-w-190 border-collapse text-[12.5px]">
+                            <table class="w-full min-w-225 border-collapse text-[12.5px]">
                                 <thead>
                                     <tr class="bg-[#f8fafc] dark:bg-slate-900">
-                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Charged</th>
-                                        <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Paid</th>
+                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
+                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Level</th>
                                         <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Balance</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Remarks</th>
-                                        <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Canteen sign-off</th>
+                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Canteen standing</th>
+                                        <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="c in clearanceRows" :key="c.sid">
+                                    <template x-for="l in clearanceRows" :key="l.id">
                                         <tr class="border-t border-slate-100 dark:border-slate-700">
                                             <td class="px-5 py-3">
-                                                <div class="font-semibold text-slate-900 dark:text-white" x-text="c.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="c.sid + ' · ' + c.level"></div>
-                                            </td>
-                                            <td class="px-3 py-3 text-right text-slate-500" x-text="c.charged"></td>
-                                            <td class="px-3 py-3 text-right font-semibold text-[#15803d]" x-text="c.paid"></td>
-                                            <td class="px-3 py-3 text-right font-bold" :style="'color:' + c.balColor" x-text="c.balance"></td>
-                                            <td class="max-w-57.5 px-3 py-3 text-[11.5px] text-slate-400" x-text="c.remark"></td>
-                                            <td class="px-5 py-3 text-right">
-                                                <button @click="toggleClearance(clearanceVisible.find(e => e.r.sid === c.sid).r)" :title="c.toggleTitle" class="inline-flex h-8 min-w-33 items-center justify-center gap-1.75 rounded-full px-3.25 text-[11.5px] font-bold cursor-pointer" :style="'border:1px solid ' + c.tgBorder + ';background:' + c.tgBg + ';color:' + c.tgFg">
-                                                    <iconify-icon :icon="c.tgIcon" width="14"></iconify-icon><span x-text="c.tgLabel"></span>
+                                                <button @click="drawerId = l.id" class="border-none bg-transparent p-0 text-left cursor-pointer">
+                                                    <div class="text-[12.5px] font-semibold text-[#0d4c8f]" x-text="l.name"></div>
+                                                    <div class="text-[11px] text-slate-400" x-text="l.student_no"></div>
                                                 </button>
+                                            </td>
+                                            <td class="px-3 py-3 text-slate-500" x-text="l.level_label"></td>
+                                            <td class="px-3 py-3 text-right font-bold" :style="l.outstanding > 0 ? 'color:#b91c1c' : 'color:#94a3b8'" x-text="l.outstanding > 0 ? l.outstanding_label : '₱0'"></td>
+                                            <td class="px-3 py-3">
+                                                <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + l.clearance.bg + ';color:' + l.clearance.fg" x-text="l.clearance.label"></span>
+                                                <div x-show="l.clearance.reason" x-cloak class="mt-1 max-w-80 truncate text-[11px] text-slate-400" :title="l.clearance.reason" x-text="l.clearance.reason"></div>
+                                            </td>
+                                            <td class="px-5 py-3">
+                                                <div class="flex justify-end gap-1.5">
+                                                    <template x-if="l.clearance.state !== 'cleared' && l.clearance.can_clear">
+                                                        <button @click="openConfirm('clear', l)" class="h-8 rounded-lg border-none bg-[#15803d] px-3 text-[11.5px] font-semibold text-white cursor-pointer">Sign off</button>
+                                                    </template>
+                                                    {{-- No Force Clear. The road past a balance is a
+                                                         waiver Accounting decides. --}}
+                                                    <template x-if="l.clearance.state !== 'cleared' && !l.clearance.can_clear && l.outstanding > 0">
+                                                        <button @click="openAdjustment(l, 'waiver')" class="h-8 rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-3 text-[11.5px] font-semibold text-[#c2410c] cursor-pointer">Request waiver</button>
+                                                    </template>
+                                                    <template x-if="l.clearance.state === 'cleared'">
+                                                        <button @click="openConfirm('revert', l)" class="h-8 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-800">Withdraw</button>
+                                                    </template>
+                                                    <button @click="drawerId = l.id" class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Open</button>
+                                                </div>
                                             </td>
                                         </tr>
                                     </template>
                                 </tbody>
                             </table>
+                            <div x-show="!clearanceRows.length" x-cloak class="px-5 py-12 text-center text-xs text-slate-400">No learners match this view.</div>
                         </div>
-                        <div x-show="!clearanceRows.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">No students match this filter</div>
                     </div>
                 </div>
 
-                {{-- CERTIFICATIONS --}}
-                <div x-show="screen === 'documents'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                {{-- ============ SETTINGS ============ --}}
+                <div x-show="screen === 'settings'" x-cloak class="max-w-2xl">
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Issue a canteen certification</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Prints from the encoded charge account — no figures are typed by hand</div>
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Canteen account</div>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4.5">
-                            <div class="relative flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Student</span>
-                                <div class="relative">
-                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                    <input
-                                        x-model="docQuery"
-                                        @focus="docDropdownOpen = true"
-                                        @blur="setTimeout(() => docDropdownOpen = false, 150)"
-                                        :placeholder="docTarget.name + ' · ' + docTarget.level"
-                                        class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-7.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                    <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="pointer-events-none absolute right-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                </div>
-                                <div x-show="docDropdownOpen" x-cloak class="absolute top-full z-20 mt-1 max-h-50 w-full overflow-y-auto rounded-[9px] border border-slate-200 bg-white p-1.25 shadow-[0_12px_28px_-6px_rgba(15,23,42,.18)] dark:border-slate-600 dark:bg-slate-800">
-                                    <template x-for="o in docStudentOptions" :key="o.sid">
-                                        <button @mousedown.prevent="pickDocStudent(o.sid)" class="block w-full rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] text-slate-800 cursor-pointer hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700" x-text="o.label"></button>
-                                    </template>
-                                    <div x-show="docNoMatch" class="px-2.5 py-2.25 text-[11.5px] text-slate-400">No student matches that search</div>
-                                </div>
-                            </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Document</span>
-                                <select x-model="docType" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                    <option value="Canteen Account Statement">Canteen Account Statement</option>
-                                    <option value="Certificate of No Outstanding Balance">Certificate of No Outstanding Balance</option>
-                                </select>
-                            </label>
-                            <div class="rounded-[11px] border border-dashed border-slate-200 bg-[#fcfdff] p-4.5 dark:border-slate-600 dark:bg-slate-900">
-                                <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3 dark:border-slate-700">
-                                    <x-mmsc-logo class="h-7.5 w-7.5 flex-none" />
-                                    <div>
-                                        <div class="text-xs font-bold text-mmsc-blue">Messiah Montessori School of Cavite</div>
-                                        <div class="text-[10px] text-slate-400">Canteen Office · S.Y. 2026–2027</div>
-                                    </div>
-                                </div>
-                                <div class="mb-0.75 mt-3.25 text-[13px] font-bold text-slate-900 dark:text-white" x-text="docType"></div>
-                                <div class="mb-3 text-[11.5px] text-slate-500 dark:text-slate-400" x-text="docStudentLine"></div>
-                                <div class="flex flex-col gap-1.75">
-                                    <template x-for="l in docLines" :key="l.label">
-                                        <div class="flex items-center justify-between text-[11.5px]">
-                                            <span class="text-slate-500 dark:text-slate-400" x-text="l.label"></span>
-                                            <span class="font-bold [font-variant-numeric:tabular-nums]" :style="'color:' + l.color" x-text="l.value"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                                <div class="mt-3.5 border-t border-slate-100 pt-2.75 text-[10.5px] leading-relaxed text-slate-400 dark:border-slate-700">Issued by <span x-text="profile.name"></span>, Canteen Officer. Valid only as a statement of recorded status.</div>
-                            </div>
-                            <button @click="issueDoc()" class="flex h-10 items-center justify-center gap-2 rounded-[9px] border-none bg-mmsc-blue text-[12.5px] font-bold text-white cursor-pointer">
-                                <iconify-icon icon="solar:printer-bold" width="15"></iconify-icon>Generate &amp; log issuance
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Recently issued</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Logged automatically for audit</div>
-                        </div>
-                        <div class="flex flex-col px-5 pb-4 pt-2">
-                            <template x-for="d in docs.slice(0, 6)" :key="d.no">
-                                <div class="flex items-center gap-3 border-b border-[#f8fafc] py-3 last:border-0 dark:border-slate-700">
-                                    <div class="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[#eff6ff] dark:bg-slate-900">
-                                        <iconify-icon icon="solar:document-text-bold" width="16" class="text-mmsc-blue"></iconify-icon>
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="d.type"></div>
-                                        <div class="text-[11px] text-slate-400" x-text="d.student + ' · ' + d.date"></div>
-                                    </div>
-                                    <span class="flex-none text-[11px] font-bold text-slate-400" x-text="d.no"></span>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- SETTINGS --}}
-                <div x-show="screen === 'settings'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_1fr]">
-                    <div class="flex flex-col gap-4">
-                        <div class="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-5.5 text-center dark:border-slate-700 dark:bg-slate-800">
-                            <div class="flex h-18 w-18 items-center justify-center rounded-full bg-gradient-to-br from-mmsc-blue to-[#1a73e8] text-2xl font-bold text-white" x-text="profile.ini"></div>
-                            <div class="mt-3.25 text-[15px] font-bold text-slate-900 dark:text-white" x-text="profile.name"></div>
-                            <div class="mt-0.5 text-xs text-slate-400" x-text="profile.email"></div>
-                            <div class="mt-2.75 flex flex-wrap justify-center gap-1.75">
-                                <span class="rounded-full bg-[#fef3c7] px-2.75 py-1 text-[11px] font-bold text-[#a16207]">Canteen Officer</span>
-                                <span class="rounded-full bg-[#f0fdf4] px-2.75 py-1 text-[11px] font-bold text-[#15803d]">Active</span>
-                            </div>
-                        </div>
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-3.75 text-[13px] font-semibold text-slate-900 dark:border-slate-700 dark:text-white">Account details</div>
-                            <div class="px-5 pb-4 pt-2">
-                                <template x-for="f in [
-                                    { label: 'Employee no.', value: 'MMSC-EMP-0139' },
-                                    { label: 'Office', value: 'Canteen / Food Service Office' },
-                                    { label: 'Role', value: 'Canteen Officer' },
-                                    { label: 'Reports to', value: 'Fr. Ramon P. Dizon' },
-                                    { label: 'Contact', value: '0917 662 4410' },
-                                    { label: 'Last sign-in', value: 'Today, 6:48 AM' },
-                                ]" :key="f.label">
-                                    <div class="flex items-center justify-between gap-3 border-b border-[#f8fafc] py-2.5 dark:border-slate-700">
-                                        <span class="text-[11.5px] text-slate-400" x-text="f.label"></span>
-                                        <span class="text-right text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="f.value"></span>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-4">
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Notification preferences</div>
-                            </div>
-                            <div class="px-5 pb-4 pt-2">
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Confirm before voiding an entry</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Voids still require Admin authorisation to take effect</div>
-                                    </div>
-                                    <button @click="togglePref('confirmVoid')" :class="prefs.confirmVoid ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Auto-print ticket after posting</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Sends the transaction ticket straight to the counter printer</div>
-                                    </div>
-                                    <button @click="togglePref('autoPrint')" :class="prefs.autoPrint ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 border-b border-[#f8fafc] py-3.25 dark:border-slate-700">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Notify parent on balance change</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Pushes the new balance to the Parent Portal immediately</div>
-                                    </div>
-                                    <button @click="togglePref('notifyParent')" :class="prefs.notifyParent ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                                <div class="flex items-center gap-3.5 py-3.25">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white">Notify Registrar on clearance change</div>
-                                        <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">Alerts records when an account is cleared or reverted</div>
-                                    </div>
-                                    <button @click="togglePref('notifyRegistrar')" :class="prefs.notifyRegistrar ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Transaction ticket series</div>
-                            </div>
-                            <div class="grid grid-cols-3 gap-3.5 px-5 py-4.5">
-                                <template x-for="s in seriesCards" :key="s.label">
-                                    <div>
-                                        <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400" x-text="s.label"></div>
-                                        <div class="mt-0.75 text-sm font-bold text-slate-900 dark:text-white" x-text="s.value"></div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Account security</div>
-                            </div>
-                            <div class="flex flex-wrap gap-2.5 px-5 py-4.5">
-                                <button @click="flash('Password change link sent to ' + profile.email)" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Change password</button>
-                                <button @click="flash('Two-factor re-enrolment requested — Admin will approve')" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Reset two-factor enrolment</button>
+                        <div class="flex flex-col gap-3 p-5 text-[12.5px]">
+                            <div class="flex justify-between"><span class="text-slate-400">Name</span><span class="font-medium text-slate-700 dark:text-slate-200" x-text="profile.name"></span></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Email</span><span class="font-medium text-slate-700 dark:text-slate-200" x-text="profile.email"></span></div>
+                            <div class="flex justify-between"><span class="text-slate-400">School year</span><span class="font-medium text-slate-700 dark:text-slate-200" x-text="_data.academic_year"></span></div>
+                            <div class="mt-2 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3.5 py-3 text-[11.5px] leading-relaxed text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+                                Counter rules and the clearance strictness switch are school policy and live in the system
+                                configuration rather than on this screen. Canteen Clearance is an MMSC institutional
+                                requirement — DepEd's canteen orders govern canteen operations and financial
+                                accountability, not exit clearance.
                             </div>
                         </div>
                     </div>
                 </div>
-
             </main>
         </div>
 
-        {{-- CONFIRM DIALOG --}}
-        <div x-show="confirmOpen" x-cloak @click="closeConfirm()" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/50 p-8">
-            <div @click.stop class="w-full max-w-110 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.32)] dark:bg-slate-900">
-                <div class="flex items-start gap-3.5 px-6 pb-4.5 pt-5.5">
-                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-[10px]" :style="'background:' + confirmIconBg">
-                        <iconify-icon :icon="confirmIcon" width="20" :style="'color:' + confirmIconFg"></iconify-icon>
+        {{-- ============ LEARNER DRAWER ============ --}}
+        <template x-if="drawer">
+            <div class="fixed inset-0 z-80 flex justify-end bg-slate-900/40" @click.self="drawerId = null">
+                <div class="nsb flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white dark:bg-slate-900">
+                    <div class="flex flex-none items-start gap-3 border-b border-slate-100 px-6 py-5 dark:border-slate-800">
+                        <div class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[#eff6ff] text-[13px] font-bold text-[#0d4c8f]" x-text="drawer.initials"></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[15px] font-bold text-slate-900 dark:text-white" x-text="drawer.name"></div>
+                            <div class="text-[11.5px] text-slate-400" x-text="drawer.student_no + ' · ' + drawer.level_label + ' · ' + drawer.account_type_label"></div>
+                        </div>
+                        <button @click="drawerId = null" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-slate-100 text-slate-500 cursor-pointer dark:bg-slate-800">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[14.5px] font-bold text-slate-900 dark:text-white" x-text="confirmTitle"></div>
-                        <div class="mt-0.75 text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="confirmSubject"></div>
-                        <div class="mt-0.25 text-[11.5px] text-slate-400" x-text="confirmMeta"></div>
+
+                    <div class="flex flex-col gap-5 p-6">
+                        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                            <div class="mb-3 flex items-center justify-between">
+                                <span class="text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Canteen standing</span>
+                                <span class="rounded-full px-3 py-1 text-[11.5px] font-bold" :style="'background:' + drawer.clearance.bg + ';color:' + drawer.clearance.fg" x-text="drawer.clearance.label"></span>
+                            </div>
+                            <div x-show="drawer.clearance.reason" x-cloak class="text-[12px] text-slate-500" x-text="drawer.clearance.reason"></div>
+                            <div x-show="drawer.clearance.cleared_by" x-cloak class="mt-1 text-[11.5px] text-slate-400">
+                                Cleared by <span x-text="drawer.clearance.cleared_by"></span> on <span x-text="drawer.clearance.cleared_at"></span>
+                                · ref <span x-text="drawer.clearance.reference"></span>
+                            </div>
+
+                            <div class="mt-3 grid grid-cols-3 gap-3">
+                                <div class="rounded-[9px] bg-[#f8fafc] px-3 py-2.5 dark:bg-slate-800">
+                                    <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Charges</div>
+                                    <div class="mt-0.5 text-[15px] font-bold text-slate-900 dark:text-white" x-text="drawer.total_charges_label"></div>
+                                </div>
+                                <div class="rounded-[9px] bg-[#f8fafc] px-3 py-2.5 dark:bg-slate-800">
+                                    <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Paid / loaded</div>
+                                    <div class="mt-0.5 text-[15px] font-bold text-[#15803d]" x-text="drawer.total_settled_label"></div>
+                                </div>
+                                <div class="rounded-[9px] bg-[#f8fafc] px-3 py-2.5 dark:bg-slate-800">
+                                    <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400" x-text="drawer.credit > 0 ? 'In credit' : 'Outstanding'"></div>
+                                    <div class="mt-0.5 text-[15px] font-bold"
+                                         :style="drawer.outstanding > 0 ? 'color:#b91c1c' : (drawer.credit > 0 ? 'color:#0d4c8f' : 'color:#15803d')"
+                                         x-text="drawer.outstanding > 0 ? drawer.outstanding_label : (drawer.credit > 0 ? drawer.credit_label : '₱0')"></div>
+                                </div>
+                            </div>
+
+                            {{-- Prepaid credit stated in words, so nobody reads it
+                                 as something the family owes. --}}
+                            <div x-show="drawer.credit > 0" x-cloak class="mt-3 rounded-[9px] border border-[#bfdbfe] bg-[#eff6ff] px-3.5 py-2.5 text-[11.5px] text-[#0d4c8f]">
+                                This account is in credit. The school is holding <b x-text="drawer.credit_label"></b> for the
+                                family — it is not a balance owed, and it does not hold the clearance.
+                            </div>
+                        </div>
+
+                        {{-- Outstanding items --}}
+                        <div x-show="drawer.clearance.obligations.length" x-cloak>
+                            <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Why this learner is held</div>
+                            <div class="flex flex-col gap-2">
+                                <template x-for="o in drawer.clearance.obligations" :key="o.type + '-' + o.id">
+                                    <div class="rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-[12.5px] font-semibold text-[#b91c1c]" x-text="o.label"></div>
+                                                <div class="mt-0.5 text-[11.5px] text-slate-600" x-text="o.reason"></div>
+                                            </div>
+                                            <div class="flex-none text-right text-[13px] font-bold text-[#b91c1c]" x-text="'₱' + Number(o.amount).toLocaleString()"></div>
+                                        </div>
+                                        <template x-if="o.escalated">
+                                            <div class="mt-2 flex items-center gap-1.5 rounded-[7px] bg-white px-2.5 py-1.5 text-[11px] text-slate-500">
+                                                <iconify-icon icon="solar:wallet-money-bold" width="13" class="flex-none text-slate-400"></iconify-icon>
+                                                With Accounting as <b class="mx-1" x-text="o.charge_reference"></b> — clears itself once the payment is recorded.
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Adjustment requests --}}
+                        <div x-show="allRequests.filter(r => r.student_id === drawer.id).length" x-cloak>
+                            <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Requests to Accounting</div>
+                            <div class="flex flex-col gap-2">
+                                <template x-for="r in allRequests.filter(r => r.student_id === drawer.id)" :key="r.id">
+                                    <div class="rounded-[10px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200"><span x-text="r.reference"></span> · <span x-text="r.kind_label"></span> <span x-text="r.amount_label"></span></div>
+                                                <div class="mt-0.5 text-[11.5px] text-slate-500" x-text="r.reason"></div>
+                                                <div x-show="r.decision_note" x-cloak class="mt-1 text-[11px] text-slate-400" x-text="'Accounting: ' + r.decision_note"></div>
+                                                <div x-show="r.authority" x-cloak class="mt-0.5 text-[11px] text-slate-400" x-text="'Authorised by ' + r.authority"></div>
+                                            </div>
+                                            <span class="flex-none rounded-full px-2.5 py-1 text-[10.5px] font-bold" :style="'background:' + r.status_bg + ';color:' + r.status_fg" x-text="r.status_label"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- All seven offices --}}
+                        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                            <div class="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">The seven clearance offices</div>
+                            <div class="mb-3 text-[11px] text-slate-400">Yours is one of them. Signing off says only that there is no unresolved canteen liability.</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="(label, key) in offices" :key="key">
+                                    <span class="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                                          :class="key === 'canteen' ? 'border-[#0d4c8f] bg-[#eff6ff] text-[#0d4c8f]' : 'border-slate-200 text-slate-400'"
+                                          x-text="label"></span>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Actions --}}
+                        <div class="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                            <template x-if="drawer.clearance.state !== 'cleared' && drawer.clearance.can_clear">
+                                <button @click="openConfirm('clear', drawer)" class="h-9.5 rounded-lg border-none bg-[#15803d] px-4 text-[12.5px] font-semibold text-white cursor-pointer">Sign Off Canteen Clearance</button>
+                            </template>
+                            <template x-if="drawer.outstanding > 0 && !drawer.clearance.awaiting_accounting">
+                                <button @click="escalate(drawer)" :disabled="busy" class="h-9.5 rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-4 text-[12.5px] font-semibold text-[#0d4c8f] cursor-pointer">Escalate to Accounting</button>
+                            </template>
+                            <template x-if="drawer.outstanding > 0">
+                                <button @click="openAdjustment(drawer, 'waiver')" class="h-9.5 rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-4 text-[12.5px] font-semibold text-[#c2410c] cursor-pointer">Request waiver</button>
+                            </template>
+                            <button @click="openAdjustment(drawer, 'correction')" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Request correction</button>
+                            <template x-if="drawer.clearance.state === 'cleared'">
+                                <button @click="openConfirm('revert', drawer)" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Withdraw sign-off</button>
+                            </template>
+                            <template x-if="drawer.clearance.state !== 'canteen_hold'">
+                                <button @click="openConfirm('hold', drawer)" class="h-9.5 rounded-lg border border-[#fecaca] bg-white px-4 text-[12.5px] font-semibold text-[#b91c1c] cursor-pointer dark:bg-slate-800">Place hold</button>
+                            </template>
+                        </div>
                     </div>
-                </div>
-                <div class="px-6 pb-4.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300" x-text="confirmBody"></div>
-                <div x-show="confirmNeedsReason" class="px-6 pb-4.5">
-                    <div class="mb-2 text-[11.5px] font-bold text-[#b91c1c]">Outstanding balance override — select a reason:</div>
-                    <div class="flex flex-col gap-1.5">
-                        <template x-for="ro in confirmReasonOptions" :key="ro">
-                            <button @click="overrideReason = ro" :class="overrideReason === ro ? 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="flex h-9 items-center gap-2 rounded-lg border px-3 text-left text-xs font-semibold cursor-pointer">
-                                <iconify-icon :icon="overrideReason === ro ? 'solar:check-circle-bold' : 'solar:record-circle-linear'" width="14" class="flex-none"></iconify-icon><span x-text="ro"></span>
-                            </button>
-                        </template>
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-6 py-3.5 dark:border-slate-700 dark:bg-slate-800/40">
-                    <button @click="closeConfirm()" class="h-9 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900">Cancel</button>
-                    <button @click="commitClearance()" :disabled="confirmBtnDisabled" :style="'background:' + confirmBtnBg + ';opacity:' + (confirmBtnDisabled ? '.5' : '1') + ';cursor:' + (confirmBtnDisabled ? 'not-allowed' : 'pointer')" class="h-9 rounded-lg border-none px-4 text-[12.5px] font-bold text-white" x-text="confirmBtnLabel"></button>
                 </div>
             </div>
-        </div>
+        </template>
+
+        {{-- ============ ADJUSTMENT / WAIVER REQUEST ============ --}}
+        <template x-if="adjOpen">
+            <div class="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/45 p-4" @click.self="adjOpen = false">
+                <div class="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="text-[14px] font-bold text-slate-900 dark:text-white" x-text="adjForm.kind === 'waiver' ? 'Request a waiver' : 'Request a correction'"></div>
+                        <div class="text-[11.5px] text-slate-400">Accounting decides — the Canteen cannot adjust its own tape</div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <div class="rounded-[9px] border border-[#bfdbfe] bg-[#eff6ff] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#1e3a5f]"
+                             x-text="adjForm.kind === 'waiver'
+                                 ? 'A waiver writes off money the school has decided not to collect. Accounting records who authorised it, because that is above the Cashier\'s own authority.'
+                                 : 'A correction fixes a transaction posted wrongly. Approving it writes a single adjustment onto the canteen tape, so the fix is visible where the mistake is.'"></div>
+
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Amount (₱)</label>
+                            <input x-model="adjForm.amount" type="number" min="1"
+                                   class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Reason (at least 10 characters)</label>
+                            <div class="mb-2 flex flex-wrap gap-1.5">
+                                <template x-for="r in (adjForm.kind === 'waiver' ? options.waiver_reasons : options.adjustment_reasons)" :key="r">
+                                    <button @click="adjForm.reason = r" :class="adjForm.reason === r ? 'border-[#0d4c8f] bg-[#eff6ff] text-[#0d4c8f]' : 'border-slate-200 text-slate-500'" class="rounded-full border bg-white px-2.5 py-1 text-[11px] font-medium dark:bg-slate-800" x-text="r"></button>
+                                </template>
+                            </div>
+                            <textarea x-model="adjForm.reason" rows="3" maxlength="400" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                        </div>
+
+                        <div x-show="formError" x-cloak class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="adjOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="submitAdjustment()" :disabled="!adjReady || busy"
+                                :class="adjReady ? 'bg-[#0d4c8f] text-white' : 'bg-slate-100 text-slate-300 cursor-not-allowed'"
+                                class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-semibold">Send to Accounting</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- ============ ACCOUNT SETTINGS ============ --}}
+        <template x-if="acctOpen">
+            <div class="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/45 p-4" @click.self="acctOpen = false">
+                <div class="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="text-[14px] font-bold text-slate-900 dark:text-white">Canteen account settings</div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Account type</label>
+                            <div class="flex flex-col gap-1.5">
+                                <template x-for="(label, key) in options.account_types" :key="key">
+                                    <button @click="acctForm.type = key" :class="acctForm.type === key ? 'border-[#0d4c8f] bg-[#eff6ff] text-[#0d4c8f]' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-800'" class="rounded-[8px] border px-3 py-2 text-left text-[12px] font-medium" x-text="label"></button>
+                                </template>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Credit limit (₱)</label>
+                            <input x-model="acctForm.credit_limit" type="number" min="0" :placeholder="policy.credit_limit_label"
+                                   class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <p class="mt-1.5 text-[11px] text-slate-400">Blank falls back to the school default. This is a counter rule — it does not affect clearance.</p>
+                        </div>
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Notes</label>
+                            <input x-model="acctForm.notes" maxlength="180" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+                        <div x-show="formError" x-cloak class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="acctOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="saveAccount()" :disabled="busy" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white">Save</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- ============ CONFIRM ============ --}}
+        <template x-if="confirm">
+            <div class="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/45 p-4" @click.self="confirm = null">
+                <div class="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <div class="flex h-10 w-10 flex-none items-center justify-center rounded-full"
+                             :style="'background:' + (confirm.kind === 'clear' ? '#f0fdf4' : '#fef2f2')">
+                            <iconify-icon :icon="confirm.kind === 'clear' ? 'solar:verified-check-bold' : 'solar:undo-left-round-bold'" width="19"
+                                          :style="'color:' + (confirm.kind === 'clear' ? '#15803d' : '#b91c1c')"></iconify-icon>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-bold text-slate-900 dark:text-white"
+                                 x-text="{ clear: 'Confirm Canteen Clearance', hold: 'Place a Canteen hold', revert: 'Withdraw the Canteen decision', void: 'Void this ticket' }[confirm.kind]"></div>
+                            <div class="text-[11px] text-slate-400"><span x-text="confirm.learner.name"></span> · <span x-text="confirm.learner.student_no"></span></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <template x-if="confirm.kind === 'clear'">
+                            <div class="rounded-[9px] bg-[#f8fafc] px-3.5 py-3 dark:bg-slate-800">
+                                <div class="flex justify-between text-[12.5px]">
+                                    <span class="text-slate-500">Current balance</span>
+                                    <b class="text-slate-900 dark:text-white" x-text="confirm.learner.outstanding > 0 ? confirm.learner.outstanding_label : '₱0.00'"></b>
+                                </div>
+                                <p class="mt-2.5 text-[12px] leading-relaxed text-slate-500">
+                                    I confirm this learner's canteen account has no outstanding balance or unresolved canteen
+                                    liability. This is one of the offices required — the learner is not cleared overall until
+                                    the rest have signed.
+                                </p>
+                            </div>
+                        </template>
+
+                        <template x-if="confirm.kind !== 'clear'">
+                            <div>
+                                <p class="mb-2.5 text-[12px] leading-relaxed text-slate-500"
+                                   x-text="{
+                                       hold: 'The reason is shown to other offices and to the family, so name something they can act on.',
+                                       revert: 'An exit clearance may already have moved on the strength of this. Say why you are withdrawing it.',
+                                       void: 'The ticket row is kept — a cancelled ticket is still evidence one was issued.'
+                                   }[confirm.kind]"></p>
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Reason</label>
+                                <textarea x-model="confirmReason" rows="3" maxlength="200" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                            </div>
+                        </template>
+
+                        <div x-show="formError" x-cloak class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="formError"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="confirm = null" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="commitConfirm()" :disabled="!confirmReady || busy"
+                                :class="confirmReady ? (confirm.kind === 'clear' ? 'bg-[#15803d] text-white' : 'bg-[#b91c1c] text-white') : 'bg-slate-100 text-slate-300 cursor-not-allowed'"
+                                class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-semibold"
+                                x-text="{ clear: 'Confirm clearance', hold: 'Place hold', revert: 'Withdraw', void: 'Void ticket' }[confirm.kind]"></button>
+                    </div>
+                </div>
+            </div>
+        </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
-            <iconify-icon icon="solar:check-circle-bold" width="16" class="text-emerald-400"></iconify-icon><span x-text="toast"></span>
-        </div>
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-95 -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
+             :class="toastError ? 'bg-[#b91c1c]' : 'bg-slate-800'" x-text="toast"></div>
     </div>
 </x-layout>

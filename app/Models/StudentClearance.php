@@ -40,6 +40,17 @@ class StudentClearance extends Model
 
     protected $guarded = [];
 
+    protected function casts(): array
+    {
+        return [
+            // What the office ticked before signing. Stored with the row rather
+            // than in a table of its own because it is not a separate fact — it
+            // is *why* this row says Cleared, and it means nothing detached
+            // from it.
+            'checklist' => 'array',
+        ];
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);

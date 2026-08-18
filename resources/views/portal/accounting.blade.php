@@ -5,6 +5,9 @@ $navGroups = [
     ]],
     ['title' => 'Collections', 'items' => [
         ['tab' => 'admission', 'icon' => 'solar:user-plus-bold', 'label' => 'Admission Payments', 'count' => null],
+        // Non-tuition charges other offices raise. Real data — today the
+        // Library's lost and damaged materials.
+        ['tab' => 'charges', 'icon' => 'solar:clipboard-list-bold', 'label' => 'Other Charges', 'count' => null],
         ['tab' => 'ledgers', 'icon' => 'solar:bill-list-bold', 'label' => 'Student Ledgers', 'count' => null],
         ['tab' => 'payments', 'icon' => 'solar:card-recive-bold', 'label' => 'Record Payment', 'count' => null],
         ['tab' => 'drawer', 'icon' => 'solar:safe-2-bold', 'label' => 'Daily Collection', 'count' => null],
@@ -95,6 +98,27 @@ $navGroups = [
                 csrf: @json(csrf_token()),
             };
 
+            /*
+             * The non-tuition charge ledger — also real. Other offices post
+             * assessments into it and only this screen settles them, which is
+             * what keeps the Library from keeping a second record of who paid.
+             *
+             * Reassigned wholesale by `syncLedger()`, so it is seeded from this
+             * const into a tracked property below rather than read from here.
+             */
+            // Note: no `?? [...]` default inside the directive below. Blade's
+            // argument matcher breaks on a nested bracket in the expression and
+            // emits PHP that only fails when the view is *executed* —
+            // `view:cache` compiles it happily and the error surfaces as a 500
+            // on the live page. The controller always supplies this key.
+            const CHARGES = @json($chargeLedgerRaw);
+            const CANTEEN_REQUESTS = @json($canteenRequestsRaw);
+            const CHARGE_URLS = {
+                base: @json(url('accounting/charges')),
+                sync: @json(url('accounting/charges/sync')),
+                canteenAdjustments: @json(url('accounting/canteen-adjustments')),
+            };
+
             const SEED_DOCS = [
                 { type: 'Confirmation of Fees', student: 'Joaquin R. Villamor', date: 'Jul 30, 2026', no: 'CF-0412' },
                 { type: 'Statement of Account', student: 'Sofia Elena V. Marquez', date: 'Jul 29, 2026', no: 'SA-0388' },
@@ -111,6 +135,7 @@ $navGroups = [
                 ledgers: ['Student Ledgers', 'Assessed fees, payments received, and running balances'],
                 payments: ['Record Payment', 'Encode over-the-counter collections and issue official receipts'],
                 admission: ['Admission Payments', 'Down payments and fee agreements for applicants awaiting payment clearing'],
+                charges: ['Other Charges', 'Non-tuition assessments raised by other offices — only Accounting settles them'],
                 vouchers: ['Vouchers & Subsidies', 'ESC and SHS voucher filing, submission, and crediting'],
                 clearance: ['Financial Clearance', 'Toggle each student Cleared or Pending for the finance sign-off'],
                 documents: ['Fee Certifications', 'Confirmation of fees, statements of account, and full-payment certificates'],
@@ -134,6 +159,53 @@ $navGroups = [
                 ],
                 prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false },
                 profile: { name: 'Annalyn P. Reyes', email: 'cashier@mmsc.edu.ph', ini: 'AR' },
+
+                /*
+                 * Other Charges — real data. A tracked property, not the closed
+                 * -over const: a background sync reassigns it, and only a
+                 * property Alpine's proxy watches re-renders when it does.
+                 */
+                _ledger: CHARGES,
+                _canteenRequests: CANTEEN_REQUESTS,
+                chargeQuery: '', chargeFilter: 'Open', chargeId: null, chargeAction: null,
+                chargeBusy: false, chargeError: '',
+                chargeForm: { amount: '', method: 'cash', reference_no: '', remarks: '', reason: '', authority: '' },
+                adjId: null, adjAction: null, adjForm: { authority: '', authority_reference: '', note: '' },
+
+                init() {
+                    if (!window.MMSCRealtime) return;
+                    window.MMSCRealtime.onSync('accounting.workspace');
+                    window.MMSCRealtime.sync.register('accounting:charges', () => this.syncLedger());
+                    window.MMSCRealtime.sync.register('accounting:adjustments', () => this.syncLedger());
+                },
+
+                /* --- Canteen corrections and waivers --- */
+
+                get canteenQueue() { return this._canteenRequests.filter(r => r.pending); },
+                get openAdj() { return this._canteenRequests.find(r => r.id === this.adjId) || null; },
+                openAdjPanel(r) {
+                    this.adjId = r.id;
+                    this.adjAction = null;
+                    this.adjForm = { authority: '', authority_reference: '', note: '' };
+                    this.chargeError = '';
+                },
+                get adjNeedsAuthority() { return !!(this.openAdj && this.openAdj.kind === 'waiver'); },
+                async decideAdjustment(decision) {
+                    const r = this.openAdj;
+                    if (!r) return;
+                    const body = decision === 'approve'
+                        ? { authority: this.adjForm.authority || null, authority_reference: this.adjForm.authority_reference || null, note: this.adjForm.note || null }
+                        : { note: this.adjForm.note };
+                    const res = await this.chargePost(`${CHARGE_URLS.canteenAdjustments}/${r.id}/${decision}`, body);
+                    if (res && !res.error) {
+                        if (res.canteen) this._canteenRequests = res.canteen.requests;
+                        this.adjId = null;
+                        this.adjAction = null;
+                        this.flash(res.message);
+                        return;
+                    }
+                    if (res) { this.chargeError = res.error; this.flash(res.error); }
+                },
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -248,9 +320,117 @@ $navGroups = [
                     return {
                         ledgers: ROSTER.length,
                         admission: this.admWaiting.length,
+                        charges: this.openCharges.length + this.canteenQueue.length,
                         vouchers: this.voucherAll.length,
                         clearance: this.pendingCount,
                     };
+                },
+
+                /* ---------------- Other Charges (real data) ---------------- */
+
+                get chargeRows() {
+                    const q = (this.chargeQuery || '').trim().toLowerCase();
+                    return this._ledger.charges.filter(c => {
+                        if (q && !(
+                            (c.student_name || '').toLowerCase().includes(q)
+                            || (c.student_no || '').toLowerCase().includes(q)
+                            || (c.reference || '').toLowerCase().includes(q)
+                            || (c.description || '').toLowerCase().includes(q)
+                        )) return false;
+                        if (this.chargeFilter === 'All') return true;
+                        if (this.chargeFilter === 'Open') return !c.settled;
+                        if (this.chargeFilter === 'Paid') return c.status === 'paid';
+                        if (this.chargeFilter === 'Waived') return c.status === 'waived';
+                        return c.status === 'partially_paid';
+                    });
+                },
+                get openCharges() { return this._ledger.charges.filter(c => !c.settled); },
+                get chargeStats() { return this._ledger.stats; },
+                get chargeMethods() { return this._ledger.methods; },
+                get waiverAuthorities() { return this._ledger.waiver_authorities; },
+                get openCharge() { return this._ledger.charges.find(c => c.id === this.chargeId) || null; },
+
+                openChargePanel(c) {
+                    this.chargeId = c.id;
+                    this.chargeAction = null;
+                    this.chargeForm = { amount: c.balance, method: Object.keys(this._ledger.methods)[0] || 'cash', reference_no: '', remarks: '', reason: '', authority: '' };
+                    this.chargeError = '';
+                },
+                async syncLedger() {
+                    try {
+                        const res = await fetch(CHARGE_URLS.sync, { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        this._ledger = (await res.json()).ledger;
+                    } catch (e) { /* a missed background refresh is not worth surfacing */ }
+                },
+                async chargePost(path, body = {}, method = 'POST') {
+                    if (this.chargeBusy) return null;
+                    this.chargeBusy = true;
+                    try {
+                        const res = await fetch(path, {
+                            method,
+                            headers: {
+                                'X-CSRF-TOKEN': ADM_URLS.csrf,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            return { error: Object.values(data.errors || {}).flat()[0] || data.message || 'That action could not be completed.' };
+                        }
+                        if (data.ledger) this._ledger = data.ledger;
+                        return data;
+                    } catch (e) {
+                        return { error: 'Could not reach the server. Please try again.' };
+                    } finally {
+                        this.chargeBusy = false;
+                    }
+                },
+                chargeHandle(res) {
+                    if (!res) return false;
+                    if (res.error) { this.chargeError = res.error; this.flash(res.error); return false; }
+                    this.chargeError = '';
+                    this.chargeAction = null;
+                    this.flash(res.message);
+                    return true;
+                },
+                async receiptCharge() {
+                    const c = this.openCharge;
+                    if (!c) return;
+                    const res = await this.chargePost(CHARGE_URLS.base + '/' + c.id + '/payments', {
+                        amount: parseInt(this.chargeForm.amount, 10),
+                        method: this.chargeForm.method,
+                        reference_no: this.chargeForm.reference_no || null,
+                        remarks: this.chargeForm.remarks || null,
+                    });
+                    this.chargeHandle(res);
+                },
+                async waiveCharge() {
+                    const c = this.openCharge;
+                    if (!c) return;
+                    const res = await this.chargePost(CHARGE_URLS.base + '/' + c.id + '/waive', {
+                        reason: this.chargeForm.reason,
+                        authority: this.chargeForm.authority,
+                    });
+                    this.chargeHandle(res);
+                },
+                async voidCharge() {
+                    const c = this.openCharge;
+                    if (!c) return;
+                    const res = await this.chargePost(CHARGE_URLS.base + '/' + c.id + '/void', { reason: this.chargeForm.reason });
+                    this.chargeHandle(res);
+                },
+                async voidChargeReceipt(paymentId) {
+                    const c = this.openCharge;
+                    if (!c) return;
+                    const res = await this.chargePost(
+                        CHARGE_URLS.base + '/' + c.id + '/payments/' + paymentId,
+                        { reason: this.chargeForm.reason },
+                        'DELETE',
+                    );
+                    this.chargeHandle(res);
                 },
 
                 get stats() {
@@ -1188,6 +1368,318 @@ $navGroups = [
                     </div>
                 </div>
 
+
+                {{-- ============ OTHER CHARGES (real data) ============
+                     Non-tuition assessments other offices raise. This screen is
+                     the ONLY place any of them is settled — a librarian who
+                     could record a payment would be keeping a second financial
+                     record of the same debt. Settling one here re-syncs the
+                     raising office's clearance automatically. --}}
+                <div x-show="screen === 'charges'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_420px]">
+                    <div class="flex flex-col gap-3.5">
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                            <template x-for="s in chargeStats" :key="s.label">
+                                <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400" x-text="s.label"></div>
+                                    <div class="mt-1 text-[22px] font-bold text-slate-900 dark:text-white" x-text="s.value"></div>
+                                    <div class="mt-0.5 text-[11px] text-slate-400" x-text="s.sub"></div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex h-8.5 min-w-55 max-w-80 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-800">
+                                <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
+                                <input x-model="chargeQuery" placeholder="Search learner, reference, description.." class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
+                            </div>
+                            <template x-for="f in ['Open', 'Partial', 'Paid', 'Waived', 'All']" :key="f">
+                                <button @click="chargeFilter = f" :class="chargeFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
+                            </template>
+                        </div>
+
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-190 border-collapse text-[12.5px]">
+                                    <thead>
+                                        <tr class="bg-[#f8fafc] dark:bg-slate-900">
+                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Reference</th>
+                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
+                                            <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Raised by</th>
+                                            <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Amount</th>
+                                            <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Balance</th>
+                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="c in chargeRows" :key="c.id">
+                                            <tr class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40"
+                                                :class="chargeId === c.id ? 'bg-[#eff6ff] dark:bg-slate-700/60' : ''"
+                                                @click="openChargePanel(c)">
+                                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="c.reference"></td>
+                                                <td class="px-3 py-3">
+                                                    <div class="text-slate-700 dark:text-slate-200" x-text="c.student_name"></div>
+                                                    <div class="text-[11px] text-slate-400" x-text="c.description"></div>
+                                                </td>
+                                                <td class="px-3 py-3 text-slate-500" x-text="c.origin_label"></td>
+                                                <td class="px-3 py-3 text-right font-semibold text-slate-700 dark:text-slate-200" x-text="c.amount_label"></td>
+                                                <td class="px-3 py-3 text-right font-bold" :style="c.balance > 0 ? 'color:#b91c1c' : 'color:#15803d'" x-text="c.balance_label"></td>
+                                                <td class="px-5 py-3">
+                                                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + c.status_bg + ';color:' + c.status_fg" x-text="c.status_label"></span>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                                <div x-show="!chargeRows.length" x-cloak class="px-5 py-12 text-center text-xs text-slate-400">No charges match this view.</div>
+                            </div>
+                        </div>
+
+                        {{-- Canteen corrections and waivers. They live on this
+                             screen because this is where the authority to
+                             decide them sits — a canteen cashier who could
+                             approve their own write-off is not a control. --}}
+                        <div x-show="canteenQueue.length" x-cloak class="overflow-hidden rounded-xl border border-[#fde68a] bg-[#fffbeb]">
+                            <div class="border-b border-[#fde68a] px-5 py-4">
+                                <div class="text-[13.5px] font-semibold text-[#92400e]">Canteen corrections &amp; waivers</div>
+                                <div class="mt-0.5 text-[11.5px] text-[#a16207]">The Canteen may ask. Only Accounting decides.</div>
+                            </div>
+                            <div class="flex flex-col px-5 pb-4 pt-1">
+                                <template x-for="r in canteenQueue" :key="r.id">
+                                    <div class="flex items-start gap-3 border-b border-[#fef3c7] py-3 last:border-0">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-[12.5px] font-semibold text-slate-900"><span x-text="r.reference"></span> · <span x-text="r.kind_label"></span> <span x-text="r.amount_label"></span></div>
+                                            <div class="text-[11px] text-slate-600" x-text="r.student_name + ' · ' + r.level_label"></div>
+                                            <div class="mt-0.5 text-[11px] text-slate-500" x-text="r.reason"></div>
+                                            <div class="mt-0.5 text-[10.5px] text-slate-400" x-text="'Raised by ' + (r.requested_by || 'Canteen') + ' on ' + r.requested_on"></div>
+                                        </div>
+                                        <button @click="openAdjPanel(r)" :class="adjId === r.id ? 'bg-[#c2410c] text-white border-[#c2410c]' : 'bg-white text-[#c2410c] border-[#fdba74]'" class="h-8 flex-none rounded-lg border px-3 text-[11.5px] font-semibold cursor-pointer">Decide</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Detail / action panel --}}
+                    <div class="flex flex-col gap-4">
+                        {{-- Canteen request decision --}}
+                        <template x-if="openAdj">
+                            <div class="overflow-hidden rounded-xl border border-[#fdba74] bg-white dark:bg-slate-800">
+                                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                    <div class="text-[14px] font-bold text-slate-900 dark:text-white"><span x-text="openAdj.reference"></span> · <span x-text="openAdj.kind_label"></span></div>
+                                    <div class="text-[11.5px] text-slate-400" x-text="openAdj.student_name + ' · ' + openAdj.amount_label"></div>
+                                </div>
+                                <div class="flex flex-col gap-3 p-5">
+                                    <div class="rounded-[9px] bg-[#f8fafc] px-3.5 py-3 text-[11.5px] text-slate-600 dark:bg-slate-900 dark:text-slate-300" x-text="openAdj.reason"></div>
+
+                                    <p class="text-[11px] leading-relaxed text-slate-500"
+                                       x-text="openAdj.kind === 'waiver'
+                                           ? 'Approving writes off this amount on the canteen tape. Name who authorised it — writing off school money is above the Cashier\'s own authority.'
+                                           : 'Approving posts a single correcting adjustment onto the canteen tape, so the fix appears where the mistake did.'"></p>
+
+                                    <template x-if="adjNeedsAuthority">
+                                        <div class="flex flex-col gap-2.5">
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Authorised by</label>
+                                                <select x-model="adjForm.authority" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                                    <option value="">Select…</option>
+                                                    <template x-for="a in waiverAuthorities" :key="a">
+                                                        <option :value="a" x-text="a"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Approval reference (optional)</label>
+                                                <input x-model="adjForm.authority_reference" maxlength="80" placeholder="e.g. SH-2026-021" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <div>
+                                        <label class="mb-1 block text-[11px] font-semibold text-slate-500">Note <span class="text-slate-400">(required to decline)</span></label>
+                                        <textarea x-model="adjForm.note" rows="2" maxlength="300" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                                    </div>
+
+                                    <div x-show="chargeError" x-cloak class="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[11px] text-[#b91c1c]" x-text="chargeError"></div>
+
+                                    <div class="flex gap-2">
+                                        <button @click="decideAdjustment('decline')" :disabled="chargeBusy || adjForm.note.trim().length < 10" class="h-9 flex-1 rounded-lg border border-[#fecaca] bg-white text-[12px] font-semibold text-[#b91c1c] disabled:opacity-50 dark:bg-slate-800">Decline</button>
+                                        <button @click="decideAdjustment('approve')" :disabled="chargeBusy || (adjNeedsAuthority && !adjForm.authority)" class="h-9 flex-1 rounded-lg border-none bg-[#16a34a] text-[12px] font-semibold text-white disabled:opacity-50">Approve</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                        <template x-if="!openCharge">
+                            <div class="px-5 py-16 text-center text-xs text-slate-400">Select a charge to receipt, waive or void it.</div>
+                        </template>
+                        <template x-if="openCharge">
+                            <div>
+                                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <div class="text-[14px] font-bold text-slate-900 dark:text-white" x-text="openCharge.reference"></div>
+                                            <div class="text-[11.5px] text-slate-400" x-text="openCharge.student_name + ' · ' + (openCharge.level_label || '')"></div>
+                                        </div>
+                                        <span class="flex-none rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + openCharge.status_bg + ';color:' + openCharge.status_fg" x-text="openCharge.status_label"></span>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-col gap-3.5 p-5">
+                                    <div class="rounded-[9px] bg-[#f8fafc] px-3.5 py-3 text-[11.5px] dark:bg-slate-900">
+                                        <div class="text-slate-600 dark:text-slate-300" x-text="openCharge.description"></div>
+                                        <div class="mt-1 text-slate-400">Raised by <span x-text="openCharge.origin_label"></span> on <span x-text="openCharge.posted_on"></span></div>
+                                    </div>
+
+                                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                                        <div class="rounded-[9px] border border-slate-200 px-2 py-2.5 dark:border-slate-700">
+                                            <div class="text-[10px] font-bold uppercase text-slate-400">Assessed</div>
+                                            <div class="mt-0.5 text-[14px] font-bold text-slate-900 dark:text-white" x-text="openCharge.amount_label"></div>
+                                        </div>
+                                        <div class="rounded-[9px] border border-slate-200 px-2 py-2.5 dark:border-slate-700">
+                                            <div class="text-[10px] font-bold uppercase text-slate-400">Paid</div>
+                                            <div class="mt-0.5 text-[14px] font-bold text-[#15803d]" x-text="openCharge.paid_label"></div>
+                                        </div>
+                                        <div class="rounded-[9px] border border-slate-200 px-2 py-2.5 dark:border-slate-700">
+                                            <div class="text-[10px] font-bold uppercase text-slate-400">Balance</div>
+                                            <div class="mt-0.5 text-[14px] font-bold" :style="openCharge.balance > 0 ? 'color:#b91c1c' : 'color:#15803d'" x-text="openCharge.balance_label"></div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Receipts on file. A voided one stays —
+                                         it is still evidence a receipt was
+                                         issued and cancelled. --}}
+                                    <div x-show="openCharge.payments.length" x-cloak>
+                                        <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Receipts</div>
+                                        <template x-for="p in openCharge.payments" :key="p.id">
+                                            <div class="flex items-center gap-2.5 border-b border-slate-50 py-2 last:border-0 dark:border-slate-700">
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="text-[12px] font-semibold" :class="p.voided ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'" x-text="p.or_number"></div>
+                                                    <div class="text-[10.5px] text-slate-400" x-text="p.paid_at + ' · ' + p.method_label"></div>
+                                                </div>
+                                                <div class="flex-none text-right">
+                                                    <div class="text-[12px] font-bold" :class="p.voided ? 'text-slate-300 line-through' : 'text-slate-700 dark:text-slate-200'" x-text="p.amount_label"></div>
+                                                    <template x-if="p.voidable">
+                                                        <button @click="chargeAction = 'void-receipt-' + p.id; chargeForm.reason = ''" class="text-[10.5px] font-semibold text-[#b91c1c]">Void</button>
+                                                    </template>
+                                                    <template x-if="p.voided">
+                                                        <span class="text-[10px] font-bold uppercase text-slate-400">Voided</span>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    {{-- Actions --}}
+                                    <template x-if="!chargeAction">
+                                        <div class="flex flex-wrap gap-2">
+                                            <template x-if="openCharge.can_receipt">
+                                                <button @click="chargeAction = 'receipt'; chargeForm.amount = openCharge.balance" class="h-9.5 flex-1 rounded-lg border-none bg-[#16a34a] px-4 text-[12.5px] font-semibold text-white cursor-pointer">Record payment</button>
+                                            </template>
+                                            <template x-if="openCharge.can_waive">
+                                                <button @click="chargeAction = 'waive'; chargeForm.reason = ''; chargeForm.authority = ''" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Waive</button>
+                                            </template>
+                                            <template x-if="openCharge.can_void">
+                                                <button @click="chargeAction = 'void'; chargeForm.reason = ''" class="h-9.5 rounded-lg border border-[#fecaca] bg-white px-4 text-[12.5px] font-semibold text-[#b91c1c] cursor-pointer dark:bg-slate-800">Void charge</button>
+                                            </template>
+                                            <template x-if="openCharge.settled">
+                                                <div class="w-full rounded-[9px] border border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-3 text-[11.5px] text-[#15803d]">
+                                                    Settled. The office that raised this has already been told — their clearance updated automatically.
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    {{-- Record payment --}}
+                                    <template x-if="chargeAction === 'receipt'">
+                                        <div class="flex flex-col gap-3 rounded-[10px] border border-slate-200 p-3.5 dark:border-slate-700">
+                                            <div class="text-[12px] font-semibold text-slate-700 dark:text-slate-200">Record payment</div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Amount (₱)</label>
+                                                <input x-model="chargeForm.amount" type="number" min="1" :max="openCharge.balance" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                                <p class="mt-1 text-[10.5px] text-slate-400">A part payment is receipted and leaves the balance standing.</p>
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Method</label>
+                                                <select x-model="chargeForm.method" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                                    <template x-for="(label, key) in chargeMethods" :key="key">
+                                                        <option :value="key" x-text="label"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Reference no. (optional)</label>
+                                                <input x-model="chargeForm.reference_no" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                            </div>
+                                            <div x-show="chargeError" x-cloak class="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[11px] text-[#b91c1c]" x-text="chargeError"></div>
+                                            <div class="flex gap-2">
+                                                <button @click="chargeAction = null" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                                                <button @click="receiptCharge()" :disabled="chargeBusy || !chargeForm.amount" class="h-9 flex-1 rounded-lg border-none bg-[#16a34a] text-[12px] font-semibold text-white disabled:opacity-50">Issue receipt</button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Waive --}}
+                                    <template x-if="chargeAction === 'waive'">
+                                        <div class="flex flex-col gap-3 rounded-[10px] border border-slate-200 p-3.5 dark:border-slate-700">
+                                            <div class="text-[12px] font-semibold text-slate-700 dark:text-slate-200">Waive this charge</div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Authorised by</label>
+                                                <select x-model="chargeForm.authority" class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                                    <option value="">Select…</option>
+                                                    <template x-for="a in waiverAuthorities" :key="a">
+                                                        <option :value="a" x-text="a"></option>
+                                                    </template>
+                                                </select>
+                                                <p class="mt-1 text-[10.5px] text-slate-400">A waiver is above the Cashier's own authority — the record names who approved it.</p>
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-[11px] font-semibold text-slate-500">Reason (at least 10 characters)</label>
+                                                <textarea x-model="chargeForm.reason" rows="3" maxlength="200" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                                            </div>
+                                            <div x-show="chargeError" x-cloak class="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[11px] text-[#b91c1c]" x-text="chargeError"></div>
+                                            <div class="flex gap-2">
+                                                <button @click="chargeAction = null" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                                                <button @click="waiveCharge()" :disabled="chargeBusy || !chargeForm.authority || chargeForm.reason.trim().length < 10" class="h-9 flex-1 rounded-lg border-none bg-[#0d4c8f] text-[12px] font-semibold text-white disabled:opacity-50">Waive</button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Void the charge --}}
+                                    <template x-if="chargeAction === 'void'">
+                                        <div class="flex flex-col gap-3 rounded-[10px] border border-[#fecaca] p-3.5">
+                                            <div class="text-[12px] font-semibold text-[#b91c1c]">Void this charge</div>
+                                            <p class="text-[11px] text-slate-500">A void says the assessment was wrong. A waiver says it was owed and the school chose not to collect — they are different facts on the record.</p>
+                                            <textarea x-model="chargeForm.reason" rows="3" maxlength="200" placeholder="Why should this never have been assessed?" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                                            <div x-show="chargeError" x-cloak class="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[11px] text-[#b91c1c]" x-text="chargeError"></div>
+                                            <div class="flex gap-2">
+                                                <button @click="chargeAction = null" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                                                <button @click="voidCharge()" :disabled="chargeBusy || chargeForm.reason.trim().length < 10" class="h-9 flex-1 rounded-lg border-none bg-[#b91c1c] text-[12px] font-semibold text-white disabled:opacity-50">Void charge</button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Void a receipt --}}
+                                    <template x-for="p in openCharge.payments" :key="'v' + p.id">
+                                        <template x-if="chargeAction === 'void-receipt-' + p.id">
+                                            <div class="flex flex-col gap-3 rounded-[10px] border border-[#fecaca] p-3.5">
+                                                <div class="text-[12px] font-semibold text-[#b91c1c]">Void receipt <span x-text="p.or_number"></span></div>
+                                                <p class="text-[11px] text-slate-500">The receipt row is kept — a cancelled receipt is still evidence one was issued.</p>
+                                                <textarea x-model="chargeForm.reason" rows="2" maxlength="180" placeholder="Reason" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                                                <div x-show="chargeError" x-cloak class="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[11px] text-[#b91c1c]" x-text="chargeError"></div>
+                                                <div class="flex gap-2">
+                                                    <button @click="chargeAction = null" class="h-9 flex-1 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                                                    <button @click="voidChargeReceipt(p.id)" :disabled="chargeBusy || chargeForm.reason.trim().length < 5" class="h-9 flex-1 rounded-lg border-none bg-[#b91c1c] text-[12px] font-semibold text-white disabled:opacity-50">Void receipt</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    </div>
+                </div>
 
                 {{-- FINANCIAL CLEARANCE --}}
                 <div x-show="screen === 'clearance'" x-cloak class="flex flex-col gap-3.5">

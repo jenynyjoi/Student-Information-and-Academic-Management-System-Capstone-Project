@@ -282,6 +282,163 @@ return [
         'sf1_template' => resource_path('deped/SF1-Register.xls'),
         'sf1_first_data_row' => 10,
         'sf1_last_data_row' => 58,
+
+        // The SHS register. A different DepEd form with its own layout — two
+        // 40-row blocks (male, then female) rather than one — so it carries its
+        // own coordinates rather than sharing the K-10 ones above.
+        'sf1_shs_template' => resource_path('deped/SF1-SHS.xlsx'),
+        'sf1_shs_male_rows' => [11, 50],
+        'sf1_shs_female_rows' => [52, 91],
+
+        /*
+         * What a section may hold. Both ends are enforced server-side: a
+         * capacity of zero is not a section, and a figure above the ceiling is
+         * a typo far more often than a real class.
+         *
+         * `min_students` (above) is a different rule — the floor a section must
+         * *reach* before sectioning can be finalized. This pair is the size the
+         * Registrar is allowed to set.
+         */
+        'capacity_min' => 1,
+        'capacity_max' => 80,
+        'capacity_default' => 40,
+
+        /*
+         * The Senior High strands MMSC offers.
+         *
+         * **THE CODE IS WHAT THE SYSTEM STORES AND SHOWS.** A learner record, a
+         * section name and a class list all read STEM, ABM, HUMSS, ICT — the
+         * acronym is what a school actually says out loud, and "Grade 11 —
+         * SCIENCE TECHNOLOGY ENGINEERING AND MATHEMATICS A" is not a section
+         * name anybody would write.
+         *
+         * `full` exists for one reason: DepEd's SF1-SHS register is filled in
+         * longhand, so it is what the import reads and what the export writes.
+         * Everywhere else, the code.
+         *
+         * `aliases` are the spellings a real spreadsheet arrives with —
+         * including the lowercase slugs this system used before codes existed,
+         * so old rows keep resolving.
+         */
+        'strands' => [
+            [
+                'code' => 'STEM',
+                'full' => 'SCIENCE TECHNOLOGY ENGINEERING AND MATHEMATICS',
+                'track' => 'ACADEMIC TRACK',
+                'aliases' => ['stem', 'science technology engineering mathematics'],
+            ],
+            [
+                'code' => 'ABM',
+                'full' => 'ACCOUNTANCY BUSINESS AND MANAGEMENT',
+                'track' => 'ACADEMIC TRACK',
+                'aliases' => ['abm', 'accountancy business management'],
+            ],
+            [
+                'code' => 'HUMSS',
+                'full' => 'HUMANITIES AND SOCIAL SCIENCES',
+                'track' => 'ACADEMIC TRACK',
+                'aliases' => ['humss', 'humanities social sciences'],
+            ],
+            [
+                'code' => 'GAS',
+                'full' => 'GENERAL ACADEMIC STRAND',
+                'track' => 'ACADEMIC TRACK',
+                'aliases' => ['gas', 'general academic'],
+            ],
+            [
+                'code' => 'ICT',
+                'full' => 'INFORMATION AND COMMUNICATIONS TECHNOLOGY',
+                'track' => 'TVL TRACK',
+                'aliases' => ['ict', 'information communications technology'],
+            ],
+            [
+                'code' => 'HE',
+                'full' => 'HOME ECONOMICS',
+                'track' => 'TVL TRACK',
+                'aliases' => ['he', 'home economics', 'cookery', 'bread-pastry', 'bread and pastry production'],
+            ],
+            [
+                'code' => 'IA',
+                'full' => 'INDUSTRIAL ARTS',
+                'track' => 'TVL TRACK',
+                'aliases' => ['ia', 'industrial-arts', 'industrial arts'],
+            ],
+            [
+                'code' => 'TOURISM',
+                'full' => 'TOURISM',
+                'track' => 'TVL TRACK',
+                'aliases' => ['tourism'],
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Learner Batch Import
+    |--------------------------------------------------------------------------
+    |
+    | The Registrar's SF1 / SF1-SHS batch import. Its job is narrow and stated
+    | here so it stays that way: import → validate → create/update the learner
+    | and their enrollment → establish relationships → let each module
+    | initialise its own records.
+    |
+    | It never marks a document submitted, never invents a fee, never encodes a
+    | grade and never clears an office. Those belong to the modules that own
+    | them, and an import that did any of them would be putting fabricated
+    | transactions into a school's records.
+    |
+    */
+
+    'import' => [
+        // A batch bigger than this is almost certainly a whole-school dump that
+        // wants splitting per section — and 5,000 rows of PhpSpreadsheet is
+        // already a slow request.
+        'max_rows' => 5000,
+
+        'accepted_extensions' => ['xlsx', 'xls', 'csv'],
+        'max_upload_kb' => 10240,
+
+        /*
+         * Enrollment statuses a batch may be committed under. Deliberately a
+         * choice the Registrar makes rather than a default the import assumes:
+         * an SF1 register of an already-enrolled class is not the same job as a
+         * feeder school's incoming list, and landing every import on
+         * "Temporarily Enrolled" would misdescribe most of them.
+         */
+        'enrollment_statuses' => [
+            'pending' => 'Pending Enrollment',
+            'temporarily_enrolled' => 'Temporarily Enrolled',
+            'officially_enrolled' => 'Officially Enrolled',
+        ],
+
+        // Values SF1 accepts in the Sex column, normalised to the system's own.
+        'sex_values' => [
+            'm' => 'Male', 'male' => 'Male', 'l' => 'Male',
+            'f' => 'Female', 'female' => 'Female', 'b' => 'Female',
+        ],
+
+        /*
+         * Whether an import may create a section that does not exist yet.
+         * Off by default: sectioning is the Registrar's own workflow with its
+         * own capacity and minimum rules, and a spreadsheet typo would
+         * otherwise quietly create "Grade 8 — Rizall".
+         */
+        'create_missing_sections' => false,
+
+        // Earliest plausible birth date, to catch a mis-keyed year rather than
+        // filing a learner born in 1902.
+        'earliest_birth_year' => 1990,
+
+        /*
+         * The checklist a new-intake import raises against an imported learner,
+         * every item Pending. Only the universally required ones: an import
+         * does not know whether a learner is a transferee, and the conditional
+         * documents are derived from answers a spreadsheet does not carry.
+         *
+         * Legacy migration raises nothing — those learners submitted their
+         * paperwork years before this system existed.
+         */
+        'new_intake_documents' => ['psa', 'photo', 'sf9'],
     ],
 
     /*
@@ -329,11 +486,22 @@ return [
         // once clearance completes — the two are different DepEd outcomes.
         'transfer_reasons' => ['Transfer to another school'],
 
-        // The offices that must sign off before a withdrawal completes. A
-        // subset of the seven end-of-year offices: leaving mid-year does not
-        // need a School Head sign-off, but it does need the property, conduct
-        // and money offices.
-        'clearance_offices' => ['accounting', 'library', 'guidance', 'adviser', 'registrar'],
+        /*
+         * The offices that must sign off before a withdrawal completes, in the
+         * order the School Head module spec routes them:
+         *
+         *   Registrar files → Accounting → Canteen → Guidance → Library →
+         *   Class Adviser → School Head → Registrar finalizes.
+         *
+         * The School Head is the last signature here for the same reason they
+         * are the last of the seven at year end: releasing a learner's
+         * credentials to another school is a school-level act, not a
+         * departmental one. `registrar` is in the list because the Registrar
+         * signs their own office off before finalizing the case.
+         */
+        'clearance_offices' => [
+            'accounting', 'canteen', 'guidance', 'library', 'adviser', 'registrar', 'school_head',
+        ],
     ],
 
     /*
@@ -356,6 +524,513 @@ return [
             'library' => 'Librarian',
             'adviser' => 'Class Adviser',
             'school_head' => 'School Head',
+        ],
+
+        /*
+         * The six offices that must sign before the seventh — the School Head —
+         * may. Derived from `departments` by removing the final signatory
+         * rather than listed a second time, so the two can never disagree about
+         * how many offices there are. The School Head module spec is explicit
+         * that every screen must read "6 / 6 Preceding Offices Cleared" and
+         * never an older count left over from a smaller list.
+         */
+        'final_signatory' => 'school_head',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Academic terms — school year and semester
+    |--------------------------------------------------------------------------
+    |
+    | MMSC does NOT encode grades by quarter. A Class Adviser encodes the
+    | learner's *final* grades, and the academic record is finalized at the end
+    | of the applicable cycle. For most of the school that cycle is the school
+    | year; for Senior High it is the semester, which is why "Grade 11 — 1st
+    | Semester" has to be a real, distinguishable record rather than a label.
+    |
+    | Nothing here is a quarter, and no screen may introduce one: a "Quarter 3
+    | clearance" would be describing a process this system does not run.
+    |
+    */
+
+    'academic_terms' => [
+        /*
+         * Grades that run on TERMS — three per school year, each with its own
+         * final grades and its own clearance round. Senior High only.
+         * Everything else finalizes once, at the end of the school year.
+         *
+         * MMSC keeps neither quarters nor semesters, so neither word appears in
+         * this system.
+         */
+        'term_based_grades' => ['Grade 11', 'Grade 12'],
+
+        'terms' => [
+            'full_year' => ['key' => 'full_year', 'label' => 'School Year', 'short' => 'SY'],
+            'term1' => ['key' => 'term1', 'label' => 'Term 1', 'short' => 'T1'],
+            'term2' => ['key' => 'term2', 'label' => 'Term 2', 'short' => 'T2'],
+            'term3' => ['key' => 'term3', 'label' => 'Term 3', 'short' => 'T3'],
+        ],
+
+        /*
+         * Which term the school is currently in, for the grades that have them.
+         * Null means "read it from the calendar dates below". Set it explicitly
+         * to override mid-year.
+         */
+        'current_term' => env('MMSC_CURRENT_TERM'),
+
+        /*
+         * The calendar the current term is derived from when it is not pinned
+         * above. Both are needed: with either unset the system says the term is
+         * unconfirmed rather than guessing which third of the year it is in.
+         */
+        'term_1_ends_at' => env('MMSC_TERM_1_ENDS_AT'),
+        'term_2_ends_at' => env('MMSC_TERM_2_ENDS_AT'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | School Head
+    |--------------------------------------------------------------------------
+    |
+    | The School Head supervises, approves exceptions, and performs the final
+    | sign-off. This module is deliberately NOT a grading system and NOT a
+    | department console — it never encodes a grade, never records a payment,
+    | and never clears another office's row.
+    |
+    | Grade-level responsibility is configurable because a school may run
+    | separate principals for Elementary, Junior High and Senior High. The
+    | default below is "everything", which is MMSC today: one Principal.
+    |
+    */
+
+    'school_head' => [
+        /*
+         * The scopes an administrator may assign. A School Head user with no
+         * `school_head_assignments` rows sees every level — the single-principal
+         * case — rather than an empty portal that reads as a fault.
+         */
+        'scopes' => [
+            'elementary' => ['label' => 'Elementary', 'levels' => ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6']],
+            'jhs' => ['label' => 'Junior High School', 'levels' => ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10']],
+            'shs' => ['label' => 'Senior High School', 'levels' => ['Grade 11', 'Grade 12']],
+        ],
+
+        /*
+         * Exception types a department may raise to School Head authority.
+         * `money` marks the ones that carry a peso figure — the amount field is
+         * required for those and hidden for the rest, so a conduct exception is
+         * never made to invent a number.
+         *
+         * Each names the office that may raise it. A department cannot raise a
+         * kind belonging to another office, which is what stops the escalation
+         * channel becoming a way around the departmental boundaries the rest of
+         * the system enforces.
+         */
+        'escalation_kinds' => [
+            'library_fine_waiver' => ['label' => 'Library fine waiver', 'department' => 'library', 'money' => true],
+            'library_replacement' => ['label' => 'Replacement copy accepted', 'department' => 'library', 'money' => true],
+            'library_settlement' => ['label' => 'Lost-book settlement exception', 'department' => 'library', 'money' => true],
+            'accounting_promissory' => ['label' => 'Promissory arrangement', 'department' => 'accounting', 'money' => true],
+            'accounting_extension' => ['label' => 'Approved payment extension', 'department' => 'accounting', 'money' => true],
+            'accounting_exception' => ['label' => 'Financial clearance exception', 'department' => 'accounting', 'money' => true],
+            'canteen_waiver' => ['label' => 'Canteen balance exception', 'department' => 'canteen', 'money' => true],
+            'guidance_sanction' => ['label' => 'Guidance sanction lift', 'department' => 'guidance', 'money' => false],
+        ],
+
+        /*
+         * A decision is never recorded without a reason. These are offered as
+         * quick picks; a School Head may always type their own, and the endpoint
+         * requires real length either way.
+         */
+        'decision_reasons' => [
+            'Approved under School Head authority',
+            'Documented hardship on file',
+            'Replacement in kind accepted in lieu of payment',
+            'Sanction served in full and verified',
+            'Special exemption endorsed by the Registrar',
+        ],
+
+        // Uploads a department may attach to a request, on the private disk.
+        'attachment_max_kb' => 5120,
+
+        /*
+         * The four reports the School Head actually needs. Anything longer is a
+         * list nobody reads. Each renders through headless Chromium and falls
+         * back to a printable page — and says plainly when there is nothing to
+         * report yet rather than producing an empty PDF.
+         */
+        'reports' => [
+            'clearance' => ['label' => 'Clearance Summary', 'note' => 'Cleared, pending, and the office causing each hold'],
+            'withdrawal' => ['label' => 'Withdrawal / Transfer Report', 'note' => 'Reason, clearance standing and finalization date'],
+            'exception' => ['label' => 'Exception / Approval Report', 'note' => 'Every waiver and override decided under School Head authority'],
+            'academic' => ['label' => 'Academic Completion Summary', 'note' => 'Final grades submitted, records finalized, sign-offs outstanding'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Class Adviser portal
+    |--------------------------------------------------------------------------
+    |
+    | Everything policy-shaped about what an adviser may record, kept out of the
+    | code for the same reason fee rates and withdrawal bands are: honors
+    | criteria and school deadlines change, and DepEd's own guidance is revised.
+    | Hard-coding "90.00 qualifies" or a fixed August date would make each of
+    | those a code change, and would quietly outlive the rule it encoded.
+    |
+    */
+
+    'adviser' => [
+        /*
+         * An internal MMSC deadline for outstanding learner requirements, shown
+         * on the adviser's dashboard as a countdown.
+         *
+         * Null by default, and the card is hidden entirely when unset — a
+         * countdown to a date nobody chose is worse than no countdown. Note the
+         * overdue state says the Registrar needs to act; it must never announce
+         * a "DepEd violation", which is not something this system is in a
+         * position to determine.
+         */
+        'compliance_deadline' => env('MMSC_ADVISER_COMPLIANCE_DEADLINE'),
+        'compliance_label' => 'Outstanding learner requirements',
+
+        /*
+         * Academic honors bands, highest first. `min` is the general average at
+         * or above which the band applies.
+         *
+         * MMSC-approved criteria — review these against the school's current
+         * honors policy and DepEd's prevailing guidance each year rather than
+         * assuming the figures below are permanent.
+         */
+        'honors' => [
+            ['key' => 'with_highest_honors', 'label' => 'With Highest Honors', 'min' => 98],
+            ['key' => 'with_high_honors', 'label' => 'With High Honors', 'min' => 95],
+            ['key' => 'with_honors', 'label' => 'With Honors', 'min' => 90],
+        ],
+
+        // Honors are only open to these promotion results. A learner carrying a
+        // deficiency has not completed the year's work, whatever their average.
+        'honors_requires_result' => ['promoted'],
+
+        // How far below a band's floor still reads as "For Review" rather than a
+        // flat refusal. A school's honors policy weighs conduct and attendance
+        // too, so an average just short of the line is a decision for a person,
+        // not an arithmetic refusal by the system.
+        'honors_review_margin' => 0.5,
+
+        /*
+         * Grades where a learner finishes a level rather than moving up one, so
+         * "Completer / Graduated" is a real outcome. Everywhere else the choice
+         * is Promoted / Conditionally Promoted / Retained — the spec is explicit
+         * that one identical status set must not be forced onto Elementary, JHS
+         * and SHS alike.
+         */
+        'completer_grades' => ['Grade 6', 'Grade 10', 'Grade 12'],
+
+        /*
+         * What the adviser confirms before their clearance sign-off unlocks.
+         * Every key here is re-checked server-side; the disabled button is a
+         * convenience, the endpoint is the boundary.
+         */
+        'clearance_checklist' => [
+            [
+                'key' => 'property',
+                'label' => 'Classroom property and accountability checked',
+                'note' => 'Textbooks, borrowed materials and class property surrendered',
+            ],
+            [
+                'key' => 'records',
+                'label' => 'Adviser academic records updated',
+                'note' => 'Marks and attendance recorded up to the last day attended',
+            ],
+            [
+                'key' => 'remarks',
+                'label' => 'Adviser remarks completed',
+                'note' => 'Conduct and endorsement notes entered for the receiving office',
+            ],
+        ],
+
+        /*
+         * Roles allowed to accept and publish a report card. The Class Adviser
+         * is deliberately absent — the whole point of the review stage is that
+         * the person who encoded the result is not the person who releases it.
+         *
+         * `school_head` is listed and will start working the moment that portal
+         * is wired; today only the Registrar has a screen for it.
+         */
+        'report_card_approvers' => ['registrar', 'school_head'],
+
+        'sf9_max_upload_kb' => 5120,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guidance Office
+    |--------------------------------------------------------------------------
+    |
+    | The three switches at the top were design-time props in the original
+    | handoff that the first Blade port hardcoded to "always on". They are
+    | school policy, not facts about the world, so they belong here — a school
+    | that does not exit-interview every leaver should be able to say so
+    | without a code change.
+    |
+    */
+
+    'guidance' => [
+        /*
+         * Whether an unresolved clearance-impacting case hard-blocks the
+         * sign-off, or merely flags it for the counselor's judgement.
+         *
+         * Note what this does *not* control: a case with `clearance_impact`
+         * of `none` is never an obligation either way. Routine counseling
+         * does not become a hold because a switch is on.
+         */
+        'require_no_open_case' => true,
+
+        // Whether a learner on the way out owes Guidance an exit interview.
+        'require_exit_interview' => true,
+
+        // Whether overriding an outstanding obligation demands a named reason.
+        'require_override_reason' => true,
+
+        /*
+         * Which exit routes raise an exit-interview task. Matched against
+         * `student_withdrawals.reason`; an empty list means every withdrawal
+         * raises one. A task is a task — raising it says nothing about the
+         * learner's conduct and must not be presented as though it did.
+         */
+        'exit_interview_required_for' => [],
+
+        // Offered when a counselor overrides an outstanding obligation. Free
+        // text would make the audit log unsortable; this keeps it countable.
+        'override_reasons' => [
+            'Case deferred to next quarter',
+            'Service hours waived by the School Head',
+            'Special Registrar exemption',
+        ],
+
+        'case_categories' => [
+            'Counseling',
+            'Conduct / Discipline',
+            'Attendance concern',
+            'Academic concern',
+            'Peer / Conflict concern',
+            'Child protection concern',
+            'Other school-defined intervention',
+        ],
+
+        'session_types' => [
+            'Routine counseling',
+            'Individual counseling',
+            'Parent / Guardian conference',
+            'Discipline conference',
+            'Intervention session',
+            'Exit interview',
+            'Career guidance',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Library
+    |--------------------------------------------------------------------------
+    |
+    | Circulation rules and the Library's clearance strictness. Every peso
+    | figure here is deliberately **null by default**. DepEd's private-school
+    | fee framework treats library access as a miscellaneous/non-tuition
+    | service, and what a school may charge for a lost book is that school's own
+    | approved policy — inventing a ₱5-a-day fine in code would be asserting a
+    | rule MMSC never adopted, and it would be assessed against real families.
+    |
+    | With the fine unset, an overdue book is a **non-monetary** accountability:
+    | the learner owes the book, and no money is claimed. Set a rate and the
+    | same event posts a charge to Accounting instead.
+    |
+    */
+
+    'library' => [
+        'loan_period_days' => 7,
+
+        // How many titles a learner may hold at once. Null for no limit.
+        'max_loans_per_learner' => 2,
+
+        /*
+         * Pesos per day past the due date, or null for no overdue fine.
+         *
+         * MMSC has not confirmed a fine schedule, so this ships unset — the
+         * same honesty as `fees.tuition_downpayment_percent` carrying a note
+         * that its 20% is a placeholder. Do not fill this in from a guess.
+         */
+        'overdue_fine_per_day' => null,
+
+        // Capped so a book forgotten over the summer cannot accrue a charge
+        // larger than replacing it. Null for no cap.
+        'max_overdue_fine' => null,
+
+        /*
+         * Charged on top of the replacement value when a copy is declared
+         * lost — processing, re-accessioning. Null means the learner owes the
+         * replacement value and nothing more.
+         */
+        'lost_processing_fee' => null,
+
+        /*
+         * Whether an overdue item or unpaid accountability suspends further
+         * borrowing. A circulation rule, not a clearance one.
+         */
+        'block_borrowing_when_outstanding' => true,
+
+        /*
+         * Whether outstanding library items hard-block the sign-off, or merely
+         * advise the librarian. Same switch shape as `guidance.require_no_open_case`
+         * — it was a design-time prop in the handoff that the first Blade port
+         * hardcoded to always-on.
+         */
+        'require_no_outstanding_items' => true,
+
+        // Whether Force Clear demands a named reason. It always demands *a*
+        // reason; this decides whether it must come from the list below.
+        'require_override_reason' => true,
+
+        /*
+         * Force Clear is an exception, and it is only acceptable because of
+         * what it records. Free text would make the audit log unsortable.
+         */
+        'force_clear_reasons' => [
+            'Replacement copy accepted in kind',
+            'Assessment waived on School Head approval',
+            'Material located and returned to shelf',
+            'Special Registrar exemption',
+        ],
+
+        'categories' => [
+            'Textbook',
+            'Reference',
+            'Filipiniana',
+            'Fiction',
+            'Periodical',
+            'Audio-visual',
+        ],
+
+        'damage_levels' => [
+            'Minor — repairable',
+            'Major — rebinding required',
+            'Beyond repair — replacement needed',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Canteen
+    |--------------------------------------------------------------------------
+    |
+    | Counter rules and the Canteen's clearance strictness.
+    |
+    | Note this is an **MMSC institutional clearance**, not a DepEd-mandated
+    | one. DepEd's canteen orders govern canteen operations, food safety and
+    | financial accountability; whether an unpaid canteen tab holds a learner's
+    | exit clearance is the school's own policy, and the wording everywhere in
+    | this module says so rather than dressing it up as a national requirement.
+    |
+    */
+
+    'canteen' => [
+        /*
+         * What a balance means on each kind of account.
+         *
+         *   charge   eat now, settle later — a positive balance is owed
+         *   prepaid  load credit first — unused credit is the school holding
+         *            the family's money, and is never a debt
+         */
+        'account_types' => [
+            'charge' => 'Charge account',
+            'prepaid' => 'Prepaid credit',
+        ],
+
+        'default_account_type' => 'charge',
+
+        /*
+         * How far a charge account may run before the counter refuses another
+         * meal. Null for no limit — MMSC has not set one, and a figure invented
+         * here would start turning learners away at lunch.
+         *
+         * An operating rule, deliberately separate from `require_zero_balance`
+         * below, so relaxing the clearance policy never silently relaxes the
+         * counter's own limit.
+         */
+        'credit_limit' => null,
+
+        // Whether an outstanding balance hard-blocks the sign-off, or merely
+        // advises. Same switch shape as the Library and Guidance offices.
+        'require_zero_balance' => true,
+
+        'payment_modes' => [
+            'cash' => 'Cash',
+            'gcash' => 'GCash',
+            'bank' => 'Bank transfer',
+        ],
+
+        'ticket_prefix' => 'CT',
+
+        // Offered on a correction or waiver request. Free text would make the
+        // audit log unsortable; this keeps it countable.
+        'adjustment_reasons' => [
+            'Transaction posted against the wrong learner',
+            'Incorrect amount encoded',
+            'Duplicate ticket',
+            'Meal not served / order cancelled',
+        ],
+
+        'waiver_reasons' => [
+            'Approved administrative waiver',
+            'Feeding-programme beneficiary',
+            'Balance written off on School Head approval',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Accounting — the shared charge ledger
+    |--------------------------------------------------------------------------
+    |
+    | Non-tuition charges raised by other offices (a lost library book today,
+    | a canteen account tomorrow) land in one ledger owned by Accounting.
+    | The raising office may assess; only Accounting may receipt.
+    |
+    */
+
+    'accounting' => [
+        'charges' => [
+            // Receipt series for these charges, kept apart from admission's
+            // `OR-` book so two tables never allocate the same number.
+            'receipt_prefix' => 'MR',
+
+            'reference_prefix' => 'CHG',
+
+            'methods' => [
+                'cash' => 'Cash',
+                'gcash' => 'GCash',
+                'bank' => 'Bank deposit / transfer',
+                'cheque' => 'Cheque',
+            ],
+
+            /*
+             * Which offices may post a charge. An office not listed here is
+             * refused at the endpoint — an unrecognised `origin` would
+             * otherwise become a charge nobody's screen can display or settle.
+             */
+            'origins' => [
+                'library' => 'Library',
+                'canteen' => 'Canteen',
+            ],
+
+            // A waiver is a decision above the Cashier's pay grade, so it
+            // records who authorised it rather than merely who typed it.
+            'waiver_authorities' => [
+                'School Head',
+                'Principal',
+                'Finance Committee',
+            ],
         ],
     ],
 

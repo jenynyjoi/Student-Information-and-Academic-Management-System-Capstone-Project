@@ -393,6 +393,17 @@ class EnrollmentStatusController extends Controller
 
         RealtimeSync::registrar([RealtimeSync::ENROLLMENT_STATUS, ...$extraTopics]);
 
+        // The learner's own Class Adviser, if they have a finalized section:
+        // verifying a document or converting a learner to Officially Enrolled
+        // changes what that adviser's roster and transferee queue say. Exactly
+        // one adviser is involved, so this is a single broadcast rather than a
+        // fan-out.
+        $student?->loadMissing('section.adviser');
+        RealtimeSync::adviser(
+            $student?->section?->is_finalized ? $student->section->adviser : null,
+            [RealtimeSync::ADVISER_ROSTER],
+        );
+
         return response()->json([
             'ok' => true,
             'message' => $message,

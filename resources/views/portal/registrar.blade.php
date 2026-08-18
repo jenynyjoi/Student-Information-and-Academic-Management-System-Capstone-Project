@@ -125,104 +125,24 @@ $transferRequests = [
 // The student record drawer is fed by StudentRecordsPresenter::record()
 // through /registrar/records/students/{student}.
 
-
-$impSteps = ['Template', 'Upload', 'Preview & validate', 'Commit'];
-$impScenarios = [
-    ['key' => 'new', 'title' => 'New intake / feeder school', 'sub' => 'Fresh applicants or a partner school’s graduating class entering Grade 7.', 'note' => 'Lands as Temporarily Enrolled — documents pending, payment unsettled.', 'noteFg' => '#a16207'],
-    ['key' => 'legacy', 'title' => 'Legacy migration', 'sub' => 'Currently enrolled learners moved over from old software or spreadsheets.', 'note' => 'Reads the clearance columns — verified and paid learners carry over as-is.', 'noteFg' => '#15803d'],
-];
-$impColumnsNew = [
-    ['name' => 'LRN', 'rule' => '12 numeric digits, unique'],
-    ['name' => 'Last Name', 'rule' => 'Required'],
-    ['name' => 'First Name', 'rule' => 'Required'],
-    ['name' => 'Middle Name', 'rule' => 'Optional'],
-    ['name' => 'Suffix', 'rule' => 'Optional — Jr., III'],
-    ['name' => 'Gender', 'rule' => 'M or F'],
-    ['name' => 'Birth Date', 'rule' => 'YYYY-MM-DD'],
-    ['name' => 'Grade Level', 'rule' => 'Required — Grade 7 to Grade 12'],
-    ['name' => 'Track / Strand', 'rule' => 'Required for Senior High'],
-    ['name' => 'Guardian Name', 'rule' => 'Required'],
-    ['name' => 'Guardian Contact No', 'rule' => 'Required — 11 digits'],
-    ['name' => 'Guardian Email', 'rule' => 'Valid email format'],
-];
-$impColumnsLegacy = [
-    ['name' => 'Docs Complete?', 'rule' => 'YES / NO — YES auto-marks the checklist Verified'],
-    ['name' => 'Payment Status', 'rule' => 'FULLY PAID / PARTIAL / UNPAID'],
-    ['name' => 'Previous Balance', 'rule' => 'Number — carry-over debt, 0 if none'],
-];
-$impBatchRows = [
-    ['n' => '1', 'lrn' => '141002337761', 'name' => 'Aguinaldo, Mateo R.', 'level' => 'Grade 7', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '2', 'lrn' => '141002337762', 'name' => 'Bernardo, Chloe M.', 'level' => 'Grade 7', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '3', 'lrn' => '123456', 'name' => 'Santos, Kyla Marie D.', 'level' => 'Grade 8', 'tag' => 'Invalid', 'tagBg' => '#fee2e2', 'tagFg' => '#b91c1c', 'tagIcon' => 'solar:close-circle-bold', 'reason' => 'LRN must be exactly 12 digits', 'docState' => '—', 'payState' => '—'],
-    ['n' => '4', 'lrn' => '141002337763', 'name' => 'Castillo, Jerome P.', 'level' => 'Grade 7', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '5', 'lrn' => '107338291044', 'name' => 'Lim, Precious Anne R.', 'level' => 'Grade 11', 'tag' => 'Duplicate LRN', 'tagBg' => '#ffedd5', 'tagFg' => '#c2410c', 'tagIcon' => 'solar:copy-bold', 'reason' => 'LRN already exists in the registry', 'docState' => '—', 'payState' => '—'],
-    ['n' => '6', 'lrn' => '141002337764', 'name' => 'Dela Cruz, Ysabel T.', 'level' => 'Grade 7', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '7', 'lrn' => '141002337765', 'name' => '(blank)', 'level' => 'Grade 8', 'tag' => 'Invalid', 'tagBg' => '#fee2e2', 'tagFg' => '#b91c1c', 'tagIcon' => 'solar:close-circle-bold', 'reason' => 'First name and last name are blank', 'docState' => '—', 'payState' => '—'],
-    ['n' => '8', 'lrn' => '141002337766', 'name' => 'Espino, Rafael L.', 'level' => 'Grade 9', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '9', 'lrn' => '141002337767', 'name' => 'Fajardo, Nicole A.', 'level' => '—', 'tag' => 'Invalid', 'tagBg' => '#fee2e2', 'tagFg' => '#b91c1c', 'tagIcon' => 'solar:close-circle-bold', 'reason' => 'Grade level is required', 'docState' => '—', 'payState' => '—'],
-    ['n' => '10', 'lrn' => '141002337768', 'name' => 'Gutierrez, Paolo S.', 'level' => 'Grade 10', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '11', 'lrn' => '141002337769', 'name' => 'Hernandez, Bea C.', 'level' => 'Grade 7', 'tag' => 'Warning', 'tagBg' => '#fef3c7', 'tagFg' => '#a16207', 'tagIcon' => 'solar:danger-triangle-bold', 'reason' => 'Guardian email is malformed — record imports without it', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-    ['n' => '12', 'lrn' => '141002337770', 'name' => 'Ilagan, Marco V.', 'level' => 'Grade 7', 'tag' => 'Valid', 'tagBg' => '#dcfce7', 'tagFg' => '#15803d', 'tagIcon' => 'solar:check-circle-bold', 'reason' => 'Ready to import', 'docState' => 'Checklist pending paper', 'payState' => 'SOA generated · awaiting payment'],
-];
-$impSummary = [
-    ['label' => 'Ready to Import', 'value' => '8', 'sub' => 'valid rows, incl. 1 warning', 'bg' => '#f0fdf4', 'border' => '#bbf7d0', 'fg' => '#15803d'],
-    ['label' => 'Duplicate LRN', 'value' => '1', 'sub' => 'already in the registry', 'bg' => '#fff7ed', 'border' => '#fed7aa', 'fg' => '#c2410c'],
-    ['label' => 'Invalid — Needs Fix', 'value' => '3', 'sub' => 'blocked until corrected', 'bg' => '#fef2f2', 'border' => '#fecaca', 'fg' => '#b91c1c'],
-    ['label' => 'Total Rows', 'value' => '12', 'sub' => 'in this batch', 'bg' => '#f8fafc', 'border' => '#e2e8f0', 'fg' => '#334155'],
-];
-$impModulesNew = [
-    ['title' => 'Documents module', 'icon' => 'solar:folder-with-files-bold', 'tag' => 'PENDING SUBMISSION', 'tagBg' => '#fef3c7', 'tagFg' => '#a16207', 'lines' => [
-        'Blank checklist created per grade level — PSA, SF9, Good Moral, 2x2.',
-        'No scans required; the Registrar clicks Verify from Original at the window.',
-        'SF10 stays a school-to-school transmittal and is never collected from the learner.',
-    ]],
-    ['title' => 'Cashier / Finance module', 'icon' => 'solar:wallet-money-bold', 'tag' => 'AWAITING PAYMENT', 'tagBg' => '#fef3c7', 'tagFg' => '#a16207', 'lines' => [
-        'Statement of Account generated from grade level and strand.',
-        'Learner appears instantly in the Cashier search directory.',
-        'Status flips to Paid once the Cashier logs the O.R. number or voucher.',
-    ]],
-];
+$impSteps = ['Mode & template', 'Upload', 'Preview & validate', 'Committed'];
+// Everything else the import wizard needs is real, and comes from
+// LearnerImportPresenter via $importOptionsRaw — the modes, the two DepEd
+// templates, the sections a learner can be placed into, and the validated
+// result of whatever file was uploaded.
 // Withdrawal is now a real Student Status the Registrar sets on the record
 // drawer, so the mockup withdrawal wizard and its fixtures are gone.
 
 // ENROLLMENT STATUS — counters and the Pending Document Fulfillment queue now
 // come from EnrollmentStatusPresenter via $enrollmentRaw.
 
-// Fixtures for the screens this task did not touch — Clearance Sign-Off,
-// Document Requests, Year-End & Rollover and Settings are still mockups.
-$deptTally = [
-    ['icon' => 'solar:wallet-bold', 'label' => 'Cashier / Finance', 'officer' => 'Arnel P. Batac', 'ratio' => '6 / 8', 'pct' => '75%', 'color' => '#f29c35'],
-    ['icon' => 'solar:book-bold', 'label' => 'Library', 'officer' => 'Marilou Salas', 'ratio' => '6 / 8', 'pct' => '75%', 'color' => '#f29c35'],
-    ['icon' => 'solar:box-bold', 'label' => 'Property & Facilities', 'officer' => 'Ronnie Duran', 'ratio' => '6 / 8', 'pct' => '75%', 'color' => '#f29c35'],
-    ['icon' => 'solar:folder-bold', 'label' => 'Registrar / Records', 'officer' => 'Ma. Rosario Cruz', 'ratio' => '6 / 8', 'pct' => '75%', 'color' => '#f29c35'],
-    ['icon' => 'solar:user-heart-bold', 'label' => 'Guidance & Prefect', 'officer' => 'Ms. Cherry Ilagan', 'ratio' => '7 / 8', 'pct' => '88%', 'color' => '#65a30d'],
-    ['icon' => 'solar:user-id-bold', 'label' => 'Class Adviser', 'officer' => 'per section', 'ratio' => '7 / 8', 'pct' => '88%', 'color' => '#65a30d'],
-];
-$deptCols = [
-    ['label' => 'Cash.', 'officer' => 'Cashier / Finance'],
-    ['label' => 'Lib.', 'officer' => 'Library'],
-    ['label' => 'Prop.', 'officer' => 'Property & Facilities'],
-    ['label' => 'Reg.', 'officer' => 'Registrar / Records'],
-    ['label' => 'Guid.', 'officer' => 'Guidance & Prefect'],
-    ['label' => 'Adv.', 'officer' => 'Class Adviser'],
-];
-$sectionOptions = ['All sections', 'Grade 11 — Aquinas', 'Grade 8 — St. Agnes', 'Grade 10 — St. Dominic', 'Grade 11 — STEM A', 'Grade 11 — STEM B', 'Grade 7 — St. Francis', 'Grade 6 — Sto. Niño', 'Grade 4 — San Lorenzo'];
-$clearanceStateFilters = [
-    ['label' => 'All', 'bg' => '#0d4c8f', 'fg' => '#fff', 'border' => '#0d4c8f'],
-    ['label' => 'Cleared', 'bg' => '#fff', 'fg' => '#64748b', 'border' => '#e2e8f0'],
-    ['label' => 'Pending', 'bg' => '#fff', 'fg' => '#64748b', 'border' => '#e2e8f0'],
-    ['label' => 'On Hold', 'bg' => '#fff', 'fg' => '#64748b', 'border' => '#e2e8f0'],
-];
-$clearanceRows = [
-    ['name' => 'Precious Anne R. Lim', 'section' => 'Grade 11 — Aquinas', 'marks' => ['●','●','●','●','●','●'], 'pct' => '100%', 'progress' => '6/6', 'barColor' => '#22c55e', 'state' => 'CLEARED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d'],
-    ['name' => 'Kyla Marie D. Santos', 'section' => 'Grade 8 — St. Agnes', 'marks' => ['⚠','⚠','●','○','●','●'], 'pct' => '50%', 'progress' => '3/6', 'barColor' => '#dc2626', 'state' => 'ON HOLD', 'stateBg' => '#fee2e2', 'stateFg' => '#b91c1c'],
-    ['name' => 'Ezekiel J. Domingo', 'section' => 'Grade 10 — St. Dominic', 'marks' => ['●','●','●','○','●','●'], 'pct' => '83%', 'progress' => '5/6', 'barColor' => '#f29c35', 'state' => 'PENDING', 'stateBg' => '#fef3c7', 'stateFg' => '#a16207'],
-    ['name' => 'Lorenzo B. Macaraeg', 'section' => 'Grade 11 — STEM A', 'marks' => ['●','●','⚠','●','●','○'], 'pct' => '67%', 'progress' => '4/6', 'barColor' => '#dc2626', 'state' => 'ON HOLD', 'stateBg' => '#fee2e2', 'stateFg' => '#b91c1c'],
-    ['name' => 'Hannah Mae B. Solis', 'section' => 'Grade 11 — STEM B', 'marks' => ['●','○','⚠','●','●','●'], 'pct' => '67%', 'progress' => '4/6', 'barColor' => '#dc2626', 'state' => 'ON HOLD', 'stateBg' => '#fee2e2', 'stateFg' => '#b91c1c'],
-    ['name' => 'Rafael M. Aguilar', 'section' => 'Grade 7 — St. Francis', 'marks' => ['⚠','●','●','●','○','●'], 'pct' => '67%', 'progress' => '4/6', 'barColor' => '#dc2626', 'state' => 'ON HOLD', 'stateBg' => '#fee2e2', 'stateFg' => '#b91c1c'],
-    ['name' => 'Miguel Antonio F. Cruz', 'section' => 'Grade 6 — Sto. Niño', 'marks' => ['●','●','●','●','●','●'], 'pct' => '100%', 'progress' => '6/6', 'barColor' => '#22c55e', 'state' => 'CLEARED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d'],
-    ['name' => 'Danica Rose L. Mendoza', 'section' => 'Grade 4 — San Lorenzo', 'marks' => ['●','●','●','●','●','●'], 'pct' => '100%', 'progress' => '6/6', 'barColor' => '#22c55e', 'state' => 'CLEARED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d'],
-];
+// CLEARANCE SIGN-OFF is real now — its department tally, matrix and filters all
+// come from RegistrarClearancePresenter via $clearanceRaw. Only the state-filter
+// chip labels stay here, because they are chrome rather than data.
+//
+// Fixtures for the screens this task did not touch — Year-End & Rollover and
+// Settings are still mockups.
+$clearanceStateFilters = ['All', 'Cleared', 'Pending', 'On Hold'];
 $reqTabs = ['Learner requests', 'Outbound — we are requesting', 'Inbound — requested from us'];
 // Document Requests is real now — its three queues come from the
 // controller ($docRequestsRaw / $recordTransfersRaw), not from fixtures.
@@ -258,7 +178,7 @@ $accountFields = [
 ];
 $gates = [
     ['gate' => 'Promotion', 'icon' => 'solar:medal-ribbons-star-bold', 'tint' => '#eff6ff', 'fg' => '#1d4ed8', 'pct' => '75%', 'ratio' => '349 / 468', 'q' => 'Did the student pass academically?', 'owner' => 'Class Adviser → Registrar', 'out' => 'Promoted / Conditional / Retained'],
-    ['gate' => 'Clearance', 'icon' => 'solar:clipboard-check-bold', 'tint' => '#f0fdf4', 'fg' => '#16a34a', 'pct' => '88%', 'ratio' => '412 / 468', 'q' => 'Does the student still owe the school anything?', 'owner' => '8 departments → Registrar', 'out' => 'Cleared / On Hold'],
+    ['gate' => 'Clearance', 'icon' => 'solar:clipboard-check-bold', 'tint' => '#f0fdf4', 'fg' => '#16a34a', 'pct' => '88%', 'ratio' => '412 / 468', 'q' => 'Does the student still owe the school anything?', 'owner' => '6 preceding offices → School Head', 'out' => 'Cleared / On Hold'],
     ['gate' => 'Enrollment', 'icon' => 'solar:wallet-bold', 'tint' => '#fffbeb', 'fg' => '#d97706', 'pct' => '49%', 'ratio' => '231 / 468', 'q' => 'Is the family returning, and have they paid?', 'owner' => 'Parent → Cashier', 'out' => 'Confirmed / Unconfirmed'],
 ];
 $eosyTabs = ['Close-Out', 'Promotion', 'Rollover', 'Remedial', 'Confirmation'];
@@ -413,8 +333,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 sync.register('registrar:sectioning', () => this.syncSectioning());
                 sync.register('registrar:enrollment-status', () => this.syncEnrollment());
                 sync.register('registrar:student-records', () => this.syncRecords());
+                // The clearance matrix rides the same topic: every office that
+                // signs a row already fires it, so a new office wired up later
+                // refreshes this screen without remembering a second constant.
+                sync.register('registrar:student-records', () => this.syncClearance());
                 sync.register('registrar:corrections', () => this.syncCorrections());
                 sync.register('registrar:transfers', () => this.syncTransfers());
+                sync.register('registrar:report-cards', () => this.syncReportCards());
                 sync.register('registrar:document-requests', () => this.syncDocRequests());
                 sync.register('registrar:record-transfers', () => this.syncRecordTransfers());
             },
@@ -473,6 +398,10 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             async syncDocRequests() {
                 const data = await this.syncGet('{{ route('registrar.sync.document-requests') }}');
                 if (data) this.docQueue = data;
+            },
+            async syncReportCards() {
+                const data = await this.syncGet('{{ route('registrar.sync.report-cards') }}');
+                if (data) this.reportCards = data;
             },
             async syncRecordTransfers() {
                 const data = await this.syncGet('{{ route('registrar.sync.record-transfers') }}');
@@ -948,6 +877,11 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             secBlockers: {{ Illuminate\Support\Js::from($sectioningRaw['blockers']) }},
             secMinStudents: {{ Illuminate\Support\Js::from($sectioningRaw['min_students']) }},
 
+            // Grade list, strands and capacity bounds — served by
+            // SectioningPresenter so the Create Section form offers exactly what
+            // SectioningController::store() will accept.
+            sectioningForm: {{ Illuminate\Support\Js::from($sectioningRaw['form']) }},
+
             // Section Transfer requests are still a mockup — they need their own
             // table before they can be acted on for real.
             /* Requests raised by families from their own portals. Both are
@@ -960,6 +894,69 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             corrApplied: '',
             corrParts: { first_name: '', middle_name: '', last_name: '', suffix: '' },
             corrMode: 'review',
+
+            /* End-of-year results submitted by Class Advisers. Accepting a
+               result and releasing it to the family are two separate acts —
+               see ReportCardReviewController. */
+            reportCards: {{ Illuminate\Support\Js::from($reportCardsRaw) }},
+            cardOpenId: null,
+            cardMode: 'review',
+            cardHonors: '',
+            cardNote: '',
+            cardReason: '',
+            cardBusy: false,
+            cardError: '',
+
+            get cardCount() { return this.reportCards.rows.length; },
+            get cardCurrent() { return this.reportCards.rows.find(c => c.id === this.cardOpenId) || null; },
+
+            openCard(id) {
+                const c = this.reportCards.rows.find(x => x.id === id);
+                if (!c) return;
+                this.cardOpenId = id;
+                this.cardMode = 'review';
+                this.cardHonors = c.honors || '';
+                this.cardNote = '';
+                this.cardReason = '';
+                this.cardError = '';
+            },
+            async cardPost(action, body) {
+                if (this.cardBusy) return;
+                this.cardBusy = true;
+                this.cardError = '';
+                try {
+                    const res = await fetch('{{ url('registrar/report-cards') }}/' + this.cardOpenId + '/' + action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify(body || {}),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        this.cardError = Object.values(data.errors || {}).flat()[0] || data.message || 'That action could not be completed.';
+                        return;
+                    }
+                    this.reportCards = data.reportCards;
+                    this.cardOpenId = null;
+                    this.flash(data.message || 'Done.');
+                } catch (e) {
+                    this.cardError = 'Could not reach the server. Please try again.';
+                } finally {
+                    this.cardBusy = false;
+                }
+            },
+            approveCard() { this.cardPost('approve', { honors: this.cardHonors || null, note: this.cardNote || null }); },
+            publishCard() { this.cardPost('publish', {}); },
+            returnCard() {
+                if (this.cardReason.trim().length < 10) {
+                    this.cardError = 'Give the adviser a reason of at least 10 characters.';
+                    return;
+                }
+                this.cardPost('return', { reason: this.cardReason });
+            },
 
             get corrCount() { return this.corrQueue.length; },
             get corrCurrent() { return this.corrQueue.find(r => r.id === this.corrOpenId) || null; },
@@ -1073,9 +1070,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
              * once — re-rendering from the response is the only way they stay
              * consistent with each other.
              */
-            async secPost(path, body, method = 'POST') {
+            // `quiet` suppresses the toast and stashes the field-keyed errors
+            // instead, so a form can put each message beside its own input.
+            secLastErrors: null,
+            async secPost(path, body, method = 'POST', quiet = false) {
                 if (this.secBusy) return null;
                 this.secBusy = true;
+                this.secLastErrors = null;
                 try {
                     const res = await fetch('{{ url('registrar/sectioning') }}' + path, {
                         method,
@@ -1089,7 +1090,8 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     const data = await res.json().catch(() => ({}));
 
                     if (res.status === 422) {
-                        this.flash(Object.values(data.errors || {}).flat()[0] || 'That could not be saved.');
+                        this.secLastErrors = data.errors || {};
+                        if (!quiet) this.flash(Object.values(data.errors || {}).flat()[0] || 'That could not be saved.');
                         return null;
                     }
                     if (!res.ok) { this.flash(data.message || 'Something went wrong.'); return null; }
@@ -1115,6 +1117,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 this.secLocked = payload.finalized;
                 this.secStatusLabel = payload.status_label;
                 this.secBlockers = payload.blockers;
+                if (payload.form) this.sectioningForm = payload.form;
             },
 
             get secStats() {
@@ -1272,6 +1275,143 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 if (done) { this.secReopenOpen = false; if (this.rosterData) this.openRoster(this.rosterData.id); }
             },
 
+            /* ---- Create Section -------------------------------------------
+             | Grade Level → Strand (Senior High only) → Section Name →
+             | Class Adviser (optional) → Capacity Limit, then a live preview.
+             |
+             | The school year is not a field. It comes from the active year and
+             | is shown in the header, so a section cannot be filed under a year
+             | somebody mistyped into a form.
+             |
+             | Everything checked here is checked again by the server. This is
+             | the courtesy that tells the Registrar which input is wrong before
+             | they press the button; SectioningController::store() is what
+             | actually decides.
+             */
+            secNew: { grade_level: '', strand: '', name: '', adviser_id: '', capacity: '' },
+            secAdviserQuery: '',
+            secServerErrors: {},
+
+            get secForm() { return this.sectioningForm; },
+
+            openNewSection() {
+                if (this.secLocked) { this.flash('Sectioning is finalized — reopen it to add a section.'); return; }
+                this.secNew = {
+                    grade_level: '', strand: '', name: '', adviser_id: '',
+                    capacity: String(this.secForm.capacity_default),
+                };
+                this.secAdviserQuery = '';
+                this.secServerErrors = {};
+                this.secNewOpen = true;
+            },
+
+            // Senior High streams by strand; nothing else does. Driven by the
+            // same config list AcademicTerm reads, so the form and the endpoint
+            // cannot disagree about which grades stream.
+            get secNeedsStrand() {
+                return this.secForm.strand_grades.includes(this.secNew.grade_level);
+            },
+
+            secBandSuffix(grade) {
+                const n = parseInt(String(grade).replace(/\D+/g, ''), 10);
+                if (n >= 11) return '  ·  Senior High';
+                if (n >= 7) return '  ·  Junior High';
+                return '  ·  Elementary';
+            },
+
+            get secAdviserMatches() {
+                const q = this.secAdviserQuery.trim().toLowerCase();
+                const all = this.adviserOptions || [];
+                return q ? all.filter(a => (a.label || '').toLowerCase().includes(q)) : all;
+            },
+
+            /* ---- Live preview ---- */
+
+            get secPreviewName() {
+                if (!this.secNew.grade_level) return 'Choose a grade level to preview';
+                const name = this.secNew.name.trim();
+                return name ? this.secNew.grade_level + ' — ' + name : this.secNew.grade_level + ' — …';
+            },
+            get secPreviewMeta() {
+                const bits = ['S.Y. ' + this.secForm.academic_year];
+                if (this.secNeedsStrand && this.secNew.strand) bits.push(this.secNew.strand);
+                const cap = parseInt(this.secNew.capacity, 10);
+                if (Number.isInteger(cap) && cap > 0) bits.push('0 / ' + cap + ' learners');
+                const adviser = (this.adviserOptions || []).find(a => String(a.id) === String(this.secNew.adviser_id));
+                bits.push(adviser ? adviser.label : 'No adviser yet');
+                return bits.join('  ·  ');
+            },
+
+            /* ---- Validation, reported beside the field it belongs to ---- */
+
+            get secErrors() {
+                const e = { ...this.secServerErrors };
+                const n = this.secNew;
+
+                if (this.secTouched.grade_level && !n.grade_level) e.grade_level = 'Choose a grade level.';
+                if (this.secTouched.strand && this.secNeedsStrand && !n.strand) e.strand = 'Senior High sections are created per strand — choose one.';
+                if (this.secTouched.name && !n.name.trim()) e.name = 'Give the section a name.';
+
+                if (this.secTouched.capacity) {
+                    const raw = String(n.capacity).trim();
+                    const cap = Number(raw);
+                    if (raw === '') e.capacity = 'Set a capacity limit.';
+                    else if (!/^\d+$/.test(raw)) e.capacity = 'The capacity limit must be a whole number.';
+                    else if (cap < this.secForm.capacity_min) e.capacity = 'The capacity limit must be at least ' + this.secForm.capacity_min + '.';
+                    else if (cap > this.secForm.capacity_max) e.capacity = 'The capacity limit cannot exceed ' + this.secForm.capacity_max + '.';
+                }
+
+                return e;
+            },
+
+            // A field only reports a problem once the Registrar has touched it
+            // or tried to submit — the same gate the admission form uses, so an
+            // untouched form is not a wall of red.
+            get secTouched() {
+                return {
+                    grade_level: this.secAttempted || !!this.secNew.grade_level,
+                    strand: this.secAttempted || !!this.secNew.strand,
+                    name: this.secAttempted || !!this.secNew.name,
+                    capacity: this.secAttempted || String(this.secNew.capacity).trim() !== '',
+                };
+            },
+            secAttempted: false,
+
+            get secNewValid() {
+                const n = this.secNew;
+                const raw = String(n.capacity).trim();
+                if (!n.grade_level || !n.name.trim() || !/^\d+$/.test(raw)) return false;
+                if (Number(raw) < this.secForm.capacity_min || Number(raw) > this.secForm.capacity_max) return false;
+                return !this.secNeedsStrand || !!n.strand;
+            },
+
+            async submitNewSection() {
+                this.secAttempted = true;
+                this.secServerErrors = {};
+                if (!this.secNewValid) return;
+
+                const done = await this.secPost('/sections', {
+                    grade_level: this.secNew.grade_level,
+                    // Never sent for a grade that does not stream — the server
+                    // refuses one there, and so should the form.
+                    strand: this.secNeedsStrand ? this.secNew.strand : null,
+                    name: this.secNew.name.trim(),
+                    adviser_id: this.secNew.adviser_id || null,
+                    capacity: Number(this.secNew.capacity),
+                }, 'POST', true);
+
+                if (done) {
+                    this.secNewOpen = false;
+                    this.secAttempted = false;
+                } else if (this.secLastErrors) {
+                    // Field-keyed, so each message lands beside its own input
+                    // rather than in a toast the Registrar has to map back.
+                    this.secServerErrors = Object.fromEntries(
+                        Object.entries(this.secLastErrors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+                    );
+                }
+            },
+
             createSection(payload) { return this.secPost('/sections', payload); },
 
             // ---- Edit section (name / capacity / adviser)
@@ -1321,10 +1461,69 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             recOpen: false,
             recTab: 1,
 
-            // clearance
+            /*
+             | CLEARANCE SIGN-OFF — monitoring and consolidation only.
+             |
+             | Six preceding offices (Accounting, Registrar, Canteen, Guidance,
+             | Library, Class Adviser) sign in any order; the School Head signs
+             | last and only once all six have. Each department moves its own
+             | row from its own portal, and this screen reflects that — there is
+             | no toggle here and no endpoint behind one.
+             */
+            clearanceData: {{ Illuminate\Support\Js::from($clearanceRaw) }},
             clearanceQuery: '',
             clearanceSection: 'All sections',
+            clearanceGrade: 'All grades',
+            clearanceStrand: 'All strands',
             clearanceStateFilter: 'All',
+            clearanceOpenId: null,
+
+            get clearancePreceding() { return this.clearanceData.preceding; },
+            get clearanceFinal() { return this.clearanceData.final; },
+            get clearanceTally() { return this.clearanceData.tally; },
+            get clearanceStats() { return this.clearanceData.stats; },
+            get clearanceFilters() { return this.clearanceData.filters; },
+            get clearancePrecedingCount() { return this.clearanceData.preceding_count; },
+            get clearanceTotalCount() { return this.clearanceData.total_count; },
+
+            // The strand filter is Senior High only, so it is hidden entirely
+            // unless the grade filter is on an SHS grade (or still on All and
+            // the roster actually has strands in it).
+            get clearanceShowStrand() {
+                if (!this.clearanceFilters.strands.length) return false;
+                if (this.clearanceGrade === 'All grades') return true;
+                return this.clearanceFilters.shs_levels.includes(this.clearanceGrade);
+            },
+
+            get clearanceVisible() {
+                const q = this.clearanceQuery.trim().toLowerCase();
+                return this.clearanceData.rows.filter(r => {
+                    if (this.clearanceSection !== 'All sections' && r.section !== this.clearanceSection) return false;
+                    if (this.clearanceGrade !== 'All grades' && r.grade_level !== this.clearanceGrade) return false;
+                    if (this.clearanceShowStrand && this.clearanceStrand !== 'All strands' && r.strand !== this.clearanceStrand) return false;
+                    if (this.clearanceStateFilter !== 'All' && r.state !== this.clearanceStateFilter.toUpperCase()) return false;
+                    if (!q) return true;
+                    return r.name.toLowerCase().includes(q)
+                        || (r.student_no || '').toLowerCase().includes(q)
+                        || (r.level_label || '').toLowerCase().includes(q);
+                });
+            },
+            get clearanceCountLabel() {
+                return this.clearanceVisible.length + ' of ' + this.clearanceData.rows.length + ' learners';
+            },
+
+            findClearance(id) { return this.clearanceData.rows.find(r => r.id === id) || null; },
+            get clearanceDrawer() { return this.clearanceOpenId ? this.findClearance(this.clearanceOpenId) : null; },
+            openClearance(r) { this.clearanceOpenId = r.id; },
+            closeClearance() { this.clearanceOpenId = null; },
+
+            async syncClearance() {
+                try {
+                    const res = await fetch('{{ route('registrar.sync.clearance') }}', { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    this.clearanceData = await res.json();
+                } catch (e) { /* a missed background refresh is not worth surfacing */ }
+            },
 
             // document requests
             reqTab: 0,
@@ -1863,10 +2062,286 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 const done = await this.recPost('/withdrawal/cancel', { reason: this.wdCancelReason.trim() }, 'POST');
                 if (done) { this.wdCancelOpen = false; this.wdCancelReason = ''; }
             },
+            /* ===================== LEARNER BATCH IMPORT =====================
+             | Real, and wired to Registrar\LearnerImportController.
+             |
+             | Every step round-trips to the server. The browser holds what the
+             | Registrar is typing (mode, context, file) and the last result the
+             | server returned; it never decides whether a row is valid, whether
+             | a duplicate exists, or what the counters say. That is the whole
+             | reason the preview can be trusted: it is the same validation the
+             | commit re-runs against the live database.
+             */
             impOpen: false,
             impStep: 1,
-            impScenario: 'new',
             impFile: '',
+            impFileObject: null,
+            impMode: 'new_intake',
+            impDuplicatePolicy: 'skip',
+            impEnrollmentStatus: 'temporarily_enrolled',
+            impConfirmUpdates: false,
+            impRowFilter: 'All',
+            impBusy: false,
+            impError: '',
+            impResult: null,
+            impBatchId: null,
+            impBatchRef: '',
+            impCommitted: '',
+            impOptions: {{ Illuminate\Support\Js::from($importOptionsRaw) }},
+            impCtx: {
+                academic_year: {{ Illuminate\Support\Js::from(config('mmsc.academic_year')) }},
+                grade_level: '', section: '', term: '', track_strand: '',
+            },
+
+            impStart() {
+                this.impOpen = true;
+                this.impStep = 1;
+                this.impFile = '';
+                this.impFileObject = null;
+                this.impResult = null;
+                this.impBatchId = null;
+                this.impBatchRef = '';
+                this.impError = '';
+                this.impConfirmUpdates = false;
+                this.impRowFilter = 'All';
+            },
+            impClose() { this.impOpen = false; },
+
+            // Senior High is decided by the grade level, never chosen — the same
+            // rule AcademicTerm applies everywhere else in the system.
+            get impIsShs() {
+                return this.impOptions.shs_grades.includes(this.impCtx.grade_level);
+            },
+            get impRecommended() { return this.impIsShs ? 'shs' : 'k10'; },
+
+            // Only a real recommendation once a grade level has been picked.
+            // Before that the badge would just be sitting on whichever template
+            // happens to be the default, which recommends nothing.
+            get impHasRecommendation() { return !!this.impCtx.grade_level; },
+
+            // ACADEMIC TRACK - SCIENCE TECHNOLOGY ENGINEERING AND MATHEMATICS
+            // — one field, two halves, exactly as the shape the register's own
+            // Track and Strand cell wants. (No double quotes in this attribute:
+            // one anywhere inside it, comments included, truncates the whole
+            // x-data expression and every binding on the page dies.)
+            get impTrackStrandValid() {
+                const parts = (this.impCtx.track_strand || '').split(/\s*[-–—/|]\s*/);
+                return parts.length >= 2 && parts[0].trim() !== '' && parts.slice(1).join(' ').trim() !== '';
+            },
+
+            // Every grade the school runs, not only the ones that already have a
+            // section: a feeder-school list is often imported before the
+            // Registrar has sectioned that year, and the learners land
+            // unassigned until they do.
+            get impGradeOptions() {
+                // Grade 1 to Grade 12. MMSC has no Kinder.
+                const all = [];
+                for (let i = 1; i <= 12; i++) all.push('Grade ' + i);
+                return all;
+            },
+            get impSectionOptions() {
+                return (this.impOptions.sections || []).filter(s =>
+                    !this.impCtx.grade_level || s.grade_level === this.impCtx.grade_level);
+            },
+
+            // The batch's context rides along so the downloaded register comes
+            // back with its school year, grade and section already filled in.
+            get impTemplateQuery() {
+                const q = new URLSearchParams(Object.entries(this.impCtx).filter(([, v]) => v));
+                return q.toString() ? '?' + q : '';
+            },
+            impTemplateUrl(key) {
+                return '{{ url('registrar/import/template') }}/' + key + this.impTemplateQuery;
+            },
+            // Built separately rather than by appending to the URL above — the
+            // query string has to stay last, and '?a=b/csv' is not a path.
+            impCsvUrl(key) {
+                return '{{ url('registrar/import/template') }}/' + key + '/csv';
+            },
+            get impErrorsUrl() {
+                return '{{ url('registrar/import') }}/' + this.impBatchId + '/errors';
+            },
+
+            impPick(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                this.impFileObject = file;
+                this.impFile = file.name;
+                this.impError = '';
+            },
+
+            get impVisibleRows() {
+                if (!this.impResult) return [];
+                const map = { Valid: 'valid', Duplicate: 'duplicate', Invalid: 'invalid' };
+                if (this.impRowFilter === 'All') return this.impResult.rows;
+                return this.impResult.rows.filter(r => r.status === map[this.impRowFilter]);
+            },
+
+            // Existing versus imported, for the fields a re-import usually
+            // differs on. Only the ones that actually differ are listed — a
+            // wall of identical values teaches the Registrar nothing.
+            impDiff(row) {
+                if (!row.existing) return [];
+                const labels = {
+                    guardian_name: 'Guardian', guardian_mobile: 'Guardian contact',
+                    guardian_email: 'Guardian email', address_street: 'Street',
+                    address_barangay: 'Barangay', address_city: 'City',
+                    religion: 'Religion', mother_tongue: 'Mother tongue',
+                    ip_ethnic_group: 'IP / Ethnic group',
+                };
+                return Object.entries(row.existing.fields)
+                    .filter(([field, existing]) => (row[field] || '') !== (existing || '') && (row[field] || ''))
+                    .map(([field, existing]) => ({
+                        field, label: labels[field] || field,
+                        existing, imported: row[field],
+                    }));
+            },
+
+            get impCanAdvance() {
+                if (this.impStep === 1) {
+                    if (!this.impCtx.academic_year) return false;
+                    // Senior High needs the term and both halves of the
+                    // track/strand before a register can even be downloaded.
+                    if (this.impIsShs && (!this.impCtx.term || !this.impTrackStrandValid)) return false;
+                    return true;
+                }
+                if (this.impStep === 2) return !!this.impFileObject;
+                if (this.impStep === 3) {
+                    if (!this.impResult || !this.impResult.can_commit) return false;
+                    if (this.impDuplicatePolicy === 'update' && this.impResult.has_duplicates) return this.impConfirmUpdates;
+                    return true;
+                }
+                return false;
+            },
+
+            async impBack() {
+                if (this.impStep > 1) this.impStep = this.impStep - 1;
+            },
+
+            async impNext() {
+                if (!this.impCanAdvance || this.impBusy) return;
+                if (this.impStep === 1) { this.impStep = 2; return; }
+                if (this.impStep === 2) { await this.impUpload(); return; }
+                if (this.impStep === 3) { await this.impCommit(); }
+            },
+
+            async impUpload() {
+                this.impBusy = true;
+                this.impError = '';
+                const body = new FormData();
+                body.append('file', this.impFileObject);
+                body.append('mode', this.impMode);
+                body.append('duplicate_policy', this.impDuplicatePolicy);
+                body.append('enrollment_status', this.impEnrollmentStatus);
+                Object.entries(this.impCtx).forEach(([k, v]) => { if (v) body.append(k, v); });
+
+                try {
+                    const res = await fetch('{{ route('registrar.import.upload') }}', {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                        body,
+                    });
+                    const data = await res.json();
+                    if (!res.ok) { this.impError = data.message || Object.values(data.errors || {}).flat()[0] || 'That file could not be read.'; return; }
+                    this.impResult = data.result;
+                    this.impBatchId = data.result.batch.id;
+                    this.impBatchRef = data.result.batch.reference;
+                    this.impStep = 3;
+                } catch (e) {
+                    this.impError = 'Could not reach the server.';
+                } finally { this.impBusy = false; }
+            },
+
+            async impCommit() {
+                this.impBusy = true;
+                this.impError = '';
+                try {
+                    const res = await fetch('{{ url('registrar/import') }}/' + this.impBatchId + '/commit', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json', 'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                        },
+                        body: JSON.stringify({ confirm_updates: this.impConfirmUpdates }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) { this.impError = data.message || Object.values(data.errors || {}).flat()[0] || 'The import could not be committed.'; return; }
+                    this.impResult = data.result;
+                    this.impOptions = data.options;
+                    this.impCommitted = data.message;
+                    this.impStep = 4;
+                    // The registry, the sectioning board and the enrollment
+                    // queue all just changed; pull them rather than leaving the
+                    // Registrar looking at a stale roster.
+                    this.syncRecords(); this.syncSectioning(); this.syncEnrollment(); this.syncClearance();
+                } catch (e) {
+                    this.impError = 'Could not reach the server.';
+                } finally { this.impBusy = false; }
+            },
+
+            get impAudit() {
+                if (!this.impResult) return [];
+                const b = this.impResult.batch;
+                return [
+                    { label: 'Import ID', value: b.reference },
+                    { label: 'User', value: b.user || '—' },
+                    { label: 'Timestamp', value: b.committed_at || b.created_at },
+                    { label: 'Import type', value: b.mode_label },
+                    { label: 'File', value: b.file_name },
+                    { label: 'School year', value: b.academic_year },
+                    { label: 'Grade level', value: b.grade_level || 'From the sheet' },
+                    { label: 'Rows uploaded', value: b.counts.uploaded },
+                    { label: 'Rows imported', value: b.counts.imported },
+                    { label: 'Rows updated', value: b.counts.updated },
+                    { label: 'Rows skipped', value: b.counts.skipped },
+                    { label: 'Rows invalid', value: b.counts.invalid },
+                ];
+            },
+
+            /*
+             | What the import actually did to each module — and, just as
+             | importantly, what it did not. Every line here is a claim the
+             | commit can stand behind: a checklist raised, never a document
+             | received; an enrollment event, never a fee.
+             */
+            get impModuleEffects() {
+                const legacy = this.impMode === 'legacy';
+                return [
+                    {
+                        title: 'Documents', icon: 'solar:folder-with-files-bold',
+                        tag: legacy ? 'NOT STARTED' : 'PENDING SUBMISSION',
+                        bg: legacy ? '#f1f5f9' : '#fef3c7', fg: legacy ? '#64748b' : '#a16207',
+                        line: legacy
+                            ? 'No checklist raised — these learners submitted their paperwork before this system existed.'
+                            : 'A blank checklist per learner. Nothing is marked submitted; the Document workflow records what actually arrives.',
+                    },
+                    {
+                        title: 'Accounting', icon: 'solar:wallet-money-bold',
+                        tag: 'NOT YET ASSESSED', bg: '#f1f5f9', fg: '#64748b',
+                        line: 'The Cashier sees the enrollment. No assessment, fee or balance was created — an imported figure would be a fee nobody quoted.',
+                    },
+                    {
+                        title: 'Section & Adviser', icon: 'solar:user-id-bold',
+                        tag: 'CONNECTED', bg: '#dcfce7', fg: '#15803d',
+                        line: 'Learners placed in the chosen section appear on that adviser\'s roster automatically — nothing to add by hand.',
+                    },
+                    {
+                        title: 'Academic records', icon: 'solar:diploma-verified-bold',
+                        tag: 'CONTEXT ONLY', bg: '#eff6ff', fg: '#0d4c8f',
+                        line: 'The school year\'s record exists with no result in it. Final grades are encoded by the adviser and accepted at the end of the cycle.',
+                    },
+                    {
+                        title: 'Clearance', icon: 'solar:clipboard-check-bold',
+                        tag: 'ALL PENDING', bg: '#fef3c7', fg: '#a16207',
+                        line: 'Every office reads as Pending until it signs its own row. The import cleared nobody, and cannot.',
+                    },
+                    {
+                        title: 'School Head', icon: 'solar:shield-user-bold',
+                        tag: 'AWAITING OFFICES', bg: '#f1f5f9', fg: '#64748b',
+                        line: 'The final signature becomes available per learner once all six preceding offices have cleared them.',
+                    },
+                ];
+            },
 
             /* ===================== ENROLLMENT STATUS =====================
              | Real data. The counters are counts of the students table, and
@@ -2271,7 +2746,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     <p class="mt-0.5 text-xs text-blue-200" x-text="{
                         dashboard: 'Admissions and records overview', review: 'Verify scans, then approve, flag, or reject',
                         enrollment: 'Officially vs. Temporarily Enrolled', sectioning: 'Create sections, set capacity, assign advisers and students',
-                        records: 'Master registry — Student No. is the school key, LRN is the DepEd key', clearance: 'Six departments · consolidated by the registrar',
+                        records: 'Master registry — Student No. is the school key, LRN is the DepEd key', clearance: 'Six preceding offices · consolidated by the Registrar',
                         requests: 'Records we are chasing, and records other schools want from us', eosy: 'Close S.Y. 2026–2027 and open S.Y. 2027–2028',
                         announcements: 'Write notices, curate the calendar, publish to the online portals',
                         settings: 'School year, enrollment periods, requirements, notifications, and your profile'
@@ -2508,6 +2983,73 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                                 </td>
                                                 <td class="px-5.5 py-3 text-right">
                                                     <button @click="openCorrection(r.id)" class="rounded-[7px] border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">Review</button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- PROMOTION AND SF9 REVIEW — end-of-year results submitted
+                         by Class Advisers. Accepting one writes the permanent
+                         record; publishing it to the family is a separate act,
+                         so a result can be corrected after it is agreed but
+                         before anybody outside the school has seen it. Hidden
+                         entirely when empty, same rule as the queue above. --}}
+                    <template x-if="cardCount">
+                        <div class="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5.5 py-4 dark:border-slate-800">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#eff6ff]">
+                                        <iconify-icon icon="solar:diploma-verified-bold" width="18" class="text-[#0d4c8f]"></iconify-icon>
+                                    </div>
+                                    <div>
+                                        <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Promotion &amp; SF9 Review</h3>
+                                        <p class="m-0 mt-0.5 text-[11.5px] text-slate-400">End-of-year results from Class Advisers — accepting writes the permanent record, publishing releases it to the family</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-1.5">
+                                    <span x-show="reportCards.counts.for_review" class="rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11px] font-bold text-[#a16207]" x-text="reportCards.counts.for_review + ' for review'"></span>
+                                    <span x-show="reportCards.counts.finalized" class="rounded-full bg-[#dbeafe] px-2.5 py-1 text-[11px] font-bold text-[#1d4ed8]" x-text="reportCards.counts.finalized + ' to publish'"></span>
+                                </div>
+                            </div>
+                            <div class="nsb overflow-x-auto">
+                                <table class="w-full min-w-190 border-collapse text-[12.5px]">
+                                    <thead>
+                                        <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                            <th class="px-5.5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learner</th>
+                                            <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Average</th>
+                                            <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Action taken</th>
+                                            <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Honors</th>
+                                            <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Status</th>
+                                            <th class="px-5.5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="c in reportCards.rows" :key="c.id">
+                                            <tr class="border-b border-slate-100 dark:border-slate-800">
+                                                <td class="px-5.5 py-3">
+                                                    <div class="font-medium uppercase tracking-wide text-slate-700 dark:text-slate-300" x-text="c.name"></div>
+                                                    <div class="text-[11px] text-slate-400"><span x-text="c.section"></span> · <span x-text="c.adviser"></span></div>
+                                                </td>
+                                                <td class="px-3 py-3 tabular-nums font-semibold text-slate-700 dark:text-slate-200" x-text="c.general_average === null ? '—' : Number(c.general_average).toFixed(2)"></td>
+                                                <td class="px-3 py-3">
+                                                    <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + c.result_bg + ';color:' + c.result_fg" x-text="c.result_label"></span>
+                                                    <div x-show="c.back_subjects" class="mt-1 text-[10.5px] text-slate-400" x-text="c.back_subjects"></div>
+                                                </td>
+                                                <td class="px-3 py-3">
+                                                    <div class="text-slate-600 dark:text-slate-300" x-text="c.honors_label || '—'"></div>
+                                                    <div x-show="c.honors_eligibility_label" class="text-[10.5px] font-semibold"
+                                                         :class="c.honors_eligibility === 'qualified' ? 'text-[#15803d]' : (c.honors_eligibility === 'for_review' ? 'text-[#a16207]' : 'text-slate-400')"
+                                                         x-text="c.honors_eligibility_label"></div>
+                                                </td>
+                                                <td class="px-3 py-3">
+                                                    <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + c.status_bg + ';color:' + c.status_fg" x-text="c.status_label"></span>
+                                                </td>
+                                                <td class="px-5.5 py-3 text-right">
+                                                    <button @click="openCard(c.id)" class="rounded-[7px] border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white" x-text="c.can_approve ? 'Review' : 'Publish'"></button>
                                                 </td>
                                             </tr>
                                         </template>
@@ -3336,6 +3878,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                             <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Mother Tongue</span>
                                             <input x-model="wiForm.mother_tongue" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                         </label>
+                                        {{-- SF1 asks every learner for this; optional, and free
+                                             text because the recognised groups are regional and
+                                             not ours to shorten into a dropdown. --}}
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">IP / Ethnic Group</span>
+                                            <input x-model="wiForm.ip_ethnic_group" placeholder="If applicable" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        </label>
                                     </div>
 
                                     <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -3927,7 +4476,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <button @click="onAutoSection()" :disabled="secLocked" :class="secLocked ? 'opacity-50' : 'opacity-100'" class="flex items-center gap-1.5 rounded-lg border border-[#86efac] bg-white px-3.5 py-2.25 text-xs font-semibold text-[#16a34a] dark:bg-slate-900">
                                     <iconify-icon icon="solar:magic-stick-3-linear" width="15"></iconify-icon>Auto-Section (balanced)
                                 </button>
-                                <button @click="secNewOpen = true" class="flex items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2.25 text-xs font-semibold text-white">
+                                <button @click="openNewSection()" class="flex items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2.25 text-xs font-semibold text-white">
                                     <iconify-icon icon="solar:add-circle-bold" width="15"></iconify-icon>New Section
                                 </button>
                                 {{-- Enabled only when the server says there is nothing left
@@ -4198,64 +4747,116 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
                 </div>
 
-                {{-- New Section drawer --}}
+                {{-- ================= CREATE SECTION =================
+                     Fields in the order the spec sets them: Grade Level, Strand,
+                     Section Name, Class Adviser, Capacity Limit — then a live
+                     preview of what will be created.
+
+                     The school year is not an input. It comes from the active
+                     year and is shown in the header, so a section cannot be
+                     filed under a year somebody mistyped.
+
+                     Every rule below is re-checked by SectioningController::store();
+                     this form is the courtesy, the endpoint is the boundary. --}}
                 <div x-show="secNewOpen" x-cloak @click="secNewOpen = false" class="fixed inset-0 z-[200] flex justify-end bg-slate-900/50">
-                    <div @click.stop x-data="{ name:'', level:'', strand:'', adviser_id:'', cap:'40' }" class="flex h-full w-105 max-w-full flex-col bg-white shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
+                    <div @click.stop class="flex h-full w-110 max-w-full flex-col bg-white shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
                         <div class="flex flex-none items-start justify-between gap-3.5 bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-6 py-5">
                             <div>
-                                <div class="text-[15px] font-bold text-white">New Section</div>
-                                <div class="mt-0.75 text-[11.5px] text-[#8fb3d9]">S.Y. 2026–2027 · advisers can be reassigned later</div>
+                                <div class="text-[15px] font-bold text-white">Create Section</div>
+                                <div class="mt-0.75 flex items-center gap-2 text-[11.5px] text-[#8fb3d9]">
+                                    <span class="rounded-full bg-white/15 px-2 py-0.5 font-semibold text-white">S.Y. <span x-text="secForm.academic_year"></span></span>
+                                    <span>Set by the school year in use</span>
+                                </div>
                             </div>
                             <button @click="secNewOpen = false" title="Close" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:border-yellow-300 hover:bg-yellow-300/20 hover:text-yellow-300">
                                 <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
                             </button>
                         </div>
+
                         <div class="nsb flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5.5">
-                            <div>
-                                <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Section name</div>
-                                <input x-model="name" placeholder="e.g. STEM C, or St. Agnes" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <div class="mt-1.25 text-[10.5px] text-slate-400">The grade level is prefixed automatically — "STEM C" displays as "Grade 11 — STEM C".</div>
-                            </div>
+
+                            {{-- 1 — GRADE LEVEL --}}
                             <div>
                                 <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Grade level <span class="text-red-600">*</span></div>
-                                <input x-model="level" placeholder="e.g. Grade 11" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            </div>
-                            <div>
-                                <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Strand</div>
-                                <select x-model="strand" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    <option value="">None — Elementary / JHS core</option>
-                                    <option value="stem">STEM</option><option value="abm">ABM</option><option value="humss">HUMSS</option>
-                                    <option value="ict">ICT</option><option value="tourism">Tourism</option><option value="cookery">Cookery</option>
-                                    <option value="industrial-arts">Industrial Arts</option><option value="bread-pastry">Bread &amp; Pastry</option>
+                                <select x-model="secNew.grade_level" :class="secErrors.grade_level ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'" class="w-full rounded-lg border px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:bg-slate-800 dark:text-slate-300">
+                                    <option value="">— Select a grade level —</option>
+                                    <template x-for="g in secForm.grade_levels" :key="g">
+                                        <option :value="g" x-text="g + secBandSuffix(g)"></option>
+                                    </template>
                                 </select>
-                                <div class="mt-1.25 text-[10.5px] text-slate-400">Must match the learners' strand exactly — only Senior High streams this way.</div>
+                                <div x-show="secErrors.grade_level" x-cloak class="mt-1.25 text-[10.5px] font-semibold text-red-600" x-text="secErrors.grade_level"></div>
                             </div>
+
+                            {{-- 2 — STRAND. Senior High only: Elementary and JHS do not
+                                 stream, and asking them for a strand would produce sections
+                                 no learner in that grade could ever join. --}}
+                            <template x-if="secNeedsStrand">
+                                <div>
+                                    <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Strand <span class="text-red-600">*</span></div>
+                                    <select x-model="secNew.strand" :class="secErrors.strand ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'" class="w-full rounded-lg border px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:bg-slate-800 dark:text-slate-300">
+                                        <option value="">— Select a strand —</option>
+                                        <template x-for="s in secForm.strands" :key="s.code">
+                                            <option :value="s.code" x-text="s.label"></option>
+                                        </template>
+                                    </select>
+                                    <div x-show="secErrors.strand" x-cloak class="mt-1.25 text-[10.5px] font-semibold text-red-600" x-text="secErrors.strand"></div>
+                                    <div x-show="!secErrors.strand" class="mt-1.25 text-[10.5px] text-slate-400">Stored and displayed as the acronym. Only the DepEd register spells it out in full.</div>
+                                </div>
+                            </template>
+                            <template x-if="secNew.grade_level && !secNeedsStrand">
+                                <div class="flex items-start gap-2.25 rounded-[10px] bg-[#f8fafc] px-3.5 py-2.5 dark:bg-slate-800/60">
+                                    <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
+                                    <div class="text-[10.5px] leading-relaxed text-slate-500"><span x-text="secNew.grade_level"></span> does not stream by strand, so none is asked for. Strands apply to Senior High only.</div>
+                                </div>
+                            </template>
+
+                            {{-- 3 — SECTION NAME --}}
+                            <div>
+                                <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Section name <span class="text-red-600">*</span></div>
+                                <input x-model="secNew.name" :placeholder="secNeedsStrand ? 'e.g. STEM A' : 'e.g. St. Matthew'" :class="secErrors.name ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'" class="w-full rounded-lg border px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:bg-slate-800 dark:text-slate-300">
+                                <div x-show="secErrors.name" x-cloak class="mt-1.25 text-[10.5px] font-semibold text-red-600" x-text="secErrors.name"></div>
+                                <div x-show="!secErrors.name" class="mt-1.25 text-[10.5px] text-slate-400">Must be unique for this school year, grade level<span x-show="secNeedsStrand"> and strand</span>.</div>
+                            </div>
+
+                            {{-- 4 — CLASS ADVISER. Optional by design: a school builds its
+                                 sections before it has settled who teaches them. --}}
                             <div>
                                 <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Class adviser</div>
-                                <select x-model="adviser_id" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    <option value="">Unassigned — assign later</option>
-                                    <template x-for="a in adviserOptions" :key="a.id">
+                                <input x-model="secAdviserQuery" placeholder="Search a teacher by name..." class="mb-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                <select x-model="secNew.adviser_id" size="4" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <option value="">Unassigned</option>
+                                    <template x-for="a in secAdviserMatches" :key="a.id">
                                         <option :value="a.id" x-text="a.label"></option>
                                     </template>
                                 </select>
-                                <div class="mt-1.25 text-[10.5px] text-slate-400">Leave blank to create the section as Unassigned.</div>
+                                <div x-show="!secAdviserMatches.length && secAdviserQuery.trim()" x-cloak class="mt-1.25 text-[10.5px] text-slate-400">No teacher matches “<span x-text="secAdviserQuery"></span>”.</div>
+                                <div class="mt-1.25 text-[10.5px] text-slate-400">Optional. Can be assigned later.</div>
                             </div>
+
+                            {{-- 5 — CAPACITY LIMIT --}}
                             <div>
-                                <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Capacity limit</div>
-                                <input x-model="cap" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                <div class="mt-1.25 text-[10.5px] text-slate-400">Assignment is blocked once the roster hits this number.</div>
+                                <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Capacity limit <span class="text-red-600">*</span></div>
+                                <input x-model="secNew.capacity" type="number" inputmode="numeric" :min="secForm.capacity_min" :max="secForm.capacity_max" :class="secErrors.capacity ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'" class="w-full rounded-lg border px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:bg-slate-800 dark:text-slate-300">
+                                <div x-show="secErrors.capacity" x-cloak class="mt-1.25 text-[10.5px] font-semibold text-red-600" x-text="secErrors.capacity"></div>
+                                <div x-show="!secErrors.capacity" class="mt-1.25 text-[10.5px] text-slate-400">A whole number from <span x-text="secForm.capacity_min"></span> to <span x-text="secForm.capacity_max"></span>. Assignment is refused once the roster reaches it.</div>
                             </div>
-                            <div class="flex items-start gap-2.75 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-4 py-3.5">
-                                <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
-                                <div class="text-[11.5px] leading-relaxed text-slate-600">New sections start empty. Use Auto-Section or the Class Roster drawer to assign learners afterwards.</div>
+
+                            {{-- 6 — LIVE PREVIEW --}}
+                            <div class="rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-4 py-3.5">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-[#0d4c8f]">Preview</div>
+                                <div class="mt-1 text-[15px] font-bold text-slate-900" x-text="secPreviewName"></div>
+                                <div class="mt-0.5 text-[11px] text-[#1e3a5f]" x-text="secPreviewMeta"></div>
                             </div>
+
+                            <div x-show="secErrors.form" x-cloak class="rounded-[10px] bg-[#fef2f2] px-4 py-3 text-[11.5px] leading-relaxed text-[#b91c1c]" x-text="secErrors.form"></div>
                         </div>
+
                         <div class="flex flex-none justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40">
                             <button @click="secNewOpen = false" class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
                             <button
-                                @click="createSection({ name, grade_level: level, strand: strand || null, adviser_id: adviser_id || null, capacity: Number(cap) }).then(ok => { if (ok) { secNewOpen = false; name=''; level=''; strand=''; adviser_id=''; cap='40'; } })"
-                                :disabled="!name.trim() || !level.trim() || secBusy"
-                                :class="name.trim() && level.trim() && !secBusy ? 'bg-[#0d4c8f]' : 'bg-slate-300 cursor-not-allowed'"
+                                @click="submitNewSection()"
+                                :disabled="!secNewValid || secBusy"
+                                :class="secNewValid && !secBusy ? 'bg-[#0d4c8f]' : 'bg-slate-300 cursor-not-allowed'"
                                 class="rounded-lg border-none px-4.5 py-2.5 text-[12.5px] font-bold text-white">Create Section</button>
                         </div>
                     </div>
@@ -4977,7 +5578,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                     <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-800 dark:bg-slate-900">
                                         <div class="mb-1 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Current End-of-Year Clearance</div>
                                         <div class="mb-4 text-[11.5px] text-slate-400">
-                                            Live state across the seven offices. A hold here does not change the learner's Student Status.
+                                            Live state across the six preceding offices and the School Head's final sign-off. A hold here does not change the learner's Student Status.
                                         </div>
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <template x-for="c in recData.clearance" :key="c.key">
@@ -5013,7 +5614,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                         </div>
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                             <template x-for="ind in [
-                                                { label: 'Clearance', sub: recData.header.hold.clearance.complete ? 'All seven offices cleared' : 'Not every office has cleared yet', v: recData.header.hold.clearance },
+                                                { label: 'Clearance', sub: recData.header.hold.clearance.complete ? 'Six preceding offices plus the School Head' : 'Not every office has cleared yet', v: recData.header.hold.clearance },
                                                 { label: 'Financial Clearance', sub: 'Accounting', v: recData.header.hold.financial_clearance },
                                                 { label: 'SF10 Release', sub: recData.header.hold.sf10_release.on_hold ? ('Held by ' + recData.header.hold.sf10_release.reasons.join(', ')) : 'Accounting and Library cleared', v: recData.header.hold.sf10_release }
                                             ]" :key="ind.label">
@@ -5303,29 +5904,54 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
                 </div>
 
-                {{-- ================= CLEARANCE ================= --}}
+                {{-- ================= CLEARANCE =================
+                     Monitoring and consolidation. Each department signs its own
+                     row from its own portal and this screen reflects it — the
+                     marks are spans, not buttons, and there is no endpoint here
+                     that could move another office's clearance. --}}
                 <div x-show="activeTab === 'clearance'">
-                    <div class="mb-5.5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        @foreach ($deptTally as $d)
+                    {{-- The six preceding offices --}}
+                    <div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <template x-for="d in clearanceTally.filter(t => !t.final)" :key="d.key">
                             <div class="rounded-[10px] border border-slate-200 bg-white px-4.5 py-4 dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-3 flex items-center gap-2.25">
-                                    <iconify-icon icon="{{ $d['icon'] }}" width="16" class="flex-none text-[#0d4c8f]"></iconify-icon>
-                                    <span title="{{ $d['label'] }}" class="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">{{ $d['label'] }}</span>
-                                    <span class="text-[11.5px] font-bold text-slate-900 dark:text-slate-100">{{ $d['ratio'] }}</span>
+                                    <iconify-icon :icon="d.icon" width="16" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                                    <span :title="d.label" class="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="d.label"></span>
+                                    <span class="text-[11.5px] font-bold text-slate-900 dark:text-slate-100" x-text="d.ratio"></span>
                                 </div>
                                 <div class="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                    <div class="h-1.5 rounded-full" style="width:{{ $d['pct'] }};background:{{ $d['color'] }}"></div>
+                                    <div class="h-1.5 rounded-full" :style="'width:' + d.percent + '%;background:' + d.color"></div>
                                 </div>
-                                <div class="mt-2.25 text-[10.5px] text-slate-400">{{ $d['officer'] }}</div>
+                                <div class="mt-2.25 text-[10.5px]" :style="'color:' + (d.held ? '#b91c1c' : '#94a3b8')" x-text="d.note"></div>
                             </div>
-                        @endforeach
+                        </template>
                     </div>
+
+                    {{-- The School Head is not a seventh peer — it is the final
+                         signature the six are a precondition for, so its card is
+                         set apart rather than sitting in the grid above. --}}
+                    <template x-for="d in clearanceTally.filter(t => t.final)" :key="d.key">
+                        <div class="mb-5.5 flex flex-wrap items-center gap-4 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4.5 py-4">
+                            <iconify-icon :icon="d.icon" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                            <div class="min-w-55 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[13px] font-bold text-[#0d4c8f]" x-text="d.label"></span>
+                                    <span class="rounded-full bg-[#0d4c8f] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-white">Final Sign-Off</span>
+                                </div>
+                                <div class="mt-0.5 text-[11.5px] leading-relaxed text-[#1e3a5f]">A learner becomes eligible for the School Head signature only once all <span x-text="clearancePrecedingCount"></span> preceding offices have cleared. The Registrar monitors readiness; the School Head signs.</div>
+                            </div>
+                            <div class="flex-none text-right">
+                                <div class="text-[15px] font-bold text-slate-900 dark:text-slate-100" x-text="d.ratio"></div>
+                                <div class="text-[10.5px] text-[#a16207]" x-text="d.note"></div>
+                            </div>
+                        </div>
+                    </template>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex flex-wrap items-center justify-between gap-3.5 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                             <div class="min-w-55 flex-1">
                                 <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Clearance matrix</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">&#9679; cleared &middot; &#9675; awaiting sign-off &middot; &#9888; on hold — hover a mark for detail, click to toggle</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">&#9679; cleared &middot; &#9675; awaiting sign-off &middot; &#9888; on hold — hover a mark for detail, or open a learner for the full record. Each office signs its own row.</div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="relative h-9 w-55 flex-none">
@@ -5333,52 +5959,197 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                     <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
                                 </div>
                                 <select x-model="clearanceSection" class="h-9 flex-none rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    @foreach ($sectionOptions as $opt)
-                                        <option value="{{ $opt }}">{{ $opt }}</option>
-                                    @endforeach
+                                    <option value="All sections">All sections</option>
+                                    <template x-for="s in clearanceFilters.sections" :key="s">
+                                        <option :value="s" x-text="s"></option>
+                                    </template>
+                                </select>
+                                <select x-model="clearanceGrade" class="h-9 flex-none rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <option value="All grades">All grades</option>
+                                    <template x-for="g in clearanceFilters.grade_levels" :key="g">
+                                        <option :value="g" x-text="g"></option>
+                                    </template>
+                                </select>
+                                {{-- Senior High only. Hidden entirely otherwise, rather than
+                                     offered as an empty dropdown against an Elementary roster. --}}
+                                <select x-show="clearanceShowStrand" x-cloak x-model="clearanceStrand" class="h-9 flex-none rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <option value="All strands">All strands</option>
+                                    <template x-for="s in clearanceFilters.strands" :key="s">
+                                        <option :value="s" x-text="s"></option>
+                                    </template>
                                 </select>
                                 @foreach ($clearanceStateFilters as $f)
-                                    <button @click="clearanceStateFilter = '{{ $f['label'] }}'" :class="clearanceStateFilter === '{{ $f['label'] }}' ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.75 text-[11.5px] font-semibold">{{ $f['label'] }}</button>
+                                    <button @click="clearanceStateFilter = '{{ $f }}'" :class="clearanceStateFilter === '{{ $f }}' ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.75 text-[11.5px] font-semibold">{{ $f }}</button>
                                 @endforeach
                             </div>
                         </div>
                         <div class="nsb overflow-x-auto">
-                            <table class="w-full min-w-215 border-collapse text-[12.5px]">
+                            <table class="w-full min-w-235 border-collapse text-[12.5px]">
                                 <thead>
                                     <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
                                         <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learner</th>
-                                        @foreach ($deptCols as $c)
-                                            <th title="{{ $c['officer'] }}" class="h-11.5 w-21.5 px-1 py-2.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">{{ $c['label'] }}</th>
-                                        @endforeach
+                                        <template x-for="c in clearancePreceding" :key="c.key">
+                                            <th :title="c.label" class="h-11.5 w-19 px-1 py-2.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-slate-400" x-text="c.short"></th>
+                                        </template>
+                                        <th :title="clearanceFinal.label + ' — Final Sign-Off'" class="h-11.5 w-19 border-l border-slate-200 px-1 py-2.5 text-center text-[9.5px] font-semibold uppercase tracking-wide text-[#0d4c8f] dark:border-slate-700" x-text="clearanceFinal.short"></th>
                                         <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Overall</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($clearanceRows as $r)
+                                    <template x-for="r in clearanceVisible" :key="r.id">
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5 py-3">
-                                                <div @click="openProfile()" class="w-fit cursor-pointer font-medium uppercase tracking-wide text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300">{{ $r['name'] }}</div>
-                                                <div class="text-[11px] text-slate-400">{{ $r['section'] }}</div>
+                                                <div @click="openClearance(r)" class="w-fit cursor-pointer font-medium uppercase tracking-wide text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300" x-text="r.name"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="r.level_label"></div>
+                                                {{-- Who is holding, and why — read straight off the row
+                                                     rather than found by opening each learner. --}}
+                                                <template x-if="r.holds.length">
+                                                    <div class="mt-1 flex flex-col gap-0.5">
+                                                        <span class="text-[10px] font-bold uppercase tracking-wide text-[#b91c1c]">Held by</span>
+                                                        <template x-for="h in r.holds" :key="h.label">
+                                                            <span class="text-[10.5px] leading-snug text-[#b91c1c]"><span class="font-semibold" x-text="h.label"></span> — <span x-text="h.reason"></span></span>
+                                                        </template>
+                                                    </div>
+                                                </template>
                                             </td>
-                                            @foreach ($r['marks'] as $mi => $mark)
+                                            <template x-for="o in r.offices.filter(x => !x.final)" :key="o.key">
                                                 <td class="px-1 py-3 text-center">
-                                                    <button title="{{ $deptCols[$mi]['label'] }} ({{ $deptCols[$mi]['officer'] }}) — {{ $mark === '●' ? 'cleared' : ($mark === '⚠' ? 'on hold' : 'awaiting sign-off') }}" class="h-6.5 w-6.5 rounded-[7px] border-none bg-transparent p-0 text-sm" style="color:{{ $mark === '●' ? '#16a34a' : ($mark === '⚠' ? '#dc2626' : '#cbd5e1') }}">{{ $mark }}</button>
+                                                    <span :title="o.title" class="inline-block h-6.5 w-6.5 text-sm leading-6.5" :style="'color:' + o.mark_color" x-text="o.mark"></span>
                                                 </td>
-                                            @endforeach
+                                            </template>
+                                            <template x-for="o in r.offices.filter(x => x.final)" :key="o.key">
+                                                <td class="border-l border-slate-100 px-1 py-3 text-center dark:border-slate-800">
+                                                    <span :title="o.title + (r.ready_for_head ? '' : ' — awaiting the preceding offices')" class="inline-block h-6.5 w-6.5 text-sm leading-6.5" :style="'color:' + o.mark_color" x-text="o.mark"></span>
+                                                </td>
+                                            </template>
                                             <td class="px-5 py-3 text-right">
                                                 <div class="inline-flex items-center gap-2.5">
                                                     <span class="block h-1.5 w-14 flex-none overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                                        <span class="block h-1.5 rounded-full" style="width:{{ $r['pct'] }};background:{{ $r['barColor'] }}"></span>
+                                                        <span class="block h-1.5 rounded-full" :style="'width:' + r.percent + '%;background:' + r.bar_color"></span>
                                                     </span>
-                                                    <span class="text-[11px] tabular-nums text-slate-500">{{ $r['progress'] }}</span>
-                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" style="background:{{ $r['stateBg'] }};color:{{ $r['stateFg'] }}">{{ $r['state'] }}</span>
+                                                    <span class="whitespace-nowrap text-[11px] tabular-nums text-slate-500" x-text="r.progress_label"></span>
+                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="'background:' + r.state_bg + ';color:' + r.state_fg" x-text="r.state"></span>
                                                 </div>
+                                                <template x-if="r.ready_for_head && r.state !== 'CLEARED'">
+                                                    <div class="mt-1 text-[10px] font-semibold text-[#0d4c8f]">Ready for School Head sign-off</div>
+                                                </template>
                                             </td>
                                         </tr>
-                                    @endforeach
+                                    </template>
                                 </tbody>
                             </table>
                         </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+                            <span class="text-[11px] text-slate-400" x-text="clearanceCountLabel"></span>
+                            <span class="text-[11px] text-slate-400">
+                                <span x-text="clearanceStats.cleared"></span> cleared &middot;
+                                <span x-text="clearanceStats.pending"></span> pending &middot;
+                                <span x-text="clearanceStats.on_hold"></span> on hold &middot;
+                                <span x-text="clearanceStats.ready_for_head"></span> ready for the School Head
+                            </span>
+                        </div>
+                        <div x-show="!clearanceVisible.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">
+                            <template x-if="!clearanceData.rows.length">
+                                <div>No learners are enrolled for this school year yet. The matrix fills as the Registrar enrolls and sections them.</div>
+                            </template>
+                            <template x-if="clearanceData.rows.length">
+                                <div>No learners match these filters.</div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ---------- Clearance detail drawer ----------
+                     Read-only: the specific status, reason, remarks, sign-off
+                     date and responsible user for every office. --}}
+                <div x-show="clearanceOpenId" x-cloak class="fixed inset-0 z-70 flex items-center justify-center bg-slate-900/45 p-4" @click.self="closeClearance()">
+                    <div class="max-h-[88vh] w-full max-w-150 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <template x-if="clearanceDrawer">
+                            <div class="flex max-h-[88vh] flex-col">
+                                <div class="flex items-start gap-3.5 border-b border-slate-100 px-6 py-5 dark:border-slate-800">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-[15px] font-bold text-slate-900 dark:text-slate-100" x-text="clearanceDrawer.name"></div>
+                                        <div class="mt-0.5 text-[12px] text-slate-400">
+                                            <span x-text="clearanceDrawer.student_no"></span> &middot;
+                                            <span x-text="clearanceDrawer.level_label"></span> &middot;
+                                            <span x-text="clearanceDrawer.cycle.cycle_label"></span>
+                                        </div>
+                                    </div>
+                                    <span class="flex-none rounded-full px-2.5 py-1 text-[10.5px] font-bold" :style="'background:' + clearanceDrawer.state_bg + ';color:' + clearanceDrawer.state_fg" x-text="clearanceDrawer.progress_label + ' — ' + clearanceDrawer.state"></span>
+                                    <button @click="closeClearance()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
+                                        <iconify-icon icon="solar:close-circle-linear" width="19"></iconify-icon>
+                                    </button>
+                                </div>
+
+                                <div class="nsb flex-1 overflow-y-auto px-6 py-5">
+                                    <div class="mb-3 flex items-center gap-2">
+                                        <span class="text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">The <span x-text="clearancePrecedingCount"></span> preceding offices</span>
+                                        <span class="h-px flex-1 bg-slate-100 dark:bg-slate-800"></span>
+                                        <span class="text-[11px] font-bold" :style="'color:' + (clearanceDrawer.ready_for_head ? '#15803d' : '#c2410c')" x-text="clearanceDrawer.preceding_label"></span>
+                                    </div>
+
+                                    <div class="flex flex-col gap-2">
+                                        <template x-for="o in clearanceDrawer.offices.filter(x => !x.final)" :key="o.key">
+                                            <div class="rounded-[10px] border border-slate-200 px-3.5 py-3 dark:border-slate-800">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="o.label"></span>
+                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+                                                          :style="'background:' + (o.cleared ? '#dcfce7' : (o.held ? '#fee2e2' : '#f1f5f9')) + ';color:' + (o.cleared ? '#15803d' : (o.held ? '#b91c1c' : '#64748b'))"
+                                                          x-text="o.cleared ? 'Cleared' : (o.held ? 'On hold' : 'Awaiting sign-off')"></span>
+                                                    <span class="flex-1"></span>
+                                                    <span class="text-[10.5px] text-slate-400" x-show="o.signed_at" x-text="o.signed_at"></span>
+                                                </div>
+                                                <div class="mt-1 text-[11.5px] leading-relaxed" :style="'color:' + (o.held ? '#b91c1c' : '#64748b')"
+                                                     x-text="o.reason || o.remarks || (o.cleared ? 'No remarks recorded.' : 'This office has not answered yet.')"></div>
+                                                {{-- "Signed by" only against an actual sign-off. A row
+                                                     that is held or reverted still carries whoever last
+                                                     wrote to it, and calling that a signature would put a
+                                                     name against a clearance nobody gave. --}}
+                                                <div class="mt-1 text-[10.5px] text-slate-400" x-show="o.signed_by">
+                                                    Signed by <span class="font-semibold" x-text="o.signed_by"></span>
+                                                </div>
+                                                <div class="mt-1 text-[10.5px] text-slate-400" x-show="o.updated_by">
+                                                    Last updated by <span class="font-semibold" x-text="o.updated_by"></span><span x-show="o.updated_at"> &middot; <span x-text="o.updated_at"></span></span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <div class="mb-3 mt-5 flex items-center gap-2">
+                                        <span class="text-[10px] font-bold uppercase tracking-[.07em] text-[#0d4c8f]">Final sign-off</span>
+                                        <span class="h-px flex-1 bg-[#dbeafe]"></span>
+                                    </div>
+
+                                    <template x-for="o in clearanceDrawer.offices.filter(x => x.final)" :key="o.key">
+                                        <div class="rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-3.5 py-3">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="text-[12.5px] font-bold text-[#0d4c8f]" x-text="o.label"></span>
+                                                <span class="rounded-full bg-[#0d4c8f] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-white">Final Sign-Off</span>
+                                                <span class="flex-1"></span>
+                                                <span class="text-[10.5px] text-slate-500" x-show="o.signed_at" x-text="o.signed_at"></span>
+                                            </div>
+                                            <div class="mt-1 text-[11.5px] leading-relaxed text-[#1e3a5f]"
+                                                 x-text="o.cleared
+                                                    ? (o.remarks || 'Clearance complete.')
+                                                    : (clearanceDrawer.ready_for_head
+                                                        ? 'All ' + clearancePrecedingCount + ' preceding offices have cleared — awaiting the School Head signature.'
+                                                        : 'Not yet eligible: ' + clearanceDrawer.offices.filter(x => !x.final && !x.cleared).map(x => x.label).join(', ') + ' still to clear.')"></div>
+                                            <div class="mt-1 text-[10.5px] text-slate-500" x-show="o.signed_by">
+                                                Signed by <span class="font-semibold" x-text="o.signed_by"></span>
+                                            </div>
+                                            <div class="mt-1 text-[10.5px] text-slate-500" x-show="o.updated_by">
+                                                Last updated by <span class="font-semibold" x-text="o.updated_by"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="flex items-start gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-6 py-3.5 dark:border-slate-800 dark:bg-slate-950">
+                                    <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
+                                    <div class="text-[10.5px] leading-relaxed text-slate-500">Each office signs its own clearance from its own portal — this view is the Registrar's consolidation of what they have recorded, and updates as they do. Senior High learners clear once per term — three times a school year; everyone else clears once, for the whole year.</div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
@@ -6729,7 +7500,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             <option value="All">All student statuses</option>
                             <template x-for="(label, key) in recordsStudentStatuses" :key="key"><option :value="label" x-text="label"></option></template>
                         </select>
-                        <button @click="impOpen = true; impStep = 1" title="Batch-import learners from a DepEd SF1 spreadsheet" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3 text-[11.5px] font-semibold text-white">
+                        <button @click="impStart()" title="Batch-import learners from a DepEd SF1 or SF1-SHS register" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3 text-[11.5px] font-semibold text-white">
                             <iconify-icon icon="solar:import-linear" width="14"></iconify-icon>Import Batch
                         </button>
                         <button @click="rosterPickerOpen = true" title="Choose a class to view" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-900">
@@ -6851,17 +7622,30 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
                 </div>
 
-                {{-- Excel Batch Import Wizard --}}
-                <div x-show="impOpen" x-cloak @click="impOpen = false" class="fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/60 p-3 sm:p-9">
-                    <div @click.stop class="flex max-h-full w-220 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                {{-- ================= LEARNER BATCH IMPORT =================
+                     Wired to Registrar\LearnerImportController. Four steps, and
+                     nothing is written until the fourth: upload stores the file
+                     and reports what it found, and a Registrar who closes this
+                     modal at the preview has changed nothing.
+
+                     What the wizard deliberately does NOT offer: a way to mark a
+                     document received, a fee, a grade or a clearance. The import
+                     establishes the learner and their enrollment; every module
+                     then initialises its own records. --}}
+                <div x-show="impOpen" x-cloak @click="impClose()" class="fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/60 p-3 sm:p-9">
+                    <div @click.stop class="flex max-h-full w-235 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
                         <div class="flex items-start gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
                             <div class="flex h-9.5 w-9.5 flex-none items-center justify-center rounded-[9px] bg-[#eff6ff]"><iconify-icon icon="solar:import-bold" width="19" class="text-[#0d4c8f]"></iconify-icon></div>
                             <div class="min-w-0 flex-1">
                                 <div class="text-[14.5px] font-bold text-slate-900 dark:text-slate-100">Import Learner Batch</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Bulk-ingest a DepEd School Form 1 export or feeder-school masterlist</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">DepEd SF1 School Register &middot; SF1-SHS for Grades 11–12</div>
                             </div>
-                            <button @click="impOpen = false" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-400 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
+                            <template x-if="impBatchRef">
+                                <span class="flex-none rounded-full bg-slate-100 px-2.5 py-1 text-[10.5px] font-bold text-slate-500 dark:bg-slate-800" x-text="impBatchRef"></span>
+                            </template>
+                            <button @click="impClose()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-400 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
                         </div>
+
                         <div class="flex flex-none flex-wrap items-center gap-2 border-b border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
                             @foreach ($impSteps as $si => $sl)
                                 <div class="flex flex-none items-center gap-2">
@@ -6873,191 +7657,317 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 </div>
                             @endforeach
                         </div>
+
                         <div class="nsb flex-1 overflow-y-auto px-5.5 py-5">
+
+                            {{-- ---------- STEP 1 — mode, context and template ---------- --}}
                             <template x-if="impStep === 1">
                                 <div class="flex flex-col gap-4">
                                     <div>
                                         <div class="mb-2.25 text-[11px] font-bold uppercase tracking-wide text-slate-500">What are you importing?</div>
                                         <div class="grid grid-cols-1 gap-2.75 sm:grid-cols-2">
-                                            @foreach ($impScenarios as $sc)
-                                                <button @click="impScenario = '{{ $sc['key'] }}'" :class="impScenario === '{{ $sc['key'] }}' ? 'border-[#0d4c8f] bg-[#f8fbff]' : 'border-slate-200 bg-white dark:bg-slate-900'" class="flex items-start gap-2.75 rounded-[11px] border-[1.5px] p-4 text-left dark:border-slate-700">
-                                                    <div :class="impScenario === '{{ $sc['key'] }}' ? 'border-[#0d4c8f]' : 'border-slate-300'" class="mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-full border-[1.5px] bg-white">
-                                                        <span :class="impScenario === '{{ $sc['key'] }}' ? 'bg-[#0d4c8f]' : 'bg-transparent'" class="h-2 w-2 rounded-full"></span>
-                                                    </div>
-                                                    <div class="min-w-0">
-                                                        <div class="text-[12.5px] font-bold text-slate-900 dark:text-slate-100">{{ $sc['title'] }}</div>
-                                                        <div class="mt-0.75 text-[11px] leading-relaxed text-slate-500">{{ $sc['sub'] }}</div>
-                                                        <div class="mt-1.5 text-[10.5px] font-semibold" style="color:{{ $sc['noteFg'] }}">{{ $sc['note'] }}</div>
-                                                    </div>
+                                            <template x-for="m in impOptions.modes" :key="m.key">
+                                                <button @click="impMode = m.key" :class="impMode === m.key ? 'border-[#0d4c8f] bg-[#f8fbff]' : 'border-slate-200 bg-white dark:bg-slate-900'" class="flex flex-col gap-1 rounded-[11px] border-[1.5px] p-4 text-left dark:border-slate-700">
+                                                    <span class="text-[12.5px] font-bold text-slate-900 dark:text-slate-100" x-text="m.title"></span>
+                                                    <span class="text-[11px] leading-relaxed text-slate-500" x-text="m.sub"></span>
+                                                    <span class="mt-1 text-[10.5px] leading-relaxed font-semibold" :style="'color:' + m.fg" x-text="m.note"></span>
                                                 </button>
-                                            @endforeach
+                                            </template>
                                         </div>
                                     </div>
-                                    <div class="flex items-start gap-3.25 rounded-[11px] border border-[#dbeafe] bg-[#eff6ff] p-4">
-                                        <iconify-icon icon="solar:download-minimalistic-bold" width="19" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
-                                        <div class="min-w-0 flex-1">
-                                            <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Start from the official template</div>
-                                            <div class="mt-1 text-[11.5px] leading-relaxed text-slate-600">Arbitrary spreadsheets are rejected. Download the pre-formatted workbook, paste your LIS export into it, then upload — the column order below is what the validator expects.</div>
-                                        </div>
-                                        <button @click="impStep = 2" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-3.5 text-xs font-semibold text-white"><iconify-icon icon="solar:file-download-bold" width="15"></iconify-icon>Download .xlsx template</button>
+
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">School Year</span>
+                                            <input x-model="impCtx.academic_year" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        </label>
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Grade Level</span>
+                                            <select x-model="impCtx.grade_level" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <option value="">From the sheet</option>
+                                                <template x-for="g in impGradeOptions" :key="g">
+                                                    <option :value="g" x-text="g"></option>
+                                                </template>
+                                            </select>
+                                        </label>
+                                        <label class="flex min-w-0 flex-col gap-1.25">
+                                            <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Section</span>
+                                            <select x-model="impCtx.section" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <option value="">Unassigned</option>
+                                                <template x-for="s in impSectionOptions" :key="s.id">
+                                                    <option :value="s.name" x-text="s.label"></option>
+                                                </template>
+                                            </select>
+                                        </label>
                                     </div>
-                                    <div class="overflow-hidden rounded-[11px] border border-slate-200 dark:border-slate-700">
-                                        <div class="border-b border-slate-200 bg-[#f8fafc] px-4 py-2.75 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-800">Template columns</div>
-                                        <div class="grid grid-cols-1 gap-x-4 gap-y-2.75 p-4 sm:grid-cols-3">
-                                            @foreach ($impColumnsNew as $c)
-                                                <div class="flex items-start gap-2.25">
-                                                    <span class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-[#0d4c8f]"></span>
-                                                    <div class="min-w-0">
-                                                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ $c['name'] }}</div>
-                                                        <div class="mt-0.25 text-[10.5px] text-slate-400">{{ $c['rule'] }}</div>
-                                                    </div>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                        <template x-if="impScenario === 'legacy'">
-                                            <div class="grid grid-cols-1 gap-x-4 gap-y-2.75 border-t border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-3">
-                                                @foreach ($impColumnsLegacy as $c)
-                                                    <div class="flex items-start gap-2.25">
-                                                        <span class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-[#0d4c8f]"></span>
-                                                        <div class="min-w-0">
-                                                            <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ $c['name'] }}</div>
-                                                            <div class="mt-0.25 text-[10.5px] text-slate-400">{{ $c['rule'] }}</div>
-                                                        </div>
-                                                    </div>
-                                                @endforeach
+
+                                    {{-- Senior High only. SF1-SHS is prepared per term and Senior
+                                         High runs three of them a school year, so which term this is
+                                         forms part of what the batch *is*, not a detail beside it. --}}
+                                    <template x-if="impIsShs">
+                                        <div class="flex flex-col gap-3 rounded-xl border border-[#bfdbfe] bg-[#f8fbff] p-3.5">
+                                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr]">
+                                                <label class="flex min-w-0 flex-col gap-1.25">
+                                                    <span class="text-[10.5px] font-bold uppercase tracking-wide text-[#0d4c8f]">Term <span class="text-red-600">*</span></span>
+                                                    <select x-model="impCtx.term" class="box-border h-9 w-full rounded-lg border border-[#bfdbfe] bg-white px-2 text-[12.5px] text-slate-700 outline-none">
+                                                        <option value="">— Select —</option>
+                                                        <template x-for="t in impOptions.terms" :key="t.key">
+                                                            <option :value="t.key" x-text="t.label"></option>
+                                                        </template>
+                                                    </select>
+                                                </label>
+
+                                                {{-- One field, two halves, because that is how the
+                                                     register's own "Track and Strand" cell reads and how
+                                                     MMSC writes it. --}}
+                                                <label class="flex min-w-0 flex-col gap-1.25">
+                                                    <span class="text-[10.5px] font-bold uppercase tracking-wide text-[#0d4c8f]">Track and Strand <span class="text-red-600">*</span></span>
+                                                    <input
+                                                        x-model="impCtx.track_strand"
+                                                        :placeholder="impOptions.track_strand_example"
+                                                        :class="impCtx.track_strand && !impTrackStrandValid ? 'border-[#fca5a5]' : 'border-[#bfdbfe]'"
+                                                        class="box-border h-9 w-full rounded-lg border bg-white px-2.75 text-[12.5px] text-slate-700 outline-none uppercase"
+                                                    >
+                                                </label>
                                             </div>
-                                        </template>
-                                        <template x-if="impScenario === 'legacy'">
-                                            <div class="flex items-start gap-2.25 border-t border-[#fde68a] bg-[#fffbeb] px-4 py-3.25">
-                                                <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
-                                                <div class="text-[10.5px] leading-relaxed text-[#a16207]">The three clearance columns are read only for legacy migration — they let already-verified, already-paid learners land in the system without the Registrar re-checking hundreds of records by hand.</div>
+
+                                            <div class="text-[10.5px] leading-relaxed" :class="impCtx.track_strand && !impTrackStrandValid ? 'text-[#b91c1c]' : 'text-[#1e3a5f]'">
+                                                <template x-if="!impCtx.track_strand || impTrackStrandValid">
+                                                    <span>Write the track and the strand as one line, separated by a hyphen — for example <strong x-text="impOptions.track_strand_example"></strong>.</span>
+                                                </template>
+                                                <template x-if="impCtx.track_strand && !impTrackStrandValid">
+                                                    <span>Both halves are needed. Use <strong>Track - Strand</strong>, for example <strong x-text="impOptions.track_strand_example"></strong>.</span>
+                                                </template>
                                             </div>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-                            <template x-if="impStep === 2">
-                                <div class="flex flex-col gap-3.5">
-                                    <button @click="impFile = 'SF1_Grade7_Batch_2026.xlsx'" class="flex w-full flex-col items-center gap-2.75 rounded-xl border-2 border-dashed border-slate-300 bg-[#f8fafc] py-9.5 dark:border-slate-600 dark:bg-slate-800">
-                                        <iconify-icon icon="solar:cloud-upload-bold" width="34" class="text-slate-400"></iconify-icon>
-                                        <div class="text-[13.5px] font-semibold text-slate-700 dark:text-slate-300">Drop your spreadsheet here, or click to browse</div>
-                                        <div class="text-[11.5px] text-slate-400">Accepts .xlsx, .xls, and .csv — up to 5,000 rows per batch</div>
-                                    </button>
-                                    <template x-if="impFile">
-                                        <div class="flex items-center gap-3 rounded-[11px] border border-[#bbf7d0] bg-[#f0fdf4] p-3.5">
-                                            <iconify-icon icon="solar:file-check-bold" width="19" class="flex-none text-[#15803d]"></iconify-icon>
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="impFile"></div>
-                                                <div class="mt-0.5 text-[11px] text-slate-500">184 KB &middot; 12 rows detected &middot; sheet "SF1-Register"</div>
+
+                                            <div class="flex items-start gap-2 border-t border-[#bfdbfe] pt-2.5 text-[10.5px] leading-relaxed text-[#1e3a5f]">
+                                                <iconify-icon icon="solar:info-circle-linear" width="13" class="mt-0.5 flex-none"></iconify-icon>
+                                                <span>Senior High goes through enrollment and clearance once per term — three times a school year. Elementary and Junior High run one cycle for the whole year.</span>
                                             </div>
-                                            <button @click="impFile = ''" class="flex-none rounded-[7px] border border-slate-200 bg-white px-3 py-1.5 text-[11.5px] font-semibold text-slate-500 dark:bg-slate-900">Remove</button>
                                         </div>
                                     </template>
-                                </div>
-                            </template>
-                            <template x-if="impStep === 3">
-                                <div class="flex flex-col gap-3.5">
-                                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                        @foreach ($impSummary as $m)
-                                            <div class="rounded-[11px] border p-3.5" style="border-color:{{ $m['border'] }};background:{{ $m['bg'] }}">
-                                                <div class="text-[10px] font-bold uppercase tracking-wide" style="color:{{ $m['fg'] }}">{{ $m['label'] }}</div>
-                                                <div class="mt-1 text-[22px] font-bold leading-none" style="color:{{ $m['fg'] }}">{{ $m['value'] }}</div>
-                                                <div class="mt-1 text-[10.5px] text-slate-500">{{ $m['sub'] }}</div>
+
+                                    {{-- Enrollment status is chosen, never assumed: an SF1 register
+                                         of an already-enrolled class is not the same job as a feeder
+                                         school's incoming list. --}}
+                                    <template x-if="impMode === 'new_intake'">
+                                        <div>
+                                            <div class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">Enrollment status for this batch</div>
+                                            <div class="flex flex-wrap gap-2">
+                                                <template x-for="s in impOptions.enrollment_statuses" :key="s.key">
+                                                    <button @click="impEnrollmentStatus = s.key" :class="impEnrollmentStatus === s.key ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'" class="rounded-full border px-3.25 py-1.75 text-[11.5px] font-semibold dark:border-slate-700" x-text="s.label"></button>
+                                                </template>
                                             </div>
-                                        @endforeach
-                                    </div>
-                                    <div class="flex flex-wrap items-center gap-3.5 rounded-[10px] border border-slate-200 bg-[#f8fafc] p-3 dark:border-slate-700 dark:bg-slate-800">
-                                        <div class="flex-none text-[11.5px] font-semibold text-slate-700 dark:text-slate-300">Duplicate LRN rows</div>
-                                        <div class="flex gap-1.5">
-                                            <button class="rounded-md border border-[#0d4c8f] bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">Skip duplicates (Default)</button>
-                                            <button class="rounded-md border border-slate-200 bg-white px-3 py-1.75 text-[11.5px] font-semibold text-slate-500 dark:bg-slate-900">Update existing student records</button>
+                                            <div class="mt-1.5 text-[10.5px] leading-relaxed text-slate-400">The import creates the record; you decide what the learners' enrollment actually is. Nothing here settles a payment or verifies a document.</div>
+                                        </div>
+                                    </template>
+
+                                    <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                                        <div class="mb-1 text-[12.5px] font-bold text-slate-900 dark:text-slate-100">Download a template</div>
+                                        <div class="mb-3 text-[11px] leading-relaxed text-slate-500">
+                                            These are DepEd's own registers with the school header filled in — encode into the form the school already uses.
+                                            <span x-show="impHasRecommendation && impIsShs">SF1-SHS matches the grade level selected.</span>
+                                            <span x-show="impHasRecommendation && !impIsShs">The Elementary – JHS register matches the grade level selected.</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-2">
+                                            <template x-for="t in impOptions.templates" :key="t.key">
+                                                <a :href="impTemplateUrl(t.key)"
+                                                   :class="impHasRecommendation && impRecommended === t.key ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'"
+                                                   class="flex items-center gap-1.75 rounded-lg border px-3.25 py-2 text-[11.5px] font-semibold no-underline dark:border-slate-700">
+                                                    <iconify-icon icon="solar:file-download-bold" width="14"></iconify-icon>
+                                                    <span x-text="t.label"></span>
+                                                    {{-- Only once a grade level has been chosen. Before
+                                                         that the badge would be sitting on whichever
+                                                         template happens to be the default, recommending
+                                                         nothing. --}}
+                                                    <span x-show="impHasRecommendation && impRecommended === t.key" class="rounded-full bg-white/25 px-1.5 py-0.5 text-[9.5px] font-bold">Recommended</span>
+                                                </a>
+                                            </template>
+                                            <a :href="impCsvUrl(impRecommended)" class="flex items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.25 py-2 text-[11.5px] font-semibold text-slate-500 no-underline dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                                <iconify-icon icon="solar:document-text-linear" width="14"></iconify-icon>Plain CSV instead
+                                            </a>
                                         </div>
                                     </div>
-                                    <div class="overflow-x-auto rounded-[11px] border border-slate-200 dark:border-slate-700">
-                                        <table class="w-full min-w-190 border-collapse text-xs">
-                                            <thead>
-                                                <tr class="bg-[#f8fafc] dark:bg-slate-800">
-                                                    <th class="px-3.5 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Row</th>
-                                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">LRN</th>
-                                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Learner name</th>
-                                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Grade level</th>
-                                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Validation</th>
-                                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">On import</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach ($impBatchRows as $r)
-                                                    <tr class="border-t border-slate-100 dark:border-slate-800">
-                                                        <td class="px-3.5 py-2.5 tabular-nums text-slate-400">{{ $r['n'] }}</td>
-                                                        <td class="px-3 py-2.5 tabular-nums font-medium text-slate-700 dark:text-slate-300">{{ $r['lrn'] }}</td>
-                                                        <td class="px-3 py-2.5 font-medium text-slate-700 dark:text-slate-300">{{ $r['name'] }}</td>
-                                                        <td class="px-3 py-2.5 text-slate-500">{{ $r['level'] }}</td>
-                                                        <td class="px-3 py-2.5">
-                                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold" style="background:{{ $r['tagBg'] }};color:{{ $r['tagFg'] }}">
-                                                                <iconify-icon icon="{{ $r['tagIcon'] }}" width="12"></iconify-icon>{{ $r['tag'] }}
-                                                            </span>
-                                                            <div class="mt-0.75 text-[10.5px] text-slate-400">{{ $r['reason'] }}</div>
-                                                        </td>
-                                                        <td class="px-3 py-2.5">
-                                                            <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">{{ $r['docState'] }}</div>
-                                                            <div class="mt-0.75 text-[11px] font-semibold text-slate-600 dark:text-slate-400">{{ $r['payState'] }}</div>
-                                                        </td>
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
+                                </div>
+                            </template>
+
+                            {{-- ---------- STEP 2 — upload ---------- --}}
+                            <template x-if="impStep === 2">
+                                <div class="flex flex-col gap-4">
+                                    <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-slate-300 bg-[#f8fafc] px-5 py-11 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv" @change="impPick($event)">
+                                        <iconify-icon icon="solar:cloud-upload-bold" width="30" class="text-slate-300"></iconify-icon>
+                                        <div class="text-[13px] font-semibold text-slate-700 dark:text-slate-300" x-text="impFile || 'Choose a filled-in register'"></div>
+                                        <div class="text-[11.5px] text-slate-400">Accepts .xlsx, .xls and .csv — up to <span x-text="impOptions.max_rows.toLocaleString()"></span> rows per batch</div>
+                                    </label>
+
+                                    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 px-4 py-3.5 dark:border-slate-700">
+                                        <div class="min-w-50 flex-1">
+                                            <div class="text-[12px] font-semibold text-slate-700 dark:text-slate-300">If an LRN is already on file</div>
+                                            <div class="mt-0.5 text-[10.5px] leading-relaxed text-slate-400">A duplicate is the ordinary case when re-importing a corrected sheet. Updating an existing learner is an authorised act and is audited per learner.</div>
+                                        </div>
+                                        <div class="flex flex-none gap-2">
+                                            <button @click="impDuplicatePolicy = 'skip'" :class="impDuplicatePolicy === 'skip' ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'" class="rounded-lg border px-3.25 py-2 text-[11.5px] font-semibold dark:border-slate-700">Skip duplicate</button>
+                                            <button @click="impDuplicatePolicy = 'update'" :class="impDuplicatePolicy === 'update' ? 'border-[#c2410c] bg-[#c2410c] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'" class="rounded-lg border px-3.25 py-2 text-[11.5px] font-semibold dark:border-slate-700">Update existing record</button>
+                                        </div>
                                     </div>
-                                    <div class="flex items-start gap-2.5 rounded-[10px] border border-[#fde68a] bg-[#fffbeb] p-3">
-                                        <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
-                                        <div class="text-[10.5px] leading-relaxed text-[#a16207]">Nothing is written to the registry until you commit. Rejected rows are skipped, not silently repaired — export the error log, correct the source sheet, and re-upload those rows as a second batch.</div>
+
+                                    <div x-show="impError" x-cloak class="rounded-xl bg-[#fef2f2] px-4 py-3 text-[11.5px] leading-relaxed text-[#b91c1c]" x-text="impError"></div>
+
+                                    <div class="flex items-start gap-2.25 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3">
+                                        <iconify-icon icon="solar:shield-check-bold" width="15" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
+                                        <div class="text-[10.5px] leading-relaxed text-[#a16207]">Uploading only reads and checks the file. Nothing is written to the registry until you confirm on the preview screen.</div>
                                     </div>
                                 </div>
                             </template>
-                            <template x-if="impStep === 4">
-                                <div class="flex flex-col items-center gap-3.5 px-5 py-6.5 text-center">
-                                    <div class="flex h-14 w-14 items-center justify-center rounded-full bg-[#f0fdf4]"><iconify-icon icon="solar:check-circle-bold" width="30" class="text-[#15803d]"></iconify-icon></div>
-                                    <div>
-                                        <div class="text-base font-bold text-slate-900 dark:text-slate-100">8 learners imported successfully</div>
-                                        <div class="mx-auto mt-1.25 max-w-115 text-xs leading-relaxed text-slate-500" x-text="impScenario === 'legacy' ? 'Their document checklists and cashier ledgers were initialised straight from the spreadsheet, so already-verified and already-paid learners carry over untouched. Rejected and duplicate rows were skipped.' : 'They now appear in the master registry as Temporarily Enrolled, with a blank document checklist and a generated Statement of Account awaiting payment. Rejected and duplicate rows were skipped — correct them in the source sheet and re-upload as a second batch.'"></div>
-                                    </div>
-                                    <div class="w-full max-w-130 rounded-[10px] border border-slate-200 bg-[#f8fafc] p-3.5 text-left dark:border-slate-700 dark:bg-slate-800">
-                                        <div class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Audit trail entry</div>
-                                        <div class="text-[11.5px] leading-relaxed text-slate-600">8 students imported via Excel batch upload by Ma. Rosario Cruz (Registrar) on Aug 01, 2026 — source file <span x-text="impFile || 'SF1_Grade7_Batch_2026.xlsx'"></span>.</div>
-                                    </div>
-                                    <div class="grid w-full max-w-160 grid-cols-1 gap-3.25 text-left sm:grid-cols-2">
-                                        @foreach ($impModulesNew as $m)
-                                            <div class="rounded-[11px] border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-700 dark:bg-slate-800">
-                                                <div class="mb-2.5 flex items-center gap-2">
-                                                    <iconify-icon icon="{{ $m['icon'] }}" width="16" class="flex-none text-[#0d4c8f]"></iconify-icon>
-                                                    <div class="text-[12.5px] font-bold text-[#0d4c8f]">{{ $m['title'] }}</div>
-                                                </div>
-                                                <div class="flex flex-col gap-1.75">
-                                                    @foreach ($m['lines'] as $l)
-                                                        <div class="text-[11px] leading-relaxed text-slate-600">&bull; {{ $l }}</div>
-                                                    @endforeach
-                                                </div>
-                                                <div class="mt-2.75 flex items-center justify-between gap-2.5 border-t border-slate-300/40 pt-2.5">
-                                                    <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Initial status</span>
-                                                    <span class="rounded-full px-2.25 py-0.5 text-[10.5px] font-bold" style="background:{{ $m['tagBg'] }};color:{{ $m['tagFg'] }}">{{ $m['tag'] }}</span>
-                                                </div>
+
+                            {{-- ---------- STEP 3 — preview and validate ---------- --}}
+                            <template x-if="impStep === 3 && impResult">
+                                <div class="flex flex-col gap-4">
+                                    <div class="grid grid-cols-2 gap-2.75 xl:grid-cols-4">
+                                        <template x-for="m in impResult.summary" :key="m.key">
+                                            <div class="rounded-[10px] border px-4 py-3.5" :style="'background:' + m.bg + ';border-color:' + m.border">
+                                                <div class="text-[10px] font-bold uppercase tracking-wide" :style="'color:' + m.fg" x-text="m.label"></div>
+                                                <div class="mt-1 text-[21px] font-bold" :style="'color:' + m.fg" x-text="m.value"></div>
+                                                <div class="text-[10.5px] text-slate-400" x-text="m.sub"></div>
                                             </div>
-                                        @endforeach
+                                        </template>
                                     </div>
-                                    <div class="flex flex-wrap justify-center gap-2.25">
-                                        <button class="flex h-8.5 items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-500 dark:bg-slate-900"><iconify-icon icon="solar:file-text-linear" width="14"></iconify-icon>Download error log (4 skipped rows)</button>
-                                        <button @click="impOpen = false" class="h-8.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-xs font-semibold text-white">Back to registry</button>
+
+                                    <div x-show="impResult.truncated" x-cloak class="rounded-xl bg-[#fff7ed] px-4 py-3 text-[11.5px] leading-relaxed text-[#9a3412]" x-text="impResult.truncated_message"></div>
+
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <template x-for="f in ['All', 'Valid', 'Duplicate', 'Invalid']" :key="f">
+                                            <button @click="impRowFilter = f" :class="impRowFilter === f ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.75 text-[11.5px] font-semibold dark:border-slate-700" x-text="f"></button>
+                                        </template>
+                                        <span class="flex-1"></span>
+                                        <a x-show="impResult.has_invalid || impResult.has_duplicates" :href="impErrorsUrl" class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.75 text-[11.5px] font-semibold text-slate-600 no-underline dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                            <iconify-icon icon="solar:file-download-linear" width="14"></iconify-icon>Download error report
+                                        </a>
+                                    </div>
+
+                                    <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                                        <div class="nsb max-h-90 overflow-auto">
+                                            <table class="w-full min-w-190 border-collapse text-[12px]">
+                                                <thead class="sticky top-0 z-10">
+                                                    <tr class="bg-[#f8fafc] dark:bg-slate-800">
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Row</th>
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">LRN</th>
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Learner</th>
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Grade / Section</th>
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Status</th>
+                                                        <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Detail</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <template x-for="r in impVisibleRows" :key="r.number">
+                                                        <tr class="border-t border-slate-100 dark:border-slate-800">
+                                                            <td class="px-3 py-2.5 tabular-nums text-slate-400" x-text="String(r.number).padStart(3, '0')"></td>
+                                                            <td class="px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300" x-text="r.lrn || '—'"></td>
+                                                            <td class="px-3 py-2.5 font-medium text-slate-700 dark:text-slate-300" x-text="r.name"></td>
+                                                            <td class="px-3 py-2.5 text-slate-500" x-text="r.level_label"></td>
+                                                            <td class="px-3 py-2.5">
+                                                                <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold" :style="'background:' + r.status_bg + ';color:' + r.status_fg">
+                                                                    <iconify-icon :icon="r.status_icon" width="11"></iconify-icon><span x-text="r.status_label"></span>
+                                                                </span>
+                                                            </td>
+                                                            <td class="max-w-70 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
+                                                                <span x-text="r.status_note"></span>
+                                                                {{-- Existing vs imported, side by side, so
+                                                                     "Update existing record" is an informed
+                                                                     choice rather than a blanket one. --}}
+                                                                <template x-if="r.existing">
+                                                                    <div class="mt-1 rounded-lg bg-[#fff7ed] px-2 py-1.5 text-[10.5px] text-[#9a3412]">
+                                                                        <div class="font-semibold" x-text="'On file: ' + r.existing.name + ' · ' + r.existing.student_no"></div>
+                                                                        <template x-for="d in impDiff(r)" :key="d.field">
+                                                                            <div class="mt-0.5">
+                                                                                <span class="font-semibold" x-text="d.label"></span>
+                                                                                <span x-text="' — existing: ' + (d.existing || '(blank)') + ' · imported: ' + (d.imported || '(blank)')"></span>
+                                                                            </div>
+                                                                        </template>
+                                                                        <div class="mt-0.5 font-semibold" x-text="impDuplicatePolicy === 'update' ? 'Will be updated.' : 'Will be skipped.'"></div>
+                                                                    </div>
+                                                                </template>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-start gap-2.25 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3">
+                                        <iconify-icon icon="solar:info-circle-bold" width="15" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
+                                        <div class="text-[10.5px] leading-relaxed text-[#a16207]">Nothing is written to the registry until you confirm. Invalid rows are skipped, never silently repaired — download the error report, correct the source sheet and re-upload those rows as a second batch.</div>
+                                    </div>
+
+                                    <template x-if="impDuplicatePolicy === 'update' && impResult.has_duplicates">
+                                        <label class="flex items-start gap-2.5 rounded-xl border border-[#fed7aa] bg-[#fff7ed] px-4 py-3">
+                                            <input type="checkbox" x-model="impConfirmUpdates" class="mt-0.5 h-4 w-4 flex-none">
+                                            <span class="text-[11.5px] leading-relaxed text-[#9a3412]">I confirm that existing learner records may be updated from this file. Blank cells are treated as "not supplied" and never clear what is on file.</span>
+                                        </label>
+                                    </template>
+
+                                    <div x-show="impError" x-cloak class="rounded-xl bg-[#fef2f2] px-4 py-3 text-[11.5px] leading-relaxed text-[#b91c1c]" x-text="impError"></div>
+                                </div>
+                            </template>
+
+                            {{-- ---------- STEP 4 — committed ---------- --}}
+                            <template x-if="impStep === 4 && impResult">
+                                <div class="flex flex-col gap-4">
+                                    <div class="rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-5 py-6 text-center">
+                                        <iconify-icon icon="solar:check-circle-bold" width="34" class="text-[#16a34a]"></iconify-icon>
+                                        <div class="mt-1.5 text-base font-bold text-slate-900" x-text="impCommitted"></div>
+                                        <div class="mx-auto mt-1.25 max-w-125 text-xs leading-relaxed text-slate-500" x-text="impMode === 'legacy'
+                                            ? 'Historical records were matched on LRN and preserved — no document checklist, assessment or clearance workflow was started for them.'
+                                            : 'They are in the master registry with their enrollment, section and a blank document checklist. Nothing has been marked submitted, assessed or cleared.'"></div>
+                                    </div>
+
+                                    <div class="rounded-xl border border-slate-200 px-4 py-3.5 dark:border-slate-700">
+                                        <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Audit record</div>
+                                        <div class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[11.5px] sm:grid-cols-3">
+                                            <template x-for="a in impAudit" :key="a.label">
+                                                <div class="min-w-0">
+                                                    <span class="text-slate-400" x-text="a.label + ': '"></span>
+                                                    <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="a.value"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">What each module received</div>
+                                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                            <template x-for="m in impModuleEffects" :key="m.title">
+                                                <div class="rounded-[10px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                                    <div class="flex items-center gap-2">
+                                                        <iconify-icon :icon="m.icon" width="15" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                                                        <span class="text-[12px] font-bold text-slate-800 dark:text-slate-200" x-text="m.title"></span>
+                                                        <span class="ml-auto flex-none rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="'background:' + m.bg + ';color:' + m.fg" x-text="m.tag"></span>
+                                                    </div>
+                                                    <div class="mt-1 text-[10.5px] leading-relaxed text-slate-500" x-text="m.line"></div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-center gap-2">
+                                        <a x-show="impResult.has_invalid" :href="impErrorsUrl" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 no-underline dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Download error report</a>
+                                        <button @click="impClose()" class="h-8.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-xs font-semibold text-white">Back to registry</button>
                                     </div>
                                 </div>
                             </template>
                         </div>
+
                         <template x-if="impStep < 4">
                             <div class="flex flex-none items-center gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-5.5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                                <span class="flex-1 text-[11px] text-slate-400">Step <span x-text="impStep"></span> of 4</span>
+                                <span class="flex-1 text-[11px] text-slate-400">Step <span x-text="impStep"></span> of 4 &middot; <span x-text="impStep < 3 ? 'nothing written yet' : 'nothing written until you confirm'"></span></span>
                                 <template x-if="impStep > 1">
-                                    <button @click="impStep = impStep - 1" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Back</button>
+                                    <button @click="impBack()" :disabled="impBusy" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 disabled:opacity-50 dark:bg-slate-900">Back</button>
                                 </template>
-                                <button @click="impStep = impStep + 1" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">
-                                    <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon><span x-text="impStep === 3 ? 'Commit Import' : 'Continue'"></span>
+                                <button @click="impNext()" :disabled="impBusy || !impCanAdvance" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                                    <iconify-icon :icon="impBusy ? 'solar:refresh-linear' : 'solar:arrow-right-linear'" width="14"></iconify-icon>
+                                    <span x-text="impBusy ? 'Working…' : (impStep === 3 ? 'Confirm Import' : (impStep === 2 ? 'Upload & Validate' : 'Continue'))"></span>
                                 </button>
                             </div>
                         </template>
@@ -7665,6 +8575,90 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
 
             </main>
         </div>
+
+        {{-- PROMOTION & SF9 REVIEW MODAL --}}
+        <template x-if="cardCurrent">
+            <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
+                <div @click="cardOpenId = null" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-140 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <iconify-icon icon="solar:diploma-verified-bold" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100" x-text="cardCurrent.name"></div>
+                            <div class="text-[11px] text-slate-400"><span x-text="cardCurrent.section"></span> &middot; submitted by <span x-text="cardCurrent.adviser"></span><span x-show="cardCurrent.submitted_at" x-text="' on ' + cardCurrent.submitted_at"></span></div>
+                        </div>
+                        <button @click="cardOpenId = null" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-4 p-5">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="rounded-[9px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">General average</div>
+                                <div class="mt-1 text-[20px] font-bold tabular-nums text-slate-900 dark:text-slate-100" x-text="cardCurrent.general_average === null ? '—' : Number(cardCurrent.general_average).toFixed(2)"></div>
+                            </div>
+                            <div class="rounded-[9px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Action taken</div>
+                                <span class="mt-1.5 inline-block rounded-full px-2.5 py-1 text-[11px] font-bold" :style="'background:' + cardCurrent.result_bg + ';color:' + cardCurrent.result_fg" x-text="cardCurrent.result_label"></span>
+                            </div>
+                        </div>
+
+                        <div x-show="cardCurrent.back_subjects" class="rounded-[9px] bg-[#fffbeb] px-3.5 py-2.75 text-[11.5px] text-[#92400e]">
+                            Deficiencies: <span class="font-semibold" x-text="cardCurrent.back_subjects"></span>
+                        </div>
+                        <div x-show="cardCurrent.remarks" class="rounded-[9px] bg-[#f8fafc] px-3.5 py-2.75 text-[11.5px] text-slate-600 dark:bg-slate-800" x-text="cardCurrent.remarks"></div>
+
+                        <div x-show="cardCurrent.has_attachment">
+                            <a :href="'{{ url('registrar/report-cards') }}/' + cardCurrent.id + '/attachment'" target="_blank" class="inline-flex items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
+                                <iconify-icon icon="solar:paperclip-linear" width="14"></iconify-icon><span x-text="cardCurrent.attachment_name || 'Open attachment'"></span>
+                            </a>
+                        </div>
+
+                        {{-- Honors: the adviser recommends, this confirms. The
+                             eligibility line is recomputed from the school's
+                             criteria, never taken from the submission. --}}
+                        <div x-show="cardCurrent.can_approve">
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Academic honor</label>
+                            <select x-model="cardHonors" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <option value="">None</option>
+                                <template x-for="h in reportCards.honors" :key="h.key">
+                                    <option :value="h.key" x-text="h.label + ' (' + h.min.toFixed(2) + '+)'"></option>
+                                </template>
+                            </select>
+                            <p x-show="cardCurrent.honors_note" class="mt-1 text-[10.5px]"
+                               :class="cardCurrent.honors_eligibility === 'qualified' ? 'text-[#15803d]' : (cardCurrent.honors_eligibility === 'for_review' ? 'text-[#a16207]' : 'text-slate-400')"
+                               x-text="cardCurrent.honors_note"></p>
+                        </div>
+
+                        <div x-show="cardMode === 'review' && cardCurrent.can_approve">
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Note (optional)</label>
+                            <input x-model="cardNote" placeholder="Anything to record with this decision" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+
+                        <div x-show="cardMode === 'return'">
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Why is this going back?</label>
+                            <textarea x-model="cardReason" rows="3" placeholder="The adviser sees this — say what needs changing" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                        </div>
+
+                        <p class="rounded-[9px] bg-[#eff6ff] px-3.5 py-2.75 text-[10.5px] leading-relaxed text-[#1e40af]"
+                           x-text="cardCurrent.can_approve
+                               ? 'Accepting writes this result to the learner\'s permanent record and sets their end-of-year status. The family sees nothing until you publish it separately.'
+                               : 'This result is already on the permanent record. Publishing releases the report card to the Student and Parent portals.'"></p>
+
+                        <div x-show="cardError" class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="cardError"></div>
+                    </div>
+
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button x-show="cardMode === 'return'" @click="cardMode = 'review'" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Back</button>
+                        <button x-show="cardMode === 'review' && cardCurrent.can_approve" @click="cardMode = 'return'" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Return to adviser</button>
+                        <button x-show="cardMode === 'return'" @click="returnCard()" :disabled="cardBusy" class="h-9.5 rounded-lg border-none bg-[#b45309] px-4 text-[12.5px] font-semibold text-white">Send back</button>
+                        <button x-show="cardMode === 'review' && cardCurrent.can_approve" @click="approveCard()" :disabled="cardBusy" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white">Accept result</button>
+                        <button x-show="cardMode === 'review' && cardCurrent.can_publish" @click="publishCard()" :disabled="cardBusy" class="h-9.5 rounded-lg border-none bg-[#15803d] px-4 text-[12.5px] font-semibold text-white">Publish to family</button>
+                    </div>
+                </div>
+            </div>
+        </template>
 
         {{-- TOAST --}}
         <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">

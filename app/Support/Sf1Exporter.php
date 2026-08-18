@@ -121,7 +121,7 @@ final class Sf1Exporter
         // The strand is part of what identifies a Senior High section, and the
         // form has no column of its own for it.
         if (filled($section->strand)) {
-            $sheet->setCellValue(self::HEADER['section'], $section->name.' ('.strtoupper($section->strand).')');
+            $sheet->setCellValue(self::HEADER['section'], $section->name.' ('.(Strand::normalise($section->strand) ?? $section->strand).')');
         }
     }
 
@@ -163,9 +163,10 @@ final class Sf1Exporter
             'age' => self::ageAtFirstFridayOfJune($student),
             'birth_place' => $student->place_of_birth,
             'mother_tongue' => $student->mother_tongue,
-            // MMSC does not collect ethnic group at admission; the form's own
-            // instruction is to leave it blank when it does not apply.
-            'ethnic_group' => null,
+            // Now collected at admission, on the walk-in form and by batch
+            // import. Still blank for most learners, which is what the form's
+            // own instruction asks for when it does not apply.
+            'ethnic_group' => $student->ip_ethnic_group,
             'religion' => $student->religion,
             'street' => $student->address_street,
             'barangay' => $student->address_barangay,

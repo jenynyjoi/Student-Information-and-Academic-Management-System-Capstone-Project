@@ -6,14 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Section;
 use App\Models\Student;
+use App\Support\AcademicTerm;
 use App\Support\ClassRosterPresenter;
 use App\Support\PdfRenderer;
 use App\Support\RealtimeSync;
 use App\Support\SectioningPresenter;
 use App\Support\Sf1Exporter;
+use App\Support\Strand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,35 +39,109 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SectioningController extends Controller
 {
+    /**
+     * Create a section under the active school year.
+     *
+     * The school year is never taken from the request — it comes from
+     * `mmsc.academic_year`, so a section cannot be filed under a year the
+     * Registrar mistyped or a stale tab still had open.
+     *
+     * Every refusal below is keyed to the field it belongs to, because a
+     * form that reports "validation failed" at the top and leaves the
+     * Registrar to find which of five inputs is wrong is a form that gets
+     * abandoned.
+     */
     public function store(Request $request): JsonResponse
     {
+        $min = (int) config('mmsc.sectioning.capacity_min', 1);
+        $max = (int) config('mmsc.sectioning.capacity_max', 80);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:60'],
-            'grade_level' => ['required', 'string', 'max:30'],
+            'grade_level' => ['required', 'string', Rule::in(self::gradeLevels())],
             'strand' => ['nullable', 'string', 'max:40'],
-            'capacity' => ['required', 'integer', 'min:1', 'max:80'],
-            'min_students' => ['nullable', 'integer', 'min:1', 'max:80'],
+            'name' => ['required', 'string', 'max:60'],
             'adviser_id' => ['nullable', 'exists:users,id'],
+            'capacity' => ['required', 'integer', 'min:'.$min, 'max:'.$max],
+        ], [
+            'grade_level.required' => 'Choose a grade level.',
+            'grade_level.in' => 'MMSC runs Grade 1 to Grade 12.',
+            'name.required' => 'Give the section a name.',
+            'capacity.required' => 'Set a capacity limit.',
+            'capacity.integer' => 'The capacity limit must be a whole number.',
+            'capacity.min' => 'The capacity limit must be at least '.$min.'.',
+            'capacity.max' => 'The capacity limit cannot exceed '.$max.'.',
         ]);
 
+        $validated['name'] = trim($validated['name']);
+        $strand = $this->sectionStrand($validated['grade_level'], $validated['strand'] ?? null);
         $year = $this->academicYear();
 
-        $exists = Section::where('academic_year', $year)
+        /*
+         * Uniqueness is per (year, grade, strand) — not per (year, grade).
+         * "Grade 11 — A" can legitimately exist once under STEM and once under
+         * HUMSS, and refusing the second would force the school to invent a
+         * name to work around the system.
+         */
+        $duplicate = Section::query()
+            ->where('academic_year', $year)
             ->where('grade_level', $validated['grade_level'])
-            ->where('name', $validated['name'])
+            ->where('strand', $strand)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($validated['name'])])
             ->exists();
 
-        if ($exists) {
+        if ($duplicate) {
             throw ValidationException::withMessages([
-                'name' => 'A section by that name already exists for '.$validated['grade_level'].'.',
+                'name' => 'A section called "'.$validated['name'].'" already exists for '
+                    .$validated['grade_level'].($strand ? ' '.$strand : '').' this school year.',
             ]);
         }
 
-        $section = Section::create($validated + ['academic_year' => $year]);
+        $section = Section::create([
+            'academic_year' => $year,
+            'grade_level' => $validated['grade_level'],
+            'strand' => $strand,
+            'name' => $validated['name'],
+            'adviser_id' => $validated['adviser_id'] ?? null,
+            'capacity' => $validated['capacity'],
+        ]);
 
-        $this->log('Created section '.$section->displayName());
+        $this->log('Created section '.$section->displayName()
+            .' (capacity '.$section->capacity
+            .($section->adviser_id ? ', adviser '.$section->adviser?->name : ', no adviser yet').')');
 
-        return $this->fresh('Section created');
+        return $this->fresh('Section created successfully.');
+    }
+
+    /**
+     * The strand a section is actually created under.
+     *
+     * Required from Grade 11 up and refused below it — the two halves of the
+     * same rule. Elementary and Junior High do not stream, so a strand there is
+     * either a mis-click or a value that would quietly stop every learner in
+     * that grade from being placeable.
+     */
+    private function sectionStrand(string $gradeLevel, ?string $strand): ?string
+    {
+        if (! AcademicTerm::isTermBased($gradeLevel)) {
+            return null;
+        }
+
+        $code = Strand::normalise($strand);
+
+        if ($code === null) {
+            throw ValidationException::withMessages([
+                'strand' => 'Senior High sections are created per strand — choose one. '
+                    .'MMSC offers '.implode(', ', Strand::codes()).'.',
+            ]);
+        }
+
+        return $code;
+    }
+
+    /** Grade 1 to Grade 12. MMSC has no Kinder. */
+    private static function gradeLevels(): array
+    {
+        return collect(range(1, 12))->map(fn (int $n) => 'Grade '.$n)->all();
     }
 
     /**
@@ -248,21 +325,35 @@ class SectioningController extends Controller
 
         $students = Student::whereIn('id', $validated['student_ids'])->get();
 
-        foreach ($students as $student) {
-            if (! $section->accepts($student)) {
-                throw ValidationException::withMessages([
-                    'student_ids' => $student->fullName().' is '.$student->grade_level
-                        .($student->strand ? ' '.strtoupper($student->strand) : '')
-                        .' and cannot join '.$section->displayName().'.',
-                ]);
-            }
+        /*
+         * Say exactly why, per learner. A refusal that reads "cannot be
+         * assigned" leaves the Registrar guessing between a wrong grade, a
+         * wrong strand, a full room and a finalized board — four problems with
+         * four different remedies. Section::rejectionReason() names the one
+         * they actually have.
+         */
+        $refusals = $students
+            ->map(fn (Student $student) => $section->rejectionReason($student))
+            ->filter()
+            ->values();
+
+        if ($refusals->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'student_ids' => $refusals->take(3)->implode(' ')
+                    .($refusals->count() > 3 ? ' (and '.($refusals->count() - 3).' more.)' : ''),
+            ]);
         }
 
-        $room = $section->capacity - $section->students()->count();
+        // Capacity is checked once for the batch as well as per learner: three
+        // learners can each fit individually into a section with two places
+        // left, and assigning them together must not overfill it.
+        $room = $section->remainingCapacity();
 
         if ($students->count() > $room) {
             throw ValidationException::withMessages([
-                'student_ids' => $section->displayName().' has room for '.$room.' more, not '.$students->count().'.',
+                'student_ids' => $section->displayName().' has '.$room.' place'.($room === 1 ? '' : 's')
+                    .' left and you are assigning '.$students->count().'. Raise its capacity limit above '
+                    .$section->capacity.', or split the group across another '.$section->grade_level.' section.',
             ]);
         }
 
@@ -569,11 +660,39 @@ class SectioningController extends Controller
     private function fresh(?string $message = null, array $extraTopics = []): JsonResponse
     {
         RealtimeSync::registrar([RealtimeSync::SECTIONING, ...$extraTopics]);
+        $this->notifyAdvisers();
 
         return response()->json([
             'ok' => true,
             'message' => $message,
             'sectioning' => SectioningPresenter::payload($this->academicYear()),
+        ]);
+    }
+
+    /**
+     * Tell the Class Advisers their rosters may have moved.
+     *
+     * Fanned out per *section*, never per learner: a school has a handful of
+     * sections and several hundred learners, and `SyncBroadcast` is
+     * `ShouldBroadcastNow` — one synchronous HTTP call to Reverb each. Per
+     * learner, a single finalize would fire hundreds inside one request, which
+     * is exactly the cost the family-side bulk actions already avoid.
+     *
+     * Sent on every sectioning mutation rather than only on finalize, because
+     * assigning a learner into an already-finalized section changes a live
+     * roster just as much as publishing one does.
+     */
+    private function notifyAdvisers(): void
+    {
+        $sections = Section::query()
+            ->with('adviser')
+            ->where('academic_year', $this->academicYear())
+            ->whereNotNull('adviser_id')
+            ->get();
+
+        RealtimeSync::advisersOf($sections, [
+            RealtimeSync::ADVISER_ROSTER,
+            RealtimeSync::ADVISER_CLEARANCE,
         ]);
     }
 }

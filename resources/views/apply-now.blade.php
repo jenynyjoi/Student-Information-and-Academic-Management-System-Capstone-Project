@@ -32,7 +32,7 @@
                 voucher_status: 'no', voucher_type: '',
                 first_name: '', middle_name: '', no_middle_name: false, last_name: '', suffix: '',
                 date_of_birth: '', gender: '', place_of_birth: '', nationality: 'Filipino',
-                religion: '', mother_tongue: '',
+                religion: '', mother_tongue: '', ip_ethnic_group: '',
                 address_street: '', address_barangay: '', address_city: '', address_province: '',
                 address_zip: '', telephone_no: '',
                 has_sibling: false, siblings: [{ name: '', grade: '' }],
@@ -804,6 +804,18 @@
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Religion</label><select x-model="f.religion" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"><option value="">— Select —</option><option>Roman Catholic</option><option>Christian / Born Again</option><option>Iglesia ni Cristo</option><option>Islam</option><option>Other</option></select></div>
                                 <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Mother tongue</label><select x-model="f.mother_tongue" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"><option value="">— Select —</option><option>Tagalog</option><option>English</option><option>Cebuano / Bisaya</option><option>Ilocano</option><option>Hiligaynon</option><option>Bicolano</option><option>Waray</option><option>Kapampangan</option><option>Pangasinan</option><option>Other</option></select></div>
+                            </div>
+
+                            {{-- DepEd's SF1 School Register asks every learner for their IP
+                                 (Ethnic Group). Optional, and free text on purpose: the list of
+                                 recognised groups is long and regional, and offering a short
+                                 dropdown would make a family pick "Other" for their own name. --}}
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div class="flex min-w-0 flex-col gap-1.5">
+                                    <label class="text-xs font-semibold text-[#334153]">IP / Ethnic group <span class="font-normal text-[#7c8896]">(if applicable)</span></label>
+                                    <input type="text" placeholder="e.g. Aeta, Mangyan — leave blank if not applicable" x-model="f.ip_ethnic_group" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <span class="text-[11px] leading-relaxed text-[#7c8896]">Asked by DepEd on the School Register (SF1). Answering is optional.</span>
+                                </div>
                             </div>
 
                             <div class="flex flex-col gap-3 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">

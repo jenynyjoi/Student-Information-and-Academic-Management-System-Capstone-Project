@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Events\SyncBroadcast;
+use App\Models\Section;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
@@ -51,6 +52,91 @@ class RealtimeSync
     // and a Registrar with the screen open wants both current.
     public const RECORD_TRANSFERS = 'registrar:record-transfers';
 
+    // Report cards submitted by advisers and awaiting an approver's decision.
+    // Rides the Registrar workspace channel because that is where the review
+    // queue lives today; when the School Head portal is wired it subscribes to
+    // its own channel rather than this one.
+    public const REPORT_CARDS = 'registrar:report-cards';
+
+    /*
+    | A Class Adviser's own topics — broadcast on their own `adviser.{id}`
+    | channel. Split three ways because the adviser's screens change for
+    | genuinely unrelated reasons: the Registrar finalizing sectioning moves the
+    | roster, an office signing off moves the clearance board, and an approver
+    | deciding a report card moves the academics screen. One topic would make
+    | every one of those refetch all three.
+    */
+    public const ADVISER_ROSTER = 'adviser:roster';
+
+    public const ADVISER_CLEARANCE = 'adviser:clearance';
+
+    public const ADVISER_ACADEMICS = 'adviser:academics';
+
+    /*
+    | The Guidance Office's own topics, on its own `guidance.{id}` channel.
+    | Kept off every shared channel deliberately: the payload behind these
+    | refetches carries the confidential counseling log, and a topic is only
+    | ever as private as the channel it rides on.
+    */
+    public const GUIDANCE_CASES = 'guidance:cases';
+
+    public const GUIDANCE_CLEARANCE = 'guidance:clearance';
+
+    /*
+    | The Library's own topics, on a shared `library.workspace` channel rather
+    | than a per-librarian one. Unlike Guidance there is nothing confidential
+    | behind these — a circulation record is administrative — and a school
+    | typically has one library desk with more than one person at it, who all
+    | want the same queue current.
+    |
+    | Split two ways because the screens move for unrelated reasons: a book
+    | going out or coming back moves circulation, and an Accounting receipt
+    | moves the clearance board without touching a single loan.
+    */
+    public const LIBRARY_CIRCULATION = 'library:circulation';
+
+    public const LIBRARY_CLEARANCE = 'library:clearance';
+
+    /*
+    | Accounting's non-tuition charge ledger. Fires when the Library posts an
+    | assessment into it — the Cashier's queue grows without anyone telling
+    | them, which is the entire point of routing the money through Accounting
+    | rather than letting the librarian collect it.
+    */
+    public const ACCOUNTING_CHARGES = 'accounting:charges';
+
+    // Corrections and waivers the Canteen has asked Accounting to decide. Its
+    // own topic rather than riding ACCOUNTING_CHARGES: these are not charges,
+    // and a Cashier working the receipt queue should not have it refetched
+    // every time a canteen ticket is questioned.
+    public const ACCOUNTING_ADJUSTMENTS = 'accounting:adjustments';
+
+    /*
+    | The Canteen counter, on a shared `canteen.workspace` channel for the same
+    | reason the Library desk is shared: nothing here is confidential, and a
+    | school with two people serving wants one current queue between them.
+    */
+    public const CANTEEN_ACCOUNTS = 'canteen:accounts';
+
+    public const CANTEEN_CLEARANCE = 'canteen:clearance';
+
+    /*
+    | The School Head's workspace, on a shared `school-head.workspace` channel.
+    |
+    | Shared rather than per-holder because a school may run three principals
+    | (Elementary, Junior High, Senior High) and each filters the *payload* to
+    | their own grade levels — the refetch signal itself carries nothing, so
+    | there is nothing to scope at the channel level and three channels would
+    | only mean three subscriptions to keep in step.
+    |
+    | Split two ways because the screens move for unrelated reasons: any of six
+    | offices signing a learner off moves the clearance board, and a department
+    | raising or a School Head deciding an exception moves the approvals queue.
+    */
+    public const SCHOOL_HEAD_CLEARANCE = 'school-head:clearance';
+
+    public const SCHOOL_HEAD_ESCALATIONS = 'school-head:escalations';
+
     /*
     | A family's own topics — broadcast on their own `student.{id}` /
     | `parent.{id}` channel, never the Registrar's.
@@ -85,6 +171,71 @@ class RealtimeSync
         }
 
         self::fire("parent.{$user->id}", $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function adviser(?User $user, array $topics): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        self::fire("adviser.{$user->id}", $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function guidance(?User $user, array $topics): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        self::fire("guidance.{$user->id}", $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function library(array $topics): void
+    {
+        self::fire('library.workspace', $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function accounting(array $topics): void
+    {
+        self::fire('accounting.workspace', $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function canteen(array $topics): void
+    {
+        self::fire('canteen.workspace', $topics);
+    }
+
+    /** @param  array<int, string>  $topics */
+    public static function schoolHead(array $topics): void
+    {
+        self::fire('school-head.workspace', $topics);
+    }
+
+    /**
+     * Every adviser holding one of the given sections, each notified once.
+     *
+     * Used by the Registrar's sectioning and enrollment actions, which can
+     * touch many learners at a time. The fan-out is bounded to *sections*, not
+     * students: a school has a handful of sections and a few hundred learners,
+     * and firing one synchronous broadcast per learner inside a request is
+     * exactly the cost the bulk actions elsewhere avoid.
+     *
+     * @param  iterable<int, Section>  $sections
+     * @param  array<int, string>  $topics
+     */
+    public static function advisersOf(iterable $sections, array $topics): void
+    {
+        collect($sections)
+            ->pluck('adviser')
+            ->filter()
+            ->unique('id')
+            ->each(fn (User $adviser) => self::adviser($adviser, $topics));
     }
 
     /**

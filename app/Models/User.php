@@ -84,6 +84,17 @@ class User extends Authenticatable
         return $this->hasMany(Student::class, 'parent_user_id');
     }
 
+    /**
+     * The grade-level bands a `school_head` account is responsible for.
+     *
+     * Empty means every level, not none — see App\Support\SchoolHeadScope. A
+     * school running one Principal never has to configure anything.
+     */
+    public function schoolHeadAssignments(): HasMany
+    {
+        return $this->hasMany(SchoolHeadAssignment::class);
+    }
+
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordNotification($token));

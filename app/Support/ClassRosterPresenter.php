@@ -33,7 +33,7 @@ final class ClassRosterPresenter
             'name' => $section->displayName(),
             'short_name' => $section->name,
             'level' => $section->grade_level,
-            'strand' => $section->strand,
+            'strand' => Strand::normalise($section->strand) ?? $section->strand,
             'program' => self::program($section),
             'adviser' => $section->adviser?->name ?? 'Unassigned',
             'adviser_id' => $section->adviser_id,
@@ -112,7 +112,7 @@ final class ClassRosterPresenter
     private static function program(Section $section): string
     {
         if (filled($section->strand)) {
-            return 'SHS — '.strtoupper($section->strand);
+            return 'SHS — '.(Strand::normalise($section->strand) ?? $section->strand);
         }
 
         $grade = (int) filter_var($section->grade_level, FILTER_SANITIZE_NUMBER_INT);

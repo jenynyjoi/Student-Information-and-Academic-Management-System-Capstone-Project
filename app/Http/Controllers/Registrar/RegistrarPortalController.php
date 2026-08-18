@@ -8,8 +8,10 @@ use App\Models\AdmissionDocument;
 use App\Support\AdmissionReviewPresenter;
 use App\Support\DocumentRequestPresenter;
 use App\Support\EnrollmentStatusPresenter;
+use App\Support\LearnerImportPresenter;
 use App\Support\OnsiteScheduler;
 use App\Support\RecordTransferPresenter;
+use App\Support\RegistrarClearancePresenter;
 use App\Support\SectioningPresenter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Contracts\View\View;
@@ -19,10 +21,14 @@ use Illuminate\Support\Collection;
  * The Registrar Portal's real data.
  *
  * Wired to real data: the dashboard's statistic cards, review queue, "Needs
- * Attention" list and status overview, the whole Admission Review screen, and
- * Sectioning. Clearance, Document Requests and Year-End are still the static
- * mockups they were — they depend on modules (ledgers, clearance sign-offs,
- * grading) that don't exist yet.
+ * Attention" list and status overview, the whole Admission Review screen,
+ * Sectioning, Enrollment Status, Student Records, the correction and transfer
+ * queues, all three Document Request workflows, and the report cards Class
+ * Advisers submit for approval.
+ *
+ * Still the static mockups they were: Clearance Sign-Off (it needs the other
+ * six offices writing sign-offs — only the Class Adviser does today) and
+ * Year-End & Rollover.
  */
 class RegistrarPortalController extends Controller
 {
@@ -44,6 +50,25 @@ class RegistrarPortalController extends Controller
             // MMSC's own position (Outbound = we are the ones asking).
             'docRequestsRaw' => DocumentRequestPresenter::registrarQueue(),
             'recordTransfersRaw' => RecordTransferPresenter::payload(),
+
+            // End-of-year results submitted by Class Advisers, awaiting an
+            // approver. Accepting one writes the permanent record; publishing
+            // it is a separate act.
+            'reportCardsRaw' => ReportCardReviewController::queuePayload(),
+
+            // The seven-office clearance, consolidated. Monitoring only — the
+            // Registrar signs its own row like any other office and reads the
+            // rest; nothing on that screen can move another department.
+            'clearanceRaw' => RegistrarClearancePresenter::payload(
+                config('mmsc.academic_year', '2026-2027')
+            ),
+
+            // The batch-import wizard's chrome. Small on purpose: the modal is
+            // one most page loads never open, so the heavy work (parsing,
+            // validating) happens only once a file is actually uploaded.
+            'importOptionsRaw' => LearnerImportPresenter::options(
+                config('mmsc.academic_year', '2026-2027')
+            ),
         ]));
     }
 

@@ -223,6 +223,12 @@ class AdmissionApplicationController extends Controller
             'religion' => ['nullable', 'string', 'max:60'],
             'mother_tongue' => ['nullable', 'string', 'max:60'],
 
+            // DepEd's SF1 asks every learner for their IP (Ethnic Group), so
+            // the register can be filled from the record rather than chased
+            // afterwards. Optional, and deliberately free text: the list of
+            // recognised groups is long, regional, and not ours to shorten.
+            'ip_ethnic_group' => ['nullable', 'string', 'max:80'],
+
             'address_street' => ['nullable', 'string', 'max:200'],
             'address_barangay' => ['nullable', 'string', 'max:120'],
             'address_city' => ['nullable', 'string', 'max:120'],
@@ -769,6 +775,7 @@ class AdmissionApplicationController extends Controller
                 'nationality' => $application->nationality ?? 'Filipino',
                 'religion' => $application->religion,
                 'mother_tongue' => $application->mother_tongue,
+                'ip_ethnic_group' => $application->ip_ethnic_group,
 
                 'address_street' => $application->address_street,
                 'address_barangay' => $application->address_barangay,

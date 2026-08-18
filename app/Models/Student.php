@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -210,9 +212,115 @@ class Student extends Model
         return $this->hasMany(StudentAcademicRecord::class);
     }
 
+    /**
+     * Final-grade submissions by the Class Adviser, one per academic *cycle*.
+     *
+     * Not one per school year: Senior High finalizes per term, so a Grade 11
+     * learner has two rows for one year. See {@see AcademicTerm}.
+     *
+     * Distinct from {@see academicRecords()}: a report card is the working
+     * document and can sit in draft or be sent back, while an academic record is
+     * the permanent result written only once a card is accepted.
+     */
+    public function reportCards(): HasMany
+    {
+        return $this->hasMany(StudentReportCard::class);
+    }
+
     public function withdrawals(): HasMany
     {
         return $this->hasMany(StudentWithdrawal::class);
+    }
+
+    /**
+     * Exceptions a department has raised to School Head authority about this
+     * learner — a fine waiver, a promissory arrangement, a sanction lift.
+     */
+    public function escalations(): HasMany
+    {
+        return $this->hasMany(ClearanceEscalation::class);
+    }
+
+    /* ------------------------------------------------------------------
+     | Guidance
+     |
+     | Note what is *not* here: no accessor exposes a session's confidential
+     | notes. Cases and requirements carry administrative fields any office may
+     | read; the counseling content behind them is reachable only through
+     | GuidancePortalPresenter. See GuidanceSession.
+     |----------------------------------------------------------------- */
+
+    public function guidanceCases(): HasMany
+    {
+        return $this->hasMany(GuidanceCase::class);
+    }
+
+    public function guidanceSessions(): HasMany
+    {
+        return $this->hasMany(GuidanceSession::class);
+    }
+
+    public function guidanceRequirements(): HasMany
+    {
+        return $this->hasMany(GuidanceRequirement::class);
+    }
+
+    /* -----------------------------------------------------------------
+     | Library.
+     |
+     | A loan is a record of an event; an accountability is a record of
+     | something still owed. Only the second bears on clearance, and only
+     | LibraryClearance reads them for that purpose.
+     |----------------------------------------------------------------- */
+
+    public function libraryLoans(): HasMany
+    {
+        return $this->hasMany(LibraryLoan::class);
+    }
+
+    public function libraryAccountabilities(): HasMany
+    {
+        return $this->hasMany(LibraryAccountability::class);
+    }
+
+    /**
+     * Non-tuition charges raised against this learner by another office.
+     *
+     * Accounting's ledger, read here so the Library, the Canteen and the family
+     * can see where an assessment stands without any of them being able to
+     * write it.
+     */
+    public function accountingCharges(): HasMany
+    {
+        return $this->hasMany(AccountingCharge::class);
+    }
+
+    /* -----------------------------------------------------------------
+     | Canteen.
+     |
+     | One account per learner per school year, opened lazily on first
+     | use — a learner who has never bought anything has no account, and
+     | seeding an empty one for every enrollee would bury the accounts
+     | that matter.
+     |----------------------------------------------------------------- */
+
+    /**
+     * The current year's account.
+     *
+     * `latestOfMany` rather than a `whereColumn` against `students.academic_year`
+     * — that correlation is unavailable when the relation is eager-loaded (the
+     * students table is not in scope for the second query), so it works on a
+     * single record and blows up on a roster. A learner accumulates one account
+     * per year and the newest is always the live one.
+     */
+    public function canteenAccount(): HasOne
+    {
+        return $this->hasOne(CanteenAccount::class)->latestOfMany('academic_year');
+    }
+
+    public function canteenTransactions(): HasMany
+    {
+        return $this->hasMany(CanteenTransaction::class);
     }
 
     public function correctionRequests(): HasMany
@@ -449,6 +557,65 @@ class Student extends Model
     }
 
     /**
+     * One office's row for this school year, or null if it has not answered.
+     *
+     * Null is meaningful and is never folded into Cleared — silence is not a
+     * sign-off. Callers that want a status should reach for
+     * {@see StudentClearance::PENDING} as the default themselves, so the
+     * absence stays visible at the call site.
+     */
+    public function clearanceFor(string $department): ?StudentClearance
+    {
+        return $this->clearanceRows()->firstWhere('department', $department);
+    }
+
+    /**
+     * This learner's final-grade submission for a given school year and cycle.
+     *
+     * Defaults to the learner's own year rather than the school's current one:
+     * a record being read after rollover should still resolve to the year that
+     * learner was actually in. The cycle likewise defaults to the one their
+     * grade level is currently in — the school year for most of the school, the
+     * live term for Senior High.
+     */
+    public function reportCardFor(?string $academicYear = null, ?string $term = null): ?StudentReportCard
+    {
+        $year = $academicYear ?? $this->academic_year;
+        $term ??= AcademicTerm::currentFor($this->grade_level);
+
+        return $this->reportCards
+            ->where('academic_year', $year)
+            ->firstWhere('term', $term);
+    }
+
+    /**
+     * Every cycle's card for a school year, in cycle order.
+     *
+     * One row for Elementary and Junior High; two for Senior High, which is the
+     * whole reason this exists alongside {@see reportCardFor()}.
+     *
+     * @return Collection<int, StudentReportCard>
+     */
+    public function reportCardsForYear(?string $academicYear = null): Collection
+    {
+        $year = $academicYear ?? $this->academic_year;
+        $order = AcademicTerm::termsFor($this->grade_level);
+
+        return $this->reportCards
+            ->where('academic_year', $year)
+            ->sortBy(fn (StudentReportCard $c) => array_search($c->term, $order, true))
+            ->values();
+    }
+
+    /** The card the family is allowed to see — published only, never a draft. */
+    public function publishedReportCard(?string $academicYear = null, ?string $term = null): ?StudentReportCard
+    {
+        $card = $this->reportCardFor($academicYear, $term);
+
+        return $card?->isPublished() ? $card : null;
+    }
+
+    /**
      * Whether MMSC may withhold *releasing* the SF10 / transfer credentials —
      * never whether the record exists. Computed live off the configured
      * release-hold departments (financial and property, by default Accounting
@@ -532,9 +699,43 @@ class Student extends Model
             ->values();
     }
 
+    /**
+     * Document requirements raised against this learner directly, rather than
+     * against an admission application.
+     *
+     * How a batch-imported learner gets a checklist: they never applied, and
+     * they still owe the school a PSA certificate. Every item is created
+     * Pending — an import records what is *required*, never what was received.
+     */
+    public function directDocuments(): HasMany
+    {
+        return $this->hasMany(AdmissionDocument::class);
+    }
+
+    /**
+     * Every requirement still outstanding on this learner, from whichever route
+     * raised it.
+     *
+     * @return Collection<int, AdmissionDocument>
+     */
+    public function checklistDocuments(): Collection
+    {
+        return $this->fulfillmentDocuments()
+            ->concat($this->directDocuments)
+            ->unique(fn (AdmissionDocument $doc) => $doc->id)
+            ->sortBy('doc_key')
+            ->values();
+    }
+
     /** @return Collection<int, AdmissionDocument> */
     public function outstandingDocuments(): Collection
     {
+        // Deliberately the *deferral* list, not the whole checklist. A document
+        // an import raised at Pending is a requirement nobody has submitted
+        // yet; an outstanding one is a document the Registrar agreed could
+        // follow later, which is what gates Officially Enrolled. Folding the
+        // two together would hold every imported learner temporary over
+        // paperwork nobody deferred.
         return $this->fulfillmentDocuments()
             ->filter(fn (AdmissionDocument $doc) => $doc->isOutstanding())
             ->values();

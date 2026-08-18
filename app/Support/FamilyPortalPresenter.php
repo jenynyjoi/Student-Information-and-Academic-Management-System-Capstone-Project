@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CanteenAccount;
 use App\Models\DataCorrectionRequest;
 use App\Models\SectionTransferRequest;
 use App\Models\Student;
@@ -30,7 +31,10 @@ final class FamilyPortalPresenter
     {
         $student->loadMissing([
             'section', 'clearances', 'academicRecords', 'correctionRequests',
-            'transferRequests', 'documentRequests.events',
+            'transferRequests', 'documentRequests.events', 'reportCards',
+            'libraryLoans.material', 'libraryAccountabilities.loan.material',
+            'libraryAccountabilities.assessment.payments',
+            'canteenAccount.transactions', 'canteenAccount.adjustmentRequests',
         ]);
 
         return [
@@ -44,7 +48,176 @@ final class FamilyPortalPresenter
             'correction' => self::correction($student),
             'transfer' => self::transfer($student),
             'documents' => DocumentRequestPresenter::family($student),
+            'report_card' => self::reportCard($student),
+            'library' => self::library($student),
+            'canteen' => self::canteen($student),
             'portal_choice' => self::portalChoice($student),
+        ];
+    }
+
+    /**
+     * The family's own canteen standing.
+     *
+     * Shows the recent tape and what is owed, read-only. **Unused prepaid
+     * credit is reported as credit, never as a balance** — a family that has
+     * loaded ₱300 is owed money by the school, and a portal that showed that as
+     * a figure alongside "unpaid" would send them to a cashier for no reason.
+     *
+     * @return array<string, mixed>
+     */
+    private static function canteen(Student $student): array
+    {
+        $account = $student->canteenAccount;
+
+        if ($account === null) {
+            return ['has_account' => false];
+        }
+
+        $state = CanteenClearance::state($student);
+
+        return [
+            'has_account' => true,
+            'type_label' => $account->typeLabel(),
+            'state' => $state['state'],
+            'label' => $state['label'],
+            'bg' => $state['bg'],
+            'fg' => $state['fg'],
+
+            'outstanding' => $state['outstanding'],
+            'outstanding_label' => $state['outstanding'] > 0 ? $state['outstanding_label'] : null,
+            'credit' => $state['credit'],
+            'credit_label' => $state['credit'] > 0 ? $state['credit_label'] : null,
+
+            'recent' => $account->transactions
+                ->sortByDesc('transacted_at')
+                ->take(10)
+                ->map(fn ($t) => [
+                    'ticket_no' => $t->ticket_no,
+                    'kind_label' => $t->kindLabel(),
+                    'particular' => $t->particular,
+                    'amount_label' => ($t->direction() < 0 ? '+' : '').CanteenAccount::peso($t->amount),
+                    'date' => $t->transacted_at?->format('d M Y'),
+                    'voided' => $t->isVoided(),
+                ])
+                ->values()
+                ->all(),
+
+            // Where it is actually settled. The canteen counter takes payment
+            // day to day; an escalated balance is settled at Accounting.
+            'settlement_note' => $state['awaiting_accounting']
+                ? 'This balance has been referred to the Accounting window. The Canteen clearance updates automatically once payment is recorded.'
+                : ($state['outstanding'] > 0
+                    ? 'Canteen balances are settled at the canteen counter.'
+                    : null),
+        ];
+    }
+
+    /**
+     * The family's own library standing.
+     *
+     * A family is entitled to see what their child holds and what is assessed
+     * against them — that is their own record, and a clearance line reading
+     * "Librarian: On hold" with no detail behind it sends them to an office
+     * just to be told what a screen could have said.
+     *
+     * Payment status is Accounting's answer, shown here read-only. There is no
+     * action attached to it: a family settles a charge at the cashier, not in a
+     * portal, and offering a button that cannot take money would be worse than
+     * offering none.
+     *
+     * @return array<string, mixed>
+     */
+    private static function library(Student $student): array
+    {
+        $loans = $student->libraryLoans
+            ->filter(fn ($l) => $l->isOutstanding())
+            ->map(fn ($l) => [
+                'title' => $l->material?->title,
+                'accession_no' => $l->material?->accession_no,
+                'borrowed_at' => $l->borrowed_at?->format('d M Y'),
+                'due_at' => $l->due_at?->format('d M Y'),
+                'overdue' => $l->isOverdue(),
+                'days_late' => $l->daysLate(),
+            ])
+            ->values()
+            ->all();
+
+        $items = $student->libraryAccountabilities
+            ->filter(fn ($a) => $a->isOutstanding())
+            ->map(function ($a) {
+                $charge = $a->accountingCharge();
+
+                return [
+                    'reference' => $a->reference,
+                    'kind_label' => $a->kindLabel(),
+                    'description' => $a->description,
+                    'title' => $a->loan?->material?->title,
+                    'monetary' => $charge !== null,
+                    'amount_label' => $charge ? AdmissionPaymentPresenter::peso($charge->amount) : null,
+                    'balance_label' => $charge ? AdmissionPaymentPresenter::peso($charge->balance()) : null,
+                    'payment_label' => $charge?->statusLabel(),
+                    'payment_bg' => $charge?->statusColor()['bg'],
+                    'payment_fg' => $charge?->statusColor()['fg'],
+                    'charge_reference' => $charge?->reference,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $state = LibraryClearance::state($student);
+
+        return [
+            'state' => $state['state'],
+            'label' => $state['label'],
+            'bg' => $state['bg'],
+            'fg' => $state['fg'],
+            'books_out' => count($loans),
+            'loans' => $loans,
+            'accountabilities' => $items,
+            'amount_outstanding' => $state['amount_outstanding'],
+            'amount_label' => $state['amount_outstanding'] > 0
+                ? AdmissionPaymentPresenter::peso($state['amount_outstanding'])
+                : null,
+
+            // Where the family actually settles it, said plainly. The Library
+            // does not take money and the portal must not imply otherwise.
+            'settlement_note' => $state['amount_outstanding'] > 0
+                ? 'Library assessments are settled at the Accounting window. The Library clearance updates automatically once payment is recorded.'
+                : null,
+        ];
+    }
+
+    /**
+     * The end-of-year report card — **published ones only**.
+     *
+     * A draft is the adviser's working copy and a finalized card has been
+     * accepted but not released. Neither is the family's to read yet, and the
+     * gap between accepting a result and publishing it is exactly the window a
+     * school uses to catch a mistake before anybody outside sees it. Reading
+     * anything other than {@see Student::publishedReportCard()} here would
+     * close that window.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function reportCard(Student $student): ?array
+    {
+        $card = $student->publishedReportCard();
+
+        if ($card === null) {
+            return null;
+        }
+
+        return [
+            'academic_year' => $card->academic_year,
+            'general_average' => $card->general_average === null ? null : (float) $card->general_average,
+            'result' => $card->eosy_result,
+            'result_label' => $card->resultLabel(),
+            'result_bg' => $card->resultColor()['bg'],
+            'result_fg' => $card->resultColor()['fg'],
+            'back_subjects' => $card->back_subjects,
+            'honors_label' => $card->honorsLabel(),
+            'remarks' => $card->remarks,
+            'published_at' => $card->published_at?->format('M d, Y'),
         ];
     }
 

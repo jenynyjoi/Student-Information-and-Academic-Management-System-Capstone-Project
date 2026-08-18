@@ -98,6 +98,7 @@ final class AdmissionEnroller
             'nationality' => $application->nationality,
             'religion' => $application->religion,
             'mother_tongue' => $application->mother_tongue,
+            'ip_ethnic_group' => $application->ip_ethnic_group,
             'father_name' => $application->father_name,
             'father_occupation' => $application->father_occupation,
             'father_mobile' => $application->father_mobile,

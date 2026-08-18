@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Accounting\AccountingPortalController;
 use App\Http\Controllers\Accounting\AdmissionPaymentController;
+use App\Http\Controllers\Accounting\CanteenAdjustmentController;
+use App\Http\Controllers\Accounting\ChargeController;
 use App\Http\Controllers\Admin\AccessRequestController;
 use App\Http\Controllers\Admin\AdminPortalController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -11,10 +13,33 @@ use App\Http\Controllers\Admission\AdmissionPageController;
 use App\Http\Controllers\Admission\EApplicationController;
 use App\Http\Controllers\Admission\GoogleAuthController;
 use App\Http\Controllers\Admission\TrackingController;
+use App\Http\Controllers\Adviser\AdviserAcademicController;
+use App\Http\Controllers\Adviser\AdviserClearanceController;
+use App\Http\Controllers\Adviser\AdviserPortalController;
+use App\Http\Controllers\Adviser\AdviserSyncController;
+use App\Http\Controllers\Adviser\AdviserVerificationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Canteen\CanteenAccountController;
+use App\Http\Controllers\Canteen\CanteenClearanceController;
+use App\Http\Controllers\Canteen\CanteenPortalController;
+use App\Http\Controllers\Canteen\CanteenSyncController;
+use App\Http\Controllers\Canteen\CanteenTransactionController;
+use App\Http\Controllers\Escalations\EscalationRequestController;
+use App\Http\Controllers\Guidance\GuidanceCaseController;
+use App\Http\Controllers\Guidance\GuidanceClearanceController;
+use App\Http\Controllers\Guidance\GuidancePortalController;
+use App\Http\Controllers\Guidance\GuidanceRequirementController;
+use App\Http\Controllers\Guidance\GuidanceSessionController;
+use App\Http\Controllers\Guidance\GuidanceSyncController;
+use App\Http\Controllers\Library\LibraryAccountabilityController;
+use App\Http\Controllers\Library\LibraryCirculationController;
+use App\Http\Controllers\Library\LibraryClearanceController;
+use App\Http\Controllers\Library\LibraryMaterialController;
+use App\Http\Controllers\Library\LibraryPortalController;
+use App\Http\Controllers\Library\LibrarySyncController;
 use App\Http\Controllers\Portal\CorrectionRequestController;
 use App\Http\Controllers\Portal\DocumentRequestController;
 use App\Http\Controllers\Portal\FamilySyncController;
@@ -27,14 +52,21 @@ use App\Http\Controllers\Registrar\ApplicationFormController;
 use App\Http\Controllers\Registrar\CorrectionReviewController;
 use App\Http\Controllers\Registrar\DocumentRequestReviewController;
 use App\Http\Controllers\Registrar\EnrollmentStatusController;
+use App\Http\Controllers\Registrar\LearnerImportController;
 use App\Http\Controllers\Registrar\RecordTransferController;
 use App\Http\Controllers\Registrar\RegistrarPortalController;
 use App\Http\Controllers\Registrar\RegistrarSyncController;
+use App\Http\Controllers\Registrar\ReportCardReviewController;
 use App\Http\Controllers\Registrar\SchoolCalendarController;
 use App\Http\Controllers\Registrar\SectioningController;
 use App\Http\Controllers\Registrar\StudentRecordController;
 use App\Http\Controllers\Registrar\TransferReviewController;
 use App\Http\Controllers\Registrar\WalkInApplicationController;
+use App\Http\Controllers\SchoolHead\SchoolHeadClearanceController;
+use App\Http\Controllers\SchoolHead\SchoolHeadEscalationController;
+use App\Http\Controllers\SchoolHead\SchoolHeadPortalController;
+use App\Http\Controllers\SchoolHead\SchoolHeadReportController;
+use App\Http\Controllers\SchoolHead\SchoolHeadSyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -126,6 +158,25 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::get('/transfers', [RegistrarSyncController::class, 'transfers'])->name('transfers');
         Route::get('/document-requests', [RegistrarSyncController::class, 'documentRequests'])->name('document-requests');
         Route::get('/record-transfers', [RegistrarSyncController::class, 'recordTransfers'])->name('record-transfers');
+        Route::get('/report-cards', [RegistrarSyncController::class, 'reportCards'])->name('report-cards');
+
+        // The consolidated clearance matrix. Read-only — there is deliberately
+        // no Registrar endpoint that writes another office's clearance row.
+        Route::get('/clearance', [RegistrarSyncController::class, 'clearance'])->name('clearance');
+    });
+
+    /*
+     | End-of-year report cards submitted by Class Advisers.
+     |
+     | Accepting and publishing are two separate acts: the first says the result
+     | is correct and writes the permanent record, the second says the family
+     | may read it. See ReportCardReviewController.
+     */
+    Route::prefix('report-cards/{card}')->name('report-cards.')->group(function () {
+        Route::get('/attachment', [ReportCardReviewController::class, 'attachment'])->name('attachment');
+        Route::post('/approve', [ReportCardReviewController::class, 'approve'])->name('approve');
+        Route::post('/publish', [ReportCardReviewController::class, 'publish'])->name('publish');
+        Route::post('/return', [ReportCardReviewController::class, 'returnToAdviser'])->name('return');
     });
 
     // The applicant's official Application Form, opened from the review screen.
@@ -195,6 +246,30 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::get('/sections/{section}/roster', [SectioningController::class, 'roster'])->name('sections.roster');
         Route::get('/sections/{section}/roster/pdf', [SectioningController::class, 'exportRoster'])->name('sections.roster.pdf');
         Route::get('/sections/{section}/roster/sf1', [SectioningController::class, 'exportSf1'])->name('sections.roster.sf1');
+    });
+
+    /*
+     | Learner Batch Import — SF1 / SF1-SHS.
+     |
+     | Nothing is written until `commit`. Upload stores the file and reports
+     | what it found; preview, error export and commit each re-parse it and
+     | re-validate against the live database, so a duplicate created while the
+     | preview was on screen is caught at the point it matters.
+     |
+     | What is absent is the point: no endpoint here marks a document
+     | submitted, assesses a fee, encodes a grade or clears an office. The
+     | import establishes the learner and their enrollment; each module then
+     | initialises its own records.
+     */
+    Route::prefix('import')->name('import.')->group(function () {
+        Route::get('/template/{template}', [LearnerImportController::class, 'template'])->name('template');
+        Route::get('/template/{template}/csv', [LearnerImportController::class, 'templateCsv'])->name('template.csv');
+
+        Route::post('/', [LearnerImportController::class, 'upload'])->name('upload');
+        Route::post('/{import}/revalidate', [LearnerImportController::class, 'revalidate'])->name('revalidate');
+        Route::get('/{import}/errors', [LearnerImportController::class, 'errors'])->name('errors');
+        Route::post('/{import}/commit', [LearnerImportController::class, 'commit'])->name('commit');
+        Route::delete('/{import}', [LearnerImportController::class, 'discard'])->name('discard');
     });
 
     // Student Records — one axis per endpoint, because each answers a
@@ -319,34 +394,198 @@ Route::middleware(['auth', 'role:accounting'])->prefix('accounting')->name('acco
         Route::delete('/payments/{payment}', [AdmissionPaymentController::class, 'voidPayment'])->name('payments.void');
         Route::post('/clear', [AdmissionPaymentController::class, 'clear'])->name('clear');
     });
+
+    /*
+     | The non-tuition charge ledger. Other offices post assessments into it —
+     | today only the Library — and this is the ONLY place any of them is
+     | settled. There is deliberately no equivalent route under
+     | `role:library`: a librarian who could record a payment would be keeping
+     | a second financial record of the same debt.
+     */
+    Route::prefix('charges')->name('charges.')->group(function () {
+        Route::get('/sync', [ChargeController::class, 'sync'])->name('sync');
+
+        Route::prefix('{charge}')->group(function () {
+            Route::post('/payments', [ChargeController::class, 'recordPayment'])->name('payments.store');
+            Route::delete('/payments/{payment}', [ChargeController::class, 'voidPayment'])->name('payments.void');
+            Route::post('/waive', [ChargeController::class, 'waive'])->name('waive');
+            Route::post('/void', [ChargeController::class, 'void'])->name('void');
+        });
+    });
+
+    /*
+     | Canteen corrections and waivers. These live under `role:accounting`
+     | because that is the whole control: a canteen cashier who could write off
+     | the balance they are responsible for collecting is not a control, and
+     | this is the only place an `adjustment` reaches a canteen tape.
+     */
+    Route::prefix('canteen-adjustments/{adjustment}')->name('canteen-adjustments.')->group(function () {
+        Route::post('/approve', [CanteenAdjustmentController::class, 'approve'])->name('approve');
+        Route::post('/decline', [CanteenAdjustmentController::class, 'decline'])->name('decline');
+    });
 });
 
 Route::middleware(['auth', 'role:parent'])->group(function () {
     Route::get('/parent', [ParentPortalController::class, 'index'])->name('parent.portal');
 });
 
-Route::middleware(['auth', 'role:adviser'])->group(function () {
-    Route::get('/adviser', function () {
-        return view('portal.adviser');
-    })->name('adviser.portal');
+/*
+ | Class Adviser.
+ |
+ | Every endpoint resolves its subject through the adviser's own *finalized*
+ | sections and 404s otherwise — see AdviserPortalController::ownedStudent().
+ | There is deliberately nothing here for SF10: it moves school-to-school under
+ | DepEd Order No. 54 s. 2016 and belongs to the Registrar start to finish.
+ */
+Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')->group(function () {
+    Route::get('/', [AdviserPortalController::class, 'index'])->name('portal');
+
+    Route::get('/sync', [AdviserSyncController::class, 'portal'])->name('sync');
+
+    Route::prefix('sections/{section}')->name('sections.')->group(function () {
+        Route::get('/roster', [AdviserPortalController::class, 'roster'])->name('roster');
+        Route::get('/roster/pdf', [AdviserPortalController::class, 'exportRoster'])->name('roster.pdf');
+        Route::get('/roster/sf1', [AdviserPortalController::class, 'exportSf1'])->name('roster.sf1');
+    });
+
+    Route::prefix('learners/{student}')->name('learners.')->group(function () {
+        // The adviser's own clearance sign-off — one of the seven offices, and
+        // the first thing anywhere in the app that writes student_clearances.
+        Route::post('/clearance/checklist', [AdviserClearanceController::class, 'toggleChecklist'])->name('clearance.checklist');
+        Route::post('/clearance/clear', [AdviserClearanceController::class, 'clear'])->name('clearance.clear');
+        Route::post('/clearance/revert', [AdviserClearanceController::class, 'revert'])->name('clearance.revert');
+
+        // End-of-year encoding. Never blocked by Temporary Enrollment.
+        Route::post('/academics/draft', [AdviserAcademicController::class, 'saveDraft'])->name('academics.draft');
+        Route::post('/academics/submit', [AdviserAcademicController::class, 'submit'])->name('academics.submit');
+        Route::post('/academics/sf9', [AdviserAcademicController::class, 'uploadSf9'])->name('academics.sf9');
+        Route::delete('/academics/sf9', [AdviserAcademicController::class, 'removeSf9'])->name('academics.sf9.remove');
+
+        // What the adviser saw at orientation — a sighting, never a verification.
+        Route::post('/sighting', [AdviserVerificationController::class, 'recordSighting'])->name('sighting');
+        Route::delete('/sighting', [AdviserVerificationController::class, 'undoSighting'])->name('sighting.undo');
+    });
 });
 
-Route::middleware(['auth', 'role:guidance'])->group(function () {
-    Route::get('/guidance', function () {
-        return view('portal.guidance');
-    })->name('guidance.portal');
+/*
+ | Guidance Office.
+ |
+ | Guidance is school-wide, so there is no per-learner ownership check the way
+ | there is for a Class Adviser. The scoping that matters here runs the other
+ | way: these endpoints are the only ones that can read or write confidential
+ | counseling notes, and `role:guidance` is what keeps them there.
+ |
+ | There is deliberately no bulk-clear route. For an office holding sensitive
+ | cases, "clear everyone eligible" is the button that gets pressed without
+ | anything being read.
+ */
+Route::middleware(['auth', 'role:guidance'])->prefix('guidance')->name('guidance.')->group(function () {
+    Route::get('/', [GuidancePortalController::class, 'index'])->name('portal');
+    Route::get('/sync', [GuidanceSyncController::class, 'portal'])->name('sync');
+
+    Route::prefix('learners/{student}')->name('learners.')->group(function () {
+        Route::post('/cases', [GuidanceCaseController::class, 'store'])->name('cases.store');
+        Route::post('/sessions', [GuidanceSessionController::class, 'store'])->name('sessions.store');
+        Route::post('/requirements', [GuidanceRequirementController::class, 'store'])->name('requirements.store');
+
+        // The sign-off — one of the seven offices, never the whole clearance.
+        Route::post('/clearance/clear', [GuidanceClearanceController::class, 'clear'])->name('clearance.clear');
+        Route::post('/clearance/hold', [GuidanceClearanceController::class, 'hold'])->name('clearance.hold');
+        Route::post('/clearance/revert', [GuidanceClearanceController::class, 'revert'])->name('clearance.revert');
+    });
+
+    Route::prefix('cases/{case}')->name('cases.')->group(function () {
+        Route::patch('/status', [GuidanceCaseController::class, 'updateStatus'])->name('status');
+        Route::patch('/impact', [GuidanceCaseController::class, 'updateImpact'])->name('impact');
+    });
+
+    Route::prefix('requirements/{requirement}')->name('requirements.')->group(function () {
+        Route::post('/complete', [GuidanceRequirementController::class, 'complete'])->name('complete');
+        Route::post('/waive', [GuidanceRequirementController::class, 'waive'])->name('waive');
+        Route::post('/hours', [GuidanceRequirementController::class, 'recordHours'])->name('hours');
+    });
 });
 
-Route::middleware(['auth', 'role:library'])->group(function () {
-    Route::get('/library', function () {
-        return view('portal.library');
-    })->name('library.portal');
+/*
+ | Library.
+ |
+ | School-wide like Guidance, so there is no per-learner ownership check — a
+ | librarian legitimately lends to every learner. The scoping that matters runs
+ | the other way and is visible in what is *absent* here: nothing under this
+ | prefix can record a payment, void a receipt or waive a charge. The Library
+ | posts an assessment into Accounting's ledger and reads its status back;
+ | settling it lives entirely under `role:accounting`.
+ |
+ | There is deliberately no bulk-clear route either, following the precedent
+ | Guidance set — a button that clears everyone eligible is the one pressed
+ | without reading anything.
+ */
+Route::middleware(['auth', 'role:library'])->prefix('library')->name('library.')->group(function () {
+    Route::get('/', [LibraryPortalController::class, 'index'])->name('portal');
+    Route::get('/sync', [LibrarySyncController::class, 'portal'])->name('sync');
+
+    Route::prefix('materials')->name('materials.')->group(function () {
+        Route::post('/', [LibraryMaterialController::class, 'store'])->name('store');
+        Route::patch('/{material}', [LibraryMaterialController::class, 'update'])->name('update');
+        Route::patch('/{material}/status', [LibraryMaterialController::class, 'updateStatus'])->name('status');
+    });
+
+    Route::prefix('loans')->name('loans.')->group(function () {
+        Route::post('/', [LibraryCirculationController::class, 'issue'])->name('issue');
+        Route::post('/{loan}/return', [LibraryCirculationController::class, 'markReturned'])->name('return');
+        Route::post('/{loan}/lost', [LibraryCirculationController::class, 'declareLost'])->name('lost');
+        Route::post('/{loan}/damaged', [LibraryCirculationController::class, 'declareDamaged'])->name('damaged');
+    });
+
+    Route::prefix('accountabilities')->name('accountabilities.')->group(function () {
+        Route::post('/', [LibraryAccountabilityController::class, 'store'])->name('store');
+
+        // Refused outright for anything carrying an Accounting assessment —
+        // that one clears when the Cashier receipts or waives it.
+        Route::post('/{accountability}/resolve', [LibraryAccountabilityController::class, 'resolve'])->name('resolve');
+    });
+
+    Route::prefix('learners/{student}')->name('learners.')->group(function () {
+        Route::post('/clearance/clear', [LibraryClearanceController::class, 'clear'])->name('clearance.clear');
+        Route::post('/clearance/force', [LibraryClearanceController::class, 'forceClear'])->name('clearance.force');
+        Route::post('/clearance/hold', [LibraryClearanceController::class, 'hold'])->name('clearance.hold');
+        Route::post('/clearance/revert', [LibraryClearanceController::class, 'revert'])->name('clearance.revert');
+    });
 });
 
-Route::middleware(['auth', 'role:canteen'])->group(function () {
-    Route::get('/canteen', function () {
-        return view('portal.canteen');
-    })->name('canteen.portal');
+/*
+ | Canteen.
+ |
+ | School-wide like the Library and Guidance, so no per-learner ownership check.
+ | The scoping that matters is visible in what is absent: nothing here can
+ | settle an escalated charge, approve its own correction, or write off a
+ | balance. `adjustment` is not a kind the counter may post, and there is no
+ | Force Clear on the sign-off — the module spec is explicit that ordinary
+ | canteen personnel must not bypass an outstanding balance. Both roads past a
+ | balance run through `accounting/canteen-adjustments/*` above.
+ */
+Route::middleware(['auth', 'role:canteen'])->prefix('canteen')->name('canteen.')->group(function () {
+    Route::get('/', [CanteenPortalController::class, 'index'])->name('portal');
+    Route::get('/sync', [CanteenSyncController::class, 'portal'])->name('sync');
+
+    Route::prefix('transactions')->name('transactions.')->group(function () {
+        Route::post('/', [CanteenTransactionController::class, 'store'])->name('store');
+        Route::post('/{transaction}/void', [CanteenTransactionController::class, 'void'])->name('void');
+    });
+
+    // The Canteen may *ask*. Accounting decides.
+    Route::post('/adjustments', [CanteenTransactionController::class, 'requestAdjustment'])->name('adjustments.request');
+
+    Route::prefix('accounts')->name('accounts.')->group(function () {
+        Route::post('/', [CanteenAccountController::class, 'upsert'])->name('upsert');
+        Route::post('/escalate', [CanteenAccountController::class, 'escalate'])->name('escalate');
+    });
+
+    Route::prefix('learners/{student}')->name('learners.')->group(function () {
+        Route::post('/clearance/clear', [CanteenClearanceController::class, 'clear'])->name('clearance.clear');
+        Route::post('/clearance/hold', [CanteenClearanceController::class, 'hold'])->name('clearance.hold');
+        Route::post('/clearance/revert', [CanteenClearanceController::class, 'revert'])->name('clearance.revert');
+    });
 });
 
 Route::middleware(['auth', 'role:super_admin'])->group(function () {
@@ -355,8 +594,88 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     })->name('superadmin.portal');
 });
 
-Route::middleware(['auth', 'role:school_head'])->group(function () {
-    Route::get('/school-head', function () {
-        return view('portal.school-head');
-    })->name('schoolhead.portal');
+/*
+ | School Head — the seventh and final signatory.
+ |
+ | What is *absent* here is the point. There is no route that clears another
+ | office's row, no bulk sign-off, and no force-clear: `clearance/sign` refuses
+ | while any of the six preceding offices is outstanding, re-derived server-side.
+ | The authorised road past a stuck office is an approved escalation, which
+ | unblocks that office rather than stepping over it.
+ |
+ | Every learner-scoped route resolves through
+ | SchoolHeadPortalController::ownedStudent(), which 404s outside the holder's
+ | assigned grade levels — a school may run separate Elementary, JHS and SHS
+ | principals.
+ */
+Route::middleware(['auth', 'role:school_head'])->prefix('school-head')->name('schoolhead.')->group(function () {
+    Route::get('/', [SchoolHeadPortalController::class, 'index'])->name('portal');
+    Route::get('/sync', [SchoolHeadSyncController::class, 'portal'])->name('sync');
+
+    Route::prefix('learners/{student}')->name('learners.')->group(function () {
+        Route::post('/clearance/sign', [SchoolHeadClearanceController::class, 'sign'])->name('clearance.sign');
+        Route::post('/clearance/revert', [SchoolHeadClearanceController::class, 'revert'])->name('clearance.revert');
+
+        // The only thing the School Head may do *to* another office from the
+        // monitoring screen: surface the pending item on that office's queue.
+        // It changes no clearance row anywhere.
+        Route::post('/clearance/remind', [SchoolHeadClearanceController::class, 'remind'])->name('clearance.remind');
+
+        Route::get('/cycle', [SchoolHeadClearanceController::class, 'cycle'])->name('cycle');
+    });
+
+    Route::prefix('escalations/{escalation}')->name('escalations.')->group(function () {
+        Route::post('/approve', [SchoolHeadEscalationController::class, 'approve'])->name('approve');
+        Route::post('/decline', [SchoolHeadEscalationController::class, 'decline'])->name('decline');
+        Route::post('/reopen', [SchoolHeadEscalationController::class, 'reopen'])->name('reopen');
+        Route::get('/attachment', [SchoolHeadEscalationController::class, 'attachment'])->name('attachment');
+    });
+
+    Route::prefix('reports/{report}')->name('reports.')->group(function () {
+        Route::get('/preview', [SchoolHeadReportController::class, 'preview'])->name('preview');
+        Route::get('/pdf', [SchoolHeadReportController::class, 'download'])->name('pdf');
+        Route::get('/print', [SchoolHeadReportController::class, 'print'])->name('print');
+    });
+
+    /*
+     | Report card review, reusing the Registrar's controller unchanged.
+     |
+     | `mmsc.adviser.report_card_approvers` has always listed `school_head`;
+     | ReportCardReviewController::assertApprover() reads it, so wiring the
+     | routes is all that was ever needed. Deliberately the same controller and
+     | not a copy: two implementations of "accept a result and write the
+     | permanent record" would eventually disagree about what accepting means.
+     |
+     | The School Head does NOT encode grades here — only accepts, publishes or
+     | returns what a Class Adviser submitted.
+     */
+    Route::prefix('report-cards/{card}')->name('report-cards.')->group(function () {
+        Route::post('/approve', [ReportCardReviewController::class, 'approve'])->name('approve');
+        Route::post('/publish', [ReportCardReviewController::class, 'publish'])->name('publish');
+        Route::post('/return', [ReportCardReviewController::class, 'returnToAdviser'])->name('return');
+        Route::get('/attachment', [ReportCardReviewController::class, 'attachment'])->name('attachment');
+    });
 });
+
+/*
+ | The department side of the escalation channel.
+ |
+ | Shared by every office that can need School Head authority rather than
+ | duplicated into each portal — the request is the same object whoever raises
+ | it. An office may only raise its own kinds
+ | (mmsc.school_head.escalation_kinds names the department behind each), which
+ | is what stops the channel becoming a way round the departmental boundaries
+ | the rest of the system enforces.
+ */
+Route::middleware(['auth', 'role:library,accounting,canteen,guidance'])
+    ->prefix('escalations')->name('escalations.')->group(function () {
+        Route::get('/learners/{student}/options', [EscalationRequestController::class, 'options'])->name('options');
+        Route::post('/learners/{student}', [EscalationRequestController::class, 'store'])->name('store');
+
+        // The raising office confirming it has applied an approved exception.
+        // Explicit rather than inferred: "approved" and "applied" are different
+        // states, and the gap between them is a learner still held by a
+        // decision that would have released them.
+        Route::post('/{escalation}/applied', [EscalationRequestController::class, 'markActed'])->name('applied');
+        Route::get('/{escalation}/attachment', [EscalationRequestController::class, 'attachment'])->name('attachment');
+    });

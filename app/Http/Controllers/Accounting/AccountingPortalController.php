@@ -6,16 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionPayment;
 use App\Support\AdmissionPaymentPresenter;
+use App\Support\CanteenPortalPresenter;
+use App\Support\ChargeLedgerPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 
 /**
  * The Accounting Portal.
  *
- * Only the Admission Payments screen reads real data — student ledgers,
- * the daily collection drawer, vouchers, financial clearance and document
- * fees all still depend on an enrolled-student ledger that doesn't exist yet,
- * and remain the static mockups they were.
+ * Two screens read real data: **Admission Payments** (the Cashier's admission
+ * window) and **Other Charges** — the non-tuition ledger other offices post
+ * assessments into, which today means the Library's lost and damaged materials.
+ *
+ * The rest — student tuition ledgers, the daily collection drawer, vouchers,
+ * financial clearance and document fees — still depend on a full
+ * enrolled-student ledger that does not exist yet, and remain the static
+ * mockups they were. `accounting_charges` is the first real piece of it.
  */
 class AccountingPortalController extends Controller
 {
@@ -36,6 +42,16 @@ class AccountingPortalController extends Controller
             'admissionRowsRaw' => $rows->all(),
             'admissionStatsRaw' => $this->stats($rows),
             'paymentMethodsRaw' => AdmissionPayment::METHODS,
+            'chargeLedgerRaw' => ChargeLedgerPresenter::payload(
+                (string) config('mmsc.academic_year', '2026-2027')
+            ),
+
+            // Canteen corrections and waivers waiting on a decision. Only the
+            // pending ones — this is a work queue, and a decided request
+            // belongs in the Canteen's own history rather than here.
+            'canteenRequestsRaw' => CanteenPortalPresenter::payload(
+                (string) config('mmsc.academic_year', '2026-2027')
+            )['requests'],
         ]);
     }
 

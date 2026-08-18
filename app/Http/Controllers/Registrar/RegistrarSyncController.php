@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\DocumentRequestPresenter;
 use App\Support\EnrollmentStatusPresenter;
 use App\Support\RecordTransferPresenter;
+use App\Support\RegistrarClearancePresenter;
 use App\Support\SectioningPresenter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Http\JsonResponse;
@@ -64,5 +65,28 @@ class RegistrarSyncController extends Controller
     public function recordTransfers(): JsonResponse
     {
         return response()->json(RecordTransferPresenter::payload());
+    }
+
+    /** End-of-year report cards submitted by Class Advisers. */
+    public function reportCards(): JsonResponse
+    {
+        return response()->json(ReportCardReviewController::queuePayload());
+    }
+
+    /**
+     * The consolidated seven-office clearance matrix.
+     *
+     * Rides `registrar:student-records` rather than a topic of its own: every
+     * office that signs a clearance row already fires that topic, so a new
+     * office wired up next year inherits this refetch instead of having to
+     * remember a second constant. The cost is that a student-record change also
+     * refreshes the matrix, which is the correct direction to err — the two are
+     * the same underlying fact seen from two angles.
+     */
+    public function clearance(): JsonResponse
+    {
+        return response()->json(
+            RegistrarClearancePresenter::payload(config('mmsc.academic_year', '2026-2027'))
+        );
     }
 }

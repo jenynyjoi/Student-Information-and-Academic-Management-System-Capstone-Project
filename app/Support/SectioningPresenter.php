@@ -37,7 +37,7 @@ final class SectioningPresenter
 
         return [
             'sections' => $sections->map(fn (Section $s) => self::section($s))->all(),
-            'unassigned' => $unassigned->map(fn (Student $s) => self::student($s))->all(),
+            'unassigned' => $unassigned->map(fn (Student $s) => self::student($s, $sections))->all(),
             'advisers' => self::advisers($sections),
             'levels' => self::levelFilters($sections, $unassigned),
 
@@ -51,6 +51,26 @@ final class SectioningPresenter
                 : 'Draft',
             'blockers' => self::blockers($sections, $unassigned),
             'min_students' => (int) config('mmsc.sectioning.min_students', 20),
+
+            /*
+             * What the Create Section form binds to. Served from here rather
+             * than hardcoded in the view so the grade list, the strands and the
+             * capacity bounds are the same ones the server validates against —
+             * a form offering a choice the endpoint refuses is a bad form.
+             */
+            'form' => [
+                'academic_year' => $academicYear,
+                'grade_levels' => collect(range(1, 12))->map(fn (int $n) => 'Grade '.$n)->all(),
+
+                // Grades that stream by strand. Everything else must not be
+                // asked for one.
+                'strand_grades' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
+                'strands' => Strand::options(),
+
+                'capacity_min' => (int) config('mmsc.sectioning.capacity_min', 1),
+                'capacity_max' => (int) config('mmsc.sectioning.capacity_max', 80),
+                'capacity_default' => (int) config('mmsc.sectioning.capacity_default', 40),
+            ],
         ];
     }
 
@@ -112,7 +132,11 @@ final class SectioningPresenter
     }
 
     /** @return array<string, mixed> */
-    public static function student(Student $student): array
+    /**
+     * @param  Collection<int, Section>|null  $sections  every section this year, for the placement note
+     * @return array<string, mixed>
+     */
+    public static function student(Student $student, ?Collection $sections = null): array
     {
         return [
             'id' => $student->id,
@@ -120,12 +144,62 @@ final class SectioningPresenter
             'student_no' => $student->student_no,
             'lrn' => $student->lrn,
             'level' => $student->grade_level,
-            'strand' => $student->strand,
+
+            // The acronym, always — STEM, not the longhand and not a slug. The
+            // record, the section name and the class list all read the same.
+            'strand' => Strand::normalise($student->strand),
             'sex' => $student->gender === 'Female' ? 'F' : 'M',
             'status' => $student->statusLabel(),
             'status_bg' => $student->statusColor()['bg'],
             'status_fg' => $student->statusColor()['fg'],
             'section_id' => $student->section_id,
+
+            'placement' => $sections === null ? null : self::placement($student, $sections),
+        ];
+    }
+
+    /**
+     * Where this learner can go, and why not if nowhere.
+     *
+     * An unassigned learner with no eligible section is the case the screen used
+     * to handle worst: the Registrar could see the name in the pool, could not
+     * drag it anywhere, and was told nothing. There are only three reasons, and
+     * each has a different remedy — so each is named.
+     *
+     * @param  Collection<int, Section>  $sections
+     * @return array<string, mixed>
+     */
+    private static function placement(Student $student, Collection $sections): array
+    {
+        $strand = Strand::normalise($student->strand);
+        $matching = $sections->filter(fn (Section $s) => $s->accepts($student));
+        $open = $matching->reject(fn (Section $s) => $s->is_finalized || $s->isFull());
+
+        $descriptor = $student->grade_level.($strand ? ' '.$strand : '');
+
+        $reason = match (true) {
+            $open->isNotEmpty() => null,
+
+            $matching->isEmpty() => 'No '.$descriptor.' section exists yet this school year. '
+                .'Create one before placing this learner.',
+
+            $matching->every(fn (Section $s) => $s->is_finalized) => 'Every '.$descriptor
+                .' section is finalized. Reopen sectioning, or move the learner through a Section Transfer request.',
+
+            default => 'Every '.$descriptor.' section is full ('
+                .$matching->map(fn (Section $s) => $s->name.' '.$s->students->count().'/'.$s->capacity)->implode(', ')
+                .'). Raise a capacity limit, or create another '.$descriptor.' section.',
+        };
+
+        return [
+            'can_place' => $open->isNotEmpty(),
+            'open_sections' => $open->count(),
+            'matching_sections' => $matching->count(),
+            'reason' => $reason,
+
+            // Offered to the picker so it never lists a section that would be
+            // refused the moment it was chosen.
+            'section_ids' => $open->pluck('id')->values()->all(),
         ];
     }
 

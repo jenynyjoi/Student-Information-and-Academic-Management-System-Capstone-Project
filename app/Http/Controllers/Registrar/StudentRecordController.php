@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\StudentClearance;
 use App\Models\StudentWithdrawal;
+use App\Support\GuidanceClearance;
 use App\Support\StudentRecordsPresenter;
 use App\Support\WithdrawalCharge;
 use Illuminate\Http\JsonResponse;
@@ -321,6 +322,12 @@ class StudentRecordController extends Controller
         $student->forceFill(['student_status' => $outcome])->save();
 
         $this->routeClearance($student);
+
+        // Guidance's own task for a departing learner. A task, not a judgement:
+        // it lands as "Exit interview pending" and says nothing about conduct.
+        // Governed by mmsc.guidance.require_exit_interview, so a school that
+        // does not interview every leaver raises nothing.
+        GuidanceClearance::raiseExitInterview($student, $withdrawal->reason);
 
         $this->log(
             $student,

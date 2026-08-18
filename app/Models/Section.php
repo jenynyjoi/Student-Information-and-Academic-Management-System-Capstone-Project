@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Strand;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -131,9 +132,71 @@ class Section extends Model
      * ever offers a match within the same grade and strand — a Grade 11 STEM
      * learner cannot be dropped into a Grade 8 section, or an ABM one.
      */
+    /**
+     * Whether this section may hold this learner at all.
+     *
+     * Grade and strand only — capacity is a separate question with a separate
+     * answer, because "wrong class" and "class is full" are different problems
+     * and a Registrar needs to be told which one they have.
+     *
+     * Strands are compared through {@see Strand::matches()} rather than by
+     * column: rows written before strand codes existed still hold lowercase
+     * slugs, and comparing raw values would refuse a placement that is correct.
+     */
     public function accepts(Student $student): bool
     {
         return $this->grade_level === $student->grade_level
-            && $this->strand === $student->strand;
+            && Strand::matches($this->strand, $student->strand);
+    }
+
+    /** Places left before the section is full. Never negative. */
+    public function remainingCapacity(): int
+    {
+        return max(0, (int) $this->capacity - $this->students()->count());
+    }
+
+    public function strandLabel(): ?string
+    {
+        return Strand::normalise($this->strand);
+    }
+
+    /**
+     * Why this learner cannot join, in words the Registrar can act on — or null
+     * when they can.
+     *
+     * A boolean refusal is the thing that makes a placement screen infuriating:
+     * the button is disabled, or the save fails, and nobody says whether the
+     * class is full, the strand is wrong, or the board has already been
+     * finalized. Every caller reports this string.
+     */
+    public function rejectionReason(Student $student): ?string
+    {
+        if ($this->is_finalized) {
+            return $this->displayName().' is finalized. Reopen sectioning, or move the learner '
+                .'through a Section Transfer request.';
+        }
+
+        if ($this->grade_level !== $student->grade_level) {
+            return $student->fullName().' is '.$student->grade_level.' and '.$this->displayName()
+                .' is a '.$this->grade_level.' section. A learner can only join a section of their own grade.';
+        }
+
+        if (! Strand::matches($this->strand, $student->strand)) {
+            $learner = Strand::normalise($student->strand);
+            $section = $this->strandLabel();
+
+            return $student->fullName().' is '
+                .($learner === null ? 'not on a strand' : 'on '.$learner)
+                .' and '.$this->displayName().' is '
+                .($section === null ? 'a non-strand section' : 'a '.$section.' section').'.';
+        }
+
+        if ($this->isFull()) {
+            return $this->displayName().' is full — '.$this->students()->count().' of '.$this->capacity
+                .' places taken. Raise its capacity limit, or place the learner in another '
+                .$this->grade_level.' section.';
+        }
+
+        return null;
     }
 }

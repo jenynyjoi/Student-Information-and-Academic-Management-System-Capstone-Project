@@ -123,12 +123,88 @@ class AdmissionDocument extends Model
             'verified_at' => 'datetime',
             'received_at' => 'datetime',
             'last_reminder_sent_at' => 'datetime',
+            'adviser_presented_at' => 'datetime',
+        ];
+    }
+
+    /* ------------------------------------------------------------------
+     | What the Class Adviser saw, which is not the same as verification
+     |----------------------------------------------------------------- */
+
+    public const PRESENTED_ORIGINAL = 'original';
+
+    public const PRESENTED_PHOTOCOPY = 'photocopy';
+
+    public const PRESENTED_PROMISSORY = 'promissory';
+
+    /** @var array<string, string> */
+    public const PRESENTED_LABELS = [
+        self::PRESENTED_ORIGINAL => 'Presented — Original',
+        self::PRESENTED_PHOTOCOPY => 'Presented — Photocopy',
+        self::PRESENTED_PROMISSORY => 'Promissory Note Signed',
+    ];
+
+    /** @var array<string, array{bg: string, fg: string, icon: string}> */
+    public const PRESENTED_COLORS = [
+        self::PRESENTED_ORIGINAL => ['bg' => '#dcfce7', 'fg' => '#15803d', 'icon' => 'solar:check-circle-bold'],
+        self::PRESENTED_PHOTOCOPY => ['bg' => '#fef3c7', 'fg' => '#a16207', 'icon' => 'solar:check-circle-linear'],
+        self::PRESENTED_PROMISSORY => ['bg' => '#dbeafe', 'fg' => '#1d4ed8', 'icon' => 'solar:document-text-linear'],
+    ];
+
+    public function adviserPresentedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'adviser_presented_by');
+    }
+
+    /**
+     * What the Class Adviser recorded seeing, if anything.
+     *
+     * Deliberately separate from {@see isVerified()} and never folded into it.
+     * An adviser sighting a hard copy at orientation is a real, useful fact —
+     * it is the prompt that tells the Registrar there is something to verify —
+     * but it is not the Registrar's verification, and treating it as one would
+     * let a classroom act satisfy {@see Student::canBeMadeOfficial()} and carry
+     * a learner to Officially Enrolled without the office responsible for their
+     * record ever handling it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function adviserSighting(): ?array
+    {
+        if ($this->adviser_presented_at === null) {
+            return null;
+        }
+
+        $kind = $this->adviser_presented_kind ?? self::PRESENTED_ORIGINAL;
+
+        return [
+            'kind' => $kind,
+            'label' => self::PRESENTED_LABELS[$kind] ?? self::PRESENTED_LABELS[self::PRESENTED_ORIGINAL],
+            'colors' => self::PRESENTED_COLORS[$kind] ?? self::PRESENTED_COLORS[self::PRESENTED_ORIGINAL],
+            'at' => $this->adviser_presented_at->format('M d, Y'),
+            'by' => $this->adviserPresentedBy?->name,
+            'note' => $this->adviser_presented_note,
         ];
     }
 
     public function application(): BelongsTo
     {
         return $this->belongsTo(AdmissionApplication::class, 'admission_application_id');
+    }
+
+    /**
+     * The learner this requirement belongs to directly.
+     *
+     * Set instead of `admission_application_id` when the checklist was raised
+     * by a batch import: a document requirement belongs to a *learner*, and
+     * admission has simply been the only route by which one was ever raised.
+     * Fabricating an admission application per imported row would have put a
+     * whole feeder-school intake into the Registrar's Admission Review queue,
+     * which is a workflow they never entered.
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
     }
 
     public function statusLabel(): string
