@@ -372,6 +372,11 @@ class StudentRecordsTest extends TestCase
 
     public function test_capacity_cannot_be_cut_below_the_learners_assigned(): void
     {
+        // Relaxed so this stays a three-learner case. MMSC's real floor is 20,
+        // and SectioningTest covers the bound itself; here it would only get
+        // in the way of the rule under test.
+        config(['mmsc.sectioning.capacity_min' => 1, 'mmsc.sectioning.min_students' => 1]);
+
         $registrar = $this->registrar();
         $section = $this->section();
 

@@ -1082,7 +1082,7 @@ class SchoolHeadPortalTest extends TestCase
     public function test_a_senior_high_row_names_its_strand_section(): void
     {
         $section = Section::create([
-            'name' => 'STEM A',
+            'name' => 'A',
             'grade_level' => 'Grade 11',
             'strand' => 'STEM',
             'academic_year' => '2026-2027',
@@ -1098,7 +1098,7 @@ class SchoolHeadPortalTest extends TestCase
 
         $row = collect($this->payload()['learners'])->firstWhere('id', $senior->id);
 
-        $this->assertSame('Grade 11 — STEM A', $row['level_label']);
+        $this->assertSame('Grade 11 — A STEM', $row['level_label']);
     }
 
     /* ------------------------------------------------------------------

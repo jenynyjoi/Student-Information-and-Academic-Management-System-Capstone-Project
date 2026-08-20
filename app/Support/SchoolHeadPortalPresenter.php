@@ -514,15 +514,7 @@ final class SchoolHeadPortalPresenter
 
     public static function levelLabel(Student $student): string
     {
-        $section = $student->section?->name;
-
-        if (filled($student->strand)) {
-            return trim($student->grade_level.' — '.($section ?: $student->strand));
-        }
-
-        return $section
-            ? $student->grade_level.' — '.$section
-            : (string) $student->grade_level;
+        return $student->levelLabel();
     }
 
     private static function initials(Student $student): string

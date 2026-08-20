@@ -291,17 +291,19 @@ return [
         'sf1_shs_female_rows' => [52, 91],
 
         /*
-         * What a section may hold. Both ends are enforced server-side: a
-         * capacity of zero is not a section, and a figure above the ceiling is
-         * a typo far more often than a real class.
+         * MMSC class sizes: 20 to 30 learners.
          *
-         * `min_students` (above) is a different rule — the floor a section must
-         * *reach* before sectioning can be finalized. This pair is the size the
-         * Registrar is allowed to set.
+         * `min_students` above is the floor a section must *reach* before
+         * sectioning can be finalized. This pair is the capacity limit the
+         * Registrar is allowed to set — and the floor is deliberately the same
+         * number, because a section whose ceiling is below the finalize floor
+         * could never be finalized at all. `SectioningController::store()`
+         * enforces that relationship rather than trusting these two to be kept
+         * in step by hand.
          */
-        'capacity_min' => 1,
-        'capacity_max' => 80,
-        'capacity_default' => 40,
+        'capacity_min' => 20,
+        'capacity_max' => 30,
+        'capacity_default' => 30,
 
         /*
          * The Senior High strands MMSC offers.
@@ -585,6 +587,200 @@ return [
          */
         'term_1_ends_at' => env('MMSC_TERM_1_ENDS_AT'),
         'term_2_ends_at' => env('MMSC_TERM_2_ENDS_AT'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Curriculum and final grades
+    |--------------------------------------------------------------------------
+    |
+    | THE LEARNING AREAS A GRADE LEVEL IS GRADED ON, AND NOTHING MORE. This is
+    | the subject list a Class Adviser encodes *final* grades against — it is
+    | not a gradebook. MMSC's system stores the final rating a subject teacher
+    | arrived at; it does not hold quizzes, activities, attendance or component
+    | weights, and it never computes a subject grade from parts. That boundary
+    | is deliberate: what the school needs is an academic record and a promotion
+    | decision, not a classroom grading platform.
+    |
+    | Everything here is school policy rather than a fact about the world, which
+    | is why it is config: a curriculum is revised, learning areas are renamed,
+    | and DepEd's own issuances change. `App\Support\Curriculum` reads it and
+    | `App\Support\GradeSheet` does the arithmetic — the same "rates in config,
+    | arithmetic in Support" split as AdmissionAssessor and WithdrawalCharge.
+    |
+    | A grade level with NO subjects configured is reported as unconfigured
+    | rather than quietly graded against an empty list. An average over zero
+    | subjects is not a 0 and not a 100 — it is the school not having told the
+    | system what it teaches, and the adviser is told exactly that.
+    |
+    */
+
+    'curriculum' => [
+        /*
+         * The lowest final rating that passes a learning area. DepEd's
+         * long-standing passing mark; confirm it against the school's current
+         * grading policy rather than assuming this figure is permanent.
+         */
+        'passing_grade' => 75,
+
+        // The lowest and highest final rating that may be recorded at all. A
+        // figure outside this is a typo, not a result.
+        'min_grade' => 60,
+        'max_grade' => 100,
+
+        /*
+         * Decimal places the general average is computed and displayed to.
+         * MMSC reports two; a school reporting whole numbers sets this to 0
+         * rather than rounding by hand somewhere in a view.
+         */
+        'decimals' => 2,
+
+        /*
+         * How many failed learning areas still leave a learner conditionally
+         * promoted rather than retained. Above this the system's *suggestion*
+         * is Retained.
+         *
+         * A SUGGESTION IS ALL IT IS. Promotion weighs remediation, attendance
+         * and the school's own judgement, none of which this system holds, so
+         * the adviser confirms the action taken and must say why when they
+         * depart from what the grades indicate. The arithmetic proposes; a
+         * person decides — exactly as with honors.
+         */
+        'conditional_max_failed' => 2,
+
+        /*
+         * The learning areas per grade level.
+         *
+         * Grades 1-10 point at a shared named set in `subject_sets` below, so
+         * "what Junior High is graded on" is one edit rather than four. Grades
+         * 11-12 are keyed by cycle instead, because Senior High finalizes per
+         * term and a learner takes a different set in each — with `core` taken
+         * by every learner and `strands` adding whatever that strand
+         * specialises in on top.
+         *
+         * PLACEHOLDER WARNING, the same one that sits on the admission
+         * down-payment percentage: the lists below are conventional learning
+         * areas, not MMSC's confirmed offering, and the Senior High allocation
+         * of core subjects across the three terms is a starting point the
+         * school must replace with its own. Nothing breaks when a subject is
+         * added, renamed or moved between terms — a grade already recorded
+         * keeps the subject name it was encoded under.
+         *
+         * `code` is what an import column and a stored grade key off, so a code
+         * must never be reused for a different learning area. `name` is what
+         * everybody reads and may be edited freely.
+         */
+        'subjects' => [
+            'Grade 1' => 'primary',
+            'Grade 2' => 'primary',
+            'Grade 3' => 'primary',
+            'Grade 4' => 'intermediate',
+            'Grade 5' => 'intermediate',
+            'Grade 6' => 'intermediate',
+            'Grade 7' => 'junior_high',
+            'Grade 8' => 'junior_high',
+            'Grade 9' => 'junior_high',
+            'Grade 10' => 'junior_high',
+
+            'Grade 11' => [
+                'core' => [
+                    'term1' => [
+                        ['code' => 'ORALCOM', 'name' => 'Oral Communication in Context'],
+                        ['code' => 'GENMATH', 'name' => 'General Mathematics'],
+                        ['code' => 'EARTHSCI', 'name' => 'Earth and Life Science'],
+                        ['code' => 'PERDEV', 'name' => 'Personal Development'],
+                        ['code' => 'PEH1', 'name' => 'Physical Education and Health 1'],
+                    ],
+                    'term2' => [
+                        ['code' => 'RWS', 'name' => 'Reading and Writing Skills'],
+                        ['code' => 'STATPROB', 'name' => 'Statistics and Probability'],
+                        ['code' => 'PHYSCI', 'name' => 'Physical Science'],
+                        ['code' => 'UCSP', 'name' => 'Understanding Culture, Society and Politics'],
+                        ['code' => 'PEH2', 'name' => 'Physical Education and Health 2'],
+                    ],
+                    'term3' => [
+                        ['code' => 'KOMPAN', 'name' => 'Komunikasyon at Pananaliksik sa Wika at Kulturang Filipino'],
+                        ['code' => 'PHILO', 'name' => 'Introduction to the Philosophy of the Human Person'],
+                        ['code' => 'LIT21', 'name' => '21st Century Literature from the Philippines and the World'],
+                        ['code' => 'PR1', 'name' => 'Practical Research 1'],
+                        ['code' => 'PEH3', 'name' => 'Physical Education and Health 3'],
+                    ],
+                ],
+
+                /*
+                 * Specialised subjects, keyed by the strand acronym exactly as
+                 * `App\Support\Strand` normalises it. Left empty because MMSC's
+                 * specialisation sequence is the school's to declare — a strand
+                 * with nothing here is graded on the core subjects alone, which
+                 * is true but incomplete, so fill this in before the first
+                 * Senior High encoding round.
+                 */
+                'strands' => [],
+            ],
+
+            'Grade 12' => [
+                'core' => [
+                    'term1' => [
+                        ['code' => 'PAGBASA', 'name' => 'Pagbasa at Pagsusuri ng Iba t Ibang Teksto Tungo sa Pananaliksik'],
+                        ['code' => 'MIL', 'name' => 'Media and Information Literacy'],
+                        ['code' => 'PR2', 'name' => 'Practical Research 2'],
+                        ['code' => 'PEH4', 'name' => 'Physical Education and Health 4'],
+                    ],
+                    'term2' => [
+                        ['code' => 'CPAR', 'name' => 'Contemporary Philippine Arts from the Regions'],
+                        ['code' => 'ENTREP', 'name' => 'Entrepreneurship'],
+                        ['code' => 'INQUIRY', 'name' => 'Inquiries, Investigations and Immersion'],
+                    ],
+                    'term3' => [
+                        ['code' => 'IMMERSION', 'name' => 'Work Immersion / Culminating Activity'],
+                    ],
+                ],
+                'strands' => [],
+            ],
+        ],
+
+        /** The shared lists the Grades 1-10 entries above point at by name. */
+        'subject_sets' => [
+            'primary' => [
+                ['code' => 'MT', 'name' => 'Mother Tongue'],
+                ['code' => 'FIL', 'name' => 'Filipino'],
+                ['code' => 'ENG', 'name' => 'English'],
+                ['code' => 'MATH', 'name' => 'Mathematics'],
+                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
+                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
+                ['code' => 'MAPEH', 'name' => 'MAPEH'],
+            ],
+            'intermediate' => [
+                ['code' => 'FIL', 'name' => 'Filipino'],
+                ['code' => 'ENG', 'name' => 'English'],
+                ['code' => 'MATH', 'name' => 'Mathematics'],
+                ['code' => 'SCI', 'name' => 'Science'],
+                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
+                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
+                ['code' => 'EPP', 'name' => 'Edukasyong Pantahanan at Pangkabuhayan'],
+                ['code' => 'MAPEH', 'name' => 'MAPEH'],
+            ],
+            'junior_high' => [
+                ['code' => 'FIL', 'name' => 'Filipino'],
+                ['code' => 'ENG', 'name' => 'English'],
+                ['code' => 'MATH', 'name' => 'Mathematics'],
+                ['code' => 'SCI', 'name' => 'Science'],
+                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
+                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
+                ['code' => 'TLE', 'name' => 'Technology and Livelihood Education'],
+                ['code' => 'MAPEH', 'name' => 'MAPEH'],
+            ],
+        ],
+
+        /*
+         * Grade import. The sheet handed out is pre-filled with the class's own
+         * learners down the side and its subject columns across the top, so the
+         * adviser fills in grades and nothing else — a roster retyped by hand is
+         * the single largest source of import error, and this removes it.
+         */
+        'import' => [
+            'max_upload_kb' => 5120,
+        ],
     ],
 
     /*

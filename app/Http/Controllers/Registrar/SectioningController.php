@@ -53,12 +53,25 @@ class SectioningController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $min = (int) config('mmsc.sectioning.capacity_min', 1);
-        $max = (int) config('mmsc.sectioning.capacity_max', 80);
+        /*
+         * MMSC class sizes are 20 to 30. The floor is deliberately the same
+         * number as `min_students` — the roster a section must *reach* before
+         * sectioning can be finalized — and is derived from it rather than
+         * merely configured alongside it. A capacity below that floor would
+         * create a section that could never be finalized however full it got,
+         * which is a dead end the Registrar would only discover at the end of
+         * the exercise.
+         */
+        $floor = (int) config('mmsc.sectioning.min_students', 20);
+        $min = max((int) config('mmsc.sectioning.capacity_min', 1), $floor);
+        $max = max($min, (int) config('mmsc.sectioning.capacity_max', 80));
 
         $validated = $request->validate([
             'grade_level' => ['required', 'string', Rule::in(self::gradeLevels())],
-            'strand' => ['nullable', 'string', 'max:40'],
+            // Long enough for DepEd's longhand and for a combined
+            // "ACADEMIC TRACK - SCIENCE TECHNOLOGY ENGINEERING AND MATHEMATICS";
+            // Strand::normalise() reduces whatever arrives to the code.
+            'strand' => ['nullable', 'string', 'max:120'],
             'name' => ['required', 'string', 'max:60'],
             'adviser_id' => ['nullable', 'exists:users,id'],
             'capacity' => ['required', 'integer', 'min:'.$min, 'max:'.$max],
@@ -68,7 +81,7 @@ class SectioningController extends Controller
             'name.required' => 'Give the section a name.',
             'capacity.required' => 'Set a capacity limit.',
             'capacity.integer' => 'The capacity limit must be a whole number.',
-            'capacity.min' => 'The capacity limit must be at least '.$min.'.',
+            'capacity.min' => self::capacityFloorMessage($min, $floor),
             'capacity.max' => 'The capacity limit cannot exceed '.$max.'.',
         ]);
 
@@ -81,13 +94,18 @@ class SectioningController extends Controller
          * "Grade 11 — A" can legitimately exist once under STEM and once under
          * HUMSS, and refusing the second would force the school to invent a
          * name to work around the system.
+         *
+         * Compared in PHP rather than in SQL because both sides need
+         * normalising: a row written before strand codes existed holds `stem`,
+         * the new one holds `STEM`, and a column comparison would call them
+         * different and let a real duplicate through.
          */
         $duplicate = Section::query()
             ->where('academic_year', $year)
             ->where('grade_level', $validated['grade_level'])
-            ->where('strand', $strand)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($validated['name'])])
-            ->exists();
+            ->get()
+            ->contains(fn (Section $existing) => Strand::matches($existing->strand, $strand)
+                && mb_strtolower(trim($existing->name)) === mb_strtolower($validated['name']));
 
         if ($duplicate) {
             throw ValidationException::withMessages([
@@ -138,6 +156,22 @@ class SectioningController extends Controller
         return $code;
     }
 
+    /**
+     * Why a capacity is too low.
+     *
+     * When the finalize minimum is the number doing the work, the refusal says
+     * so — "at least 20" on its own leaves the Registrar to wonder where that
+     * came from, and the answer (a smaller section could never be finalized)
+     * is the part they can act on.
+     */
+    private static function capacityFloorMessage(int $min, int $floor): string
+    {
+        return $floor >= $min
+            ? 'The capacity limit must be at least '.$min
+                .' — a section cannot be finalized until it reaches '.$floor.' learners.'
+            : 'The capacity limit must be at least '.$min.'.';
+    }
+
     /** Grade 1 to Grade 12. MMSC has no Kinder. */
     private static function gradeLevels(): array
     {
@@ -156,11 +190,25 @@ class SectioningController extends Controller
     {
         $this->assertDraft($section);
 
+        /*
+         * The same bounds the create form uses, except the floor comes from
+         * *this* section's own finalize minimum rather than the school-wide
+         * one — a section carrying a deliberate `min_students` override for a
+         * small strand cohort may legitimately be sized to match it.
+         */
+        $floor = $section->minimumStudents();
+        $min = max((int) config('mmsc.sectioning.capacity_min', 1), $floor);
+        $max = max($min, (int) config('mmsc.sectioning.capacity_max', 30));
+
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:60'],
-            'capacity' => ['sometimes', 'integer', 'min:1', 'max:80'],
-            'min_students' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:80'],
+            'capacity' => ['sometimes', 'integer', 'min:'.$min, 'max:'.$max],
+            'min_students' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.$max],
             'adviser_id' => ['sometimes', 'nullable', 'exists:users,id'],
+        ], [
+            'capacity.integer' => 'The capacity limit must be a whole number.',
+            'capacity.min' => self::capacityFloorMessage($min, $floor),
+            'capacity.max' => 'The capacity limit cannot exceed '.$max.'.',
         ]);
 
         $assigned = $section->students()->count();
@@ -173,15 +221,21 @@ class SectioningController extends Controller
         }
 
         if (isset($validated['name']) && $validated['name'] !== $section->name) {
+            // Scoped to the strand as well, and compared normalised, exactly
+            // as store() does — "Grade 11 — A" is a legitimate name under both
+            // STEM and HUMSS, and a bare grade+name check would refuse the
+            // rename of one because the other exists.
             $clash = Section::where('academic_year', $section->academic_year)
                 ->where('grade_level', $section->grade_level)
-                ->where('name', $validated['name'])
                 ->whereKeyNot($section->id)
-                ->exists();
+                ->get()
+                ->contains(fn (Section $other) => Strand::matches($other->strand, $section->strand)
+                    && mb_strtolower(trim($other->name)) === mb_strtolower(trim($validated['name'])));
 
             if ($clash) {
                 throw ValidationException::withMessages([
-                    'name' => 'A section by that name already exists for '.$section->grade_level.'.',
+                    'name' => 'A section called "'.$validated['name'].'" already exists for '
+                        .$section->grade_level.($section->strand ? ' '.$section->strand : '').' this school year.',
                 ]);
             }
         }
@@ -234,10 +288,12 @@ class SectioningController extends Controller
         $returned = $section->students()->update(['section_id' => null]);
         $section->delete();
 
-        $this->log("Dissolved section {$name} — {$returned} learner(s) returned to unassigned", 'warning');
+        $this->log("Deleted section {$name} — {$returned} learner(s) returned to unassigned", 'warning');
 
         return $this->fresh(
-            "{$name} dissolved — its learners are back in the unassigned pool",
+            $returned > 0
+                ? "{$name} deleted — {$returned} learner(s) returned to the unassigned pool"
+                : "{$name} deleted",
             [RealtimeSync::STUDENT_RECORDS]
         );
     }

@@ -29,9 +29,11 @@ use Illuminate\Support\Facades\Schema;
  * combined action would make releasing to parents an unavoidable side effect of
  * agreeing a grade, which is exactly the thing the spec asks to keep explicit.
  *
- * Summary level only. General average, promotion result and honors — never
- * per-subject grades, which belong to each teacher's own class record and to a
- * grading module that does not exist yet.
+ * Summary level only. General average, promotion result and honors. The marks
+ * underneath live in `student_subject_grades` (added later), and the general
+ * average and back-subjects columns here are *derived* from them rather than
+ * typed — see AppSupportGradeSheet. There is still no gradebook: the work
+ * behind a subject's final rating stays in that teacher's own class record.
  */
 return new class extends Migration
 {

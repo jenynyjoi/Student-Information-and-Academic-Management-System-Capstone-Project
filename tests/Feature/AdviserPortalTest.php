@@ -12,6 +12,7 @@ use App\Models\StudentReportCard;
 use App\Models\StudentWithdrawal;
 use App\Models\User;
 use App\Support\AcademicTerm;
+use App\Support\Curriculum;
 use App\Support\DocumentClearance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -39,6 +40,44 @@ class AdviserPortalTest extends TestCase
             'name' => 'Ma. Lourdes Ramos', 'email' => $email,
             'password' => 'password', 'role' => 'adviser', 'status' => 'Active',
         ]);
+    }
+
+    /**
+     * Put a full set of final subject grades behind a learner's cycle.
+     *
+     * The general average is derived from these and can no longer be typed, so
+     * every test that submits a report card has to encode the marks underneath
+     * it first — which is the whole point of the grade layer and is why this
+     * helper exists rather than a shortcut that writes the average directly.
+     *
+     * `$average` is produced exactly: every learning area gets it, so the mean
+     * is it. `$failing` marks that many of them below the passing mark instead,
+     * for the deficiency cases.
+     */
+    private function encodeGrades(
+        User $adviser,
+        Student $learner,
+        float $average = 90,
+        ?string $term = null,
+        int $failing = 0,
+    ): void {
+        $term ??= AcademicTerm::currentFor($learner->grade_level);
+        $subjects = Curriculum::subjects($learner->grade_level, $learner->strand, $term);
+
+        $this->assertNotEmpty($subjects, 'No curriculum is configured for this learner — the fixture is wrong.');
+
+        $grades = [];
+
+        foreach ($subjects as $i => $subject) {
+            $grades[] = [
+                'code' => $subject['code'],
+                'grade' => $i < $failing ? 70 : $average,
+            ];
+        }
+
+        $this->actingAs($adviser)
+            ->postJson("/adviser/learners/{$learner->id}/grades", ['term' => $term, 'grades' => $grades])
+            ->assertOk();
     }
 
     private function registrar(): User
@@ -154,7 +193,7 @@ class AdviserPortalTest extends TestCase
         $theirs = $this->learner($this->section($this->adviser('other@mmsc.edu.ph'), ['name' => 'STEM Z']));
 
         $this->actingAs($mine)
-            ->postJson("/adviser/learners/{$theirs->id}/academics/draft", ['general_average' => 90])
+            ->postJson("/adviser/learners/{$theirs->id}/academics/draft", ['eosy_result' => Student::EOSY_PROMOTED])
             ->assertNotFound();
     }
 
@@ -330,9 +369,10 @@ class AdviserPortalTest extends TestCase
             'enrollment_status' => Student::TEMPORARILY_ENROLLED,
         ]);
 
+        $this->encodeGrades($adviser, $learner, 91.25);
+
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-                'general_average' => 91.25,
                 'eosy_result' => Student::EOSY_PROMOTED,
             ])
             ->assertOk();
@@ -349,14 +389,18 @@ class AdviserPortalTest extends TestCase
         $learner = $this->learner($this->section($adviser));
 
         $this->actingAs($adviser)
-            ->postJson("/adviser/learners/{$learner->id}/academics/draft", ['general_average' => 88.5])
+            ->postJson("/adviser/learners/{$learner->id}/academics/draft", ['eosy_result' => Student::EOSY_PROMOTED])
             ->assertOk();
 
         $this->assertSame(StudentReportCard::DRAFT, $learner->fresh()->load('reportCards')->reportCardFor()->status);
 
-        $this->actingAs($adviser)
-            ->postJson("/adviser/learners/{$learner->id}/academics/submit", ['general_average' => 88.5])
+        $response = $this->actingAs($adviser)
+            ->postJson("/adviser/learners/{$learner->id}/academics/submit", ['eosy_result' => Student::EOSY_PROMOTED])
             ->assertStatus(422)->assertJsonValidationErrors('card');
+
+        // And it names the learning areas rather than saying "a general
+        // average is required" about a field nobody can type into.
+        $this->assertStringContainsString('No final grade recorded', $response->json('errors.card.0'));
     }
 
     public function test_a_deficient_result_must_name_the_subjects(): void
@@ -364,12 +408,19 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
-        $this->actingAs($adviser)
+        // Every learning area passed, so nothing is deficient — recording the
+        // learner as conditionally promoted would have the card contradict the
+        // marks underneath it.
+        $this->encodeGrades($adviser, $learner, 88);
+
+        $response = $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-                'general_average' => 76,
                 'eosy_result' => Student::EOSY_CONDITIONALLY_PROMOTED,
+                'remarks' => 'Promoted on remediation.',
             ])
             ->assertStatus(422)->assertJsonValidationErrors('card');
+
+        $this->assertStringContainsString('below the passing mark', $response->json('errors.card.0'));
     }
 
     /** Completer is only a real outcome where a learner finishes a level. */
@@ -381,7 +432,7 @@ class AdviserPortalTest extends TestCase
 
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
-                'general_average' => 90, 'eosy_result' => Student::EOSY_COMPLETER,
+                'eosy_result' => Student::EOSY_COMPLETER,
             ])
             ->assertStatus(422)->assertJsonValidationErrors('eosy_result');
     }
@@ -394,7 +445,7 @@ class AdviserPortalTest extends TestCase
 
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
-                'general_average' => 90, 'eosy_result' => Student::EOSY_COMPLETER,
+                'eosy_result' => Student::EOSY_COMPLETER,
             ])
             ->assertOk();
     }
@@ -405,9 +456,10 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
+        $this->encodeGrades($adviser, $learner, 82);
+
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
-                'general_average' => 82,
                 'eosy_result' => Student::EOSY_PROMOTED,
                 'honors' => 'with_highest_honors',
             ])
@@ -415,6 +467,9 @@ class AdviserPortalTest extends TestCase
 
         $card = $learner->fresh()->load('reportCards')->reportCardFor();
 
+        // The average it is judged against came off the subject grades, not off
+        // the request — which posted no average at all.
+        $this->assertSame('82.00', (string) $card->general_average);
         $this->assertSame(StudentReportCard::HONORS_NOT_QUALIFIED, $card->honors_eligibility);
         $this->assertStringContainsString('82.00', $card->honors_note);
     }
@@ -424,11 +479,11 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
+        $this->encodeGrades($adviser, $learner, 99, null, 1);
+
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
-                'general_average' => 99,
                 'eosy_result' => Student::EOSY_RETAINED,
-                'back_subjects' => 'General Mathematics',
                 'honors' => 'with_highest_honors',
             ])
             ->assertOk();
@@ -448,9 +503,10 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
+        $this->encodeGrades($adviser, $learner, 89.8);
+
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
-                'general_average' => 89.8,
                 'eosy_result' => Student::EOSY_PROMOTED,
                 'honors' => 'with_honors',
             ])
@@ -467,12 +523,14 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
+        $this->encodeGrades($adviser, $learner, 90);
+
         $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'general_average' => 90, 'eosy_result' => Student::EOSY_PROMOTED,
+            'eosy_result' => Student::EOSY_PROMOTED,
         ])->assertOk();
 
         $this->actingAs($adviser)
-            ->postJson("/adviser/learners/{$learner->id}/academics/draft", ['general_average' => 99])
+            ->postJson("/adviser/learners/{$learner->id}/academics/draft", ['eosy_result' => Student::EOSY_RETAINED])
             ->assertStatus(422)->assertJsonValidationErrors('card');
     }
 
@@ -482,8 +540,9 @@ class AdviserPortalTest extends TestCase
 
     private function submittedCard(User $adviser, Student $learner): StudentReportCard
     {
+        $this->encodeGrades($adviser, $learner, 95.5);
+
         $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'general_average' => 95.5,
             'eosy_result' => Student::EOSY_PROMOTED,
             'honors' => 'with_high_honors',
         ])->assertOk();
@@ -778,15 +837,17 @@ class AdviserPortalTest extends TestCase
         $a = $this->learner($section);
         $this->learner($section);
 
+        $this->encodeGrades($adviser, $a, 90);
+
         $this->actingAs($adviser)->postJson("/adviser/learners/{$a->id}/academics/draft", [
-            'general_average' => 90,
+            'eosy_result' => Student::EOSY_PROMOTED,
         ])->assertOk();
 
         $stats = $this->actingAs($adviser)->get('/adviser')->viewData('portal')['stats'];
         $this->assertSame(0, $stats['encoded']);
 
         $this->actingAs($adviser)->postJson("/adviser/learners/{$a->id}/academics/submit", [
-            'general_average' => 90, 'eosy_result' => Student::EOSY_PROMOTED,
+            'eosy_result' => Student::EOSY_PROMOTED,
         ])->assertOk();
 
         $stats = $this->actingAs($adviser)->get('/adviser')->viewData('portal')['stats'];
@@ -824,19 +885,16 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser)); // Grade 11 STEM
 
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'general_average' => 92, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
+        // Each term is graded on its own set of learning areas, so each carries
+        // its own average — three encoding rounds, not one repeated.
+        foreach ([[AcademicTerm::TERM_1, 92], [AcademicTerm::TERM_2, 94], [AcademicTerm::TERM_3, 95]] as [$term, $average]) {
+            $this->encodeGrades($adviser, $learner, $average, $term);
 
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'term' => AcademicTerm::TERM_2,
-            'general_average' => 94, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
-
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'term' => AcademicTerm::TERM_3,
-            'general_average' => 95, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
+            $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
+                'term' => $term,
+                'eosy_result' => Student::EOSY_PROMOTED,
+            ])->assertOk();
+        }
 
         // Three separate final records for one school year — the old unique key
         // on (student, year) could only have held one of them.
@@ -857,25 +915,26 @@ class AdviserPortalTest extends TestCase
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'general_average' => 92, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
+        $submit = function (string $term, float $average) use ($adviser, $learner) {
+            $this->encodeGrades($adviser, $learner, $average, $term);
+
+            $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
+                'term' => $term,
+                'eosy_result' => Student::EOSY_PROMOTED,
+            ])->assertOk();
+        };
+
+        $submit(AcademicTerm::TERM_1, 92);
 
         // One term of three is not an encoded learner.
         $this->assertSame(0, $this->actingAs($adviser)->get('/adviser')->viewData('portal')['stats']['encoded']);
 
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'term' => AcademicTerm::TERM_2,
-            'general_average' => 94, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
+        $submit(AcademicTerm::TERM_2, 94);
 
         // Nor are two.
         $this->assertSame(0, $this->actingAs($adviser)->get('/adviser')->viewData('portal')['stats']['encoded']);
 
-        $this->actingAs($adviser)->postJson("/adviser/learners/{$learner->id}/academics/submit", [
-            'term' => AcademicTerm::TERM_3,
-            'general_average' => 95, 'eosy_result' => Student::EOSY_PROMOTED,
-        ])->assertOk();
+        $submit(AcademicTerm::TERM_3, 95);
 
         $this->assertSame(1, $this->actingAs($adviser)->get('/adviser')->viewData('portal')['stats']['encoded']);
     }
@@ -888,7 +947,7 @@ class AdviserPortalTest extends TestCase
         $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/draft", [
                 'term' => AcademicTerm::TERM_1,
-                'general_average' => 90,
+                'eosy_result' => Student::EOSY_PROMOTED,
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('term');

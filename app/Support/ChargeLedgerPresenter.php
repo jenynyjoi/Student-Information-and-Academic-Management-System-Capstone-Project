@@ -52,9 +52,7 @@ final class ChargeLedgerPresenter
             'student_id' => $student?->id,
             'student_no' => $student?->student_no,
             'student_name' => $student?->fullName(),
-            'level_label' => $student
-                ? trim($student->grade_level.($student->section ? ' — '.$student->section->name : ''))
-                : null,
+            'level_label' => $student?->levelLabel(),
 
             'origin' => $charge->origin,
             'origin_label' => AccountingCharge::origins()[$charge->origin] ?? ucfirst((string) $charge->origin),

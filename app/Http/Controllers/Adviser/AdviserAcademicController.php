@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentReportCard;
 use App\Support\AcademicTerm;
 use App\Support\AdviserPortalPresenter;
+use App\Support\GradeSheet;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,8 +60,9 @@ class AdviserAcademicController extends Controller
     {
         $student = AdviserPortalController::ownedStudent($request, $student);
         $card = self::draftCard($request, $student);
+        $sheet = GradeSheet::for($student, $card->academic_year, $card->term);
 
-        $card->forceFill(self::validated($request, $student))->save();
+        $card->forceFill(self::validated($request, $student, $sheet))->save();
 
         return $this->fresh($request, $student, 'Draft saved for '.$student->fullName().'.');
     }
@@ -76,10 +78,14 @@ class AdviserAcademicController extends Controller
     {
         $student = AdviserPortalController::ownedStudent($request, $student);
         $card = self::draftCard($request, $student);
+        $sheet = GradeSheet::for($student, $card->academic_year, $card->term);
 
-        $card->forceFill(self::validated($request, $student))->save();
+        $card->forceFill(self::validated($request, $student, $sheet))->save();
 
-        $issues = $card->submissionIssues();
+        // Re-derived from the saved row and the live grades, not from what the
+        // request said — a client that skipped the disabled button still cannot
+        // submit a cycle with a learning area outstanding.
+        $issues = $card->submissionIssues($sheet);
 
         if ($issues !== []) {
             throw ValidationException::withMessages(['card' => implode(' ', $issues)]);
@@ -233,17 +239,23 @@ class AdviserAcademicController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private static function validated(Request $request, Student $student): array
+    private static function validated(Request $request, Student $student, GradeSheet $sheet): array
     {
         $allowedResults = array_keys(StudentReportCard::resultOptionsFor($student->grade_level));
         $allowedHonors = collect(StudentReportCard::honorsBands())->pluck('key')->all();
 
+        /*
+         * `general_average` and `back_subjects` are deliberately absent from
+         * this list, and posting them does nothing. Both are facts the subject
+         * grades already state, and a form that let either be typed would let
+         * the summary disagree with the marks underneath it — which is exactly
+         * the state this whole grade layer exists to make impossible. To change
+         * an average, change the subject grade that is wrong.
+         */
         $data = $request->validate([
             // Nullable throughout: this is the draft-tolerant tier. Presence is
             // enforced at submit, format is enforced here.
-            'general_average' => ['nullable', 'numeric', 'min:60', 'max:100'],
             'eosy_result' => ['nullable', 'string', 'in:'.implode(',', $allowedResults)],
-            'back_subjects' => ['nullable', 'string', 'max:500'],
             'honors' => ['nullable', 'string', 'in:'.implode(',', $allowedHonors)],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ], [
@@ -253,7 +265,10 @@ class AdviserAcademicController extends Controller
                     .'. Completer / Graduated only applies where a learner finishes a level.',
         ]);
 
-        $average = $data['general_average'] ?? null;
+        // Computed from the encoded learning areas, and null until every one of
+        // them is in. A partial average is a plausible wrong number, which is
+        // worse than a blank — it is the one that gets accepted without looking.
+        $average = $sheet->generalAverage();
         $result = $data['eosy_result'] ?? null;
 
         $honors = StudentReportCard::evaluateHonors($data['honors'] ?? null, $result, $average);
@@ -262,11 +277,11 @@ class AdviserAcademicController extends Controller
             'general_average' => $average,
             'eosy_result' => $result,
 
-            // A deficiency list is meaningless once the learner is promoted
-            // outright, and leaving a stale one would have the card contradict
-            // itself.
+            // The deficient learning areas, read off the grades. Cleared once
+            // the learner is promoted outright, or a stale list would have the
+            // card contradict itself.
             'back_subjects' => StudentReportCard::resultNeedsBackSubjects($result)
-                ? ($data['back_subjects'] ?? null)
+                ? $sheet->backSubjectsLine()
                 : null,
 
             'honors' => $data['honors'] ?? null,

@@ -1327,14 +1327,16 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
 
             /* ---- Live preview ---- */
 
+            // Matches Section::displayName() exactly, so the preview never
+            // promises a name the created section won't actually carry.
             get secPreviewName() {
                 if (!this.secNew.grade_level) return 'Choose a grade level to preview';
                 const name = this.secNew.name.trim();
-                return name ? this.secNew.grade_level + ' — ' + name : this.secNew.grade_level + ' — …';
+                const base = this.secNew.grade_level + ' — ' + (name || '…');
+                return (this.secNeedsStrand && this.secNew.strand) ? base + ' ' + this.secNew.strand : base;
             },
             get secPreviewMeta() {
                 const bits = ['S.Y. ' + this.secForm.academic_year];
-                if (this.secNeedsStrand && this.secNew.strand) bits.push(this.secNew.strand);
                 const cap = parseInt(this.secNew.capacity, 10);
                 if (Number.isInteger(cap) && cap > 0) bits.push('0 / ' + cap + ' learners');
                 const adviser = (this.adviserOptions || []).find(a => String(a.id) === String(this.secNew.adviser_id));
@@ -1353,11 +1355,16 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 if (this.secTouched.name && !n.name.trim()) e.name = 'Give the section a name.';
 
                 if (this.secTouched.capacity) {
+                    // Number() rather than a digits-only pattern: a number input
+                    // hands back -3 and 30.5 as strings the pattern rejects
+                    // wholesale, and the Registrar is then told a negative
+                    // number is not a whole number, which is not the problem
+                    // they have.
                     const raw = String(n.capacity).trim();
                     const cap = Number(raw);
                     if (raw === '') e.capacity = 'Set a capacity limit.';
-                    else if (!/^\d+$/.test(raw)) e.capacity = 'The capacity limit must be a whole number.';
-                    else if (cap < this.secForm.capacity_min) e.capacity = 'The capacity limit must be at least ' + this.secForm.capacity_min + '.';
+                    else if (!Number.isInteger(cap)) e.capacity = 'The capacity limit must be a whole number.';
+                    else if (cap < this.secForm.capacity_min) e.capacity = 'The capacity limit must be at least ' + this.secForm.capacity_min + ' — a section cannot be finalized until it reaches ' + this.secForm.min_students + ' learners.';
                     else if (cap > this.secForm.capacity_max) e.capacity = 'The capacity limit cannot exceed ' + this.secForm.capacity_max + '.';
                 }
 
@@ -1379,9 +1386,9 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
 
             get secNewValid() {
                 const n = this.secNew;
-                const raw = String(n.capacity).trim();
-                if (!n.grade_level || !n.name.trim() || !/^\d+$/.test(raw)) return false;
-                if (Number(raw) < this.secForm.capacity_min || Number(raw) > this.secForm.capacity_max) return false;
+                const cap = Number(String(n.capacity).trim());
+                if (!n.grade_level || !n.name.trim() || !Number.isInteger(cap)) return false;
+                if (cap < this.secForm.capacity_min || cap > this.secForm.capacity_max) return false;
                 return !this.secNeedsStrand || !!n.strand;
             },
 
@@ -1424,21 +1431,74 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 this.secEditOf = sec;
                 this.secEditName = sec.short_name || sec.name;
                 this.secEditCap = String(sec.capacity != null ? sec.capacity : sec.cap);
+                this.secEditCapWas = this.secEditCap;
                 this.$nextTick(() => { this.secEditAdviser = sec.adviser_id ? String(sec.adviser_id) : ''; });
             },
-            closeEditSection() { this.secEditOf = null; },
+            closeEditSection() { this.secEditOf = null; this.secEditConfirmDelete = false; },
+
+            get secEditAssigned() {
+                if (!this.secEditOf) return 0;
+                return this.secEditOf.counts ? this.secEditOf.counts.enrolled : (this.secEditOf.roster || []).length;
+            },
             get secEditCapTooLow() {
                 if (!this.secEditOf) return false;
-                const assigned = this.secEditOf.counts ? this.secEditOf.counts.enrolled : (this.secEditOf.roster || []).length;
-                return this.secEditCap !== '' && Number(this.secEditCap) < assigned;
+                return this.secEditCap !== '' && Number(this.secEditCap) < this.secEditAssigned;
+            },
+
+            /* The floor here is this section's own finalize minimum, not the
+             * school-wide one, mirroring SectioningController::update() — a
+             * section carrying a deliberate min_students override for a small
+             * strand cohort may legitimately be sized to match it. */
+            get secEditCapMin() {
+                const own = this.secEditOf && this.secEditOf.min_students ? Number(this.secEditOf.min_students) : this.secForm.min_students;
+                return Math.max(this.secForm.capacity_min, own || 0);
+            },
+            get secEditCapMax() { return this.secForm.capacity_max; },
+            secEditCapWas: '',
+            get secEditCapChanged() { return String(this.secEditCap).trim() !== String(this.secEditCapWas).trim(); },
+
+            /* Only a capacity the Registrar actually typed is held to the
+             * 20-30 policy. A section created under older bounds must not
+             * block a rename or an adviser change over a figure nobody
+             * touched — the bound is a rule about new values, not a lock on
+             * every edit to an existing row. */
+            get secEditCapOutOfBounds() {
+                if (!this.secEditOf || this.secEditCap === '' || !this.secEditCapChanged) return false;
+                const cap = Number(this.secEditCap);
+                return !Number.isInteger(cap) || cap < this.secEditCapMin || cap > this.secEditCapMax;
+            },
+
+            /* ---- Delete Section -------------------------------------------
+             | The same endpoint the finalize modal Dissolve only uses. The
+             | learners are never deleted with it: they go back to the
+             | unassigned pool, which is what the confirmation says in as many
+             | words, with the count, before the Registrar commits.
+             */
+            secEditConfirmDelete: false,
+            secEditDeleting: false,
+            async deleteSection() {
+                if (!this.secEditOf) return;
+                this.secEditDeleting = true;
+                const id = this.secEditOf.id;
+                const done = await this.secPost('/sections/' + id, {}, 'DELETE');
+                this.secEditDeleting = false;
+                if (done) {
+                    this.closeEditSection();
+                    if (this.rosterData && this.rosterData.id === id) this.rosterData = null;
+                    this.secFinalizeIssues = this.secBlockers && this.secBlockers.blocked ? this.secBlockers : null;
+                }
             },
             async doEditSection() {
-                if (!this.secEditOf || this.secEditCapTooLow) return;
-                const done = await this.secPost('/sections/' + this.secEditOf.id, {
+                if (!this.secEditOf || this.secEditCapTooLow || this.secEditCapOutOfBounds) return;
+                const payload = {
                     name: this.secEditName.trim(),
-                    capacity: Number(this.secEditCap),
                     adviser_id: this.secEditAdviser ? Number(this.secEditAdviser) : null,
-                }, 'PATCH');
+                };
+                // Omitted when untouched, so the server never re-validates a
+                // legacy figure the Registrar did not set.
+                if (this.secEditCapChanged) payload.capacity = Number(this.secEditCap);
+
+                const done = await this.secPost('/sections/' + this.secEditOf.id, payload, 'PATCH');
                 if (done) {
                     const id = this.secEditOf.id;
                     this.closeEditSection();
@@ -4396,14 +4456,9 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 </div>
                                 <div class="flex flex-none flex-wrap gap-2">
                                     <button @click="printApplicationForm()" class="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-900">
-                                        <iconify-icon icon="solar:printer-linear" width="14"></iconify-icon>Print
+                                        <iconify-icon icon="solar:download-linear" width="14"></iconify-icon>Print/Download PDF
                                     </button>
-                                    <a :href="formUrl('download')" class="flex h-8 items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3 text-[11.5px] font-semibold text-white">
-                                        <iconify-icon icon="solar:download-minimalistic-linear" width="14"></iconify-icon>Download PDF
-                                    </a>
-                                    <a :href="formUrl('tab')" target="_blank" rel="noopener" class="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-500 dark:bg-slate-900">
-                                        <iconify-icon icon="solar:square-top-down-linear" width="14"></iconify-icon>Open in new tab
-                                    </a>
+                                   
                                     <button @click="appFormOpen = false" class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-900">
                                         <iconify-icon icon="solar:close-circle-linear" width="16"></iconify-icon>
                                     </button>
@@ -4838,7 +4893,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Capacity limit <span class="text-red-600">*</span></div>
                                 <input x-model="secNew.capacity" type="number" inputmode="numeric" :min="secForm.capacity_min" :max="secForm.capacity_max" :class="secErrors.capacity ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'" class="w-full rounded-lg border px-3 py-2.5 text-[12.5px] text-slate-700 outline-none dark:bg-slate-800 dark:text-slate-300">
                                 <div x-show="secErrors.capacity" x-cloak class="mt-1.25 text-[10.5px] font-semibold text-red-600" x-text="secErrors.capacity"></div>
-                                <div x-show="!secErrors.capacity" class="mt-1.25 text-[10.5px] text-slate-400">A whole number from <span x-text="secForm.capacity_min"></span> to <span x-text="secForm.capacity_max"></span>. Assignment is refused once the roster reaches it.</div>
+                                <div x-show="!secErrors.capacity" class="mt-1.25 text-[10.5px] text-slate-400">MMSC class size: <span x-text="secForm.capacity_min"></span>–<span x-text="secForm.capacity_max"></span> learners. Assignment is refused once the roster reaches the limit, and sectioning cannot be finalized until the section holds at least <span x-text="secForm.min_students"></span>.</div>
                             </div>
 
                             {{-- 6 — LIVE PREVIEW --}}
@@ -4897,117 +4952,126 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         </div>
                     </div>
                 </div>
-
                 {{-- Class roster drawer — the one implementation, opened from
-                     both Sectioning and Student Records. --}}
+                    both Sectioning and Student Records. --}}
                 <div x-show="rosterOpen" x-cloak @click="closeRoster()" class="fixed inset-0 z-[215] flex justify-end bg-slate-900/55">
                     <div @click.stop class="flex h-full w-260 max-w-full flex-col bg-[#f8fafc] shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
                         <template x-if="rosterData">
-                        <div class="flex h-full min-h-0 flex-col">
-                        <div class="flex-none bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-6.5 py-5">
-                            <div class="flex items-start justify-between gap-3.5">
-                                <div class="min-w-0">
-                                    <div class="text-[11px] font-bold uppercase tracking-[.1em] text-[#8fb3d9]">Class Roster</div>
-                                    <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
-                                        <span class="text-[19px] font-bold text-white" x-text="rosterData.name"></span>
-                                        {{-- DRAFT is not decoration: a draft roster is not yet the
-                                             class anybody will be taught in. --}}
-                                        <span
-                                            class="rounded-full px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide"
-                                            :class="rosterData.finalized ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]'"
-                                            x-text="rosterData.status_label"
-                                        ></span>
+                            <div class="flex h-full min-h-0 flex-col">
+                                {{-- Header Section --}}
+                                <div class="flex-none bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-6.5 py-5">
+                                    <div class="flex items-start justify-between gap-3.5">
+                                        <div class="min-w-0">
+                                            <div class="text-[11px] font-bold uppercase tracking-[.1em] text-[#8fb3d9]">Class Roster</div>
+                                            <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
+                                                <span class="text-[19px] font-bold text-white" x-text="rosterData.name"></span>
+                                                <span
+                                                    class="rounded-full px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide"
+                                                    :class="rosterData.finalized ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]'"
+                                                    x-text="rosterData.status_label"
+                                                ></span>
+                                            </div>
+                                            <div class="mt-2 flex flex-wrap items-center gap-3">
+                                                <span class="text-[12.5px] text-[#c7d4e3]">Adviser: <span x-text="rosterData.adviser"></span></span>
+                                                <span class="h-1 w-1 rounded-full bg-white/30"></span>
+                                                <span class="text-[12.5px] text-[#c7d4e3]" x-text="rosterData.program"></span>
+                                                <span class="rounded-full bg-[#dcfce7] px-2.25 py-0.5 text-[10px] font-bold text-[#15803d]">
+                                                    <span x-text="rosterData.counts.enrolled"></span> / <span x-text="rosterData.capacity"></span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <button @click="closeRoster()" title="Close roster" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:border-yellow-300 hover:bg-yellow-300/20 hover:text-yellow-300">
+                                            <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
+                                        </button>
                                     </div>
-                                    <div class="mt-2 flex flex-wrap items-center gap-3">
-                                        <span class="text-[12.5px] text-[#c7d4e3]">Adviser: <span x-text="rosterData.adviser"></span></span>
-                                        <span class="h-1 w-1 rounded-full bg-white/30"></span>
-                                        <span class="text-[12.5px] text-[#c7d4e3]" x-text="rosterData.program"></span>
-                                        <span class="rounded-full bg-[#dcfce7] px-2.25 py-0.5 text-[10px] font-bold text-[#15803d]"><span x-text="rosterData.counts.enrolled"></span> / <span x-text="rosterData.capacity"></span></span>
+                                    <div class="mt-4 flex flex-wrap gap-2">
+                                        <button @click="rosterExport('pdf')" class="flex items-center gap-1.75 rounded-lg border-none bg-[#f29c35] px-3.5 py-2 text-xs font-semibold text-[#eaeaea]">
+                                            <iconify-icon icon="solar:document-text-bold" width="14"></iconify-icon>Export Class Roster (PDF)
+                                        </button>
+                                        <button @click="rosterExport('sf1')" class="flex items-center gap-1.75 rounded-lg border border-white/28 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white">
+                                            <iconify-icon icon="solar:file-download-linear" width="14"></iconify-icon>Download DepEd SF1 (Excel)
+                                        </button>
+                                        <button
+                                            @click="openEditSection(rosterData)"
+                                            :disabled="rosterData.finalized"
+                                            :title="rosterData.finalized ? 'Finalized — reopen sectioning to edit' : 'Edit section name, capacity and adviser'"
+                                            class="flex items-center gap-1.75 rounded-lg border border-white/28 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-45"
+                                        >
+                                            <iconify-icon icon="solar:pen-2-linear" width="14"></iconify-icon>Edit Section
+                                        </button>
+                                        <button
+                                            x-show="rosterData.finalized"
+                                            @click="openReopen()"
+                                            class="flex items-center gap-1.75 rounded-lg border border-yellow-300/50 bg-yellow-300/15 px-3.5 py-2 text-xs font-semibold text-yellow-200"
+                                        >
+                                            <iconify-icon icon="solar:lock-unlocked-linear" width="14"></iconify-icon>Reopen Sectioning
+                                        </button>
+                                    </div>
+                                    <div x-show="rosterData.finalized" class="mt-2.5 text-[11px] text-[#8fb3d9]">
+                                        Finalized <span x-text="rosterData.finalized_at"></span>
+                                        <template x-if="rosterData.finalized_by"><span> by <span x-text="rosterData.finalized_by"></span></span></template>
+                                        &middot; visible to the Teacher, Student and Parent portals.
                                     </div>
                                 </div>
-                                <button @click="closeRoster()" title="Close roster" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:border-yellow-300 hover:bg-yellow-300/20 hover:text-yellow-300">
-                                    <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
-                                </button>
-                            </div>
-                            <div class="mt-4 flex flex-wrap gap-2">
-                                <button @click="rosterExport('pdf')" class="flex items-center gap-1.75 rounded-lg border-none bg-[#f29c35] px-3.5 py-2 text-xs font-semibold text-[#eaeaea]"><iconify-icon icon="solar:document-text-bold" width="14"></iconify-icon>Export Class Roster (PDF)</button>
-                                {{-- Written into DepEd's own SF1 workbook, not a lookalike. --}}
-                                <button @click="rosterExport('sf1')" class="flex items-center gap-1.75 rounded-lg border border-white/28 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white"><iconify-icon icon="solar:file-download-linear" width="14"></iconify-icon>Download DepEd SF1 (Excel)</button>
-                                <button
-                                    @click="openEditSection(rosterData)"
-                                    :disabled="rosterData.finalized"
-                                    :title="rosterData.finalized ? 'Finalized — reopen sectioning to edit' : 'Edit section name, capacity and adviser'"
-                                    class="flex items-center gap-1.75 rounded-lg border border-white/28 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-45"
-                                ><iconify-icon icon="solar:pen-2-linear" width="14"></iconify-icon>Edit Section</button>
-                                <button
-                                    x-show="rosterData.finalized"
-                                    @click="openReopen()"
-                                    class="flex items-center gap-1.75 rounded-lg border border-yellow-300/50 bg-yellow-300/15 px-3.5 py-2 text-xs font-semibold text-yellow-200"
-                                ><iconify-icon icon="solar:lock-unlocked-linear" width="14"></iconify-icon>Reopen Sectioning</button>
-                            </div>
-                            <div x-show="rosterData.finalized" class="mt-2.5 text-[11px] text-[#8fb3d9]">
-                                Finalized <span x-text="rosterData.finalized_at"></span>
-                                <template x-if="rosterData.finalized_by"><span> by <span x-text="rosterData.finalized_by"></span></span></template>
-                                &middot; visible to the Teacher, Student and Parent portals.
-                            </div>
-                        </div>
 
-                        {{-- Draft notice: says plainly that nothing here has reached a
-                             teacher or a family yet, so it cannot be handed out. --}}
-                        <div x-show="!rosterData.finalized" class="flex flex-none items-start gap-2.5 border-b border-[#fde68a] bg-[#fffbeb] px-6.5 py-3">
-                            <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
-                            <div class="text-[11.5px] leading-relaxed text-[#92400e]">
-                                <strong>Draft sectioning</strong> — this roster is not yet finalized. Student placements may still change,
-                                and the section is not yet visible to teachers or the Student / Parent portals.
-                            </div>
-                        </div>
+                                {{-- Draft Notice --}}
+                                <div x-show="!rosterData.finalized" class="flex flex-none items-start gap-2.5 border-b border-[#fde68a] bg-[#fffbeb] px-6.5 py-3">
+                                    <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
+                                    <div class="text-[11.5px] leading-relaxed text-[#92400e]">
+                                        <strong>Draft sectioning</strong> — this roster is not yet finalized. Student placements may still change,
+                                        and the section is not yet visible to teachers or the Student / Parent portals.
+                                    </div>
+                                </div>
 
-                        <div class="grid flex-none grid-cols-2 gap-3.5 border-b border-slate-200 bg-white px-6.5 py-4 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-4">
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Enrolled</div>
-                                <div class="mt-0.75 text-xl font-bold leading-none text-[#0f172a] dark:text-slate-100" x-text="rosterData.counts.enrolled"></div>
-                            </div>
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Male</div>
-                                <div class="mt-0.75 text-xl font-bold leading-none text-[#2563eb]" x-text="rosterData.counts.male"></div>
-                            </div>
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Female</div>
-                                <div class="mt-0.75 text-xl font-bold leading-none text-[#db2777]" x-text="rosterData.counts.female"></div>
-                            </div>
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Capacity left</div>
-                                <div class="mt-0.75 text-xl font-bold leading-none text-[#16a34a]" x-text="rosterData.counts.capacity_left"></div>
-                            </div>
-                        </div>
+                                {{-- Stats Grid --}}
+                                <div class="grid flex-none grid-cols-2 gap-3.5 border-b border-slate-200 bg-white px-6.5 py-4 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-4">
+                                    <div>
+                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Enrolled</div>
+                                        <div class="mt-0.75 text-xl font-bold leading-none text-[#0f172a] dark:text-slate-100" x-text="rosterData.counts.enrolled"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Male</div>
+                                        <div class="mt-0.75 text-xl font-bold leading-none text-[#2563eb]" x-text="rosterData.counts.male"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Female</div>
+                                        <div class="mt-0.75 text-xl font-bold leading-none text-[#db2777]" x-text="rosterData.counts.female"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Capacity left</div>
+                                        <div class="mt-0.75 text-xl font-bold leading-none text-[#16a34a]" x-text="rosterData.counts.capacity_left"></div>
+                                    </div>
+                                </div>
 
-                        <div class="flex flex-none flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white px-6.5 py-3 dark:border-slate-800 dark:bg-slate-950">
-                            <div class="relative h-9 min-w-45 flex-1">
-                                <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                <input x-model="rosterQuery" placeholder="Search name, student no. or LRN in this section" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-3 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            </div>
-                            <div class="w-full text-[11px] leading-relaxed text-slate-400">DepEd order lists males alphabetically first, then females — the sequence required on SF1 and official class rosters, and the one this list and the export both use.</div>
-                        </div>
+                                {{-- Search & DepEd Info --}}
+                                <div class="flex flex-none flex-wrap items-center gap-2.5 border-b border-slate-200 bg-white px-6.5 py-3 dark:border-slate-800 dark:bg-slate-950">
+                                    <div class="relative h-9 min-w-45 flex-1">
+                                        <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
+                                        <input x-model="rosterQuery" placeholder="Search name, student no. or LRN in this section" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-3 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    </div>
+                                    <div class="w-full text-[11px] leading-relaxed text-slate-400">DepEd order lists males alphabetically first, then females — the sequence required on SF1 and official class rosters, and the one this list and the export both use.</div>
+                                </div>
 
-                        <div class="nsb min-h-0 flex-1 overflow-auto">
-                            <table class="w-full min-w-165 border-collapse bg-white text-[12.5px] dark:bg-slate-900">
-                                <thead>
-                                    <tr class="sticky top-0 z-[2] border-b border-slate-200 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
-                                        <th class="w-11 px-6.5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">#</th>
-                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learner</th>
-                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Sex</th>
-                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Enrollment status</th>
-                                        <th class="px-6.5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Placement</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="group in [
-                                        { key: 'male', label: 'Male', icon: 'solar:men-bold', fg: '#2563eb', bg: '#eff6ff', rows: rosterRowsFiltered.male },
-                                        { key: 'female', label: 'Female', icon: 'solar:women-bold', fg: '#db2777', bg: '#fdf2f8', rows: rosterRowsFiltered.female }
-                                    ]" :key="group.key">
-                                        <template x-for="row in [group]" :key="group.key + '-h'">
-                                            <tbody>
-                                                <tr class="border-b border-slate-200 dark:border-slate-800" :style="{ background: group.bg }">
+                                {{-- Fixed Table Section --}}
+                                <div class="nsb min-h-0 flex-1 overflow-auto">
+                                    <table class="w-full min-w-165 border-collapse bg-white text-[12.5px] dark:bg-slate-900">
+                                        <thead class="sticky top-0 z-[2] border-b border-slate-200 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                            <tr>
+                                                <th class="w-11 px-6.5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">#</th>
+                                                <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learner</th>
+                                                <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Sex</th>
+                                                <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Enrollment status</th>
+                                                <th class="px-6.5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Placement</th>
+                                            </tr>
+                                        </thead>
+
+                                        <template x-for="group in [
+                                            { key: 'male', label: 'Male', icon: 'solar:men-bold', fg: '#2563eb', bg: '#eff6ff', rows: rosterRowsFiltered.male },
+                                            { key: 'female', label: 'Female', icon: 'solar:women-bold', fg: '#db2777', bg: '#fdf2f8', rows: rosterRowsFiltered.female }
+                                        ]" :key="group.key">
+                                            <tbody class="border-b border-slate-200 dark:border-slate-800">
+                                                {{-- Group Header Row --}}
+                                                <tr :style="{ background: group.bg }">
                                                     <td colspan="5" class="px-6.5 py-2">
                                                         <div class="flex items-center gap-2.25">
                                                             <iconify-icon :icon="group.icon" width="14" :style="{ color: group.fg }"></iconify-icon>
@@ -5016,51 +5080,62 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                                         </div>
                                                     </td>
                                                 </tr>
+
+                                                {{-- Student Item Rows --}}
                                                 <template x-for="r in group.rows" :key="r.id">
-                                                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                                                    <tr class="border-b border-slate-100 last:border-none dark:border-slate-800">
                                                         <td class="px-6.5 py-3 font-semibold text-slate-300" x-text="r.no"></td>
                                                         <td class="px-3 py-3">
                                                             <div @click="openRecord(r.id)" class="w-fit cursor-pointer font-medium uppercase tracking-wide text-slate-700 hover:text-[#0d4c8f] dark:text-slate-300" x-text="r.name"></div>
-                                                            <div class="text-[11px] text-slate-400"><span x-text="r.student_no"></span><template x-if="r.lrn"><span> &middot; LRN <span x-text="r.lrn"></span></span></template></div>
+                                                            <div class="text-[11px] text-slate-400">
+                                                                <span x-text="r.student_no"></span>
+                                                                <template x-if="r.lrn">
+                                                                    <span> &middot; LRN <span x-text="r.lrn"></span></span>
+                                                                </template>
+                                                            </div>
                                                         </td>
                                                         <td class="px-3 py-3">
                                                             <span class="rounded-full px-2 py-0.5 text-[10px] font-bold" :style="{ background: group.bg, color: group.fg }" x-text="r.sex"></span>
                                                         </td>
                                                         <td class="px-3 py-3">
                                                             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.75 text-[10px] font-semibold" :style="{ background: r.enrollment_bg, color: r.enrollment_fg }">
-                                                                <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: r.enrollment_fg }"></span><span x-text="r.enrollment_status"></span>
+                                                                <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: r.enrollment_fg }"></span>
+                                                                <span x-text="r.enrollment_status"></span>
                                                             </span>
                                                             <div class="mt-0.5 text-[10.5px]" :style="{ color: r.student_status_fg }" x-text="r.student_status"></div>
                                                         </td>
                                                         <td class="px-6.5 py-3">
                                                             <div class="flex justify-end gap-1.5">
                                                                 <button
-                                                                    @click="openRoster(rosterData.id)"
                                                                     x-show="rosterData.finalized"
                                                                     title="Finalized — moving a learner needs sectioning reopened, or a Section Transfer request"
                                                                     class="flex h-7 items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-300 dark:border-slate-700"
                                                                     disabled
-                                                                ><iconify-icon icon="solar:lock-keyhole-minimalistic-linear" width="13"></iconify-icon>Locked</button>
+                                                                >
+                                                                    <iconify-icon icon="solar:lock-keyhole-minimalistic-linear" width="13"></iconify-icon>Locked
+                                                                </button>
                                                                 <button
                                                                     x-show="!rosterData.finalized"
                                                                     @click="unassignStudent(r.id).then(() => openRoster(rosterData.id))"
                                                                     title="Return this learner to the unassigned pool"
                                                                     class="flex h-7 items-center gap-1.25 whitespace-nowrap rounded-[7px] border border-slate-200 px-2.5 text-[11px] font-semibold text-[#0d4c8f] dark:border-slate-700"
-                                                                ><iconify-icon icon="solar:undo-left-round-linear" width="13"></iconify-icon>Unassign</button>
+                                                                >
+                                                                    <iconify-icon icon="solar:undo-left-round-linear" width="13"></iconify-icon>Unassign
+                                                                </button>
                                                             </div>
                                                         </td>
                                                     </tr>
                                                 </template>
+
+                                                {{-- Empty Group Row --}}
                                                 <tr x-show="!group.rows.length">
                                                     <td colspan="5" class="px-6.5 py-4 text-center text-[11.5px] text-slate-400">No learners in this group.</td>
                                                 </tr>
                                             </tbody>
                                         </template>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                        </div>
+                                    </table>
+                                </div>
+                            </div>
                         </template>
                     </div>
                 </div>
@@ -5082,9 +5157,16 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             </div>
                             <div>
                                 <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Capacity</label>
-                                <input x-model="secEditCap" type="number" min="1" max="80" class="h-9 w-full rounded-lg border bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:bg-slate-800 dark:text-slate-100" :class="secEditCapTooLow ? 'border-[#fca5a5]' : 'border-slate-200 dark:border-slate-700'">
+                                <input x-model="secEditCap" type="number" :min="secEditCapMin" :max="secEditCapMax" class="h-9 w-full rounded-lg border bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:bg-slate-800 dark:text-slate-100" :class="(secEditCapTooLow || secEditCapOutOfBounds) ? 'border-[#fca5a5]' : 'border-slate-200 dark:border-slate-700'">
                                 <div x-show="secEditCapTooLow" class="mt-1 text-[11px] font-medium text-[#dc2626]">
                                     Capacity cannot be lower than the number of students currently assigned to this section.
+                                </div>
+                                <div x-show="!secEditCapTooLow && secEditCapOutOfBounds" class="mt-1 text-[11px] font-medium text-[#dc2626]"
+                                     x-text="Number(secEditCap) > secEditCapMax
+                                        ? 'MMSC class size is ' + secEditCapMin + '–' + secEditCapMax + ' learners — the capacity limit cannot exceed ' + secEditCapMax + '.'
+                                        : 'The capacity limit must be at least ' + secEditCapMin + ' — a section sized below that could never be finalized.'"></div>
+                                <div x-show="!secEditCapTooLow && !secEditCapOutOfBounds" class="mt-1 text-[10.5px] text-slate-400">
+                                    <span x-text="secEditAssigned"></span> assigned. MMSC class size is <span x-text="secEditCapMin"></span>–<span x-text="secEditCapMax"></span>, and sectioning cannot be finalized until this section holds at least <span x-text="secEditCapMin"></span>.
                                 </div>
                             </div>
                             <div>
@@ -5099,10 +5181,45 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 Grade level is not editable here — it decides which learners this section can hold, so changing it would
                                 silently invalidate placements already made. Dissolve and rebuild the section instead.
                             </div>
+
+                            {{-- Delete. Kept behind its own confirmation, and the confirmation
+                                 says what happens to the learners rather than asking "are you
+                                 sure?" about a consequence the Registrar has to guess at. --}}
+                            <div x-show="secEditConfirmDelete" x-cloak class="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-3 dark:border-[#7f1d1d] dark:bg-[#450a0a]/40">
+                                <div class="flex items-start gap-2">
+                                    <iconify-icon icon="solar:trash-bin-trash-bold" width="16" class="mt-0.5 flex-none text-[#b91c1c]"></iconify-icon>
+                                    <div class="text-[11.5px] leading-relaxed text-[#7f1d1d] dark:text-[#fca5a5]">
+                                        Delete <strong x-text="secEditOf ? secEditOf.name : ''"></strong>?
+                                        <template x-if="secEditAssigned === 1">
+                                            <span>Its learner is <strong>not</strong> deleted — they return to the unassigned pool to be placed again.</span>
+                                        </template>
+                                        <template x-if="secEditAssigned > 1">
+                                            <span>Its <strong x-text="secEditAssigned"></strong> learners are <strong>not</strong> deleted — they return to the unassigned pool to be placed again.</span>
+                                        </template>
+                                        <template x-if="secEditAssigned === 0">
+                                            <span>The section is empty, so nobody is affected.</span>
+                                        </template>
+                                        This is written to the audit trail and cannot be undone.
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
-                            <button @click="closeEditSection()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="doEditSection()" :disabled="secEditCapTooLow || !secEditName.trim() || secBusy" :class="(secEditCapTooLow || !secEditName.trim()) ? 'opacity-50' : 'opacity-100'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Save Changes</button>
+                        <div class="flex items-center justify-between gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                            <template x-if="!secEditConfirmDelete">
+                                <button @click="secEditConfirmDelete = true" class="rounded-lg border border-[#fecaca] bg-white px-3.25 py-2.5 text-[12.5px] font-semibold text-[#b91c1c] dark:bg-slate-900">Delete Section</button>
+                            </template>
+                            <template x-if="secEditConfirmDelete">
+                                <button @click="secEditConfirmDelete = false" class="rounded-lg border border-slate-200 bg-white px-3.25 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Keep Section</button>
+                            </template>
+                            <div class="flex gap-2.25">
+                                <button @click="closeEditSection()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                                <template x-if="!secEditConfirmDelete">
+                                    <button @click="doEditSection()" :disabled="secEditCapTooLow || secEditCapOutOfBounds || !secEditName.trim() || secBusy" :class="(secEditCapTooLow || secEditCapOutOfBounds || !secEditName.trim()) ? 'opacity-50' : 'opacity-100'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Save Changes</button>
+                                </template>
+                                <template x-if="secEditConfirmDelete">
+                                    <button @click="deleteSection()" :disabled="secEditDeleting || secBusy" :class="(secEditDeleting || secBusy) ? 'opacity-50' : 'opacity-100'" class="rounded-lg border-none bg-[#b91c1c] px-4 py-2.5 text-[12.5px] font-semibold text-white" x-text="secEditDeleting ? 'Deleting…' : 'Delete Section'"></button>
+                                </template>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -15,6 +15,7 @@ use App\Http\Controllers\Admission\GoogleAuthController;
 use App\Http\Controllers\Admission\TrackingController;
 use App\Http\Controllers\Adviser\AdviserAcademicController;
 use App\Http\Controllers\Adviser\AdviserClearanceController;
+use App\Http\Controllers\Adviser\AdviserGradeController;
 use App\Http\Controllers\Adviser\AdviserPortalController;
 use App\Http\Controllers\Adviser\AdviserSyncController;
 use App\Http\Controllers\Adviser\AdviserVerificationController;
@@ -446,6 +447,16 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
         Route::get('/roster', [AdviserPortalController::class, 'roster'])->name('roster');
         Route::get('/roster/pdf', [AdviserPortalController::class, 'exportRoster'])->name('roster.pdf');
         Route::get('/roster/sf1', [AdviserPortalController::class, 'exportSf1'])->name('roster.sf1');
+
+        /*
+         | Final subject grades for a whole class. The template is pre-filled
+         | with this section's learners, and preview and import each re-read the
+         | uploaded file and re-validate against the live database — the preview
+         | is advice, the import is the decision.
+         */
+        Route::get('/grades/template', [AdviserGradeController::class, 'template'])->name('grades.template');
+        Route::post('/grades/preview', [AdviserGradeController::class, 'preview'])->name('grades.preview');
+        Route::post('/grades/import', [AdviserGradeController::class, 'commit'])->name('grades.import');
     });
 
     Route::prefix('learners/{student}')->name('learners.')->group(function () {
@@ -454,6 +465,14 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
         Route::post('/clearance/checklist', [AdviserClearanceController::class, 'toggleChecklist'])->name('clearance.checklist');
         Route::post('/clearance/clear', [AdviserClearanceController::class, 'clear'])->name('clearance.clear');
         Route::post('/clearance/revert', [AdviserClearanceController::class, 'revert'])->name('clearance.revert');
+
+        /*
+         | Final subject grades — the layer the general average is computed
+         | from. There is deliberately no endpoint anywhere that accepts a
+         | general average: it is derived from these rows, and a form that could
+         | overwrite it would let the summary disagree with the marks beneath it.
+         */
+        Route::post('/grades', [AdviserGradeController::class, 'save'])->name('grades.save');
 
         // End-of-year encoding. Never blocked by Temporary Enrollment.
         Route::post('/academics/draft', [AdviserAcademicController::class, 'saveDraft'])->name('academics.draft');

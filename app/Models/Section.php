@@ -66,10 +66,29 @@ class Section extends Model
         return $query->where('is_finalized', true);
     }
 
-    /** "Grade 11 — STEM A", matching the display convention across the Registrar screens. */
+    /**
+     * "Grade 11 — A STEM", or "Grade 8 — St. Matthew" below Senior High.
+     *
+     * The one place this string is built, read by every screen that names a
+     * section — the sectioning board, the roster, SF1, the adviser and family
+     * portals, document requests, the School Head's reports. A school runs
+     * several Senior High strands per grade, so the name alone ("A") does not
+     * say which class a learner is actually in; the strand acronym answers
+     * that everywhere at once rather than being bolted on screen by screen.
+     *
+     * Below Senior High every section in a grade shares the same (null)
+     * strand, so appending one would say nothing and is left off.
+     *
+     * `Strand::normalise()` rather than the raw column, so a row written
+     * before strand codes existed (holding a lowercase slug) still displays
+     * the acronym instead of leaking the slug into a name families read.
+     */
     public function displayName(): string
     {
-        return $this->grade_level.' — '.$this->name;
+        $name = $this->grade_level.' — '.$this->name;
+        $strand = Strand::normalise($this->strand);
+
+        return $strand === null ? $name : $name.' '.$strand;
     }
 
     public function statusKey(): string

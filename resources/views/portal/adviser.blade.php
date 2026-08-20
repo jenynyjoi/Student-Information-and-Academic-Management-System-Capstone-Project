@@ -20,8 +20,9 @@ $navGroups = [
         ['tab' => 'dashboard', 'icon' => 'solar:chart-square-bold', 'label' => 'Dashboard'],
         ['tab' => 'roster', 'icon' => 'solar:users-group-rounded-bold', 'label' => 'Master List (SF1)'],
     ]],
-    ['title' => 'End of year', 'items' => [
-        ['tab' => 'eosy', 'icon' => 'solar:diploma-verified-bold', 'label' => 'Promotion (SF5)'],
+    ['title' => 'Academic records', 'items' => [
+        ['tab' => 'grades', 'icon' => 'solar:notebook-bold', 'label' => 'Final Grades'],
+        ['tab' => 'eosy', 'icon' => 'solar:diploma-verified-bold', 'label' => 'Promotion Review'],
     ]],
     ['title' => 'Sign-off', 'items' => [
         ['tab' => 'clearance', 'icon' => 'solar:clipboard-check-bold', 'label' => 'Clearance Tasks'],
@@ -50,6 +51,9 @@ $navGroups = [
                 sf1: (id) => '{{ url('adviser/sections') }}/' + id + '/roster/sf1',
                 rosterPdf: (id) => '{{ url('adviser/sections') }}/' + id + '/roster/pdf',
                 learner: (id) => '{{ url('adviser/learners') }}/' + id,
+                gradeTemplate: (id) => '{{ url('adviser/sections') }}/' + id + '/grades/template',
+                gradePreview: (id) => '{{ url('adviser/sections') }}/' + id + '/grades/preview',
+                gradeImport: (id) => '{{ url('adviser/sections') }}/' + id + '/grades/import',
             };
 
             return {
@@ -82,8 +86,33 @@ $navGroups = [
                 drawerId: null,
                 eosyOpen: false,
                 eosyId: null,
-                form: { general_average: '', eosy_result: '', back_subjects: '', honors: '', remarks: '' },
+
+                /*
+                 * No `general_average` and no `back_subjects`. Both are derived
+                 * from the subject grades and there is nowhere to type either —
+                 * a field that could overwrite them would let the summary
+                 * disagree with the marks underneath it, which is the whole
+                 * thing the grade layer exists to prevent.
+                 */
+                form: { eosy_result: '', honors: '', remarks: '' },
                 formError: '',
+
+                /* ---- final subject grades ---- */
+
+                // Which cycle is being worked. Null means "whichever the school
+                // is in", which for Elementary and Junior High is the only one.
+                gradeTerm: null,
+                gradeOpen: false,
+                gradeId: null,
+                gradeForm: {},
+                gradeError: '',
+                gradeQuery: '',
+
+                importOpen: false,
+                importPreview: null,
+                importError: '',
+                importBusy: false,
+                importName: '',
                 verifyOpen: false,
                 verifyId: null,
                 verifyKind: 'original',
@@ -111,6 +140,7 @@ $navGroups = [
                 get navGroupsCounts() {
                     return {
                         roster: this.activeRoster.length,
+                        grades: this.gradeRows.filter(r => !this.sheetFor(r).complete).length,
                         eosy: this.activeRoster.filter(r => !r.report_card.exists || r.report_card.status === 'draft').length,
                         clearance: this.openTaskCount,
                         transferee: this.transferees.filter(t => t.can_record && !t.sighting).length,
@@ -199,10 +229,63 @@ $navGroups = [
                     return this.activeRoster.filter(r => !q || r.name.toLowerCase().includes(q));
                 },
 
+                /* ---- final subject grades ---- */
+
+                // Which cycle this class is being encoded for. The adviser may
+                // legitimately be finishing Term 1 while the school has moved
+                // into Term 2, so this is a choice rather than a fact.
+                get cycle() {
+                    const sec = this.activeSection;
+                    if (!sec) return 'full_year';
+                    if (this.gradeTerm && sec.terms.some(t => t.key === this.gradeTerm)) return this.gradeTerm;
+                    return (sec.terms.find(t => t.current) || sec.terms[0]).key;
+                },
+                get cycleLabel() {
+                    const sec = this.activeSection;
+                    if (!sec) return 'School Year';
+                    return (sec.terms.find(t => t.key === this.cycle) || sec.terms[0]).label;
+                },
+                get termBased() { return !!(this.activeSection && this.activeSection.term_based); },
+
+                // The learner's sheet for the cycle on screen. Falls back to
+                // their current one, which is all a single-cycle grade has.
+                sheetFor(row) {
+                    return (row.grade_sheets && row.grade_sheets[this.cycle]) || row.grades;
+                },
+                cardFor(row) {
+                    return (row.report_cards && row.report_cards[this.cycle]) || row.report_card;
+                },
+
+                get gradeRows() {
+                    const q = this.gradeQuery.trim().toLowerCase();
+                    return this.activeRoster.filter(r => !q
+                        || r.name.toLowerCase().includes(q)
+                        || (r.lrn || '').includes(q));
+                },
+                get gradeLearner() { return this.gradeId ? this.find(this.gradeId) : null; },
+                get gradeSheet() { return this.gradeLearner ? this.sheetFor(this.gradeLearner) : null; },
+
+                get gradeSummary() {
+                    const rows = this.gradeRows.map(r => this.sheetFor(r));
+                    return {
+                        total: rows.length,
+                        ready: rows.filter(s => s.complete).length,
+                        pending: rows.filter(s => s.configured && !s.complete).length,
+                        configured: rows.length === 0 || rows[0].configured,
+                        notice: rows.length ? rows[0].notice : null,
+                    };
+                },
+
+                gradeTone(subject) {
+                    if (!subject.encoded) return 'text-slate-300';
+                    return subject.passing ? 'text-slate-800 dark:text-slate-200' : 'text-[#b91c1c]';
+                },
+
                 get pageTitle() {
                     return {
                         dashboard: 'Advisory Dashboard', roster: 'Advisory Master List',
-                        eosy: 'End-of-Year Promotion', clearance: 'Clearance Sign-Off',
+                        grades: 'Final Grades', eosy: 'Promotion Review',
+                        clearance: 'Clearance Sign-Off',
                         transferee: 'Transferee Verification', settings: 'My Profile',
                     }[this.screen] || 'Advisory Dashboard';
                 },
@@ -210,7 +293,9 @@ $navGroups = [
                     return {
                         dashboard: (this.activeSection ? this.activeSection.name + ' · ' : '') + this.adviser.name,
                         roster: 'School Form 1 — live section list with learner status',
-                        eosy: 'School Form 5 — general average, action taken and academic honors',
+                        grades: 'Final rating per learning area for ' + this.cycleLabel.toLowerCase()
+                            + ' — the general average is computed from these',
+                        eosy: 'Review what the encoded grades indicate, then record the action taken',
                         clearance: 'Your office is one of ' + this._data.clearance.offices.length + ' required before a learner is cleared',
                         transferee: 'Record the prior report card presented at class orientation',
                         settings: 'Adviser account details',
@@ -294,18 +379,145 @@ $navGroups = [
                     this.flash(res.message);
                 },
 
-                /* --- end-of-year encoding --- */
+                /* --- final subject grades --- */
+
+                openGrades(id) {
+                    const r = this.find(id);
+                    if (!r) return;
+                    const sheet = this.sheetFor(r);
+                    this.gradeId = id;
+                    this.gradeError = '';
+                    this.gradeForm = {};
+                    sheet.subjects.filter(s => !s.retired).forEach(s => {
+                        this.gradeForm[s.code] = s.grade === null ? '' : String(s.grade);
+                    });
+                    this.gradeOpen = true;
+                },
+
+                // Client-side only, and only a courtesy — the endpoint checks
+                // the same range and is what actually decides.
+                gradeInvalid(code) {
+                    const raw = String(this.gradeForm[code] ?? '').trim();
+                    if (raw === '') return false;
+                    const n = Number(raw);
+                    const g = this.options.grading;
+                    return !Number.isFinite(n) || n < g.min_grade || n > g.max_grade;
+                },
+                get gradeFormInvalid() {
+                    return Object.keys(this.gradeForm).some(code => this.gradeInvalid(code));
+                },
+
+                // What the average *would* be, shown live so the adviser sees
+                // the consequence of a correction before saving it. Blank until
+                // every learning area is in — a partial mean is not an average.
+                get gradePreviewAverage() {
+                    const values = Object.keys(this.gradeForm)
+                        .map(c => String(this.gradeForm[c] ?? '').trim());
+                    if (values.some(v => v === '')) return null;
+                    const nums = values.map(Number);
+                    if (nums.some(n => !Number.isFinite(n))) return null;
+                    return nums.reduce((a, b) => a + b, 0) / nums.length;
+                },
+
+                async saveGrades() {
+                    if (this.gradeFormInvalid) return;
+                    const grades = Object.keys(this.gradeForm).map(code => ({
+                        code,
+                        grade: String(this.gradeForm[code] ?? '').trim() === '' ? null : Number(this.gradeForm[code]),
+                    }));
+                    const res = await this.post(ROUTES.learner(this.gradeId) + '/grades', {
+                        term: this.cycle,
+                        grades,
+                    });
+                    if (!res) return;
+                    if (res.error) { this.gradeError = res.error; return; }
+                    this.gradeOpen = false;
+                    this.flash(res.message);
+                },
+
+                /* --- grade import --- */
+
+                openImport() {
+                    this.importPreview = null;
+                    this.importError = '';
+                    this.importName = '';
+                    this.importOpen = true;
+                },
+                downloadTemplate(format) {
+                    if (!this.activeSection) return;
+                    window.location = ROUTES.gradeTemplate(this.activeSection.id)
+                        + '?term=' + encodeURIComponent(this.cycle)
+                        + (format === 'csv' ? '&format=csv' : '');
+                },
+
+                async sendSheet(path, file) {
+                    const body = new FormData();
+                    body.append('file', file);
+                    body.append('term', this.cycle);
+
+                    this.importBusy = true;
+                    try {
+                        const res = await fetch(path, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Accept': 'application/json',
+                            },
+                            body,
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            return { error: Object.values(data.errors || {}).flat()[0] || data.message || 'That file could not be read.' };
+                        }
+                        if (data.portal) this._data = data.portal;
+                        return data;
+                    } catch (e) {
+                        return { error: 'Could not reach the server. Please try again.' };
+                    } finally {
+                        this.importBusy = false;
+                    }
+                },
+
+                async chooseSheet(event) {
+                    const file = event.target.files[0];
+                    if (!file || !this.activeSection) return;
+                    this.importName = file.name;
+                    this.importError = '';
+                    this.importPreview = null;
+
+                    const res = await this.sendSheet(ROUTES.gradePreview(this.activeSection.id), file);
+                    event.target.value = '';
+                    if (!res) return;
+                    if (res.error) { this.importError = res.error; return; }
+                    this.importPreview = res.preview;
+                    // Kept so the commit can re-send the same file — every step
+                    // re-reads it rather than trusting what the preview found.
+                    this._sheet = file;
+                },
+
+                async commitImport() {
+                    if (!this._sheet || !this.activeSection) return;
+                    const res = await this.sendSheet(ROUTES.gradeImport(this.activeSection.id), this._sheet);
+                    if (!res) return;
+                    if (res.error) { this.importError = res.error; return; }
+                    this.importOpen = false;
+                    this._sheet = null;
+                    this.flash(res.message);
+                },
+
+                /* --- end-of-year promotion review --- */
 
                 openEosy(id) {
                     const r = this.find(id);
                     if (!r) return;
-                    const c = r.report_card;
+                    const c = this.cardFor(r);
                     this.eosyId = id;
                     this.formError = '';
                     this.form = {
-                        general_average: c.general_average === null ? '' : String(c.general_average),
-                        eosy_result: c.eosy_result || '',
-                        back_subjects: c.back_subjects || '',
+                        // Pre-filled with what the grades indicate when nothing
+                        // has been recorded yet. A suggestion the adviser can
+                        // change, never a decision made for them.
+                        eosy_result: c.eosy_result || c.suggested_result || '',
                         honors: c.honors || '',
                         remarks: c.remarks || '',
                     };
@@ -323,11 +535,23 @@ $navGroups = [
                 get needsBackSubjects() {
                     return ['conditionally_promoted', 'retained'].includes(this.form.eosy_result);
                 },
+                get eosyCard() { return this.eosyLearner ? this.cardFor(this.eosyLearner) : null; },
+                get eosySheet() { return this.eosyLearner ? this.sheetFor(this.eosyLearner) : null; },
+
+                // Both results say the learner passed, or both say they did
+                // not. Anything else contradicts the marks and has to be
+                // explained — mirrors GradeSheet::departsFromSuggestion().
+                get eosyDeparts() {
+                    const suggested = this.eosySheet && this.eosySheet.suggested_result;
+                    if (!suggested || !this.form.eosy_result) return false;
+                    const deficient = r => ['conditionally_promoted', 'retained'].includes(r);
+                    return deficient(suggested) !== deficient(this.form.eosy_result);
+                },
+
                 get eosyPayload() {
                     return {
-                        general_average: this.form.general_average === '' ? null : Number(this.form.general_average),
+                        term: this.cycle,
                         eosy_result: this.form.eosy_result || null,
-                        back_subjects: this.needsBackSubjects ? this.form.back_subjects : null,
                         honors: this.honorsOpen ? (this.form.honors || null) : null,
                         remarks: this.form.remarks || null,
                     };
@@ -435,7 +659,7 @@ $navGroups = [
                     @endforeach
                 </nav>
                 <div class="hidden border-t border-slate-100 p-3 dark:border-slate-800 lg:flex" :class="navExpanded ? 'justify-start' : 'justify-center'">
-                    <button @click="collapsed = !collapsed" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" class="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] border border-slate-200 bg-white text-slate-400 hover:border-mmsc-blue hover:bg-mmsc-blue hover:text-white dark:border-slate-700 dark:bg-slate-900">
+                    <button @click="collapsed = !collapsed" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" class="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] border border-slate-200 bg-white text-slate-400 hover:border-[#0d4c8f] hover:bg-[#0d4c8f] hover:text-white dark:border-slate-700 dark:bg-slate-900">
                         <iconify-icon :icon="collapsed ? 'solar:alt-arrow-right-linear' : 'solar:alt-arrow-left-linear'" width="16"></iconify-icon>
                     </button>
                 </div>
@@ -755,14 +979,149 @@ $navGroups = [
                 </div>
 
                 {{-- ================= PROMOTION / SF5 ================= --}}
+                {{-- ================= FINAL GRADES ================= --}}
+                {{-- The layer the general average is computed from. Not a
+                     gradebook: what is recorded here is the *final* rating a
+                     subject teacher arrived at, never the work behind it. --}}
+                <div x-show="screen === 'grades'" x-cloak class="flex flex-col gap-3.5">
+                    <div class="flex flex-wrap items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
+                        <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
+                        <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
+                            Record the <strong>final rating</strong> each subject teacher submitted for every learning area. The general average, the deficient subjects and the suggested action taken are all computed from these — nobody types an average anywhere. Quizzes, activities and attendance stay in each teacher's own class record.
+                        </p>
+                        <span class="flex-none rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#1d4ed8]"
+                              x-text="gradeSummary.ready + ' of ' + gradeSummary.total + ' ready'"></span>
+                    </div>
+
+                    {{-- A grade level nobody has set up reads as unconfigured,
+                         never as an empty class that is somehow finished. --}}
+                    <template x-if="!gradeSummary.configured">
+                        <div class="flex items-start gap-2.5 rounded-[10px] border border-[#fde68a] bg-[#fffbeb] px-4 py-3">
+                            <iconify-icon icon="solar:shield-warning-bold" width="16" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
+                            <span class="text-[11.5px] leading-relaxed text-[#92400e]" x-text="gradeSummary.notice"></span>
+                        </div>
+                    </template>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {{-- Senior High finalizes per term, so which cycle is
+                             being encoded is a choice. Everything else has one. --}}
+                        <template x-if="termBased">
+                            <div class="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+                                <template x-for="t in (activeSection ? activeSection.terms : [])" :key="t.key">
+                                    <button @click="gradeTerm = t.key"
+                                            class="rounded-[6px] border-none px-3 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+                                            :class="cycle === t.key ? 'bg-[#0d4c8f] text-white' : 'bg-transparent text-slate-500'"
+                                            x-text="t.label"></button>
+                                </template>
+                            </div>
+                        </template>
+
+                        <div class="relative min-w-50 flex-1">
+                            <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
+                            <input x-model="gradeQuery" placeholder="Search learner or LRN"
+                                   class="h-9.5 w-full min-w-0 rounded-lg border border-slate-200 pl-9 pr-3 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        </div>
+
+                        <button @click="openImport()" :disabled="!gradeSummary.configured"
+                                class="flex h-9.5 flex-none items-center gap-2 rounded-lg border-none bg-[#0d4c8f] px-3.5 text-[12.5px] font-semibold text-white cursor-pointer disabled:bg-slate-200 disabled:text-slate-400">
+                            <iconify-icon icon="solar:import-bold" width="15"></iconify-icon>
+                            Import Grades
+                        </button>
+                    </div>
+
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <div class="nsb overflow-x-auto">
+                            <table class="w-full min-w-190 border-collapse text-[12.5px]">
+                                <thead>
+                                    <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                        <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learner</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Learning areas</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">General average</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Below passing</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Indicates</th>
+                                        <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="r in gradeRows" :key="r.id">
+                                        <tr class="border-b border-slate-100 dark:border-slate-800">
+                                            <td class="px-5 py-3">
+                                                <div class="font-medium text-slate-700 dark:text-slate-300" x-text="r.name"></div>
+                                                <div class="text-[11px] text-slate-400" x-text="r.lrn ? 'LRN ' + r.lrn : r.student_no"></div>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <div class="flex items-center gap-2">
+                                                    <div class="h-1.5 w-20 flex-none overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                        <div class="h-full rounded-full"
+                                                             :class="sheetFor(r).complete ? 'bg-[#16a34a]' : 'bg-[#f59e0b]'"
+                                                             :style="'width:' + (sheetFor(r).total ? Math.round(sheetFor(r).encoded / sheetFor(r).total * 100) : 0) + '%'"></div>
+                                                    </div>
+                                                    <span class="tabular-nums text-[11.5px] text-slate-500"
+                                                          x-text="sheetFor(r).encoded + ' / ' + sheetFor(r).total"></span>
+                                                </div>
+                                                <template x-if="!sheetFor(r).complete && sheetFor(r).missing.length">
+                                                    <div class="mt-1 text-[10.5px] text-slate-400"
+                                                         x-text="'Still to come: ' + sheetFor(r).missing.slice(0, 3).join(', ')
+                                                            + (sheetFor(r).missing.length > 3 ? ' +' + (sheetFor(r).missing.length - 3) + ' more' : '')"></div>
+                                                </template>
+                                            </td>
+                                            {{-- Blank until every learning area is in. A partial
+                                                 mean is a plausible wrong number. --}}
+                                            <td class="px-3 py-3 tabular-nums"
+                                                :class="sheetFor(r).general_average === null ? 'text-slate-300' : 'font-semibold text-slate-800 dark:text-slate-200'"
+                                                x-text="avg(sheetFor(r).general_average)"></td>
+                                            <td class="px-3 py-3">
+                                                <span x-show="!sheetFor(r).failed.length" class="text-slate-300">—</span>
+                                                <span x-show="sheetFor(r).failed.length" class="rounded-full bg-[#fef2f2] px-2.25 py-0.75 text-[10px] font-bold text-[#b91c1c]"
+                                                      x-text="sheetFor(r).failed.length + ' subject' + (sheetFor(r).failed.length === 1 ? '' : 's')"></span>
+                                            </td>
+                                            <td class="px-3 py-3">
+                                                <span x-show="sheetFor(r).suggested_label" class="text-slate-600 dark:text-slate-300" x-text="sheetFor(r).suggested_label"></span>
+                                                <span x-show="!sheetFor(r).suggested_label" class="text-[11.5px] text-slate-400">Awaiting grades</span>
+                                            </td>
+                                            <td class="px-5 py-3 text-right">
+                                                <button @click="openGrades(r.id)" :disabled="!cardFor(r).editable || !sheetFor(r).configured"
+                                                        class="rounded-[7px] border px-2.5 py-1.5 text-[11.5px] font-semibold"
+                                                        :class="cardFor(r).editable && sheetFor(r).configured
+                                                            ? (sheetFor(r).encoded ? 'border-slate-200 bg-white text-[#0d4c8f] dark:bg-slate-800' : 'border-[#0d4c8f] bg-[#0d4c8f] text-white')
+                                                            : 'border-slate-200 bg-slate-50 text-slate-300'"
+                                                        :title="cardFor(r).editable ? '' : 'The entry has been submitted — grades can only change if it is returned'"
+                                                        x-text="!cardFor(r).editable ? 'Locked' : (sheetFor(r).encoded ? 'Edit grades' : 'Encode grades')"></button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <template x-if="!gradeRows.length">
+                                        <tr><td colspan="6" class="px-5 py-10 text-center text-[12px] text-slate-400">No active learners in this class.</td></tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= PROMOTION REVIEW ================= --}}
                 <div x-show="screen === 'eosy'" x-cloak class="flex flex-col gap-3.5">
                     <div class="flex flex-wrap items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
                         <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
                         <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
-                            Log the end-of-school-year summary per DepEd <strong>School Form 5</strong>: general average, action taken and academic honors. Submitting sends it to the Registrar for approval — the result reaches the family's portal only after it is approved and published.
+                            Review what the encoded final grades indicate, then record the <strong>action taken</strong> and any academic honor. The general average and the deficient subjects are computed from the grades and cannot be typed here — if one is wrong, correct the subject grade behind it under <strong>Final Grades</strong>. Submitting sends the result to the Registrar; the family sees nothing until it is approved and published.
                         </p>
                         <span class="flex-none rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#1d4ed8]" x-text="stats.encoded + ' of ' + stats.encoding_total + ' submitted'"></span>
                     </div>
+
+                    {{-- Promotion readiness. A learner with a learning area
+                         still outstanding has no general average, so there is
+                         nothing here to review yet — said plainly rather than
+                         left as a greyed-out button. --}}
+                    <template x-if="stats.grades_pending">
+                        <div class="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#fde68a] bg-[#fffbeb] px-4 py-3">
+                            <iconify-icon icon="solar:hourglass-line-bold" width="16" class="flex-none text-[#d97706]"></iconify-icon>
+                            <span class="min-w-50 flex-1 text-[11.5px] leading-relaxed text-[#92400e]">
+                                <strong x-text="stats.grades_pending"></strong> learner(s) still have a learning area with no final rating, so no general average can be computed for them yet.
+                            </span>
+                            <button @click="go('grades')" class="flex-none rounded-[7px] border border-[#d97706] bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#b45309] cursor-pointer">Go to Final Grades</button>
+                        </div>
+                    </template>
 
                     {{-- Temporary enrollment is an administrative gap, never an
                          academic lock. Stated plainly so an adviser does not
@@ -786,7 +1145,7 @@ $navGroups = [
                                         <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">General average</th>
                                         <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Action taken</th>
                                         <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Academic honor</th>
-                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">SF9 status</th>
+                                        <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Entry status</th>
                                         <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400"></th>
                                     </tr>
                                 </thead>
@@ -795,12 +1154,18 @@ $navGroups = [
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-5 py-3">
                                                 <div class="font-medium text-slate-700 dark:text-slate-300" x-text="r.name"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="r.report_card.back_subjects ? 'Back subjects: ' + r.report_card.back_subjects : (r.report_card.exists ? 'No deficiencies' : 'Awaiting end-of-year entry')"></div>
+                                                {{-- Read off the grades, never typed. --}}
+                                                <div class="text-[11px] text-slate-400" x-text="sheetFor(r).back_subjects
+                                                    ? 'Below passing: ' + sheetFor(r).back_subjects
+                                                    : (sheetFor(r).complete ? 'No deficiencies' : sheetFor(r).readiness_label)"></div>
                                                 <template x-if="r.report_card.returned_reason">
                                                     <div class="mt-1 rounded-[6px] bg-[#fef2f2] px-2 py-1 text-[10.5px] text-[#b91c1c]">Returned: <span x-text="r.report_card.returned_reason"></span></div>
                                                 </template>
                                             </td>
-                                            <td class="px-3 py-3 tabular-nums" :class="r.report_card.general_average === null ? 'text-slate-300' : 'font-semibold text-slate-800 dark:text-slate-200'" x-text="avg(r.report_card.general_average)"></td>
+                                            <td class="px-3 py-3 tabular-nums" :class="r.report_card.general_average === null ? 'text-slate-300' : 'font-semibold text-slate-800 dark:text-slate-200'">
+                                                <span x-text="avg(r.report_card.general_average)"></span>
+                                                <div x-show="r.report_card.general_average === null" class="text-[10.5px] font-normal text-slate-400">Awaiting grades</div>
+                                            </td>
                                             <td class="px-3 py-3">
                                                 <span x-show="r.report_card.result_label" class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="'background:' + r.report_card.result_bg + ';color:' + r.report_card.result_fg" x-text="r.report_card.result_label"></span>
                                                 <span x-show="!r.report_card.result_label" class="rounded-full bg-slate-100 px-2.25 py-0.75 text-[10px] font-bold text-slate-500">Not logged</span>
@@ -1055,7 +1420,7 @@ $navGroups = [
                                 ['General average', avg(drawer.report_card.general_average)],
                                 ['Action taken', drawer.report_card.result_label],
                                 ['Academic honor', drawer.report_card.honors_label],
-                                ['SF9 status', drawer.report_card.status_label],
+                                ['Promotion entry', drawer.report_card.status_label],
                             ]},
                         ]" :key="grp.title">
                             <div>
@@ -1087,7 +1452,206 @@ $navGroups = [
             </div>
         </template>
 
-        {{-- ================= SF5 ENTRY MODAL ================= --}}
+        {{-- ================= FINAL GRADE ENTRY ================= --}}
+        <template x-if="gradeOpen && gradeLearner && gradeSheet">
+            <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
+                <div @click="gradeOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-135 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <iconify-icon icon="solar:notebook-bold" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100" x-text="gradeLearner.name"></div>
+                            <div class="text-[11px] text-slate-400">
+                                Final rating per learning area · <span x-text="gradeSheet.term_label"></span>
+                            </div>
+                        </div>
+                        <button @click="gradeOpen = false" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400 cursor-pointer">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-3.5 p-5">
+                        <p class="rounded-[9px] bg-[#f8fafc] px-3.5 py-2.5 text-[10.5px] leading-relaxed text-slate-500 dark:bg-slate-800">
+                            Enter the <strong>final rating</strong> each subject teacher submitted. Leave a cell blank if the rating is not yet available — a blank is kept as <em>not yet encoded</em> and is never read as a zero.
+                        </p>
+
+                        <div class="flex flex-col gap-1.5">
+                            <template x-for="s in gradeSheet.subjects.filter(x => !x.retired)" :key="s.code">
+                                <div class="flex items-center gap-3 rounded-[9px] border border-slate-100 px-3 py-2 dark:border-slate-800">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="truncate text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="s.name"></div>
+                                        <div class="text-[10px] uppercase tracking-wide text-slate-400" x-text="s.code"></div>
+                                    </div>
+                                    <input x-model="gradeForm[s.code]" type="number" step="0.01"
+                                           :min="options.grading.min_grade" :max="options.grading.max_grade"
+                                           :placeholder="'—'"
+                                           class="h-9 w-22 flex-none rounded-lg border px-2.5 text-center text-[13px] font-semibold tabular-nums outline-none dark:bg-slate-800 dark:text-slate-200"
+                                           :class="gradeInvalid(s.code)
+                                                ? 'border-[#fca5a5] text-[#b91c1c]'
+                                                : (String(gradeForm[s.code] ?? '').trim() !== '' && Number(gradeForm[s.code]) < options.grading.passing_grade
+                                                    ? 'border-[#fecaca] text-[#b91c1c]'
+                                                    : 'border-slate-200 text-slate-700 dark:border-slate-700')">
+                                </div>
+                            </template>
+                        </div>
+
+                        {{-- A learning area the school has since dropped. The
+                             grade was really awarded, so it is kept and shown
+                             apart rather than deleted. --}}
+                        <template x-if="gradeSheet.subjects.some(s => s.retired)">
+                            <div class="rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800">
+                                <div class="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">No longer in the curriculum</div>
+                                <template x-for="s in gradeSheet.subjects.filter(x => x.retired)" :key="s.code">
+                                    <div class="flex items-center justify-between text-[11.5px] text-slate-500">
+                                        <span x-text="s.name"></span>
+                                        <span class="tabular-nums" x-text="avg(s.grade)"></span>
+                                    </div>
+                                </template>
+                                <p class="mt-1 text-[10px] text-slate-400">Kept because the rating was really awarded. It counts toward nothing.</p>
+                            </div>
+                        </template>
+
+                        <div class="flex items-center justify-between rounded-[9px] bg-[#f0f9ff] px-3.5 py-2.75">
+                            <span class="text-[11.5px] font-semibold text-[#0369a1]">General average</span>
+                            <span class="text-[15px] font-bold tabular-nums text-[#0369a1]"
+                                  x-text="gradePreviewAverage === null ? 'Awaiting all learning areas' : gradePreviewAverage.toFixed(options.grading.decimals)"></span>
+                        </div>
+
+                        <template x-if="gradeError">
+                            <div class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] text-[#b91c1c]" x-text="gradeError"></div>
+                        </template>
+                    </div>
+
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="gradeOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                        <button @click="saveGrades()" :disabled="busy || gradeFormInvalid"
+                                class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-semibold text-white cursor-pointer"
+                                :class="gradeFormInvalid ? 'bg-slate-200 text-slate-400' : 'bg-[#0d4c8f]'">Save grades</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- ================= GRADE IMPORT ================= --}}
+        <template x-if="importOpen">
+            <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
+                <div @click="importOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-150 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <iconify-icon icon="solar:import-bold" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Import final grades</div>
+                            <div class="text-[11px] text-slate-400">
+                                <span x-text="activeSection ? activeSection.name : ''"></span> · <span x-text="cycleLabel"></span>
+                            </div>
+                        </div>
+                        <button @click="importOpen = false" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400 cursor-pointer">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-4 p-5">
+                        {{-- Step 1 — the sheet, already carrying this class. --}}
+                        <div class="rounded-[10px] border border-slate-200 px-4 py-3.5 dark:border-slate-800">
+                            <div class="mb-1 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">1 · Download the sheet</div>
+                            <p class="mb-3 text-[11.5px] leading-relaxed text-slate-500">
+                                It comes pre-filled with this class's learners and the learning areas for <span x-text="cycleLabel.toLowerCase()"></span> — fill in the ratings and nothing else. Do not change the LRN column; it is what each row is matched on.
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <button @click="downloadTemplate('xlsx')" class="flex items-center gap-2 rounded-lg border border-[#0d4c8f] bg-white px-3 py-1.75 text-[12px] font-semibold text-[#0d4c8f] cursor-pointer dark:bg-slate-800">
+                                    <iconify-icon icon="solar:file-download-bold" width="14"></iconify-icon> Excel (.xlsx)
+                                </button>
+                                <button @click="downloadTemplate('csv')" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.75 text-[12px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">
+                                    <iconify-icon icon="solar:file-text-bold" width="14"></iconify-icon> CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Step 2 — upload. Reading it writes nothing. --}}
+                        <div class="rounded-[10px] border border-slate-200 px-4 py-3.5 dark:border-slate-800">
+                            <div class="mb-1 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">2 · Upload the filled-in sheet</div>
+                            <p class="mb-3 text-[11.5px] leading-relaxed text-slate-500">Nothing is saved yet — this only reads the file and reports what would happen.</p>
+
+                            <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-4 py-4 text-[12px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800">
+                                <iconify-icon icon="solar:cloud-upload-bold" width="16"></iconify-icon>
+                                <span x-text="importBusy ? 'Reading…' : (importName || 'Choose an .xlsx or .csv file')"></span>
+                                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="chooseSheet($event)">
+                            </label>
+                        </div>
+
+                        <template x-if="importError">
+                            <div class="rounded-[9px] border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#b91c1c]" x-text="importError"></div>
+                        </template>
+
+                        {{-- Step 3 — what the file says. --}}
+                        <template x-if="importPreview">
+                            <div class="rounded-[10px] border border-slate-200 dark:border-slate-800">
+                                <div class="border-b border-slate-100 px-4 py-2.5 text-[12.5px] font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-300">3 · Review</div>
+
+                                <div class="grid grid-cols-3 gap-px bg-slate-100 dark:bg-slate-800">
+                                    <div class="bg-white px-4 py-3 dark:bg-slate-900">
+                                        <div class="text-[18px] font-bold text-[#15803d] tabular-nums" x-text="importPreview.valid"></div>
+                                        <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Ready to import</div>
+                                    </div>
+                                    <div class="bg-white px-4 py-3 dark:bg-slate-900">
+                                        <div class="text-[18px] font-bold tabular-nums" :class="importPreview.invalid ? 'text-[#b91c1c]' : 'text-slate-300'" x-text="importPreview.invalid"></div>
+                                        <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Need correction</div>
+                                    </div>
+                                    <div class="bg-white px-4 py-3 dark:bg-slate-900">
+                                        <div class="text-[18px] font-bold text-slate-700 tabular-nums dark:text-slate-300" x-text="importPreview.grades"></div>
+                                        <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Ratings</div>
+                                    </div>
+                                </div>
+
+                                {{-- A heading nothing matched is named, never
+                                     guessed at: fuzzy-matching is how forty
+                                     ratings land in the wrong subject. --}}
+                                <template x-if="importPreview.unrecognised_columns.length">
+                                    <div class="border-t border-slate-100 px-4 py-2.5 text-[11.5px] leading-relaxed text-[#b45309] dark:border-slate-800">
+                                        <strong>Not recognised as a learning area:</strong>
+                                        <span x-text="importPreview.unrecognised_columns.join(', ')"></span>. These columns will be ignored — rename them to match the sheet exactly if they hold real ratings.
+                                    </div>
+                                </template>
+
+                                <template x-if="importPreview.missing_columns.length">
+                                    <div class="border-t border-slate-100 px-4 py-2.5 text-[11.5px] leading-relaxed text-slate-500 dark:border-slate-800">
+                                        <strong>Not in this file:</strong> <span x-text="importPreview.missing_columns.join(', ')"></span>. That is fine — they stay outstanding and can be imported later.
+                                    </div>
+                                </template>
+
+                                <template x-if="importPreview.invalid">
+                                    <div class="nsb max-h-45 overflow-y-auto border-t border-slate-100 dark:border-slate-800">
+                                        <template x-for="row in importPreview.rows.filter(r => !r.valid)" :key="row.line">
+                                            <div class="border-b border-slate-50 px-4 py-2 last:border-b-0 dark:border-slate-800">
+                                                <div class="text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                                                    Row <span x-text="row.line"></span><span x-show="row.name" x-text="' · ' + row.name"></span>
+                                                </div>
+                                                <template x-for="issue in row.issues" :key="issue">
+                                                    <div class="text-[10.5px] text-[#b91c1c]" x-text="issue"></div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <span class="text-[10.5px] text-slate-400">The file is read again when you import, so nothing that changed in the meantime is missed.</span>
+                        <div class="flex gap-2">
+                            <button @click="importOpen = false" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-800 dark:text-slate-300">Cancel</button>
+                            <button @click="commitImport()" :disabled="importBusy || !importPreview || !importPreview.valid"
+                                    class="h-9.5 rounded-lg border-none px-4 text-[12.5px] font-semibold text-white cursor-pointer"
+                                    :class="!importPreview || !importPreview.valid ? 'bg-slate-200 text-slate-400' : 'bg-[#0d4c8f]'"
+                                    x-text="importPreview && importPreview.valid ? 'Import ' + importPreview.grades + ' rating(s)' : 'Import'"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- ================= PROMOTION REVIEW MODAL ================= --}}
         <template x-if="eosyOpen && eosyLearner">
             <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
                 <div @click="eosyOpen = false" class="absolute inset-0 bg-slate-900/45"></div>
@@ -1096,7 +1660,9 @@ $navGroups = [
                         <iconify-icon icon="solar:diploma-verified-bold" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
                         <div class="min-w-0 flex-1">
                             <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100" x-text="eosyLearner.name"></div>
-                            <div class="text-[11px] text-slate-400">End-of-school-year summary · DepEd School Form 5</div>
+                            <div class="text-[11px] text-slate-400">
+                                Promotion review · <span x-text="eosySheet ? eosySheet.term_label : ''"></span>
+                            </div>
                         </div>
                         <button @click="eosyOpen = false" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400 cursor-pointer">
                             <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
@@ -1110,28 +1676,74 @@ $navGroups = [
                             </div>
                         </template>
 
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div class="min-w-0">
-                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">General average</label>
-                                <input x-model="form.general_average" type="number" step="0.01" min="60" max="100" placeholder="88.50" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                <p class="mt-1 text-[10.5px] text-slate-400">Two decimal places, as printed on the SF9.</p>
+                        {{-- The academic summary, read straight off the encoded
+                             final grades. Read-only on purpose: an average that
+                             could be overwritten here would let the card
+                             disagree with the marks it was computed from. --}}
+                        <template x-if="eosySheet">
+                            <div class="rounded-[10px] border border-slate-200 dark:border-slate-800">
+                                <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Academic summary</span>
+                                    <span class="text-[11px] text-slate-400" x-text="eosySheet.term_label"></span>
+                                </div>
+
+                                <template x-if="!eosySheet.complete">
+                                    <div class="flex items-start gap-2.5 px-4 py-3">
+                                        <iconify-icon icon="solar:hourglass-line-bold" width="15" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
+                                        <div class="text-[11.5px] leading-relaxed text-[#92400e]">
+                                            <span x-text="eosySheet.issues[0]"></span>
+                                            <button @click="eosyOpen = false; go('grades')" class="ml-1 border-none bg-transparent p-0 text-[11.5px] font-semibold text-[#0d4c8f] underline cursor-pointer">Encode them now</button>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <template x-if="eosySheet.complete">
+                                    <div class="flex flex-col gap-3 px-4 py-3.5">
+                                        <div class="flex flex-wrap items-end gap-5">
+                                            <div>
+                                                <div class="text-[10.5px] uppercase tracking-wide text-slate-400">General average</div>
+                                                <div class="text-[22px] font-bold leading-tight text-slate-900 tabular-nums dark:text-slate-100" x-text="avg(eosySheet.general_average)"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Learning areas</div>
+                                                <div class="text-[13px] font-semibold text-slate-700 dark:text-slate-300" x-text="eosySheet.encoded + ' encoded'"></div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Below passing</div>
+                                                <div class="text-[13px] font-semibold" :class="eosySheet.failed.length ? 'text-[#b91c1c]' : 'text-[#15803d]'"
+                                                     x-text="eosySheet.failed.length ? eosySheet.failed.join(', ') : 'None'"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="rounded-[8px] bg-[#f0f9ff] px-3 py-2 text-[11.5px] leading-relaxed text-[#0369a1]">
+                                            <strong>The grades indicate:</strong> <span x-text="eosySheet.suggestion_note"></span>
+                                        </div>
+                                    </div>
+                                </template>
                             </div>
-                            <div class="min-w-0">
-                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Action taken</label>
-                                <select x-model="form.eosy_result" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                    <option value="">Select…</option>
-                                    <template x-for="o in resultOptions" :key="o.key">
-                                        <option :value="o.key" x-text="o.label"></option>
-                                    </template>
-                                </select>
-                            </div>
+                        </template>
+
+                        <div>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Action taken</label>
+                            <select x-model="form.eosy_result" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <option value="">Select…</option>
+                                <template x-for="o in resultOptions" :key="o.key">
+                                    <option :value="o.key" x-text="o.label"></option>
+                                </template>
+                            </select>
+                            <p class="mt-1 text-[10.5px] text-slate-400">Pre-filled with what the grades indicate. You may record a different outcome — remediation and attendance are yours to weigh, not the system's.</p>
                         </div>
 
-                        <template x-if="needsBackSubjects">
-                            <div>
-                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300" x-text="form.eosy_result === 'retained' ? 'Failed subjects' : 'Back subjects / deficiencies'"></label>
-                                <input x-model="form.back_subjects" placeholder="e.g. General Mathematics, Earth and Life Science" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                <p class="mt-1 text-[10.5px] text-slate-400">Required — the next adviser needs to know what the learner has to make up.</p>
+                        {{-- A departure is allowed and has to be said out loud.
+                             Only fires when the choice contradicts whether the
+                             learner passed — Completer and Promoted at an exit
+                             grade are both true and neither is questioned. --}}
+                        <template x-if="eosyDeparts">
+                            <div class="flex items-start gap-2.5 rounded-[9px] border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2.75">
+                                <iconify-icon icon="solar:shield-warning-bold" width="15" class="mt-0.25 flex-none text-[#d97706]"></iconify-icon>
+                                <span class="text-[11.5px] leading-relaxed text-[#92400e]">
+                                    This differs from what the grades indicate. Explain it in the remarks below — the record must not contradict the marks silently.
+                                </span>
                             </div>
                         </template>
 
@@ -1149,12 +1761,14 @@ $navGroups = [
                         </div>
 
                         <div>
-                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Adviser remarks (optional)</label>
-                            <textarea x-model="form.remarks" rows="2" placeholder="Conduct, attendance or endorsement notes" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                            <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300"
+                                   x-text="eosyDeparts ? 'Adviser remarks (required)' : 'Adviser remarks (optional)'"></label>
+                            <textarea x-model="form.remarks" rows="2" placeholder="Conduct, attendance or endorsement notes" class="w-full min-w-0 rounded-lg border px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                      :class="eosyDeparts && !form.remarks.trim() ? 'border-[#fca5a5]' : 'border-slate-200'"></textarea>
                         </div>
 
                         <p class="rounded-[9px] bg-[#f8fafc] px-3.5 py-2.75 text-[10.5px] leading-relaxed text-slate-500 dark:bg-slate-800">
-                            The adviser logs the summary outcome only — subject-level grades stay in each teacher's class record. Submitting sends this to the Registrar; the family sees nothing until it is approved and published.
+                            The general average and the deficient subjects come from the final grades encoded under <strong>Final Grades</strong> — correct a rating there if either is wrong. Submitting sends this to the Registrar; the family sees nothing until it is approved and published.
                         </p>
 
                         <template x-if="formError">

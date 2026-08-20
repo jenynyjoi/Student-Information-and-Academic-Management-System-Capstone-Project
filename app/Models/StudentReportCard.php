@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\AcademicTerm;
+use App\Support\GradeSheet;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -212,37 +213,69 @@ class StudentReportCard extends Model
     }
 
     /**
+     * The sheet of subject grades this card's general average comes from.
+     *
+     * Loaded here so a card can answer for itself; the presenter passes a
+     * pre-built sheet instead, because rendering a roster would otherwise be a
+     * query per learner per cycle.
+     */
+    public function gradeSheet(): GradeSheet
+    {
+        return GradeSheet::for($this->student, $this->academic_year, $this->term);
+    }
+
+    /**
      * Everything still missing before this card can be submitted.
      *
      * Returned as a list rather than a boolean so the adviser is told what to
      * fix instead of finding a button greyed out with no explanation.
      *
+     * The grades come first because they are what everything else rests on: a
+     * card with a learning area still unencoded has no general average, and
+     * saying "a general average is required" there would send the adviser to a
+     * field they cannot type into. The real instruction is which subject is
+     * outstanding, so that is what is said.
+     *
      * @return array<int, string>
      */
-    public function submissionIssues(): array
+    public function submissionIssues(?GradeSheet $sheet = null): array
     {
-        $issues = [];
+        $sheet ??= $this->gradeSheet();
 
-        if ($this->general_average === null) {
-            $issues[] = 'A general average is required.';
-        } elseif ((float) $this->general_average < 60 || (float) $this->general_average > 100) {
-            $issues[] = 'The general average must be between 60.00 and 100.00.';
+        $issues = $sheet->submissionIssues();
+
+        if ($issues === [] && $this->general_average === null) {
+            // Every subject is in but the card was never re-derived — a stale
+            // draft from before the grades were finished. Saving it again fixes
+            // it, and the adviser is told so rather than left at a dead end.
+            $issues[] = 'Save the entry again to recompute the general average from the encoded grades.';
         }
 
         if (blank($this->eosy_result)) {
             $issues[] = 'An action taken is required.';
         }
 
+        // Deficient subjects are derived from the grades, never typed, so this
+        // can only be empty when the adviser has chosen a deficient result over
+        // a sheet with nothing below the passing mark. That contradiction is
+        // worth stopping.
         if (self::resultNeedsBackSubjects($this->eosy_result) && blank($this->back_subjects)) {
-            $issues[] = 'Name the deficient subjects for a conditionally promoted or retained learner.';
+            $issues[] = 'No learning area is below the passing mark, so this learner cannot be recorded as '
+                .strtolower(Student::EOSY_LABELS[$this->eosy_result] ?? 'conditionally promoted or retained')
+                .'. Correct the subject grades, or record a different action taken.';
+        }
+
+        if ($sheet->departsFromSuggestion($this->eosy_result) && blank($this->remarks)) {
+            $issues[] = 'The encoded grades indicate '.strtolower((string) $sheet->suggestedLabel())
+                .'. Explain in the remarks why a different action is being recorded.';
         }
 
         return $issues;
     }
 
-    public function canSubmit(): bool
+    public function canSubmit(?GradeSheet $sheet = null): bool
     {
-        return $this->submissionIssues() === [];
+        return $this->submissionIssues($sheet) === [];
     }
 
     /* ------------------------------------------------------------------

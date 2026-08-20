@@ -305,7 +305,7 @@ class RegistrarClearanceTest extends TestCase
     public function test_the_filters_offer_only_section_grade_and_strand(): void
     {
         $section = Section::create([
-            'name' => 'STEM A',
+            'name' => 'A',
             'grade_level' => 'Grade 11',
             'strand' => 'STEM',
             'academic_year' => '2026-2027',
@@ -319,7 +319,10 @@ class RegistrarClearanceTest extends TestCase
         $filters = $this->payload()['filters'];
 
         $this->assertSame(['sections', 'grade_levels', 'strands', 'shs_levels'], array_keys($filters));
-        $this->assertSame(['Grade 11 — STEM A'], $filters['sections']);
+        // The strand rides along in the section's own display name, so a
+        // Senior High school running several strands per grade can still tell
+        // its sections apart from this one filter list.
+        $this->assertSame(['Grade 11 — A STEM'], $filters['sections']);
         $this->assertSame(['Grade 11', 'Grade 4'], $filters['grade_levels']);
         $this->assertSame(['STEM'], $filters['strands']);
     }

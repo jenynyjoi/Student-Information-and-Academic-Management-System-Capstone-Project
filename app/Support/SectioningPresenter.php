@@ -35,6 +35,10 @@ final class SectioningPresenter
             ->orderBy('last_name')
             ->get();
 
+        $minStudents = (int) config('mmsc.sectioning.min_students', 20);
+        $capacityMin = max((int) config('mmsc.sectioning.capacity_min', 1), $minStudents);
+        $capacityMax = max($capacityMin, (int) config('mmsc.sectioning.capacity_max', 30));
+
         return [
             'sections' => $sections->map(fn (Section $s) => self::section($s))->all(),
             'unassigned' => $unassigned->map(fn (Student $s) => self::student($s, $sections))->all(),
@@ -50,7 +54,7 @@ final class SectioningPresenter
                 ? 'Finalized'
                 : 'Draft',
             'blockers' => self::blockers($sections, $unassigned),
-            'min_students' => (int) config('mmsc.sectioning.min_students', 20),
+            'min_students' => $minStudents,
 
             /*
              * What the Create Section form binds to. Served from here rather
@@ -67,9 +71,16 @@ final class SectioningPresenter
                 'strand_grades' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
                 'strands' => Strand::options(),
 
-                'capacity_min' => (int) config('mmsc.sectioning.capacity_min', 1),
-                'capacity_max' => (int) config('mmsc.sectioning.capacity_max', 80),
-                'capacity_default' => (int) config('mmsc.sectioning.capacity_default', 40),
+                /*
+                 * Derived exactly as SectioningController::store() derives them,
+                 * including the floor being pinned to the finalize minimum — the
+                 * form must not offer a capacity that would make the section
+                 * impossible to finalize later.
+                 */
+                'capacity_min' => $capacityMin,
+                'capacity_max' => $capacityMax,
+                'capacity_default' => min($capacityMax, max($capacityMin, (int) config('mmsc.sectioning.capacity_default', 30))),
+                'min_students' => $minStudents,
             ],
         ];
     }

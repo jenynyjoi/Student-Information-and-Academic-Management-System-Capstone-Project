@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
+use App\Support\GradeSheet;
+use App\Support\Strand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -227,6 +229,18 @@ class Student extends Model
         return $this->hasMany(StudentReportCard::class);
     }
 
+    /**
+     * The final rating in each learning area, one row per subject per cycle.
+     *
+     * What a report card's general average is computed *from*. The card holds
+     * the summary and the promotion decision; these hold the marks behind it,
+     * which is what makes the summary checkable. See {@see GradeSheet}.
+     */
+    public function subjectGrades(): HasMany
+    {
+        return $this->hasMany(StudentSubjectGrade::class);
+    }
+
     public function withdrawals(): HasMany
     {
         return $this->hasMany(StudentWithdrawal::class);
@@ -432,6 +446,28 @@ class Student extends Model
         return collect([$this->last_name.',', $this->first_name, $this->middle_name, $this->suffix])
             ->filter()
             ->implode(' ');
+    }
+
+    /**
+     * "Grade 11 — A STEM", or "Grade 8" for a learner with no section yet.
+     *
+     * A section already carries its own strand in {@see Section::displayName()},
+     * so a sectioned learner's label is just that — rather than every presenter
+     * reconstructing `grade_level . ' — ' . section->name` by hand and quietly
+     * dropping the strand a school actually needs to tell its Senior High
+     * sections apart. Several presenters (Canteen, Library, Accounting's charge
+     * ledger, the School Head, the Registrar's clearance matrix) used to do
+     * exactly that independently; this is the one place now.
+     */
+    public function levelLabel(): string
+    {
+        if ($this->section) {
+            return $this->section->displayName();
+        }
+
+        $strand = Strand::normalise($this->strand);
+
+        return trim($this->grade_level.($strand ? ' — '.$strand : ''));
     }
 
     /* ------------------------------------------------------------------

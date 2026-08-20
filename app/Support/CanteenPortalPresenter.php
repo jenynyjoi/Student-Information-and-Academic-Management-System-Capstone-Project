@@ -77,7 +77,7 @@ final class CanteenPortalPresenter
             'lrn' => $student->lrn ?: 'Not yet issued',
             'grade_level' => $student->grade_level,
             'section' => $student->section?->name,
-            'level_label' => trim($student->grade_level.($student->section ? ' — '.$student->section->name : '')),
+            'level_label' => $student->levelLabel(),
             'academic_year' => $student->academic_year,
 
             'has_account' => $account !== null,
@@ -126,7 +126,7 @@ final class CanteenPortalPresenter
             'student_id' => $student->id,
             'student_name' => $student->fullName(),
             'student_no' => $student->student_no,
-            'level_label' => trim($student->grade_level.($student->section ? ' — '.$student->section->name : '')),
+            'level_label' => $student->levelLabel(),
 
             'kind' => $t->kind,
             'kind_label' => $t->kindLabel(),
@@ -204,7 +204,7 @@ final class CanteenPortalPresenter
                     'student_id' => $s->id,
                     'student_name' => $s->fullName(),
                     'student_no' => $s->student_no,
-                    'level_label' => trim($s->grade_level.($s->section ? ' — '.$s->section->name : '')),
+                    'level_label' => $s->levelLabel(),
                     'kind' => $r->kind,
                     'kind_label' => $r->kindLabel(),
                     'amount' => $r->amount,
@@ -251,7 +251,7 @@ final class CanteenPortalPresenter
                     'student_id' => $s->id,
                     'name' => $s->fullName(),
                     'student_no' => $s->student_no,
-                    'level_label' => trim($s->grade_level.($s->section ? ' — '.$s->section->name : '')),
+                    'level_label' => $s->levelLabel(),
                     'exit_type' => in_array($w?->reason, (array) config('mmsc.withdrawal.transfer_reasons', []), true)
                         ? 'Transfer-Out'
                         : 'Withdrawal',

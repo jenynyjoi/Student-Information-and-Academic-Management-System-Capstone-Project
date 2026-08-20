@@ -668,9 +668,11 @@ class LearnerImportTest extends TestCase
         $this->assertSame('Grade 11', $student->grade_level);
         $this->assertSame('term1', $student->term);
 
-        // The combined "Track - Strand" field lands as two columns on the record.
+        // The combined "Track - Strand" field lands as two columns — and the
+        // strand is stored as its acronym. The register speaks longhand; the
+        // record, the section name and the class list all read STEM.
         $this->assertSame('ACADEMIC TRACK', $student->track);
-        $this->assertSame('SCIENCE TECHNOLOGY ENGINEERING AND MATHEMATICS', $student->strand);
+        $this->assertSame('STEM', $student->strand);
     }
 
     public function test_an_invalid_row_is_left_out_of_the_commit(): void
