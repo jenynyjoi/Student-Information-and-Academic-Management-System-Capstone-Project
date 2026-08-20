@@ -96,6 +96,15 @@ class RecordTransferController extends Controller
             $sendNow ? $transfer->methodLabel() : null
         );
 
+        // The SF10 requirement in Documents & Compliance reads sf10_status —
+        // a request now exists for it, so the field the Registrar's manual
+        // dropdown also writes should say so too, rather than the two
+        // silently disagreeing until someone remembers to flip it by hand.
+        // Never downgrades a record already on file.
+        if (in_array('sf10', $validated['documents'], true) && $student->sf10_status === Student::SF10_NOT_ON_FILE) {
+            $student->forceFill(['sf10_status' => Student::SF10_REQUESTED])->save();
+        }
+
         AuditLog::record(
             'Outbound record request '.($sendNow ? 'sent' : 'drafted').' — '.$transfer->reference
                 .' to '.$transfer->school_name.' for '.$student->fullName(),
@@ -230,6 +239,13 @@ class RecordTransferController extends Controller
         ])->save();
 
         $transfer->log('verified', 'Record verified against the learner\'s file.', $request->user());
+
+        // The record arriving and being read against the learner's file is
+        // exactly what "SF10 on file" means — the same fact Documents &
+        // Compliance and the Basic Information dropdown both read.
+        if (in_array('sf10', (array) $transfer->documents, true)) {
+            $transfer->student?->forceFill(['sf10_status' => Student::SF10_ON_FILE])->save();
+        }
 
         return $this->fresh('Record verified.');
     }
@@ -431,7 +447,11 @@ class RecordTransferController extends Controller
 
     private function fresh(string $message): JsonResponse
     {
-        RealtimeSync::registrar([RealtimeSync::RECORD_TRANSFERS]);
+        // A record's own SF10 status can change from here (storeOutbound,
+        // verify), so an open Student Records drawer needs the same signal
+        // Sectioning/Enrollment Status already give it — cheap to include on
+        // every action rather than tracking exactly which ones touched it.
+        RealtimeSync::registrar([RealtimeSync::RECORD_TRANSFERS, RealtimeSync::STUDENT_RECORDS]);
 
         return response()->json([
             'ok' => true,

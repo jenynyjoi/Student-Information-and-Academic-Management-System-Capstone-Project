@@ -11,10 +11,12 @@ use App\Models\StudentClearance;
 use App\Models\User;
 use App\Support\AdmissionEnroller;
 use App\Support\ClassRosterPresenter;
+use App\Support\MasterListExporter;
 use App\Support\Sf1Exporter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
 
 /**
@@ -524,6 +526,169 @@ class StudentRecordsTest extends TestCase
 
         $this->assertSame(['Cruz, Ana', 'Yap, Ben', 'Abad, Zoe'], $onScreen, 'males alphabetically, then females');
         $this->assertSame([1, 2, 3], collect($roster['male'])->concat($roster['female'])->pluck('no')->all());
+    }
+
+    /* ---------------- the Class Master List ---------------- */
+
+    /** Load a rendered master list back as a worksheet. */
+    private function masterListSheet(Section $section): Worksheet
+    {
+        $path = tempnam(sys_get_temp_dir(), 'ml').'.xlsx';
+        file_put_contents($path, MasterListExporter::render($section->fresh()->load('students')));
+
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        @unlink($path);
+
+        return $sheet;
+    }
+
+    public function test_the_master_list_fills_the_schools_own_template(): void
+    {
+        $section = $this->section();
+
+        $this->student(['first_name' => 'Ben', 'last_name' => 'Yap', 'gender' => 'Male', 'section_id' => $section->id]);
+        $this->student(['first_name' => 'Zoe', 'last_name' => 'Abad', 'gender' => 'Female', 'section_id' => $section->id]);
+
+        $sheet = $this->masterListSheet($section);
+
+        // The school's letterhead survived — this is MMSC's form, not one drawn
+        // to look like it.
+        $this->assertStringContainsString(
+            'MY MESSIAH SCHOOL OF CAVITE',
+            (string) $sheet->getCell('D7')->getValue(),
+        );
+        $this->assertNotEmpty($sheet->getDrawingCollection(), 'the school logo is part of the form');
+
+        $this->assertSame('CLASS MASTERLIST SY 2026 - 2027', trim((string) $sheet->getCell('D10')->getValue()));
+        $this->assertStringContainsString('St. Agnes', (string) $sheet->getCell('D12')->getValue());
+
+        // Boys down column B, girls down column F.
+        $this->assertSame('1. YAP, BEN', trim((string) $sheet->getCell('B15')->getValue()));
+        $this->assertSame('1. ABAD, ZOE', trim((string) $sheet->getCell('F15')->getValue()));
+    }
+
+    /**
+     * SF1 numbers 1..n straight through both sexes; this form counts each
+     * column on its own. Using one where the other belongs is how "number 7"
+     * stops meaning the same thing on two documents from the same school.
+     */
+    public function test_each_column_restarts_its_own_numbering(): void
+    {
+        $section = $this->section();
+
+        foreach (['Adams', 'Bravo'] as $surname) {
+            $this->student(['first_name' => 'B', 'last_name' => $surname, 'gender' => 'Male', 'section_id' => $section->id]);
+        }
+        foreach (['Cruz', 'Dizon'] as $surname) {
+            $this->student(['first_name' => 'G', 'last_name' => $surname, 'gender' => 'Female', 'section_id' => $section->id]);
+        }
+
+        $sheet = $this->masterListSheet($section);
+
+        $this->assertSame('1. ADAMS, B', trim((string) $sheet->getCell('B15')->getValue()));
+        $this->assertSame('2. BRAVO, B', trim((string) $sheet->getCell('B16')->getValue()));
+
+        // Not 3 and 4 — the girls' column starts again at 1.
+        $this->assertSame('1. CRUZ, G', trim((string) $sheet->getCell('F15')->getValue()));
+        $this->assertSame('2. DIZON, G', trim((string) $sheet->getCell('F16')->getValue()));
+    }
+
+    public function test_the_tally_counts_each_sex_and_the_total(): void
+    {
+        $section = $this->section();
+
+        foreach (range(1, 3) as $i) {
+            $this->student(['first_name' => 'B'.$i, 'last_name' => 'Boy', 'gender' => 'Male', 'section_id' => $section->id]);
+        }
+        $this->student(['first_name' => 'G', 'last_name' => 'Girl', 'gender' => 'Female', 'section_id' => $section->id]);
+
+        $sheet = $this->masterListSheet($section);
+
+        $this->assertEquals(3, $sheet->getCell('C32')->getValue());
+        $this->assertEquals(1, $sheet->getCell('C33')->getValue());
+        $this->assertEquals(4, $sheet->getCell('C34')->getValue());
+    }
+
+    /** A line the class does not reach keeps the blank form's bare number. */
+    public function test_unused_lines_keep_their_number_for_a_late_enrollee(): void
+    {
+        $section = $this->section();
+        $this->student(['first_name' => 'Solo', 'last_name' => 'Only', 'gender' => 'Male', 'section_id' => $section->id]);
+
+        $sheet = $this->masterListSheet($section);
+
+        $this->assertSame('1. ONLY, SOLO', trim((string) $sheet->getCell('B15')->getValue()));
+        $this->assertEquals(2, $sheet->getCell('B16')->getValue());
+        $this->assertEquals(15, $sheet->getCell('B29')->getValue());
+    }
+
+    /**
+     * Sixteen boys do not fit the blank form's fifteen lines. The form grows —
+     * truncating would produce a document that looks complete and is missing a
+     * child — and the tally and signature block move down with it.
+     */
+    public function test_a_class_larger_than_the_form_grows_it_rather_than_dropping_a_learner(): void
+    {
+        $section = $this->section();
+
+        foreach (range(1, 18) as $i) {
+            $this->student([
+                'first_name' => 'Boy',
+                'last_name' => 'Sur'.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'gender' => 'Male',
+                'section_id' => $section->id,
+            ]);
+        }
+
+        $sheet = $this->masterListSheet($section);
+
+        // The eighteenth learner is on the sheet, three rows past the blank.
+        $this->assertSame('16. SUR16, BOY', trim((string) $sheet->getCell('B30')->getValue()));
+        $this->assertSame('18. SUR18, BOY', trim((string) $sheet->getCell('B32')->getValue()));
+
+        // ...and everything below moved with it rather than being written over.
+        $this->assertSame('BOYS :', trim((string) $sheet->getCell('B35')->getValue()));
+        $this->assertEquals(18, $sheet->getCell('C35')->getValue());
+        $this->assertEquals(18, $sheet->getCell('C37')->getValue());
+        $this->assertStringContainsString('Prepared by', (string) $sheet->getCell('B41')->getValue());
+    }
+
+    /** A signature line is left blank rather than carrying an invented name. */
+    public function test_signatories_are_left_as_placeholders_until_the_school_sets_them(): void
+    {
+        config(['mmsc.school.registrar_name' => '', 'mmsc.school.principal_name' => '']);
+
+        $section = $this->section();
+        $this->student(['gender' => 'Male', 'section_id' => $section->id]);
+
+        $sheet = $this->masterListSheet($section);
+
+        $this->assertSame('REGISTRAR NAME', trim((string) $sheet->getCell('B39')->getValue()));
+        $this->assertSame('PRINCIPAL NAME', trim((string) $sheet->getCell('F39')->getValue()));
+
+        config(['mmsc.school.registrar_name' => 'Ma. Rosario Cruz']);
+
+        $this->assertSame(
+            'MA. ROSARIO CRUZ',
+            trim((string) $this->masterListSheet($section)->getCell('B39')->getValue()),
+        );
+    }
+
+    public function test_the_registrar_can_download_the_master_list(): void
+    {
+        $section = $this->section();
+        $this->student(['gender' => 'Male', 'section_id' => $section->id]);
+
+        $response = $this->actingAs($this->registrar())
+            ->get("/registrar/sectioning/sections/{$section->id}/roster/master-list")
+            ->assertOk();
+
+        $this->assertSame(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $response->headers->get('Content-Type'),
+        );
+        $this->assertStringContainsString('Class-Masterlist-', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('.xlsx', (string) $response->headers->get('Content-Disposition'));
     }
 
     public function test_only_a_registrar_can_reach_the_record_endpoints(): void

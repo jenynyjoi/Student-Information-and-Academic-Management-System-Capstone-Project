@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\Accounting\AccountingClearanceController;
 use App\Http\Controllers\Accounting\AccountingPortalController;
+use App\Http\Controllers\Accounting\AccountingSyncController;
 use App\Http\Controllers\Accounting\AdmissionPaymentController;
 use App\Http\Controllers\Accounting\CanteenAdjustmentController;
+use App\Http\Controllers\Accounting\CashierDrawerController;
 use App\Http\Controllers\Accounting\ChargeController;
+use App\Http\Controllers\Accounting\StudentAssessmentController;
+use App\Http\Controllers\Accounting\StudentPaymentController;
 use App\Http\Controllers\Admin\AccessRequestController;
 use App\Http\Controllers\Admin\AdminPortalController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -242,10 +247,11 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::post('/finalize', [SectioningController::class, 'finalize'])->name('finalize');
         Route::post('/reopen', [SectioningController::class, 'reopen'])->name('reopen');
 
-        // The one class roster. Student Records opens this same endpoint —
-        // there is no second implementation to drift from it.
+        // The one class master list. Student Records opens this same endpoint —
+        // there is no second implementation to drift from it. Two documents come
+        // off it: MMSC's own letterhead form, and DepEd's SF1 register.
         Route::get('/sections/{section}/roster', [SectioningController::class, 'roster'])->name('sections.roster');
-        Route::get('/sections/{section}/roster/pdf', [SectioningController::class, 'exportRoster'])->name('sections.roster.pdf');
+        Route::get('/sections/{section}/roster/master-list', [SectioningController::class, 'exportRoster'])->name('sections.roster.master-list');
         Route::get('/sections/{section}/roster/sf1', [SectioningController::class, 'exportSf1'])->name('sections.roster.sf1');
     });
 
@@ -282,6 +288,11 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::patch('/students/{student}/post-school-status', [StudentRecordController::class, 'updatePostSchoolStatus'])->name('post-school-status');
         Route::patch('/students/{student}/sf10', [StudentRecordController::class, 'updateSf10'])->name('sf10');
         Route::patch('/students/{student}/info', [StudentRecordController::class, 'updateInfo'])->name('info');
+
+        // A batch-imported learner's own requirement — the admission-sourced
+        // checklist is verified through Admission Review instead, which is
+        // where its scan actually lives.
+        Route::post('/students/{student}/documents/verify', [StudentRecordController::class, 'toggleDirectDocument'])->name('documents.verify');
 
         // Withdrawal is a filed request with its own clearance round — the
         // learner's status only changes once every office has signed.
@@ -424,6 +435,74 @@ Route::middleware(['auth', 'role:accounting'])->prefix('accounting')->name('acco
         Route::post('/approve', [CanteenAdjustmentController::class, 'approve'])->name('approve');
         Route::post('/decline', [CanteenAdjustmentController::class, 'decline'])->name('decline');
     });
+
+    /*
+     | The enrolled-learner ledger.
+     |
+     | NOTHING CREATES AN ASSESSMENT BUT `assessments.store`, called by a
+     | Cashier. Batch import, enrollment and sectioning all deliberately leave
+     | this alone: a register of names carries no financial assessment, and a
+     | system that billed a family because a learner appeared on a class list
+     | would be quoting a figure nobody at the school agreed. An unassessed
+     | learner shows in the queue as "Not Yet Assessed", which is true.
+     |
+     | Draft and finalized are different facts — only `finalize` turns a
+     | working copy into money owed, which is what keeps a half-typed bill out
+     | of the Registrar's clearance matrix.
+     */
+    Route::prefix('assessments')->name('assessments.')->group(function () {
+        Route::post('/students/{student}', [StudentAssessmentController::class, 'store'])->name('store');
+
+        Route::prefix('{assessment}')->group(function () {
+            Route::patch('/', [StudentAssessmentController::class, 'update'])->name('update');
+            Route::post('/items', [StudentAssessmentController::class, 'addItem'])->name('items.store');
+            Route::patch('/items/{item}', [StudentAssessmentController::class, 'updateItem'])->name('items.update');
+            Route::delete('/items/{item}', [StudentAssessmentController::class, 'removeItem'])->name('items.destroy');
+            Route::post('/finalize', [StudentAssessmentController::class, 'finalize'])->name('finalize');
+            Route::post('/void', [StudentAssessmentController::class, 'void'])->name('void');
+        });
+    });
+
+    /*
+     | Receipts against those assessments. A payment is always ALLOCATED to the
+     | liability it settles — a receipt that only carried a total could never be
+     | reconciled back to what was owed.
+     |
+     | Library and canteen charges are deliberately NOT settled here: they have
+     | their own path under `charges/` above, on their own receipt series, which
+     | the Library and Canteen modules read back live. Two tables paying down
+     | one debt is the duplicate ledger that arrangement exists to prevent.
+     */
+    Route::prefix('ledger/students/{student}')->name('ledger.')->group(function () {
+        Route::post('/payments', [StudentPaymentController::class, 'store'])->name('payments.store');
+        Route::delete('/payments/{payment}', [StudentPaymentController::class, 'void'])->name('payments.void');
+    });
+
+    /*
+     | Accounting's own sign-off — one of seven, and only ever its own. There is
+     | deliberately NO bulk-clear route: the mockup's "clear all eligible" was
+     | driven by a computed no-balance default, which meant most of a roster
+     | read cleared with nobody having looked. Guidance set the precedent and
+     | every office wired since has followed it.
+     */
+    Route::prefix('clearance/students/{student}')->name('clearance.')->group(function () {
+        Route::post('/clear', [AccountingClearanceController::class, 'clear'])->name('clear');
+        Route::post('/hold', [AccountingClearanceController::class, 'hold'])->name('hold');
+        Route::post('/revert', [AccountingClearanceController::class, 'revert'])->name('revert');
+    });
+
+    // The cashier's drawer. Nothing here can refuse a payment — reconciliation
+    // is a control over the day's cash, not over whether a family may pay.
+    Route::prefix('drawer')->name('drawer.')->group(function () {
+        Route::post('/open', [CashierDrawerController::class, 'open'])->name('open');
+        Route::post('/{session}/close', [CashierDrawerController::class, 'close'])->name('close');
+        Route::post('/{session}/submit', [CashierDrawerController::class, 'submit'])->name('submit');
+    });
+
+    Route::prefix('sync')->name('sync.')->group(function () {
+        Route::get('/portal', [AccountingSyncController::class, 'portal'])->name('portal');
+        Route::get('/drawer', [AccountingSyncController::class, 'drawer'])->name('drawer');
+    });
 });
 
 Route::middleware(['auth', 'role:parent'])->group(function () {
@@ -445,14 +524,14 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
 
     Route::prefix('sections/{section}')->name('sections.')->group(function () {
         Route::get('/roster', [AdviserPortalController::class, 'roster'])->name('roster');
-        Route::get('/roster/pdf', [AdviserPortalController::class, 'exportRoster'])->name('roster.pdf');
+        Route::get('/roster/master-list', [AdviserPortalController::class, 'exportRoster'])->name('roster.master-list');
         Route::get('/roster/sf1', [AdviserPortalController::class, 'exportSf1'])->name('roster.sf1');
 
         /*
-         | Final subject grades for a whole class. The template is pre-filled
-         | with this section's learners, and preview and import each re-read the
-         | uploaded file and re-validate against the live database — the preview
-         | is advice, the import is the decision.
+         | Term results for a whole class — one general average per learner.
+         | The template is pre-filled with this section's learners, and preview
+         | and import each re-read the uploaded file and re-validate against the
+         | live database: the preview is advice, the import is the decision.
          */
         Route::get('/grades/template', [AdviserGradeController::class, 'template'])->name('grades.template');
         Route::post('/grades/preview', [AdviserGradeController::class, 'preview'])->name('grades.preview');
@@ -467,10 +546,10 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
         Route::post('/clearance/revert', [AdviserClearanceController::class, 'revert'])->name('clearance.revert');
 
         /*
-         | Final subject grades — the layer the general average is computed
-         | from. There is deliberately no endpoint anywhere that accepts a
-         | general average: it is derived from these rows, and a form that could
-         | overwrite it would let the summary disagree with the marks beneath it.
+         | One learner's term result. MMSC has no Subject Teacher role, so the
+         | general average is the figure of record: the subject teachers compute
+         | it off-system and the adviser records it here. There is no
+         | learning-area layer beneath it to derive it from.
          */
         Route::post('/grades', [AdviserGradeController::class, 'save'])->name('grades.save');
 

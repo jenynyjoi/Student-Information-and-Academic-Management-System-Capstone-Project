@@ -53,6 +53,26 @@ class AdmissionDocument extends Model
         self::TO_FOLLOW_DECLINED => ['bg' => '#fee2e2', 'fg' => '#b91c1c'],
     ];
 
+    /*
+     * How this requirement was raised — the applicant uploaded it during
+     * Online Admission, or the Registrar's batch import created it Pending
+     * for a learner who never applied. Stored rather than inferred from
+     * whether `admission_application_id` is set, so a future manual-entry
+     * path doesn't have to be told apart from import by process of elimination.
+     */
+    public const SOURCE_ADMISSION = 'admission';
+
+    public const SOURCE_IMPORT = 'import';
+
+    public const SOURCE_MANUAL = 'manual';
+
+    /** @var array<string, string> */
+    public const SOURCE_LABELS = [
+        self::SOURCE_ADMISSION => 'Admission',
+        self::SOURCE_IMPORT => 'Batch Import',
+        self::SOURCE_MANUAL => 'Manual',
+    ];
+
     /* Affidavit of Undertaking, only when the Registrar demanded one. */
 
     public const AFFIDAVIT_PENDING = 'pending_submission';
@@ -210,6 +230,11 @@ class AdmissionDocument extends Model
     public function statusLabel(): string
     {
         return self::STATUS_LABELS[$this->status] ?? 'Pending Review';
+    }
+
+    public function sourceLabel(): string
+    {
+        return self::SOURCE_LABELS[$this->source] ?? $this->source;
     }
 
     /** @return array{bg: string, fg: string} */

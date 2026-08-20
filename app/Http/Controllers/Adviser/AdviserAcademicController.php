@@ -8,7 +8,6 @@ use App\Models\Student;
 use App\Models\StudentReportCard;
 use App\Support\AcademicTerm;
 use App\Support\AdviserPortalPresenter;
-use App\Support\GradeSheet;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,9 +59,8 @@ class AdviserAcademicController extends Controller
     {
         $student = AdviserPortalController::ownedStudent($request, $student);
         $card = self::draftCard($request, $student);
-        $sheet = GradeSheet::for($student, $card->academic_year, $card->term);
 
-        $card->forceFill(self::validated($request, $student, $sheet))->save();
+        $card->forceFill(self::validated($request, $student, $card))->save();
 
         return $this->fresh($request, $student, 'Draft saved for '.$student->fullName().'.');
     }
@@ -78,14 +76,13 @@ class AdviserAcademicController extends Controller
     {
         $student = AdviserPortalController::ownedStudent($request, $student);
         $card = self::draftCard($request, $student);
-        $sheet = GradeSheet::for($student, $card->academic_year, $card->term);
 
-        $card->forceFill(self::validated($request, $student, $sheet))->save();
+        $card->forceFill(self::validated($request, $student, $card))->save();
 
-        // Re-derived from the saved row and the live grades, not from what the
-        // request said — a client that skipped the disabled button still cannot
-        // submit a cycle with a learning area outstanding.
-        $issues = $card->submissionIssues($sheet);
+        // Re-derived from the saved row, not from what the request said — a
+        // client that skipped the disabled button still cannot submit a cycle
+        // with no general average or no action taken.
+        $issues = $card->submissionIssues();
 
         if ($issues !== []) {
             throw ValidationException::withMessages(['card' => implode(' ', $issues)]);
@@ -239,36 +236,47 @@ class AdviserAcademicController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private static function validated(Request $request, Student $student, GradeSheet $sheet): array
+    private static function validated(Request $request, Student $student, StudentReportCard $card): array
     {
         $allowedResults = array_keys(StudentReportCard::resultOptionsFor($student->grade_level));
         $allowedHonors = collect(StudentReportCard::honorsBands())->pluck('key')->all();
 
-        /*
-         * `general_average` and `back_subjects` are deliberately absent from
-         * this list, and posting them does nothing. Both are facts the subject
-         * grades already state, and a form that let either be typed would let
-         * the summary disagree with the marks underneath it — which is exactly
-         * the state this whole grade layer exists to make impossible. To change
-         * an average, change the subject grade that is wrong.
-         */
+        $min = (float) config('mmsc.term_results.min_average', 60);
+        $max = (float) config('mmsc.term_results.max_average', 100);
+
         $data = $request->validate([
             // Nullable throughout: this is the draft-tolerant tier. Presence is
             // enforced at submit, format is enforced here.
+            'general_average' => ['nullable', 'numeric', 'min:'.$min, 'max:'.$max],
             'eosy_result' => ['nullable', 'string', 'in:'.implode(',', $allowedResults)],
+            'back_subjects' => ['nullable', 'string', 'max:500'],
             'honors' => ['nullable', 'string', 'in:'.implode(',', $allowedHonors)],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ], [
+            'general_average.min' => 'A general average must be between '
+                .rtrim(rtrim(number_format($min, 2), '0'), '.').' and '
+                .rtrim(rtrim(number_format($max, 2), '0'), '.').'.',
+            'general_average.max' => 'A general average must be between '
+                .rtrim(rtrim(number_format($min, 2), '0'), '.').' and '
+                .rtrim(rtrim(number_format($max, 2), '0'), '.').'.',
             'eosy_result.in' => StudentReportCard::isCompleterGrade($student->grade_level)
                 ? 'That is not a valid end-of-year result.'
                 : 'That is not a valid result for '.$student->grade_level
                     .'. Completer / Graduated only applies where a learner finishes a level.',
         ]);
 
-        // Computed from the encoded learning areas, and null until every one of
-        // them is in. A partial average is a plausible wrong number, which is
-        // worse than a blank — it is the one that gets accepted without looking.
-        $average = $sheet->generalAverage();
+        /*
+         * The average is the figure of record and is typed here — but the
+         * Academic Results screen writes the same column, so a request that
+         * omits it entirely must not blank what is already saved. Only an
+         * explicitly sent value changes it.
+         */
+        $average = $request->exists('general_average')
+            ? (($raw = $data['general_average'] ?? null) === null || $raw === ''
+                ? null
+                : round((float) $raw, (int) config('mmsc.term_results.decimals', 2)))
+            : ($card->general_average === null ? null : (float) $card->general_average);
+
         $result = $data['eosy_result'] ?? null;
 
         $honors = StudentReportCard::evaluateHonors($data['honors'] ?? null, $result, $average);
@@ -277,11 +285,15 @@ class AdviserAcademicController extends Controller
             'general_average' => $average,
             'eosy_result' => $result,
 
-            // The deficient learning areas, read off the grades. Cleared once
-            // the learner is promoted outright, or a stale list would have the
-            // card contradict itself.
+            /*
+             * The learning areas needing intervention, named by the adviser.
+             * Nothing can read these off failing marks any more, so the adviser
+             * states them — and `submissionIssues()` requires them for a
+             * deficient result. Cleared once the learner is promoted outright,
+             * or a stale list would have the card contradict itself.
+             */
             'back_subjects' => StudentReportCard::resultNeedsBackSubjects($result)
-                ? $sheet->backSubjectsLine()
+                ? ($data['back_subjects'] ?? null)
                 : null,
 
             'honors' => $data['honors'] ?? null,

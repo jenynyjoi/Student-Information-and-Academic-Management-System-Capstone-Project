@@ -12,32 +12,36 @@ use PhpOffice\PhpSpreadsheet\Reader\Csv as CsvReader;
 use RuntimeException;
 
 /**
- * Reads a filled-in grade sheet and says exactly what would happen.
+ * Reads a filled-in term-results sheet and says exactly what would happen.
+ *
+ * ONE FIGURE PER LEARNER, NOT A GRID. The sheet carries LRN, Learner, Term,
+ * General Average and Remarks — the school's own computed term result, which is
+ * what MMSC's subject teachers report to the adviser. There is no learning-area
+ * layer to reconcile, so a row either names a learner and a valid average or it
+ * says why it cannot.
  *
  * TWO VERDICTS, AND ONLY TWO. A row either imports or it does not. There is no
  * "duplicate" tier here the way there is in the learner batch import, and the
  * difference is worth stating: importing a learner twice creates a second child
- * in the register, which is a decision somebody has to make. Re-importing a
- * grade simply corrects it — a school uploading a fixed sheet is doing the
+ * in the register, which is a decision somebody has to make. Re-importing a term
+ * result simply corrects it — a school uploading a fixed sheet is doing the
  * ordinary thing, and asking them to confirm each overwrite would train them to
  * click through the confirmation that matters.
  *
  * THE COLUMN ROW IS FOUND, NOT ASSUMED. The sheet handed out has a four-line
  * header the school may add to, and the flat CSV alternative has none at all.
- * The parser scans down for the row carrying an `LRN` cell and reads the
- * learning areas from beside it — so a school that inserted a line above the
- * table has not broken the import, and one that shipped a bare CSV never needed
- * the header in the first place.
+ * The parser scans down for the row carrying an `LRN` cell and reads the other
+ * columns from beside it — so a school that inserted a line above the table has
+ * not broken the import, and one that shipped a bare CSV never needed the header.
  *
- * A COLUMN THAT MATCHES NOTHING IS REPORTED, NEVER GUESSED AT. Fuzzy-matching a
- * heading onto the nearest learning area is how "Filipino" quietly becomes
- * "Filipino II" and forty ratings land in the wrong subject. Matching is on the
- * subject's name or its code, normalised for case, spacing and punctuation, and
- * anything else is named back to the adviser as unrecognised.
+ * A BLANK AVERAGE IS NOT A ZERO. It is a result not yet available, which is a
+ * real and common state mid-term, and the row is reported as having nothing to
+ * import rather than recording the learner as having scored nothing.
  *
- * A BLANK CELL IS NOT A ZERO. It is a rating not yet available, which is a real
- * and common state mid-encoding, and it leaves the learning area outstanding
- * rather than failing the learner in it.
+ * THE TERM COLUMN IS INFORMATIONAL. The cycle being imported is the one the
+ * adviser selected on screen, re-derived server-side; a Term column that
+ * disagrees is reported so the adviser knows they may have grabbed the wrong
+ * sheet, but it never silently redirects the write to another cycle.
  */
 final class GradeImportParser
 {
@@ -46,24 +50,10 @@ final class GradeImportParser
         public readonly Section $section,
         public readonly string $term,
         private readonly array $rows,
-        /** @var array<int, array{code: string, name: string, source: string}> */
-        private readonly array $subjects,
-        /** @var array<int, string> */
-        private readonly array $unrecognisedColumns,
-        /** @var array<int, string> */
-        private readonly array $missingColumns,
     ) {}
 
     public static function read(UploadedFile $file, Section $section, string $term): self
     {
-        $subjects = Curriculum::subjects($section->grade_level, $section->strand, $term);
-
-        if ($subjects === []) {
-            throw new RuntimeException(
-                Curriculum::unconfiguredNotice($section->grade_level, $section->strand, $term)
-            );
-        }
-
         $grid = self::grid($file);
         [$headerIndex, $columns] = self::headerRow($grid);
 
@@ -74,21 +64,19 @@ final class GradeImportParser
             );
         }
 
-        [$map, $unrecognised] = self::mapSubjects($columns, $subjects);
+        $map = self::mapColumns($columns);
 
-        $missing = collect($subjects)
-            ->reject(fn (array $s) => in_array($s['code'], array_values($map), true))
-            ->map(fn (array $s) => $s['name'])
-            ->values()
-            ->all();
+        if (! isset($map['average'])) {
+            throw new RuntimeException(
+                'This file has no General Average column, so there is nothing to import. '
+                    .'Download the sheet for this class and fill that in instead.'
+            );
+        }
 
         return new self(
             $section,
             $term,
-            self::rows($grid, $headerIndex, $columns, $map, $subjects, $section, $term),
-            $subjects,
-            $unrecognised,
-            $missing,
+            self::rows($grid, $headerIndex, $map, $section, $term),
         );
     }
 
@@ -155,68 +143,67 @@ final class GradeImportParser
     }
 
     /**
-     * Which spreadsheet column holds which learning area.
+     * Which spreadsheet column is which field.
+     *
+     * Matched on the heading normalised for case, spacing and punctuation, so
+     * "General Average", "GENERAL AVERAGE" and "general_average" all resolve.
+     * Several spellings are accepted for the average because a school exporting
+     * from older software rarely uses DepEd's exact wording.
      *
      * @param  array<int, string>  $columns
-     * @param  array<int, array{code: string, name: string, source: string}>  $subjects
-     * @return array{0: array<int, string>, 1: array<int, string>}
+     * @return array<string, int>
      */
-    private static function mapSubjects(array $columns, array $subjects): array
+    private static function mapColumns(array $columns): array
     {
-        $byKey = [];
-
-        foreach ($subjects as $subject) {
-            $byKey[self::key($subject['name'])] = $subject['code'];
-            $byKey[self::key($subject['code'])] = $subject['code'];
-        }
+        $aliases = [
+            'lrn' => 'lrn',
+            'learner' => 'name',
+            'name' => 'name',
+            'learnername' => 'name',
+            'studentname' => 'name',
+            'student' => 'name',
+            'term' => 'term',
+            'cycle' => 'term',
+            'generalaverage' => 'average',
+            'average' => 'average',
+            'genave' => 'average',
+            'ga' => 'average',
+            'finalaverage' => 'average',
+            'finalgrade' => 'average',
+            'remarks' => 'remarks',
+            'remark' => 'remarks',
+            'note' => 'remarks',
+            'notes' => 'remarks',
+        ];
 
         $map = [];
-        $unrecognised = [];
 
         foreach ($columns as $index => $heading) {
-            $key = self::key($heading);
+            $field = $aliases[self::key($heading)] ?? null;
 
-            if ($key === '' || in_array($key, ['lrn', 'learner', 'name', 'learnername', 'studentname', 'student'], true)) {
-                continue;
+            // First column wins. A sheet with two "Remarks" columns is odd but
+            // harmless; silently taking the last would be the surprising choice.
+            if ($field !== null && ! isset($map[$field])) {
+                $map[$field] = $index;
             }
-
-            if (isset($byKey[$key])) {
-                $map[$index] = $byKey[$key];
-
-                continue;
-            }
-
-            $unrecognised[] = $heading;
         }
 
-        return [$map, $unrecognised];
+        return $map;
     }
 
     /**
      * Every learner row, with its verdict.
      *
      * @param  array<int, array<int, mixed>>  $grid
-     * @param  array<int, string>  $columns
-     * @param  array<int, string>  $map
-     * @param  array<int, array{code: string, name: string, source: string}>  $subjects
+     * @param  array<string, int>  $map
      * @return array<int, array<string, mixed>>
      */
-    private static function rows(
-        array $grid,
-        int $headerIndex,
-        array $columns,
-        array $map,
-        array $subjects,
-        Section $section,
-        string $term,
-    ): array {
-        $lrnColumn = self::lrnColumn($columns);
-        $names = collect($subjects)->keyBy('code');
-
+    private static function rows(array $grid, int $headerIndex, array $map, Section $section, string $term): array
+    {
         $learners = $section->students()->get()->keyBy(fn (Student $s) => self::digits((string) $s->lrn));
 
         // Which learners are already closed for this cycle, in one query rather
-        // than one per row — a submitted card locks its grades, and the import
+        // than one per row — a submitted card locks its result, and the import
         // has to say so per learner rather than discovering it at write time.
         $locked = StudentReportCard::query()
             ->whereIn('student_id', $learners->pluck('id'))
@@ -235,13 +222,13 @@ final class GradeImportParser
             }
 
             $row = (array) $raw;
-            $lrn = self::digits((string) ($row[$lrnColumn] ?? ''));
+            $lrn = self::digits((string) ($row[$map['lrn'] ?? 0] ?? ''));
 
             if ($lrn === '' && self::isBlank($row)) {
                 continue;
             }
 
-            $out[] = self::row($index, $row, $lrn, $map, $names, $learners, $locked, $seen);
+            $out[] = self::row($index, $row, $lrn, $map, $learners, $locked, $seen, $term);
         }
 
         return $out;
@@ -249,8 +236,7 @@ final class GradeImportParser
 
     /**
      * @param  array<int, mixed>  $row
-     * @param  array<int, string>  $map
-     * @param  Collection<string, array{code: string, name: string, source: string}>  $names
+     * @param  array<string, int>  $map
      * @param  Collection<string, Student>  $learners
      * @param  Collection<int, StudentReportCard>  $locked
      * @param  array<string, true>  $seen
@@ -261,14 +247,14 @@ final class GradeImportParser
         array $row,
         string $lrn,
         array $map,
-        Collection $names,
         Collection $learners,
         Collection $locked,
         array &$seen,
+        string $term,
     ): array {
         $line = $index + 1;
         $issues = [];
-        $grades = [];
+        $notes = [];
 
         $student = $lrn === '' ? null : $learners->get($lrn);
 
@@ -280,53 +266,58 @@ final class GradeImportParser
             $issues[] = 'LRN '.$lrn.' appears more than once in this file.';
         } elseif ($locked->has($student->id)) {
             $issues[] = $student->fullName().'\'s entry has already been submitted for review, '
-                .'so their grades can no longer be changed.';
+                .'so their result can no longer be changed.';
         }
 
         if ($lrn !== '') {
             $seen[$lrn] = true;
         }
 
-        foreach ($map as $column => $code) {
-            $value = $row[$column] ?? null;
+        /*
+         * The Term column, when present, is checked but never obeyed. The cycle
+         * written to is the one the adviser chose on screen — a sheet naming
+         * another term is very likely the wrong download, and saying so is more
+         * use than quietly filing Term 1 marks under Term 2.
+         */
+        $sheetTerm = trim((string) ($row[$map['term'] ?? -1] ?? ''));
 
-            if ($value === null || trim((string) $value) === '') {
-                continue;
-            }
-
-            $name = $names->get($code)['name'] ?? $code;
-            $text = trim((string) $value);
-
-            if (! is_numeric($text)) {
-                $issues[] = $name.': "'.$text.'" is not a number.';
-
-                continue;
-            }
-
-            $number = (float) $text;
-
-            if ($number < Curriculum::minGrade() || $number > Curriculum::maxGrade()) {
-                $issues[] = $name.': '.$text.' is outside the '.(int) Curriculum::minGrade()
-                    .'–'.(int) Curriculum::maxGrade().' range a final rating may take.';
-
-                continue;
-            }
-
-            $grades[] = ['code' => $code, 'name' => $name, 'value' => round($number, 2)];
+        if ($sheetTerm !== '' && self::key($sheetTerm) !== self::key(AcademicTerm::label($term))
+            && self::key($sheetTerm) !== self::key($term)) {
+            $notes[] = 'This row says "'.$sheetTerm.'" but the import is filing '.AcademicTerm::label($term).'.';
         }
 
-        if ($issues === [] && $grades === []) {
-            $issues[] = 'No ratings were filled in on this row.';
+        $average = null;
+        $raw = trim((string) ($row[$map['average']] ?? ''));
+
+        if ($raw === '') {
+            $issues[] = 'No general average on this row.';
+        } elseif (! is_numeric($raw)) {
+            $issues[] = '"'.$raw.'" is not a number.';
+        } else {
+            $min = (float) config('mmsc.term_results.min_average', 60);
+            $max = (float) config('mmsc.term_results.max_average', 100);
+            $number = (float) $raw;
+
+            if ($number < $min || $number > $max) {
+                $issues[] = $raw.' is outside the '.rtrim(rtrim(number_format($min, 2), '0'), '.')
+                    .'–'.rtrim(rtrim(number_format($max, 2), '0'), '.')
+                    .' range a general average may take.';
+            } else {
+                $average = round($number, (int) config('mmsc.term_results.decimals', 2));
+            }
         }
+
+        $remarks = trim((string) ($row[$map['remarks'] ?? -1] ?? '')) ?: null;
 
         return [
             'line' => $line,
             'lrn' => $lrn,
-            'name' => $student?->fullName() ?? trim((string) ($row[1] ?? '')),
+            'name' => $student?->fullName() ?? trim((string) ($row[$map['name'] ?? 1] ?? '')),
             'student' => $student,
             'student_id' => $student?->id,
-            'grades' => $grades,
-            'count' => count($grades),
+            'average' => $average,
+            'remarks' => $remarks,
+            'notes' => $notes,
             'issues' => $issues,
             'valid' => $issues === [],
         ];
@@ -352,11 +343,6 @@ final class GradeImportParser
         return count($this->rows) - $this->validCount();
     }
 
-    public function gradeCount(): int
-    {
-        return array_sum(array_map(fn (array $r) => $r['count'], $this->importable()));
-    }
-
     /** @return array<string, mixed> */
     public function payload(): array
     {
@@ -368,26 +354,14 @@ final class GradeImportParser
             'total' => count($this->rows),
             'valid' => $this->validCount(),
             'invalid' => $this->invalidCount(),
-            'grades' => $this->gradeCount(),
-
-            'subjects' => array_map(fn (array $s) => $s['name'], $this->subjects),
-
-            // Named rather than silently dropped. A heading the parser did not
-            // recognise almost always means a column of real grades about to go
-            // nowhere, and the adviser is the only one who can say which
-            // learning area it was meant to be.
-            'unrecognised_columns' => $this->unrecognisedColumns,
-
-            // Not an error: a school may legitimately be importing three
-            // subjects this week and the rest next week. Reported so nobody
-            // mistakes a partial sheet for a finished one.
-            'missing_columns' => $this->missingColumns,
 
             'rows' => array_map(fn (array $r) => [
                 'line' => $r['line'],
                 'lrn' => $r['lrn'],
                 'name' => $r['name'],
-                'count' => $r['count'],
+                'average' => $r['average'],
+                'remarks' => $r['remarks'],
+                'notes' => $r['notes'],
                 'issues' => $r['issues'],
                 'valid' => $r['valid'],
             ], $this->rows),
@@ -395,18 +369,6 @@ final class GradeImportParser
     }
 
     /* ------------------------------------------------------------------ */
-
-    /** @param  array<int, string>  $columns */
-    private static function lrnColumn(array $columns): int
-    {
-        foreach ($columns as $index => $heading) {
-            if (self::key($heading) === 'lrn') {
-                return $index;
-            }
-        }
-
-        return 0;
-    }
 
     /** @param  array<int, mixed>  $row */
     private static function isBlank(array $row): bool
@@ -420,7 +382,7 @@ final class GradeImportParser
         return true;
     }
 
-    /** Case, spacing and punctuation removed, so "Araling Panlipunan" matches "ARALING  PANLIPUNAN". */
+    /** Case, spacing and punctuation removed, so "General Average" matches "GENERAL  AVERAGE". */
     private static function key(string $value): string
     {
         return (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower(trim($value)));

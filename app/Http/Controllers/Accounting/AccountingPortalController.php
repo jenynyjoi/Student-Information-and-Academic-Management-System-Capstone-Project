@@ -5,27 +5,44 @@ namespace App\Http\Controllers\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionPayment;
+use App\Support\AccountingPortalPresenter;
 use App\Support\AdmissionPaymentPresenter;
 use App\Support\CanteenPortalPresenter;
 use App\Support\ChargeLedgerPresenter;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * The Accounting Portal.
+ * The Accounting Portal — every screen now backed by real data.
  *
- * Two screens read real data: **Admission Payments** (the Cashier's admission
- * window) and **Other Charges** — the non-tuition ledger other offices post
- * assessments into, which today means the Library's lost and damaged materials.
+ * Three presenters compose it, deliberately kept apart because they answer
+ * three different questions about money:
  *
- * The rest — student tuition ledgers, the daily collection drawer, vouchers,
- * financial clearance and document fees — still depend on a full
- * enrolled-student ledger that does not exist yet, and remain the static
- * mockups they were. `accounting_charges` is the first real piece of it.
+ *   {@see AdmissionPaymentPresenter}  an *applicant's* enrollment payment, which
+ *                                     gates `payment_cleared` on an application
+ *                                     and has no `students` row behind it.
+ *   {@see ChargeLedgerPresenter}      non-tuition charges another office raised,
+ *                                     ordered by money rather than by learner.
+ *   {@see AccountingPortalPresenter}  an *enrolled learner's* annual bill,
+ *                                     receipts, balance and financial clearance
+ *                                     — plus the cashier's drawer.
+ *
+ * The third is the piece that did not exist. Until it did, "student ledgers",
+ * "record payment", "daily collection" and "financial clearance" were the
+ * original static mockups, and `Student::financialClearanceStatus()` read a
+ * `student_clearances` row that no code anywhere wrote.
+ *
+ * **BATCH IMPORT IS CONNECTED TO THIS SCREEN AND WRITES NOTHING TO IT.** An
+ * imported learner appears in the assessment queue as *Not Yet Assessed*
+ * because they exist for the school year, not because anything created a
+ * financial record on their behalf. There is no automatic SOA: an SF1 register
+ * carries no financial assessment, and a bill generated from a class list is a
+ * figure nobody at the school agreed.
  */
 class AccountingPortalController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $applications = AdmissionApplication::query()
             ->with(['assessment', 'payments'])
@@ -37,21 +54,23 @@ class AccountingPortalController extends Controller
             ->get();
 
         $rows = $applications->map(fn (AdmissionApplication $a) => AdmissionPaymentPresenter::application($a));
+        $year = (string) config('mmsc.academic_year', '2026-2027');
 
         return view('portal.accounting', [
             'admissionRowsRaw' => $rows->all(),
             'admissionStatsRaw' => $this->stats($rows),
             'paymentMethodsRaw' => AdmissionPayment::METHODS,
-            'chargeLedgerRaw' => ChargeLedgerPresenter::payload(
-                (string) config('mmsc.academic_year', '2026-2027')
-            ),
+            'chargeLedgerRaw' => ChargeLedgerPresenter::payload($year),
 
             // Canteen corrections and waivers waiting on a decision. Only the
             // pending ones — this is a work queue, and a decided request
             // belongs in the Canteen's own history rather than here.
-            'canteenRequestsRaw' => CanteenPortalPresenter::payload(
-                (string) config('mmsc.academic_year', '2026-2027')
-            )['requests'],
+            'canteenRequestsRaw' => CanteenPortalPresenter::payload($year)['requests'],
+
+            // Dashboard, Student Ledgers, Record Payment, Financial Clearance
+            // and the drawer — one payload out of one roster query, so no two
+            // of those screens can disagree about a learner's balance.
+            'accountingRaw' => AccountingPortalPresenter::payload($year, $request->user()),
         ]);
     }
 

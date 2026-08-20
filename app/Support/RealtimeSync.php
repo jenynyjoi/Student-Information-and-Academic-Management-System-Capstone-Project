@@ -112,6 +112,22 @@ class RealtimeSync
     public const ACCOUNTING_ADJUSTMENTS = 'accounting:adjustments';
 
     /*
+    | The enrolled-learner ledger: assessments, receipts and the balances they
+    | move. Its own topic rather than riding ACCOUNTING_CHARGES because the two
+    | are different halves of the money — a library assessment landing in the
+    | queue should not refetch every learner's tuition ledger, and a tuition
+    | payment should not refetch the charge queue.
+    */
+    public const ACCOUNTING_LEDGER = 'accounting:ledger';
+
+    // Accounting's own sign-off board. Fired by anything that moves a balance,
+    // from either half of the ledger, since either can open or close a hold.
+    public const ACCOUNTING_CLEARANCE = 'accounting:clearance';
+
+    // The cashier's drawer and the day's collection report.
+    public const ACCOUNTING_DRAWER = 'accounting:drawer';
+
+    /*
     | The Canteen counter, on a shared `canteen.workspace` channel for the same
     | reason the Library desk is shared: nothing here is confidential, and a
     | school with two people serving wants one current queue between them.

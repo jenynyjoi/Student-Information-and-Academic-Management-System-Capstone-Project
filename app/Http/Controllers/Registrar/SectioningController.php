@@ -8,7 +8,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Support\AcademicTerm;
 use App\Support\ClassRosterPresenter;
-use App\Support\PdfRenderer;
+use App\Support\MasterListExporter;
 use App\Support\RealtimeSync;
 use App\Support\SectioningPresenter;
 use App\Support\Sf1Exporter;
@@ -615,30 +615,25 @@ class SectioningController extends Controller
         ]);
     }
 
-    /** The printable class roster. Rendered to PDF when Chromium is available. */
+    /**
+     * The Class Master List, on MMSC's own letterhead form.
+     *
+     * An .xlsx written into `resources/report/MasterList.xlsx` rather than a
+     * PDF drawn from scratch — the school signs this document, and its
+     * letterhead, logo and signature block are part of what makes it the
+     * school's. Needs no Chromium, so there is no fallback path here.
+     */
     public function exportRoster(Section $section)
     {
-        $roster = ClassRosterPresenter::payload($section);
-
-        $html = view('registrar.class-roster', [
-            'roster' => $roster,
-            'school' => config('mmsc.school.name'),
-            'academicYear' => $section->academic_year,
-        ])->render();
-
-        $pdf = PdfRenderer::render($html);
-
-        if ($pdf === null) {
-            // Same degradation as the E-Application sheet: without Chromium the
-            // printable page is served instead of failing the download.
-            return response($html, 200, ['Content-Type' => 'text/html']);
+        try {
+            $bytes = MasterListExporter::render($section);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['export' => $e->getMessage()]);
         }
 
-        $slug = preg_replace('/[^A-Za-z0-9]+/', '-', $section->displayName());
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="Class-Roster-'.trim((string) $slug, '-').'.pdf"',
+        return response($bytes, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.MasterListExporter::filename($section).'"',
         ]);
     }
 

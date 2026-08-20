@@ -37,6 +37,15 @@ return [
         // than hardcoded in the email template so a change of office hours or
         // number is a config edit, not a template edit.
         'address' => env('MMSC_SCHOOL_ADDRESS', ''),
+        /*
+        | Who signs the school's own printed forms — the Prepared by / Noted by
+        | block on the Class Master List. Left blank by default: a name invented
+        | on a signature line is worse than the template's own placeholder, so
+        | the exporter leaves the blank alone until the school sets these.
+        */
+        'registrar_name' => env('MMSC_REGISTRAR_NAME', ''),
+        'principal_name' => env('MMSC_PRINCIPAL_NAME', ''),
+
         'registrar_email' => env('MMSC_REGISTRAR_EMAIL', 'registrar@mmsc.edu.ph'),
         'registrar_phone' => env('MMSC_REGISTRAR_PHONE', ''),
         'it_support_email' => env('MMSC_IT_SUPPORT_EMAIL', 'itsupport@mmsc.edu.ph'),
@@ -283,6 +292,11 @@ return [
         'sf1_first_data_row' => 10,
         'sf1_last_data_row' => 58,
 
+        // MMSC's own Class Master List — the school's letterhead form, not a
+        // DepEd one. Filled by MasterListExporter rather than redrawn, so
+        // replacing the file updates the document.
+        'master_list_template' => resource_path('report/MasterList.xlsx'),
+
         // The SHS register. A different DepEd form with its own layout — two
         // 40-row blocks (male, then female) rather than one — so it carries its
         // own coordinates rather than sharing the K-10 ones above.
@@ -407,8 +421,15 @@ return [
          * feeder school's incoming list, and landing every import on
          * "Temporarily Enrolled" would misdescribe most of them.
          */
+        /*
+         * A learner named in an SF1 register is already attending — there is
+         * no third "pending" state between not-yet-a-student and enrolled.
+         * Only two real choices, and the Registrar makes one per batch rather
+         * than every import landing on Temporarily Enrolled by default: an
+         * already-enrolled class's own register is not the same job as a
+         * feeder school's incoming list.
+         */
         'enrollment_statuses' => [
-            'pending' => 'Pending Enrollment',
             'temporarily_enrolled' => 'Temporarily Enrolled',
             'officially_enrolled' => 'Officially Enrolled',
         ],
@@ -591,192 +612,57 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Curriculum and final grades
+    | Term results
     |--------------------------------------------------------------------------
     |
-    | THE LEARNING AREAS A GRADE LEVEL IS GRADED ON, AND NOTHING MORE. This is
-    | the subject list a Class Adviser encodes *final* grades against — it is
-    | not a gradebook. MMSC's system stores the final rating a subject teacher
-    | arrived at; it does not hold quizzes, activities, attendance or component
-    | weights, and it never computes a subject grade from parts. That boundary
-    | is deliberate: what the school needs is an academic record and a promotion
-    | decision, not a classroom grading platform.
+    | THE GENERAL AVERAGE IS THE FIGURE OF RECORD, AND IT IS NOT DERIVED. MMSC
+    | has no Subject Teacher role: each subject teacher computes their own final
+    | rating off-system and reports a *term result* to the Class Adviser, who
+    | records (or imports) that one figure. There is deliberately no
+    | learning-area layer underneath it — asking the adviser to re-key every
+    | subject was reconstructing by hand a breakdown the school had already
+    | reduced to an average.
     |
-    | Everything here is school policy rather than a fact about the world, which
-    | is why it is config: a curriculum is revised, learning areas are renamed,
-    | and DepEd's own issuances change. `App\Support\Curriculum` reads it and
-    | `App\Support\GradeSheet` does the arithmetic — the same "rates in config,
-    | arithmetic in Support" split as AdmissionAssessor and WithdrawalCharge.
+    | What this costs is stated plainly in the migration that dropped that layer
+    | (`drop_student_subject_grades`): nothing checks the arithmetic of the
+    | average, `back_subjects` is typed rather than read off failing marks, and
+    | a per-subject SF9 cannot be generated — the adviser uploads the SF9 as a
+    | file instead.
     |
-    | A grade level with NO subjects configured is reported as unconfigured
-    | rather than quietly graded against an empty list. An average over zero
-    | subjects is not a 0 and not a 100 — it is the school not having told the
-    | system what it teaches, and the adviser is told exactly that.
+    | The bounds below are the only validation left, so they matter more than
+    | they did: they are what stops a mistyped 9 or 910 reaching a permanent
+    | record.
     |
     */
 
-    'curriculum' => [
+    'term_results' => [
         /*
-         * The lowest final rating that passes a learning area. DepEd's
-         * long-standing passing mark; confirm it against the school's current
-         * grading policy rather than assuming this figure is permanent.
+         * The lowest general average that passes a cycle. DepEd's long-standing
+         * passing mark; confirm it against the school's current grading policy
+         * rather than assuming this figure is permanent.
+         *
+         * Used for the suggested action taken, and to flag a contradiction —
+         * an average above this recorded as Retained, or below it recorded as
+         * Promoted, asks the adviser for a written reason rather than refusing.
          */
-        'passing_grade' => 75,
+        'passing_average' => 75,
 
-        // The lowest and highest final rating that may be recorded at all. A
-        // figure outside this is a typo, not a result.
-        'min_grade' => 60,
-        'max_grade' => 100,
+        // The lowest and highest general average that may be recorded at all.
+        // A figure outside this is a typo, not a result.
+        'min_average' => 60,
+        'max_average' => 100,
 
-        /*
-         * Decimal places the general average is computed and displayed to.
-         * MMSC reports two; a school reporting whole numbers sets this to 0
-         * rather than rounding by hand somewhere in a view.
-         */
+        // Decimal places the general average is stored and displayed to. MMSC
+        // reports two; a school reporting whole numbers sets this to 0.
         'decimals' => 2,
 
         /*
-         * How many failed learning areas still leave a learner conditionally
-         * promoted rather than retained. Above this the system's *suggestion*
-         * is Retained.
+         * Bulk entry of a whole class's term results.
          *
-         * A SUGGESTION IS ALL IT IS. Promotion weighs remediation, attendance
-         * and the school's own judgement, none of which this system holds, so
-         * the adviser confirms the action taken and must say why when they
-         * depart from what the grades indicate. The arithmetic proposes; a
-         * person decides — exactly as with honors.
-         */
-        'conditional_max_failed' => 2,
-
-        /*
-         * The learning areas per grade level.
-         *
-         * Grades 1-10 point at a shared named set in `subject_sets` below, so
-         * "what Junior High is graded on" is one edit rather than four. Grades
-         * 11-12 are keyed by cycle instead, because Senior High finalizes per
-         * term and a learner takes a different set in each — with `core` taken
-         * by every learner and `strands` adding whatever that strand
-         * specialises in on top.
-         *
-         * PLACEHOLDER WARNING, the same one that sits on the admission
-         * down-payment percentage: the lists below are conventional learning
-         * areas, not MMSC's confirmed offering, and the Senior High allocation
-         * of core subjects across the three terms is a starting point the
-         * school must replace with its own. Nothing breaks when a subject is
-         * added, renamed or moved between terms — a grade already recorded
-         * keeps the subject name it was encoded under.
-         *
-         * `code` is what an import column and a stored grade key off, so a code
-         * must never be reused for a different learning area. `name` is what
-         * everybody reads and may be edited freely.
-         */
-        'subjects' => [
-            'Grade 1' => 'primary',
-            'Grade 2' => 'primary',
-            'Grade 3' => 'primary',
-            'Grade 4' => 'intermediate',
-            'Grade 5' => 'intermediate',
-            'Grade 6' => 'intermediate',
-            'Grade 7' => 'junior_high',
-            'Grade 8' => 'junior_high',
-            'Grade 9' => 'junior_high',
-            'Grade 10' => 'junior_high',
-
-            'Grade 11' => [
-                'core' => [
-                    'term1' => [
-                        ['code' => 'ORALCOM', 'name' => 'Oral Communication in Context'],
-                        ['code' => 'GENMATH', 'name' => 'General Mathematics'],
-                        ['code' => 'EARTHSCI', 'name' => 'Earth and Life Science'],
-                        ['code' => 'PERDEV', 'name' => 'Personal Development'],
-                        ['code' => 'PEH1', 'name' => 'Physical Education and Health 1'],
-                    ],
-                    'term2' => [
-                        ['code' => 'RWS', 'name' => 'Reading and Writing Skills'],
-                        ['code' => 'STATPROB', 'name' => 'Statistics and Probability'],
-                        ['code' => 'PHYSCI', 'name' => 'Physical Science'],
-                        ['code' => 'UCSP', 'name' => 'Understanding Culture, Society and Politics'],
-                        ['code' => 'PEH2', 'name' => 'Physical Education and Health 2'],
-                    ],
-                    'term3' => [
-                        ['code' => 'KOMPAN', 'name' => 'Komunikasyon at Pananaliksik sa Wika at Kulturang Filipino'],
-                        ['code' => 'PHILO', 'name' => 'Introduction to the Philosophy of the Human Person'],
-                        ['code' => 'LIT21', 'name' => '21st Century Literature from the Philippines and the World'],
-                        ['code' => 'PR1', 'name' => 'Practical Research 1'],
-                        ['code' => 'PEH3', 'name' => 'Physical Education and Health 3'],
-                    ],
-                ],
-
-                /*
-                 * Specialised subjects, keyed by the strand acronym exactly as
-                 * `App\Support\Strand` normalises it. Left empty because MMSC's
-                 * specialisation sequence is the school's to declare — a strand
-                 * with nothing here is graded on the core subjects alone, which
-                 * is true but incomplete, so fill this in before the first
-                 * Senior High encoding round.
-                 */
-                'strands' => [],
-            ],
-
-            'Grade 12' => [
-                'core' => [
-                    'term1' => [
-                        ['code' => 'PAGBASA', 'name' => 'Pagbasa at Pagsusuri ng Iba t Ibang Teksto Tungo sa Pananaliksik'],
-                        ['code' => 'MIL', 'name' => 'Media and Information Literacy'],
-                        ['code' => 'PR2', 'name' => 'Practical Research 2'],
-                        ['code' => 'PEH4', 'name' => 'Physical Education and Health 4'],
-                    ],
-                    'term2' => [
-                        ['code' => 'CPAR', 'name' => 'Contemporary Philippine Arts from the Regions'],
-                        ['code' => 'ENTREP', 'name' => 'Entrepreneurship'],
-                        ['code' => 'INQUIRY', 'name' => 'Inquiries, Investigations and Immersion'],
-                    ],
-                    'term3' => [
-                        ['code' => 'IMMERSION', 'name' => 'Work Immersion / Culminating Activity'],
-                    ],
-                ],
-                'strands' => [],
-            ],
-        ],
-
-        /** The shared lists the Grades 1-10 entries above point at by name. */
-        'subject_sets' => [
-            'primary' => [
-                ['code' => 'MT', 'name' => 'Mother Tongue'],
-                ['code' => 'FIL', 'name' => 'Filipino'],
-                ['code' => 'ENG', 'name' => 'English'],
-                ['code' => 'MATH', 'name' => 'Mathematics'],
-                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
-                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
-                ['code' => 'MAPEH', 'name' => 'MAPEH'],
-            ],
-            'intermediate' => [
-                ['code' => 'FIL', 'name' => 'Filipino'],
-                ['code' => 'ENG', 'name' => 'English'],
-                ['code' => 'MATH', 'name' => 'Mathematics'],
-                ['code' => 'SCI', 'name' => 'Science'],
-                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
-                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
-                ['code' => 'EPP', 'name' => 'Edukasyong Pantahanan at Pangkabuhayan'],
-                ['code' => 'MAPEH', 'name' => 'MAPEH'],
-            ],
-            'junior_high' => [
-                ['code' => 'FIL', 'name' => 'Filipino'],
-                ['code' => 'ENG', 'name' => 'English'],
-                ['code' => 'MATH', 'name' => 'Mathematics'],
-                ['code' => 'SCI', 'name' => 'Science'],
-                ['code' => 'AP', 'name' => 'Araling Panlipunan'],
-                ['code' => 'ESP', 'name' => 'Edukasyon sa Pagpapakatao'],
-                ['code' => 'TLE', 'name' => 'Technology and Livelihood Education'],
-                ['code' => 'MAPEH', 'name' => 'MAPEH'],
-            ],
-        ],
-
-        /*
-         * Grade import. The sheet handed out is pre-filled with the class's own
-         * learners down the side and its subject columns across the top, so the
-         * adviser fills in grades and nothing else — a roster retyped by hand is
-         * the single largest source of import error, and this removes it.
+         * The template is pre-filled with the section's learners — LRN, name
+         * and term already down the page — so the adviser fills in the average
+         * and remarks and nothing else. A roster retyped by hand is the single
+         * largest source of import error, and this removes it.
          */
         'import' => [
             'max_upload_kb' => 5120,
@@ -1227,6 +1113,105 @@ return [
                 'Principal',
                 'Finance Committee',
             ],
+        ],
+
+        /*
+        | The enrolled-learner ledger.
+        |
+        | Every peso figure the school sets lives in `mmsc.fees` — this block is
+        | about how the ledger BEHAVES, never what anything costs, the same
+        | split `AdmissionAssessor` and `WithdrawalCharge` already follow.
+        */
+        'ledger' => [
+            /*
+            | The line-item categories an assessment is built from, and which
+            | way each moves the total. DepEd's private-school reporting
+            | distinguishes tuition from miscellaneous fees, so the two are
+            | separate categories rather than one "fees" bucket.
+            |
+            | `sign` is how the category moves the total. Amounts are always
+            | stored positive; this is the only thing that decides direction.
+            */
+            'categories' => [
+                'tuition' => ['label' => 'Tuition Fee', 'sign' => 1, 'order' => 10],
+                'miscellaneous' => ['label' => 'Miscellaneous Fee', 'sign' => 1, 'order' => 20],
+                'other' => ['label' => 'Other School Fee', 'sign' => 1, 'order' => 30],
+                'discount' => ['label' => 'Discount / Subsidy', 'sign' => -1, 'order' => 40],
+            ],
+
+            /*
+            | Optional extra line items the Cashier may add to an assessment
+            | with one click, rather than retyping a label the school uses every
+            | year. NOT automatically applied to anybody — a fee nobody quoted
+            | must never appear on a family's bill because a config file listed
+            | it.
+            |
+            | Ships EMPTY. MMSC has confirmed no list of authorised other
+            | school fees, and inventing "PTA dues ₱500" here would put a charge
+            | on every learner that the school never approved. The Cashier can
+            | still add any line by hand.
+            */
+            'common_items' => [],
+
+            // Receipt series. Shares the admission `OR-` book deliberately —
+            // one school, one series of official receipts.
+            'or_prefix' => 'OR',
+        ],
+
+        /*
+        | Financial clearance.
+        |
+        | THE RULE: Accounting publishes only its OWN status. It never decides
+        | whether a learner is cleared by the school — that consolidation is the
+        | Registrar's, and the final signature is the School Head's.
+        */
+        'clearance' => [
+            /*
+            | Whether an outstanding balance actually blocks the Accounting
+            | sign-off, or is merely shown as advice. On by default; a school
+            | that clears learners on an agreed instalment plan turns it off,
+            | and the Cashier still sees every figure.
+            */
+            'require_zero_balance' => true,
+
+            /*
+            | A learner on a live instalment plan who is not behind is
+            | financially compliant even with a balance outstanding — the
+            | balance is not yet DUE. With this on, only an *overdue* obligation
+            | blocks; with it off, any balance at all does.
+            |
+            | Off by default: MMSC has not defined instalment due dates, and
+            | treating an unscheduled balance as not-yet-due would clear
+            | learners the school is actually still owed by.
+            */
+            'installment_plans_count_as_compliant' => false,
+
+            // A sign-off over an outstanding balance has to say why, and pick
+            // from reasons the school recognises.
+            'require_override_reason' => true,
+            'override_reasons' => [
+                'Approved payment arrangement on file',
+                'Scholarship / subsidy pending credit',
+                'Balance waived by school authority',
+                'Administrative correction',
+            ],
+        ],
+
+        /*
+        | The cashier's drawer. Reconciliation is a control over the day's cash,
+        | never over whether a family may pay — nothing here can refuse a
+        | payment.
+        */
+        'drawer' => [
+            'default_opening_float' => 0,
+
+            /*
+            | How far a counted drawer may differ from the expected figure
+            | before the close has to carry an explanation. Zero means any
+            | variance at all must be explained, which is the safe default for
+            | a school counting a few dozen receipts a day.
+            */
+            'variance_tolerance' => 0,
         ],
     ],
 

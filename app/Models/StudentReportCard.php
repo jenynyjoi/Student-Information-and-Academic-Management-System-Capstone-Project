@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Support\AcademicTerm;
-use App\Support\GradeSheet;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -213,69 +212,117 @@ class StudentReportCard extends Model
     }
 
     /**
-     * The sheet of subject grades this card's general average comes from.
-     *
-     * Loaded here so a card can answer for itself; the presenter passes a
-     * pre-built sheet instead, because rendering a roster would otherwise be a
-     * query per learner per cycle.
-     */
-    public function gradeSheet(): GradeSheet
-    {
-        return GradeSheet::for($this->student, $this->academic_year, $this->term);
-    }
-
-    /**
      * Everything still missing before this card can be submitted.
      *
      * Returned as a list rather than a boolean so the adviser is told what to
      * fix instead of finding a button greyed out with no explanation.
      *
-     * The grades come first because they are what everything else rests on: a
-     * card with a learning area still unencoded has no general average, and
-     * saying "a general average is required" there would send the adviser to a
-     * field they cannot type into. The real instruction is which subject is
-     * outstanding, so that is what is said.
+     * The general average is the figure of record now — it is typed by the
+     * adviser or imported from the school's own computed term results, rather
+     * than derived from per-learning-area ratings. Nothing here can check its
+     * arithmetic, so what it checks instead is that the figure is present, in
+     * range, and not contradicted by the action taken beside it.
      *
      * @return array<int, string>
      */
-    public function submissionIssues(?GradeSheet $sheet = null): array
+    public function submissionIssues(): array
     {
-        $sheet ??= $this->gradeSheet();
+        $issues = [];
 
-        $issues = $sheet->submissionIssues();
-
-        if ($issues === [] && $this->general_average === null) {
-            // Every subject is in but the card was never re-derived — a stale
-            // draft from before the grades were finished. Saving it again fixes
-            // it, and the adviser is told so rather than left at a dead end.
-            $issues[] = 'Save the entry again to recompute the general average from the encoded grades.';
+        if ($this->general_average === null) {
+            $issues[] = 'A general average is required for '.$this->termLabel().'.';
         }
 
         if (blank($this->eosy_result)) {
             $issues[] = 'An action taken is required.';
         }
 
-        // Deficient subjects are derived from the grades, never typed, so this
-        // can only be empty when the adviser has chosen a deficient result over
-        // a sheet with nothing below the passing mark. That contradiction is
-        // worth stopping.
+        /*
+         * A deficient result has to name what is deficient. The system can no
+         * longer read this off failing marks, so the adviser states it — and
+         * is required to, because "Conditionally Promoted" with nothing named
+         * tells the next school, and the family, nothing they can act on.
+         */
         if (self::resultNeedsBackSubjects($this->eosy_result) && blank($this->back_subjects)) {
-            $issues[] = 'No learning area is below the passing mark, so this learner cannot be recorded as '
+            $issues[] = 'Name the learning area(s) needing intervention — a learner recorded as '
                 .strtolower(Student::EOSY_LABELS[$this->eosy_result] ?? 'conditionally promoted or retained')
-                .'. Correct the subject grades, or record a different action taken.';
+                .' must say which areas are deficient.';
         }
 
-        if ($sheet->departsFromSuggestion($this->eosy_result) && blank($this->remarks)) {
-            $issues[] = 'The encoded grades indicate '.strtolower((string) $sheet->suggestedLabel())
-                .'. Explain in the remarks why a different action is being recorded.';
+        /*
+         * The one arithmetic check still possible: an average at or above the
+         * passing mark recorded as Retained, or one below it recorded as
+         * Promoted, is a contradiction worth explaining. Compared by pass/fail
+         * class rather than exact wording, so Promoted-versus-Completer at an
+         * exit grade is not treated as a departure — both are true there.
+         */
+        if ($this->departsFromAverage() && blank($this->remarks)) {
+            $issues[] = 'A general average of '.rtrim(rtrim((string) $this->general_average, '0'), '.')
+                .' does not usually give '.strtolower((string) $this->resultLabel())
+                .'. Explain the decision in the remarks.';
         }
 
         return $issues;
     }
 
-    public function canSubmit(?GradeSheet $sheet = null): bool
+    /**
+     * Whether the action taken disagrees with what the average alone suggests.
+     *
+     * Only fires on a genuine pass/fail contradiction. A school legitimately
+     * promotes a learner who made up a deficiency in remediation this system
+     * never saw, so this asks for a remark rather than refusing — but it does
+     * ask, because an unexplained contradiction on a permanent record is worse
+     * than a sentence of explanation.
+     */
+    public function departsFromAverage(): bool
     {
-        return $this->submissionIssues($sheet) === [];
+        if ($this->general_average === null || blank($this->eosy_result)) {
+            return false;
+        }
+
+        $passing = (float) config('mmsc.adviser.passing_average', 75);
+        $passed = (float) $this->general_average >= $passing;
+
+        $resultIsPass = in_array($this->eosy_result, [
+            Student::EOSY_PROMOTED,
+            Student::EOSY_COMPLETER,
+        ], true);
+
+        return $passed !== $resultIsPass;
+    }
+
+    /**
+     * What the average alone points at, as a suggestion the adviser confirms or
+     * departs from. Never applied automatically — the adviser records the
+     * action taken, and this only says what the figure indicates.
+     */
+    public function suggestedResult(): ?string
+    {
+        if ($this->general_average === null) {
+            return null;
+        }
+
+        $passing = (float) config('mmsc.adviser.passing_average', 75);
+
+        if ((float) $this->general_average >= $passing) {
+            return self::isCompleterGrade($this->student?->grade_level)
+                ? Student::EOSY_COMPLETER
+                : Student::EOSY_PROMOTED;
+        }
+
+        return Student::EOSY_CONDITIONALLY_PROMOTED;
+    }
+
+    public function suggestedLabel(): ?string
+    {
+        $suggested = $this->suggestedResult();
+
+        return $suggested === null ? null : (Student::EOSY_LABELS[$suggested] ?? null);
+    }
+
+    public function canSubmit(): bool
+    {
+        return $this->submissionIssues() === [];
     }
 
     /* ------------------------------------------------------------------

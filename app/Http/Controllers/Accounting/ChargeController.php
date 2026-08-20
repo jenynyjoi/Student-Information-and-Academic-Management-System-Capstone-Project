@@ -9,6 +9,8 @@ use App\Models\AuditLog;
 use App\Models\CanteenAccount;
 use App\Models\CanteenTransaction;
 use App\Models\Student;
+use App\Support\AccountingClearance;
+use App\Support\AccountingPortalPresenter;
 use App\Support\AdmissionPaymentPresenter;
 use App\Support\CanteenClearance;
 use App\Support\ChargeLedgerPresenter;
@@ -302,14 +304,34 @@ class ChargeController extends Controller
             $this->notifyRegistrarAndFamily($student);
         }
 
-        RealtimeSync::accounting([RealtimeSync::ACCOUNTING_CHARGES]);
+        /*
+         * A library or canteen charge is half of the learner's Accounting
+         * balance, so settling one can be what finally clears this office too.
+         * Syncing here rather than in each action means the loop closes on
+         * every path — receipt, waiver and void alike — and a charge paid at
+         * the window lifts a BALANCE DUE hold with nobody ticking anything.
+         */
+        if ($student instanceof Student) {
+            AccountingClearance::sync($student->fresh(), $request->user());
+        }
+
+        RealtimeSync::accounting([
+            RealtimeSync::ACCOUNTING_CHARGES,
+            RealtimeSync::ACCOUNTING_LEDGER,
+            RealtimeSync::ACCOUNTING_CLEARANCE,
+            RealtimeSync::ACCOUNTING_DRAWER,
+        ]);
+
+        $year = (string) config('mmsc.academic_year', '2026-2027');
 
         return response()->json([
             'ok' => true,
             'message' => $message,
-            'ledger' => ChargeLedgerPresenter::payload(
-                (string) config('mmsc.academic_year', '2026-2027')
-            ),
+            'ledger' => ChargeLedgerPresenter::payload($year),
+            // The charge screen and the ledger screen show the same money from
+            // two angles; answering with both keeps them from drifting apart
+            // between page loads.
+            'accounting' => AccountingPortalPresenter::payload($year, $request->user()),
         ]);
     }
 

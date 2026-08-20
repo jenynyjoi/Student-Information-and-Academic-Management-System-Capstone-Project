@@ -112,11 +112,11 @@ $cheatRows = [
 
 // SECTIONING
 // Sectioning fixtures now come from SectioningPresenter via $sectioningRaw.
-
-$transferRequests = [
-    ['id' => 't1', 'name' => 'Andrei Luis M. Bautista', 'from' => 's1', 'to' => 's2', 'reason' => 'Requesting to be placed with a sibling in the same section', 'submitted' => 'Submitted Jul 28, 2026'],
-    ['id' => 't2', 'name' => 'Precious Anne R. Lim', 'from' => 's3', 'to' => 's1', 'reason' => 'Parent requests a shift from ABM to STEM track', 'submitted' => 'Submitted Jul 29, 2026'],
-];
+// Section Transfer Requests are real too — $transfersRaw from
+// TransferReviewController::queuePayload(), tracked client-side as
+// `transferQueue`/`trCount`. There is no separate fixture here any more; the
+// mockup array this file used to seed a second, non-persisting "Transfer
+// Requests" tab from was removed once that tab was rewired to the real queue.
 
 // The class roster now comes from ClassRosterPresenter through the shared
 // /registrar/sectioning/sections/{section}/roster endpoint.
@@ -1061,8 +1061,6 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 }
             },
 
-            transferRequests: {{ Illuminate\Support\Js::from($transferRequests) }},
-
             /**
              * Every sectioning mutation goes through here and swaps in the
              * server's version of the whole board. Assignment changes counts,
@@ -1131,7 +1129,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     awaitingLabel: this.secLocked ? 'Capacity Left' : 'Awaiting Assignment',
                     awaiting: this.secLocked ? (totalCap - assigned) : this.unassignedData.length,
                     stat4Label: this.secLocked ? 'Pending Transfers' : 'Total Capacity',
-                    stat4Value: this.secLocked ? this.transferRequests.length : totalCap,
+                    stat4Value: this.secLocked ? this.trCount : totalCap,
                 };
             },
             get filteredUnassigned() {
@@ -1505,18 +1503,6 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     if (this.rosterData && this.rosterData.id === id) await this.openRoster(id);
                 }
             },
-            transferSectionName(id) { const s = this.sectionsData.find(x => x.id === id); return s ? s.name : id; },
-            approveTransfer(id) {
-                const req = this.transferRequests.find(r => r.id === id);
-                this.transferRequests = this.transferRequests.filter(r => r.id !== id);
-                if (req) this.flash(req.name + ' moved to ' + this.transferSectionName(req.to));
-            },
-            rejectTransfer(id) {
-                const req = this.transferRequests.find(r => r.id === id);
-                this.transferRequests = this.transferRequests.filter(r => r.id !== id);
-                if (req) this.flash('Transfer request declined for ' + req.name);
-            },
-
             // student profile drawer (shared across tabs)
             recOpen: false,
             recTab: 1,
@@ -1780,8 +1766,9 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             get noSubmitLabel() { return this.noSendNow ? 'Create & send request' : 'Save as draft'; },
             async createNewOutbound() {
                 if (!this.noValid) return;
+                const targetId = Number(this.noLearner);
                 const done = await this.transferPost('/outbound', {
-                    student_id: Number(this.noLearner),
+                    student_id: targetId,
                     reason: this.noReason,
                     school_name: this.noSchool.trim(),
                     school_address: this.noAddress.trim() || null,
@@ -1793,11 +1780,33 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     notes: this.noNote.trim() || null,
                     send_now: this.noSendNow,
                 });
-                if (done) this.newOutboundOpen = false;
+                if (!done) return;
+                this.newOutboundOpen = false;
+                // The Student Records drawer that opened this modal (the
+                // Create SF10 Request button) is showing sf10_status as it
+                // stood before the request existed — refresh it in place
+                // rather than leave it stale until the Registrar closes and
+                // reopens the record.
+                if (this.recData && this.recData.header.id === targetId) await this.refreshRecord();
             },
             async sendOutbound(id) { await this.transferPost('/' + id + '/send', {}); },
             async verifyOutbound(id) { await this.transferPost('/' + id + '/verify', {}); },
             async closeTransfer(id) { await this.transferPost('/' + id + '/close', {}); },
+
+            // Opens the same New outbound request modal every other request
+            // goes through — this is a shortcut that pre-fills it, not a
+            // second way to create one.
+            createSf10Request(id) {
+                this.openNewOutbound();
+                this.noLearner = String(id);
+                this.noDocs = { sf10: true };
+                this.noReason = 'Transfer in';
+            },
+            viewSf10Request() {
+                this.closeRecord();
+                this.activeTab = 'requests';
+                this.reqTab = 1;
+            },
 
             // Follow-up drawer. Every chase is logged with its channel and what
             // came of it — that log is the only evidence the work happened.
@@ -1948,6 +1957,61 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             recordsStudentStatus: 'All',
             recordsBusy: false,
 
+            /*
+             * The Dashboard's own figures, read live off Student Records'
+             * `recordsRows` — the same dataset, the same field, so the two
+             * screens can never disagree and both update the moment
+             * `registrar:student-records` fires. Every row's enrollment_status
+             * is one of exactly two values, so enrolled is just the row
+             * count; the old server-rendered stat only counted admission
+             * applications and silently missed every batch-imported learner.
+             */
+            get totalEnrolledCount() { return this.recordsRows.length; },
+            get temporarilyEnrolledCount() {
+                return this.recordsRows.filter(r => r.enrollment_status === 'Temporarily Enrolled').length;
+            },
+
+            /**
+             * A conic-gradient donut's cumulative percentage stops, computed
+             * the same way the (now removed) server-side version was — kept
+             * here rather than per-caller so Enrollment Status and Student
+             * Status can't drift onto two different rounding rules.
+             */
+            statusChart(rows, palette, keyOf) {
+                const total = rows.length;
+                let cursor = 0;
+                const slices = [];
+                const stops = [];
+                palette.forEach(p => {
+                    const count = rows.filter(r => keyOf(r) === p.key).length;
+                    if (!count) return;
+                    const pct = total ? Math.round((count / total) * 1000) / 10 : 0;
+                    slices.push({ color: p.color, label: p.label, value: count, pct: pct + '%' });
+                    stops.push(p.color + ' ' + cursor + '% ' + (cursor + pct) + '%');
+                    cursor += pct;
+                });
+                return { total, slices, gradient: stops.length ? stops.join(', ') : '#e2e8f0 0% 100%' };
+            },
+            // Enrollment Status and Student Status are independent axes — see
+            // the four-status-axes rule everywhere else in this portal — so
+            // each gets its own chart rather than one list conflating them,
+            // which is what this replaced.
+            get enrollmentStatusChart() {
+                return this.statusChart(this.recordsRows, [
+                    { key: 'Officially Enrolled', label: 'Officially Enrolled', color: '#22c55e' },
+                    { key: 'Temporarily Enrolled', label: 'Temporarily Enrolled', color: '#f29c35' },
+                ], r => r.enrollment_status);
+            },
+            get studentStatusChart() {
+                return this.statusChart(this.recordsRows, [
+                    { key: 'Active', label: 'Active', color: '#22c55e' },
+                    { key: 'Suspended', label: 'Suspended', color: '#eab308' },
+                    { key: 'Transferred Out', label: 'Transferred Out', color: '#a855f7' },
+                    { key: 'Withdrawn', label: 'Withdrawn', color: '#dc2626' },
+                    { key: 'Dropped / NLPA', label: 'Dropped / NLPA', color: '#94a3b8' },
+                ], r => r.student_status);
+            },
+
             get recordsFiltered() {
                 const q = this.recordsQuery.trim().toLowerCase();
                 return this.recordsRows.filter(r => {
@@ -1978,6 +2042,19 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 } catch (e) {
                     this.flash('Network error — check your connection and try again.');
                 } finally { this.recordsBusy = false; }
+            },
+            // Re-fetches the currently open record in place, without the tab
+            // reset openRecord() does — for a mutation raised from elsewhere
+            // (an outbound SF10 request) that should update the drawer the
+            // Registrar never left.
+            async refreshRecord() {
+                if (!this.recData) return;
+                try {
+                    const res = await fetch('{{ url('registrar/records/students') }}/' + this.recData.header.id, {
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    if (res.ok) this.recData = (await res.json()).record;
+                } catch (e) { /* the drawer just keeps showing what it had */ }
             },
             /**
              * The mockup screens (Clearance, Year-End, Document Requests) still
@@ -2046,6 +2123,11 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     return null;
                 } finally { this.recordsBusy = false; }
             },
+
+            // Sighting one of a batch-imported learner's own requirements —
+            // the admission-sourced checklist is verified from Admission
+            // Review instead, where its scan lives.
+            toggleDirectDocument(docKey) { return this.recPost('/documents/verify', { doc_key: docKey }, 'POST'); },
 
             setStudentStatus(value) { return this.recPost('/student-status', { student_status: value }); },
             setEosyStatus(value) { return this.recPost('/eosy-status', { eosy_status: value }); },
@@ -2516,8 +2598,17 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
             closeEnrOfficial() { this.enrOfficialOf = null; },
             async doEnrOfficial() {
                 if (!this.enrOfficialOf) return;
-                const done = await this.enrSend('/students/' + this.enrOfficialOf.student_id + '/make-official', {});
-                if (done) this.closeEnrOfficial();
+                const targetId = this.enrOfficialOf.student_id;
+                const done = await this.enrSend('/students/' + targetId + '/make-official', {});
+                if (done) {
+                    this.closeEnrOfficial();
+                    // Reachable from Student Records (a batch-imported
+                    // learner's own checklist) as well as the Enrollment
+                    // Status screen — if the drawer that opened this is still
+                    // showing the learner just converted, refresh it in
+                    // place rather than leave it stale.
+                    if (this.recData && this.recData.header.id === targetId) await this.refreshRecord();
+                }
             },
 
             // ---- Move a submission deadline
@@ -2901,18 +2992,37 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 <div x-show="activeTab === 'dashboard'">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                         @foreach ($stats as $s)
+                            @php $syncedLabel = in_array($s['label'], ['Total Enrolled', 'Temporarily Enrolled'], true) ? $s['label'] : null; @endphp
                             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
                                     <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" style="background:{{ $s['tileBg'] }}">
                                         <iconify-icon icon="{{ $s['icon'] }}" width="21" style="color:{{ $s['tileFg'] }}"></iconify-icon>
                                     </div>
-                                    <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100">{{ $s['value'] }}</h3>
+                                    {{-- Total Enrolled / Temporarily Enrolled read live off
+                                         Student Records (recordsRows) instead of the
+                                         server-rendered figure, which only counted
+                                         admission applications and missed every
+                                         batch-imported learner. --}}
+                                    @if ($syncedLabel === 'Total Enrolled')
+                                        <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100" x-text="totalEnrolledCount">{{ $s['value'] }}</h3>
+                                    @elseif ($syncedLabel === 'Temporarily Enrolled')
+                                        <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100" x-text="temporarilyEnrolledCount">{{ $s['value'] }}</h3>
+                                    @else
+                                        <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100">{{ $s['value'] }}</h3>
+                                    @endif
                                 </div>
                                 <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-300">{{ $s['label'] }}</p>
                                 <p class="m-0 mt-0.5 text-[11.5px] text-slate-400">{{ $s['sub'] }}</p>
-                                <p class="mt-2.5 flex items-center gap-1 text-[11px]" style="color:{{ $s['deltaColor'] }}">
-                                    <iconify-icon icon="{{ $s['deltaIcon'] }}" width="12"></iconify-icon>{{ $s['delta'] }}
-                                </p>
+                                @if ($syncedLabel === 'Total Enrolled')
+                                    <p class="mt-2.5 flex items-center gap-1 text-[11px]" :style="{ color: temporarilyEnrolledCount ? '#f29c35' : '#22c55e' }">
+                                        <iconify-icon :icon="temporarilyEnrolledCount ? 'solar:lock-keyhole-minimalistic-linear' : 'solar:check-circle-linear'" width="12"></iconify-icon>
+                                        <span x-text="temporarilyEnrolledCount + ' still temporary'"></span>
+                                    </p>
+                                @else
+                                    <p class="mt-2.5 flex items-center gap-1 text-[11px]" style="color:{{ $s['deltaColor'] }}">
+                                        <iconify-icon icon="{{ $s['deltaIcon'] }}" width="12"></iconify-icon>{{ $s['delta'] }}
+                                    </p>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -3170,36 +3280,74 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
 
                     <div class="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                            <div class="mb-4.5 flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                                        <iconify-icon icon="solar:pie-chart-2-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
-                                    </div>
-                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Student Status Overview</h3>
-                                </div>
-                                <span class="text-[11px] text-slate-400">All levels</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-6.5">
-                                {{-- Cumulative conic stops are computed server-side; the
-                                     chart needs ranges, not raw counts. --}}
-                                <div class="relative h-37.5 w-37.5 flex-none rounded-full" style="background: conic-gradient({{ $statusOverview['gradient'] }})">
-                                    <div class="absolute inset-6.5 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
-                                        <span class="text-2xl font-bold leading-none text-slate-900 dark:text-slate-100">{{ $statusOverview['total'] }}</span>
-                                        <span class="mt-0.5 text-[10px] text-slate-400">{{ Str::plural('application', $statusOverview['total']) }}</span>
-                                    </div>
-                                </div>
-                                <div class="flex min-w-0 flex-1 flex-col gap-2.75">
-                                    @forelse ($statusSlices as $x)
-                                        <div class="flex items-center gap-2.25">
-                                            <span class="h-2.25 w-2.25 flex-none rounded-[3px]" style="background:{{ $x['color'] }}"></span>
-                                            <span class="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-400">{{ $x['label'] }}</span>
-                                            <span class="flex-none text-xs font-bold text-slate-900 dark:text-slate-100">{{ $x['value'] }}</span>
-                                            <span class="w-9.5 flex-none text-right text-[10.5px] text-slate-400">{{ $x['pct'] }}</span>
+                        {{-- Enrollment Status and Student Status are two
+                             independent axes — see the four-status-axes rule
+                             everywhere else in this portal — and must not
+                             share one chart the way the old "Student Status
+                             Overview" donut did (it was actually admission
+                             review-status, mislabeled). Two charts, stacked in
+                             this one column, each reactive off Student
+                             Records' own live data. --}}
+                        <div class="flex flex-col gap-5">
+                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                                <div class="mb-4 flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                                            <iconify-icon icon="solar:pie-chart-2-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
                                         </div>
-                                    @empty
-                                        <div class="text-[11.5px] text-slate-400">No submitted applications yet — this fills in as applicants come through Online Admission.</div>
-                                    @endforelse
+                                        <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Enrollment Status</h3>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400">All levels</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-6">
+                                    <div class="relative h-30 w-30 flex-none rounded-full" :style="{ background: 'conic-gradient(' + enrollmentStatusChart.gradient + ')' }">
+                                        <div class="absolute inset-5.5 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
+                                            <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100" x-text="enrollmentStatusChart.total"></span>
+                                            <span class="mt-0.5 text-[9.5px] text-slate-400">learners</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+                                        <template x-for="x in enrollmentStatusChart.slices" :key="x.label">
+                                            <div class="flex items-center gap-2.25">
+                                                <span class="h-2.25 w-2.25 flex-none rounded-[3px]" :style="{ background: x.color }"></span>
+                                                <span class="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-400" x-text="x.label"></span>
+                                                <span class="flex-none text-xs font-bold text-slate-900 dark:text-slate-100" x-text="x.value"></span>
+                                                <span class="w-9.5 flex-none text-right text-[10.5px] text-slate-400" x-text="x.pct"></span>
+                                            </div>
+                                        </template>
+                                        <div x-show="!enrollmentStatusChart.slices.length" class="text-[11.5px] text-slate-400">No learners on the roster yet this school year.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                                <div class="mb-4 flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                                            <iconify-icon icon="solar:user-check-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
+                                        </div>
+                                        <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Student Status</h3>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400">All levels</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-6">
+                                    <div class="relative h-30 w-30 flex-none rounded-full" :style="{ background: 'conic-gradient(' + studentStatusChart.gradient + ')' }">
+                                        <div class="absolute inset-5.5 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
+                                            <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100" x-text="studentStatusChart.total"></span>
+                                            <span class="mt-0.5 text-[9.5px] text-slate-400">learners</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+                                        <template x-for="x in studentStatusChart.slices" :key="x.label">
+                                            <div class="flex items-center gap-2.25">
+                                                <span class="h-2.25 w-2.25 flex-none rounded-[3px]" :style="{ background: x.color }"></span>
+                                                <span class="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-400" x-text="x.label"></span>
+                                                <span class="flex-none text-xs font-bold text-slate-900 dark:text-slate-100" x-text="x.value"></span>
+                                                <span class="w-9.5 flex-none text-right text-[10.5px] text-slate-400" x-text="x.pct"></span>
+                                            </div>
+                                        </template>
+                                        <div x-show="!studentStatusChart.slices.length" class="text-[11.5px] text-slate-400">No learners on the roster yet this school year.</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -4516,7 +4664,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             <iconify-icon icon="solar:clipboard-list-linear" width="15"></iconify-icon>Published Rosters
                         </button>
                         <button @click="secTab = 'requests'" :class="secTab === 'requests' ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-[#0d4c8f] border-[#bfdbfe]'" class="flex items-center gap-1.5 rounded-lg border px-3.5 py-2.25 text-xs font-semibold">
-                            📩 Transfer Requests (<span x-text="transferRequests.length"></span>)
+                            📩 Transfer Requests (<span x-text="trCount"></span>)
                         </button>
                     </div>
 
@@ -4554,6 +4702,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </template>
 
                     {{-- Section Transfers tab --}}
+                    {{-- Raised by families once sectioning is finalized. Approving
+                         moves the learner straight into the target section — the
+                         roster stays finalized throughout, the same way the
+                         Registrar's own drag-and-drop assignment works, just
+                         initiated by a family's request instead. Nothing here
+                         returns a learner to the unassigned pool; that only
+                         happens if the Registrar reopens sectioning entirely. --}}
                     <template x-if="secLocked && secTab === 'requests'">
                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                             <div class="nsb overflow-x-auto">
@@ -4563,30 +4718,32 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                         <th class="px-4.5 py-3 text-left text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Learner</th>
                                         <th class="px-4.5 py-3 text-left text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Current Section</th>
                                         <th class="px-4.5 py-3 text-left text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Requested Section</th>
-                                        <th class="px-4.5 py-3 text-left text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Parent Reason</th>
+                                        <th class="px-4.5 py-3 text-left text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason</th>
                                         <th class="px-4.5 py-3 text-right text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="r in transferRequests" :key="r.id">
+                                    <template x-for="r in transferQueue" :key="r.id">
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="px-4.5 py-3.5">
-                                                <div class="font-semibold text-slate-900 dark:text-slate-100" x-text="r.name"></div>
-                                                <div class="mt-0.5 text-[10.5px] text-slate-400" x-text="r.submitted"></div>
+                                                <div class="font-semibold text-slate-900 dark:text-slate-100" x-text="r.learner"></div>
+                                                <div class="mt-0.5 text-[10.5px] text-slate-400">Filed by <span x-text="r.requester"></span> · <span x-text="r.filed_on"></span></div>
                                             </td>
-                                            <td class="px-4.5 py-3.5 text-slate-600 dark:text-slate-400" x-text="transferSectionName(r.from)"></td>
-                                            <td class="px-4.5 py-3.5 font-semibold text-[#0d4c8f]" x-text="transferSectionName(r.to)"></td>
+                                            <td class="px-4.5 py-3.5 text-slate-600 dark:text-slate-400" x-text="r.from"></td>
+                                            <td class="px-4.5 py-3.5">
+                                                <span class="font-semibold text-[#0d4c8f]" x-text="r.to"></span>
+                                                <span class="ml-1.5 rounded-full px-1.5 py-px text-[10px] font-bold" :class="r.to_full ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-slate-100 text-slate-600'" x-text="r.to_capacity_label"></span>
+                                            </td>
                                             <td class="max-w-65 px-4.5 py-3.5 text-slate-600 dark:text-slate-400" x-text="r.reason"></td>
                                             <td class="px-4.5 py-3.5">
-                                                <div class="flex justify-end gap-1.75">
-                                                    <button @click="rejectTransfer(r.id)" class="rounded-[7px] border border-[#fecaca] bg-white px-3 py-1.75 text-[11.5px] font-semibold text-[#b91c1c] dark:bg-slate-800">Reject</button>
-                                                    <button @click="approveTransfer(r.id)" class="rounded-[7px] border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">Approve</button>
+                                                <div class="flex justify-end">
+                                                    <button @click="openTransferReview(r.id)" class="rounded-[7px] border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">Review</button>
                                                 </div>
                                             </td>
                                         </tr>
                                     </template>
-                                    <tr x-show="!transferRequests.length">
-                                        <td colspan="5" class="py-10 text-center text-[12.5px] text-slate-400">No pending transfer requests.</td>
+                                    <tr x-show="!transferQueue.length">
+                                        <td colspan="5" class="py-10 text-center text-[12.5px] text-slate-400">No pending transfer requests. Families can raise one from their portal now that sectioning is finalized.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -4646,53 +4803,15 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 </div>
                             </div>
 
-                            {{-- SECTION TRANSFER QUEUE.
-                                 Only meaningful once sectioning is finalized: while
-                                 the board is a draft the Registrar moves learners
-                                 directly above, and no family can raise a request
-                                 against a placement they have not been shown. --}}
-                            <template x-if="secLocked">
-                                <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4.5 py-3.5 dark:border-slate-800">
-                                        <div class="flex items-center gap-2.5">
-                                            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#eff6ff]">
-                                                <iconify-icon icon="solar:transfer-horizontal-bold" width="16" class="text-[#2563eb]"></iconify-icon>
-                                            </div>
-                                            <div>
-                                                <h3 class="m-0 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Section Transfer Requests</h3>
-                                                <p class="m-0 mt-0.5 text-[11px] text-slate-400">Raised by families from their portals — approving moves the learner and updates the roster</p>
-                                            </div>
-                                        </div>
-                                        <span x-show="trCount" class="rounded-full bg-[#eff6ff] px-2.5 py-1 text-[11px] font-bold text-[#2563eb]" x-text="trCount + ' pending'"></span>
-                                    </div>
-
-                                    <div class="flex flex-col gap-2.5 p-4.5">
-                                        <template x-for="r in transferQueue" :key="r.id">
-                                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-3.5 py-3 dark:border-slate-700">
-                                                <div class="min-w-0">
-                                                    <div class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-100" x-text="r.learner"></div>
-                                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                                                        <span x-text="r.from"></span>
-                                                        <iconify-icon icon="solar:arrow-right-linear" width="12" class="text-slate-400"></iconify-icon>
-                                                        <span class="font-semibold" x-text="r.to"></span>
-                                                        {{-- Live occupancy, so the decision is made
-                                                             against real numbers rather than the
-                                                             page's age. --}}
-                                                        <span class="rounded-full px-1.5 py-px text-[10px] font-bold"
-                                                              :class="r.to_full ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-slate-100 text-slate-600'"
-                                                              x-text="r.to_capacity_label"></span>
-                                                    </div>
-                                                    <div class="mt-0.5 text-[10.5px] text-slate-400">Filed by <span x-text="r.requester"></span> · <span x-text="r.filed_on"></span></div>
-                                                </div>
-                                                <button @click="openTransferReview(r.id)" class="flex-none rounded-[7px] border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">Review</button>
-                                            </div>
-                                        </template>
-                                        <div x-show="!trCount" class="rounded-lg border border-dashed border-slate-200 p-6 text-center text-[11.5px] text-slate-400">
-                                            No transfer requests. Families can raise one from their portal now that sectioning is finalized.
-                                        </div>
-                                    </div>
-                                </div>
-                            </template>
+                            {{-- Section Transfer Requests live under their own
+                                 "Transfer Requests" tab above (secTab ===
+                                 'requests'), not duplicated here. This grid has
+                                 exactly two columns — Unassigned Students and the
+                                 section cards — matching grid-cols-[320px_1fr];
+                                 a third block here previously overflowed into an
+                                 implicit row, which squeezed the section cards
+                                 into the narrow 320px column and truncated their
+                                 names. --}}
 
                             {{-- Section cards --}}
                             <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
@@ -4734,7 +4853,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                             <button @click="onAssignPicked(sec)" :disabled="!sec.canDrop" :class="sec.canDrop ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white cursor-pointer' : 'border-slate-200 bg-white text-slate-300 cursor-not-allowed'" class="flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2 text-[11.5px] font-semibold dark:bg-slate-800">
                                                 <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon><span x-text="sec.dropLabel"></span>
                                             </button>
-                                            <button @click="openRoster(sec.id)" title="View class roster" class="flex flex-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
+                                            <button @click="openRoster(sec.id)" title="View class master list" class="flex flex-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
                                                 <iconify-icon icon="solar:clipboard-list-linear" width="14"></iconify-icon>Roster
                                             </button>
                                         </div>
@@ -4799,6 +4918,53 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         <div class="flex justify-end border-t border-slate-100 px-5.5 py-3.5 dark:border-slate-800">
                             <button @click="closeFinalizeModal()" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-xs font-semibold text-slate-500 dark:bg-slate-900">Cancel &amp; Fix Manually</button>
                         </div>
+                    </div>
+                </div>
+
+                {{-- Section Transfer review modal. Approving moves the learner
+                     straight into the target section — the roster stays
+                     finalized the whole time; nothing here unassigns anyone or
+                     waits on sectioning being reopened. --}}
+                <div x-show="trOpenId" x-cloak @click="closeTransferReview()" class="fixed inset-0 z-[220] flex items-center justify-center bg-slate-900/45 p-3 sm:p-5">
+                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <template x-if="trCurrent">
+                        <div>
+                            <div class="flex items-center gap-2.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
+                                <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]">
+                                    <iconify-icon icon="solar:transfer-horizontal-bold" width="17" class="text-[#2563eb]"></iconify-icon>
+                                </div>
+                                <div>
+                                    <div class="text-[14.5px] font-bold text-slate-900 dark:text-slate-100">Section Transfer Request</div>
+                                    <div class="text-[11.5px] text-slate-400" x-text="trCurrent.learner"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-3.5 px-5.5 py-4.5">
+                                <div class="flex items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-3 py-3 dark:border-slate-700 dark:bg-slate-800">
+                                    <span class="text-[12.5px] font-semibold text-slate-600 dark:text-slate-300" x-text="trCurrent.from"></span>
+                                    <iconify-icon icon="solar:arrow-right-linear" width="16" class="text-slate-400"></iconify-icon>
+                                    <span class="text-[12.5px] font-bold text-[#0d4c8f]" x-text="trCurrent.to"></span>
+                                    <span class="rounded-full px-1.75 py-0.5 text-[10px] font-bold" :class="trCurrent.to_full ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-slate-100 text-slate-600'" x-text="trCurrent.to_capacity_label"></span>
+                                </div>
+                                <div x-show="trCurrent.to_full" x-cloak class="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]">
+                                    <span x-text="trCurrent.to"></span> is at capacity — approving will be refused server-side. Reject with a reason, or raise the section's capacity first.
+                                </div>
+                                <div>
+                                    <div class="mb-1 text-[11px] font-semibold text-slate-500">Reason given by the family</div>
+                                    <div class="rounded-lg bg-[#f8fafc] px-3 py-2.5 text-[12.5px] text-slate-700 dark:bg-slate-800 dark:text-slate-300" x-text="trCurrent.reason"></div>
+                                </div>
+                                <div class="text-[11px] text-slate-400">Filed by <span x-text="trCurrent.requester"></span> (<span x-text="trCurrent.requester_role"></span>) · <span x-text="trCurrent.filed_on"></span></div>
+                                <div>
+                                    <label class="mb-1 block text-[11px] font-semibold text-slate-500">Note to the family <span class="font-normal text-slate-400">(required if rejecting)</span></label>
+                                    <textarea x-model="trNote" rows="2" placeholder="Explain the decision" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                                </div>
+                            </div>
+                            <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5.5 py-3.5 dark:bg-slate-800/40">
+                                <button @click="closeTransferReview()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                                <button @click="decideTransfer('reject')" :disabled="trBusy" class="rounded-lg border border-[#fecaca] bg-white px-3.75 py-2.5 text-[12.5px] font-bold text-[#b91c1c] dark:bg-slate-900">Reject</button>
+                                <button @click="decideTransfer('approve')" :disabled="trBusy || trCurrent.to_full" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-bold text-white disabled:opacity-50">Approve &amp; Move</button>
+                            </div>
+                        </div>
+                        </template>
                     </div>
                 </div>
 
@@ -4917,13 +5083,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
                 </div>
 
-                {{-- Class roster picker --}}
+                {{-- Class master list picker --}}
                 <div x-show="rosterPickerOpen" x-cloak @click="rosterPickerOpen = false" class="fixed inset-0 z-[216] flex items-center justify-center bg-slate-900/50 p-3 sm:p-6">
                     <div @click.stop x-data="{ q: '' }" class="flex max-h-[80vh] w-105 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.35)] dark:bg-slate-900">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">View class roster</div>
+                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">View class master list</div>
                                     <div class="mt-0.5 text-[11.5px] text-slate-400">Choose which section to open</div>
                                 </div>
                                 <button @click="rosterPickerOpen = false" title="Close" class="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-800">
@@ -4952,7 +5118,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         </div>
                     </div>
                 </div>
-                {{-- Class roster drawer — the one implementation, opened from
+                {{-- Class master list drawer — the one implementation, opened from
                     both Sectioning and Student Records. --}}
                 <div x-show="rosterOpen" x-cloak @click="closeRoster()" class="fixed inset-0 z-[215] flex justify-end bg-slate-900/55">
                     <div @click.stop class="flex h-full w-260 max-w-full flex-col bg-[#f8fafc] shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
@@ -4962,7 +5128,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <div class="flex-none bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-6.5 py-5">
                                     <div class="flex items-start justify-between gap-3.5">
                                         <div class="min-w-0">
-                                            <div class="text-[11px] font-bold uppercase tracking-[.1em] text-[#8fb3d9]">Class Roster</div>
+                                            <div class="text-[11px] font-bold uppercase tracking-[.1em] text-[#8fb3d9]">Class Master List</div>
                                             <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
                                                 <span class="text-[19px] font-bold text-white" x-text="rosterData.name"></span>
                                                 <span
@@ -4985,8 +5151,8 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                         </button>
                                     </div>
                                     <div class="mt-4 flex flex-wrap gap-2">
-                                        <button @click="rosterExport('pdf')" class="flex items-center gap-1.75 rounded-lg border-none bg-[#f29c35] px-3.5 py-2 text-xs font-semibold text-[#eaeaea]">
-                                            <iconify-icon icon="solar:document-text-bold" width="14"></iconify-icon>Export Class Roster (PDF)
+                                        <button @click="rosterExport('master-list')" class="flex items-center gap-1.75 rounded-lg border-none bg-[#f29c35] px-3.5 py-2 text-xs font-semibold text-[#eaeaea]">
+                                            <iconify-icon icon="solar:file-download-bold" width="14"></iconify-icon>Class Master List (Excel)
                                         </button>
                                         <button @click="rosterExport('sf1')" class="flex items-center gap-1.75 rounded-lg border border-white/28 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white">
                                             <iconify-icon icon="solar:file-download-linear" width="14"></iconify-icon>Download DepEd SF1 (Excel)
@@ -5262,12 +5428,12 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             </div>
                         </div>
                     </div>
-                </div>
+                </div> 
 
                 {{-- Reopen finalized sectioning --}}
                 <div x-show="secReopenOpen" x-cloak @click="secReopenOpen = false" class="fixed inset-0 z-[236] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800"> 
                             <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fef2f2]"><iconify-icon icon="solar:lock-unlocked-bold" width="18" class="text-[#b91c1c]"></iconify-icon></div>
                             <div>
                                 <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Reopen Sectioning?</div>
@@ -5320,7 +5486,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     </div>
                 </div>
 
-                {{-- Student record drawer — opened from the master list and the class roster --}}
+                {{-- Student record drawer — opened from Student Records and the class master list --}}
                 <div x-show="recOpen" x-cloak @click="closeRecord()" class="fixed inset-0 z-[220] flex justify-end bg-slate-900/55">
                     <div @click.stop class="flex h-full w-280 max-w-full flex-col bg-[#f8fafc] shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
                         <template x-if="recData">
@@ -5358,6 +5524,14 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                                     <span class="text-[12.5px] text-[#c7d4e3]" x-text="recData.header.program"></span>
                                                 </span>
                                             </template>
+                                            {{-- Provenance, not a status — only named when it
+                                                 isn't the common case (admission). --}}
+                                            <template x-if="recData.header.source_label">
+                                                <span class="flex items-center gap-3.5">
+                                                    <span class="h-1 w-1 rounded-full bg-white/30"></span>
+                                                    <span class="text-[12.5px] text-[#c7d4e3]">Source: <span x-text="recData.header.source_label"></span></span>
+                                                </span>
+                                            </template>
                                         </div>
                                         {{-- Status badges: what the learner actually is. Never a
                                              clearance state — a hold sits in its own row below. --}}
@@ -5376,28 +5550,12 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                             <span class="rounded-full bg-white/12 px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ color: recData.header.sf10_fg }" x-text="recData.header.sf10"></span>
                                         </div>
 
-                                        {{-- Clearance indicators: three separate facts, kept apart from
-                                             Student Status on purpose. A Withdrawn learner is Withdrawn
-                                             either way — these say whether that withdrawal's paperwork,
-                                             and specifically release of transfer credentials, is done. --}}
-                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                                            <template x-for="ind in [
-                                                { label: 'Clearance', v: recData.header.hold.clearance },
-                                                { label: 'Financial Clearance', v: recData.header.hold.financial_clearance },
-                                                { label: 'SF10 Release', v: recData.header.hold.sf10_release }
-                                            ]" :key="ind.label">
-                                                <span class="flex items-center gap-1.5 text-[11px] font-semibold text-[#c7d4e3]">
-                                                    <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: ind.v.fg }"></span>
-                                                    <span x-text="ind.label + ': '"></span>
-                                                    <span :style="{ color: ind.v.fg === '#15803d' ? '#86efac' : '#fca5a5' }" x-text="ind.v.label"></span>
-                                                </span>
-                                            </template>
-                                        </div>
-                                    </div>
+
+                                </div>
                                 </div>
                                 <div class="flex flex-none items-center gap-2.25">
                                     <template x-if="recData.header.section_id">
-                                        <button @click="openRoster(recData.header.section_id)" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:clipboard-list-linear" width="15"></iconify-icon>Class Roster</button>
+                                        <button @click="openRoster(recData.header.section_id)" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:clipboard-list-linear" width="15"></iconify-icon>Master List</button>
                                     </template>
                                     <button @click="openEditInfo()" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:pen-2-bold" width="15"></iconify-icon>Edit Info</button>
                                     <template x-if="recData.withdrawal.can_file">
@@ -5552,7 +5710,12 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                             </div>
                                             <div>
                                                 <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Post-School Status</label>
-                                                <select @change="setPostSchoolStatus($event.target.value)" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                                {{-- Disabled client-side rather than left to the server's
+                                                     refusal — the endpoint still re-checks
+                                                     (StudentRecordController::updatePostSchoolStatus), this
+                                                     just stops the Registrar hitting that error at all. --}}
+                                                <select @change="setPostSchoolStatus($event.target.value)" :disabled="recData.header.eosy_key !== 'completer'"
+                                                        class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                                     <option value="" :selected="!recData.header.post_school_status">None</option>
                                                     <option value="alumni" :selected="recData.header.post_school_status === 'Alumni'">Alumni</option>
                                                 </select>
@@ -5602,13 +5765,26 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                                             <td class="px-3 py-3"><span class="rounded-full px-2.25 py-0.5 text-[10px] font-semibold" :style="{ background: d.hard_copy.bg, color: d.hard_copy.fg }" x-text="d.hard_copy.label"></span></td>
                                                             <td class="px-3 py-3 text-slate-500" x-text="d.received_at || '—'"></td>
                                                             <td class="px-5.5 py-3">
-                                                                <div class="text-slate-600 dark:text-slate-400" x-text="d.status"></div>
-                                                                <div x-show="d.remarks" class="mt-0.5 text-[10.5px] text-slate-400" x-text="d.remarks"></div>
+                                                                <div class="flex items-center gap-2.5">
+                                                                    <div>
+                                                                        <div class="text-slate-600 dark:text-slate-400" x-text="d.status"></div>
+                                                                        <div x-show="d.remarks" class="mt-0.5 text-[10.5px] text-slate-400" x-text="d.remarks"></div>
+                                                                    </div>
+                                                                    {{-- Sighting a batch-imported requirement — the
+                                                                         admission-sourced checklist is verified from
+                                                                         Admission Review instead, where its scan lives. --}}
+                                                                    <button x-show="recData.header.source === 'import'"
+                                                                        @click="toggleDirectDocument(d.key)"
+                                                                        :class="d.hard_copy.label === 'Received' ? 'border-slate-200 bg-white text-slate-500 dark:bg-slate-800' : 'border-none bg-[#0d4c8f] text-white'"
+                                                                        class="flex-none rounded-md border px-2.25 py-1 text-[10.5px] font-semibold"
+                                                                        x-text="d.hard_copy.label === 'Received' ? 'Undo' : 'Mark Verified'"
+                                                                    ></button>
+                                                                </div>
                                                             </td>
                                                         </tr>
                                                     </template>
                                                     <tr x-show="!recData.documents.length">
-                                                        <td colspan="5" class="px-5.5 py-8 text-center text-[12.5px] text-slate-400">No admission checklist on file for this learner.</td>
+                                                        <td colspan="5" class="px-5.5 py-8 text-center text-[12.5px] text-slate-400">No document checklist on file for this learner.</td>
                                                     </tr>
                                                 </tbody>
                                             </table>
@@ -5629,6 +5805,71 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                                     </div>
                                                 </div>
                                                 <span class="flex-none rounded-full px-2.5 py-0.75 text-[10px] font-bold" :class="d.affidavit.verified ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fef3c7] text-[#a16207]'" x-text="d.affidavit.status"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- SF10 — never an AdmissionDocument row. It moves
+                                         school-to-school under DepEd Order 54 s. 2016, so
+                                         this reads sf10_status and the outbound
+                                         record-transfer request raised for it, not an
+                                         upload. --}}
+                                    <div class="rounded-xl border p-5.5"
+                                         :class="recData.sf10.status === 'on_file' ? 'border-[#bbf7d0] bg-[#f0fdf4]' : (recData.sf10.status === 'requested' ? 'border-[#fde68a] bg-[#fffbeb]' : 'border-[#fecaca] bg-[#fef2f2]')">
+                                        <div class="flex flex-wrap items-start justify-between gap-3">
+                                            <div class="flex items-start gap-3">
+                                                <iconify-icon icon="solar:document-text-bold" width="19" class="mt-0.25 flex-none" :style="{ color: recData.sf10.fg }"></iconify-icon>
+                                                <div>
+                                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">SF10 / Permanent Record</div>
+                                                    <div class="mt-0.5 text-[11.5px] text-slate-600">Status: <strong x-text="recData.sf10.label"></strong></div>
+                                                    <template x-if="recData.sf10.request">
+                                                        <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                                                            <span>Outbound Request <span class="font-semibold" x-text="recData.sf10.request.reference"></span></span>
+                                                            <span class="rounded-full px-1.75 py-0.25 text-[10px] font-bold" :style="{ background: recData.sf10.request.status_bg, color: recData.sf10.request.status_fg }" x-text="recData.sf10.request.status_label"></span>
+                                                            <span x-show="recData.sf10.request.school_name">· <span x-text="recData.sf10.request.school_name"></span></span>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                            <span class="flex-none rounded-full px-2.5 py-0.75 text-[10px] font-bold" :style="{ background: recData.sf10.status === 'on_file' ? '#dcfce7' : (recData.sf10.status === 'requested' ? '#fef3c7' : '#fee2e2'), color: recData.sf10.fg }" x-text="recData.sf10.label"></span>
+                                        </div>
+                                        <div class="mt-3.5 flex flex-wrap gap-2">
+                                            <button x-show="recData.sf10.can_request" @click="createSf10Request(recData.header.id)" class="flex items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3 py-1.75 text-[11.5px] font-semibold text-white">
+                                                <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Create SF10 Request
+                                            </button>
+                                            <button x-show="recData.sf10.request" @click="viewSf10Request()" class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.75 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
+                                                <iconify-icon icon="solar:arrow-right-up-linear" width="14"></iconify-icon>View in Document Requests
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {{-- Confirm Official Enrollment — only for a batch-imported
+                                         learner still Temporarily Enrolled. An admission-sourced
+                                         one keeps using the Enrollment Status screen for this same
+                                         act; this is the one place an imported learner's own
+                                         checklist can actually unlock it, since they never appear
+                                         as a row there. --}}
+                                    <template x-if="recData.conversion">
+                                        <div class="rounded-xl border p-5.5" :class="recData.conversion.can_make_official ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-200 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800/40'">
+                                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                                <div class="flex items-start gap-3">
+                                                    <iconify-icon icon="solar:verified-check-bold" width="19" class="mt-0.25 flex-none" :style="{ color: recData.conversion.can_make_official ? '#16a34a' : '#94a3b8' }"></iconify-icon>
+                                                    <div>
+                                                        <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Officially Enrolled</div>
+                                                        <template x-if="recData.conversion.can_make_official">
+                                                            <div class="mt-0.5 text-[11.5px] text-slate-600">Every checklist requirement above is verified.</div>
+                                                        </template>
+                                                        <template x-if="!recData.conversion.can_make_official">
+                                                            <div class="mt-0.5 text-[11.5px] text-slate-600">Still required: <span x-text="recData.conversion.unverified.join(', ')"></span></div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    @click="openEnrOfficial({ student_id: recData.header.id, name: recData.header.name, can_make_official: recData.conversion.can_make_official })"
+                                                    :disabled="!recData.conversion.can_make_official"
+                                                    :class="recData.conversion.can_make_official ? 'border-none bg-[#16a34a] text-white cursor-pointer' : 'border-slate-200 bg-white text-slate-300 cursor-not-allowed dark:bg-slate-900'"
+                                                    class="flex-none rounded-lg border px-3.5 py-2 text-[11.5px] font-bold"
+                                                >Confirm Official Enrollment</button>
                                             </div>
                                         </div>
                                     </template>
@@ -6591,7 +6832,11 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 </div>
 
                 {{-- New outbound request --}}
-                <div x-show="newOutboundOpen" x-cloak @click="closeNewOutbound()" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                {{-- z-[240], not the usual z-[200] tier: this modal is also
+                     opened from the "Create SF10 Request" button inside the
+                     Student Records drawer (z-[220]), and needs to render
+                     above it rather than silently behind it. --}}
+                <div x-show="newOutboundOpen" x-cloak @click="closeNewOutbound()" class="fixed inset-0 z-[240] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="flex max-h-full w-130 max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-800">
                             <div class="min-w-0">
@@ -8346,7 +8591,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 </div>
 
                 {{-- Enrollment: confirm official enrollment --}}
-                <div x-show="enrOfficialOf" x-cloak @click="closeEnrOfficial()" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                <div x-show="enrOfficialOf" x-cloak @click="closeEnrOfficial()" class="fixed inset-0 z-[240] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
                         <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
                             <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dcfce7]"><iconify-icon icon="solar:verified-check-bold" width="18" class="text-[#16a34a]"></iconify-icon></div>

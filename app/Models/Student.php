@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
-use App\Support\GradeSheet;
 use App\Support\Strand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -151,6 +150,21 @@ class Student extends Model
         self::POST_ALUMNI => 'Alumni',
     ];
 
+    /* ---- How this row came to exist ---- */
+
+    public const SOURCE_ADMISSION = 'admission';
+
+    public const SOURCE_IMPORT = 'import';
+
+    public const SOURCE_MANUAL = 'manual';
+
+    /** @var array<string, string> */
+    public const SOURCE_LABELS = [
+        self::SOURCE_ADMISSION => 'Admission',
+        self::SOURCE_IMPORT => 'Batch Import',
+        self::SOURCE_MANUAL => 'Manual',
+    ];
+
     /* ---- School Form 10, the permanent academic record ---- */
 
     public const SF10_ON_FILE = 'on_file';
@@ -229,21 +243,44 @@ class Student extends Model
         return $this->hasMany(StudentReportCard::class);
     }
 
-    /**
-     * The final rating in each learning area, one row per subject per cycle.
-     *
-     * What a report card's general average is computed *from*. The card holds
-     * the summary and the promotion decision; these hold the marks behind it,
-     * which is what makes the summary checkable. See {@see GradeSheet}.
-     */
-    public function subjectGrades(): HasMany
-    {
-        return $this->hasMany(StudentSubjectGrade::class);
-    }
-
     public function withdrawals(): HasMany
     {
         return $this->hasMany(StudentWithdrawal::class);
+    }
+
+    public function schoolRecordRequests(): HasMany
+    {
+        return $this->hasMany(SchoolRecordRequest::class);
+    }
+
+    /**
+     * `Student::create()` does not reflect the column's DB-level default back
+     * onto the in-memory model, so a freshly created row can read `source` as
+     * null in the same request even though the database itself never stores
+     * one — the same gotcha `sf10_status` has. Null reads as the default the
+     * column actually carries, `admission`, rather than crashing or lying
+     * about a badge that shouldn't show.
+     */
+    public function sourceLabel(): string
+    {
+        $source = $this->source ?: self::SOURCE_ADMISSION;
+
+        return self::SOURCE_LABELS[$source] ?? $source;
+    }
+
+    /**
+     * The most recent outbound request MMSC raised for this learner's SF10 —
+     * the record-transfer workflow the SF10 requirement in Documents &
+     * Compliance is actually driven by, not the manual dropdown in Basic
+     * Information.
+     */
+    public function latestOutboundSf10Request(): ?SchoolRecordRequest
+    {
+        return $this->schoolRecordRequests()
+            ->outbound()
+            ->latest('id')
+            ->get()
+            ->first(fn (SchoolRecordRequest $r) => in_array('sf10', (array) $r->documents, true));
     }
 
     /**
@@ -307,6 +344,42 @@ class Student extends Model
     public function accountingCharges(): HasMany
     {
         return $this->hasMany(AccountingCharge::class);
+    }
+
+    /* -----------------------------------------------------------------
+     | The enrolled-learner ledger.
+     |
+     | An assessment is the school's own bill for the year; charges above
+     | are what other offices raised on top of it. A learner with no
+     | assessment row is "Assessment Pending" — the absence IS the state,
+     | the same rule a missing `student_clearances` row follows, so batch
+     | import has no accounting write to perform and invents no figure.
+     |----------------------------------------------------------------- */
+
+    public function assessments(): HasMany
+    {
+        return $this->hasMany(StudentAssessment::class);
+    }
+
+    /**
+     * This year's live assessment, or null while none has been drawn up.
+     *
+     * A voided one is deliberately not returned: it is kept for audit, and
+     * a learner whose assessment was voided is back to Assessment Pending.
+     * Draft is returned so the Cashier can resume the one they started.
+     */
+    public function currentAssessment(): ?StudentAssessment
+    {
+        return $this->assessments
+            ->where('academic_year', $this->academic_year)
+            ->reject(fn (StudentAssessment $a) => $a->isVoided())
+            ->sortByDesc('id')
+            ->first();
+    }
+
+    public function studentPayments(): HasMany
+    {
+        return $this->hasMany(StudentPayment::class);
     }
 
     /* -----------------------------------------------------------------
@@ -783,6 +856,14 @@ class Student extends Model
      * Every deferred document must have been received *and* verified, and any
      * Affidavit of Undertaking MMSC demanded must itself be verified. An upload
      * on its own never satisfies this — the conversion stays an explicit act.
+     *
+     * A batch-imported learner has no application, so the branch above never
+     * applies to them — nothing was ever "deferred", because import raises
+     * every requirement at Pending with no to-follow concept at all. Without a
+     * gate of its own here, an imported learner converted the instant they
+     * were marked Temporarily Enrolled, regardless of whether their PSA/SF9
+     * checklist had been verified. Import-sourced learners are gated instead
+     * on every one of their own {@see directDocuments()} being verified.
      */
     public function canBeMadeOfficial(): bool
     {
@@ -790,11 +871,16 @@ class Student extends Model
             return false;
         }
 
+        if ($this->application === null) {
+            return $this->source !== self::SOURCE_IMPORT
+                || $this->directDocuments->every(fn (AdmissionDocument $doc) => $doc->isVerified());
+        }
+
         if ($this->outstandingDocuments()->isNotEmpty()) {
             return false;
         }
 
-        return $this->application === null || $this->application->digitalScreeningComplete();
+        return $this->application->digitalScreeningComplete();
     }
 
     /**

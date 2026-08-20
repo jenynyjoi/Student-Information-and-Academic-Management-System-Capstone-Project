@@ -12,7 +12,6 @@ use App\Models\StudentReportCard;
 use App\Models\StudentWithdrawal;
 use App\Models\User;
 use App\Support\AcademicTerm;
-use App\Support\Curriculum;
 use App\Support\DocumentClearance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -43,16 +42,16 @@ class AdviserPortalTest extends TestCase
     }
 
     /**
-     * Put a full set of final subject grades behind a learner's cycle.
+     * Record a learner's term result.
      *
-     * The general average is derived from these and can no longer be typed, so
-     * every test that submits a report card has to encode the marks underneath
-     * it first — which is the whole point of the grade layer and is why this
-     * helper exists rather than a shortcut that writes the average directly.
+     * MMSC has no Subject Teacher role, so the general average is the figure of
+     * record — reported by the subject teachers off-system and typed (or
+     * imported) by the adviser. There is no learning-area layer to build it out
+     * of, which is why this helper posts one number.
      *
-     * `$average` is produced exactly: every learning area gets it, so the mean
-     * is it. `$failing` marks that many of them below the passing mark instead,
-     * for the deficiency cases.
+     * `$failing` is kept for the deficiency cases: any non-zero value records a
+     * below-passing average instead, since that is now what makes a learner
+     * deficient.
      */
     private function encodeGrades(
         User $adviser,
@@ -62,21 +61,12 @@ class AdviserPortalTest extends TestCase
         int $failing = 0,
     ): void {
         $term ??= AcademicTerm::currentFor($learner->grade_level);
-        $subjects = Curriculum::subjects($learner->grade_level, $learner->strand, $term);
-
-        $this->assertNotEmpty($subjects, 'No curriculum is configured for this learner — the fixture is wrong.');
-
-        $grades = [];
-
-        foreach ($subjects as $i => $subject) {
-            $grades[] = [
-                'code' => $subject['code'],
-                'grade' => $i < $failing ? 70 : $average,
-            ];
-        }
 
         $this->actingAs($adviser)
-            ->postJson("/adviser/learners/{$learner->id}/grades", ['term' => $term, 'grades' => $grades])
+            ->postJson("/adviser/learners/{$learner->id}/grades", [
+                'term' => $term,
+                'general_average' => $failing > 0 ? 72 : $average,
+            ])
             ->assertOk();
     }
 
@@ -398,20 +388,22 @@ class AdviserPortalTest extends TestCase
             ->postJson("/adviser/learners/{$learner->id}/academics/submit", ['eosy_result' => Student::EOSY_PROMOTED])
             ->assertStatus(422)->assertJsonValidationErrors('card');
 
-        // And it names the learning areas rather than saying "a general
-        // average is required" about a field nobody can type into.
-        $this->assertStringContainsString('No final grade recorded', $response->json('errors.card.0'));
+        // The average is the figure of record now, so that is what is asked
+        // for — named against the cycle it belongs to.
+        $this->assertStringContainsString('general average is required', $response->json('errors.card.0'));
     }
 
+    /**
+     * Nothing can read a deficiency off failing marks any more, so the adviser
+     * has to name the learning areas — "Conditionally Promoted" with nothing
+     * named tells the receiving school and the family nothing they can act on.
+     */
     public function test_a_deficient_result_must_name_the_subjects(): void
     {
         $adviser = $this->adviser();
         $learner = $this->learner($this->section($adviser));
 
-        // Every learning area passed, so nothing is deficient — recording the
-        // learner as conditionally promoted would have the card contradict the
-        // marks underneath it.
-        $this->encodeGrades($adviser, $learner, 88);
+        $this->encodeGrades($adviser, $learner, 72);
 
         $response = $this->actingAs($adviser)
             ->postJson("/adviser/learners/{$learner->id}/academics/submit", [
@@ -420,7 +412,16 @@ class AdviserPortalTest extends TestCase
             ])
             ->assertStatus(422)->assertJsonValidationErrors('card');
 
-        $this->assertStringContainsString('below the passing mark', $response->json('errors.card.0'));
+        $this->assertStringContainsString('needing intervention', $response->json('errors.card.0'));
+
+        // Named, and it goes through.
+        $this->actingAs($adviser)
+            ->postJson("/adviser/learners/{$learner->id}/academics/submit", [
+                'eosy_result' => Student::EOSY_CONDITIONALLY_PROMOTED,
+                'back_subjects' => 'Mathematics, Science',
+                'remarks' => 'Promoted on remediation.',
+            ])
+            ->assertOk();
     }
 
     /** Completer is only a real outcome where a learner finishes a level. */

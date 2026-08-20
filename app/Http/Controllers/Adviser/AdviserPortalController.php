@@ -7,7 +7,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Support\AdviserPortalPresenter;
 use App\Support\ClassRosterPresenter;
-use App\Support\PdfRenderer;
+use App\Support\MasterListExporter;
 use App\Support\Sf1Exporter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -66,28 +66,26 @@ class AdviserPortalController extends Controller
         ]);
     }
 
-    /** The printable class roster; degrades to HTML when Chromium is absent. */
+    /**
+     * The Class Master List, on MMSC's own letterhead form.
+     *
+     * An .xlsx written into the school's real template rather than a PDF drawn
+     * from scratch, so what comes out is the document the adviser and the
+     * Registrar actually sign. Needs no Chromium, so there is no fallback path.
+     */
     public function exportRoster(Request $request, Section $section): Response|StreamedResponse
     {
         self::assertOwnSection($request, $section);
 
-        $html = view('registrar.class-roster', [
-            'roster' => ClassRosterPresenter::payload($section),
-            'school' => config('mmsc.school.name'),
-            'academicYear' => $section->academic_year,
-        ])->render();
-
-        $pdf = PdfRenderer::render($html);
-
-        if ($pdf === null) {
-            return response($html, 200, ['Content-Type' => 'text/html']);
+        try {
+            $bytes = MasterListExporter::render($section);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['export' => $e->getMessage()]);
         }
 
-        $slug = preg_replace('/[^A-Za-z0-9]+/', '-', $section->displayName());
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="Class-Roster-'.trim((string) $slug, '-').'.pdf"',
+        return response($bytes, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.MasterListExporter::filename($section).'"',
         ]);
     }
 

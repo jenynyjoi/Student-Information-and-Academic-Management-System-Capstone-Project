@@ -896,11 +896,27 @@ class LearnerImportTest extends TestCase
         $this->assertGreaterThan(0, $student->checklistDocuments()->count());
 
         // ...but nothing on it is a *deferral*. `outstandingDocuments()` means
-        // "the Registrar agreed this could follow later", which is what holds a
-        // learner at Temporarily Enrolled. An imported checklist is simply
-        // paperwork nobody has handed in yet, and must not gate that.
+        // "the Registrar agreed this could follow later" — the "To Follow"
+        // concept an admission-sourced applicant can invoke and an import
+        // never raises at all. A pending checklist item is a different fact:
+        // paperwork nobody has handed in yet, which is exactly what still
+        // gates the conversion below, just through its own gate rather than
+        // this one.
         $this->assertSame(0, $student->outstandingDocuments()->count());
-        $this->assertTrue($student->canBeMadeOfficial());
+
+        // Registered but unverified: still held at Temporarily Enrolled.
+        $this->assertFalse($student->fresh()->canBeMadeOfficial());
+
+        foreach ($student->directDocuments as $document) {
+            $document->forceFill([
+                'status' => AdmissionDocument::VERIFIED_ORIGINAL,
+                'verified_at' => now(),
+            ])->save();
+        }
+
+        // Every requirement sighted: the Registrar's explicit "Confirm
+        // Official Enrollment" act is now available.
+        $this->assertTrue($student->fresh()->canBeMadeOfficial());
     }
 
     public function test_the_import_creates_no_assessment_payment_or_charge(): void

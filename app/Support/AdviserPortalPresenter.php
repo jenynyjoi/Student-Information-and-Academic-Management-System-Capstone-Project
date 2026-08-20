@@ -7,7 +7,6 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentClearance;
 use App\Models\StudentReportCard;
-use App\Models\StudentSubjectGrade;
 use App\Models\StudentWithdrawal;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -59,18 +58,6 @@ final class AdviserPortalPresenter
             ->get()
             ->groupBy('student_id');
 
-        /*
-         * Every subject grade for the whole roster in one query, grouped by
-         * learner. A GradeSheet built per learner per cycle would be a query
-         * each — forty learners times three Senior High terms is a hundred and
-         * twenty round-trips to Supabase for one page load.
-         */
-        $grades = StudentSubjectGrade::query()
-            ->whereIn('student_id', $students->pluck('id'))
-            ->where('academic_year', $academicYear)
-            ->get()
-            ->groupBy('student_id');
-
         return [
             'academic_year' => $academicYear,
             'adviser' => [
@@ -84,11 +71,9 @@ final class AdviserPortalPresenter
             'roster' => $students->map(fn (Student $s) => self::learner(
                 $s,
                 collect($cards->get($s->id) ?? []),
-                collect($grades->get($s->id) ?? []),
-                $academicYear,
             ))->values()->all(),
 
-            'stats' => self::stats($sections, $students, $cards, $grades, $academicYear),
+            'stats' => self::stats($sections, $students, $cards),
             'clearance' => self::clearanceTasks($students),
             'transferees' => self::transferees($students),
             'compliance' => self::compliance($students),
@@ -117,16 +102,16 @@ final class AdviserPortalPresenter
                 'checklist' => array_values((array) config('mmsc.adviser.clearance_checklist', [])),
 
                 /*
-                 * The marks a final rating is judged against. Sent so the
-                 * encoding grid can colour a failing subject and refuse an
-                 * out-of-range figure before the request — the endpoint checks
-                 * all three again, as always.
+                 * The bounds a general average is judged against. Sent so the
+                 * form can flag a below-passing figure and refuse an
+                 * out-of-range one before the request — the endpoint checks
+                 * them again, as always.
                  */
                 'grading' => [
-                    'passing_grade' => Curriculum::passingGrade(),
-                    'min_grade' => Curriculum::minGrade(),
-                    'max_grade' => Curriculum::maxGrade(),
-                    'decimals' => Curriculum::decimals(),
+                    'passing_average' => (float) config('mmsc.term_results.passing_average', 75),
+                    'min_average' => (float) config('mmsc.term_results.min_average', 60),
+                    'max_average' => (float) config('mmsc.term_results.max_average', 100),
+                    'decimals' => (int) config('mmsc.term_results.decimals', 2),
                 ],
                 'roster_filters' => ['Active', 'Officially Enrolled', 'Temporarily Enrolled', 'Departing', 'All'],
                 'presented_kinds' => collect(AdmissionDocument::PRESENTED_LABELS)
@@ -240,7 +225,7 @@ final class AdviserPortalPresenter
      * @param  Collection<int, StudentReportCard>  $cards  every cycle's card for this learner
      * @return array<string, mixed>
      */
-    private static function learner(Student $student, Collection $cards, Collection $grades, string $academicYear): array
+    private static function learner(Student $student, Collection $cards): array
     {
         $outstanding = $student->outstandingDocuments();
         $withdrawal = $student->pendingWithdrawal();
@@ -312,39 +297,19 @@ final class AdviserPortalPresenter
             ],
 
             /*
-             * The cycle this learner's final grades belong to. Elementary and
-             * Junior High have one; Senior High has two, and the adviser
-             * encodes each separately. Never a quarter — MMSC does not run
-             * quarterly encoding, and a screen offering one would be describing
-             * a process the school does not have.
+             * The cycle this learner's term result belongs to. Elementary and
+             * Junior High have one; Senior High has three, each recorded
+             * separately. Never a quarter — MMSC does not run quarterly
+             * encoding, and a screen offering one would be describing a process
+             * the school does not have.
              */
             'cycle' => AcademicTerm::cycleFor($student),
 
-            /*
-             * The subject grades behind the average, per cycle. This is the
-             * layer the promotion screen now rests on: the adviser no longer
-             * types a general average anywhere, so the encoding grid and the
-             * readiness counters both read from here.
-             */
-            'grade_sheets' => collect(AcademicTerm::termsFor($student->grade_level))
-                ->mapWithKeys(fn (string $term) => [
-                    $term => GradeSheet::fromRows($student, $academicYear, $term, $grades)->payload(),
-                ])
-                ->all(),
-
-            'grades' => GradeSheet::fromRows(
-                $student, $academicYear, AcademicTerm::currentFor($student->grade_level), $grades
-            )->payload(),
-
-            // Keyed by cycle so the encoding form can switch between an SHS
-            // learner's three terms without a second request.
+            // Keyed by cycle so the form can switch between an SHS learner's
+            // three terms without a second request.
             'report_cards' => collect(AcademicTerm::termsFor($student->grade_level))
                 ->mapWithKeys(fn (string $term) => [
-                    $term => self::card(
-                        $cards->firstWhere('term', $term),
-                        $term,
-                        GradeSheet::fromRows($student, $academicYear, $term, $grades),
-                    ),
+                    $term => self::card($cards->firstWhere('term', $term), $term, $student),
                 ])
                 ->all(),
 
@@ -353,15 +318,13 @@ final class AdviserPortalPresenter
             'report_card' => self::card(
                 $cards->firstWhere('term', AcademicTerm::currentFor($student->grade_level)),
                 AcademicTerm::currentFor($student->grade_level),
-                GradeSheet::fromRows(
-                    $student, $academicYear, AcademicTerm::currentFor($student->grade_level), $grades
-                ),
+                $student,
             ),
         ];
     }
 
     /** @return array<string, mixed> */
-    private static function card(?StudentReportCard $card, string $term = AcademicTerm::FULL_YEAR, ?GradeSheet $sheet = null): array
+    private static function card(?StudentReportCard $card, string $term = AcademicTerm::FULL_YEAR, ?Student $student = null): array
     {
         if ($card === null) {
             return [
@@ -375,15 +338,15 @@ final class AdviserPortalPresenter
                 'status_fg' => '#475569',
                 'editable' => true,
 
-                // Derived from the subject grades, never typed — null until
-                // every learning area for the cycle carries a rating.
-                'general_average' => $sheet?->generalAverage(),
+                // Nothing recorded yet. Null rather than zero — a cycle with no
+                // result is not a learner who scored nothing.
+                'general_average' => null,
                 'eosy_result' => null,
                 'result_label' => null,
-                'back_subjects' => $sheet?->backSubjectsLine(),
-                'suggested_result' => $sheet?->suggestedResult(),
-                'suggested_label' => $sheet?->suggestedLabel(),
-                'suggestion_note' => $sheet?->suggestionNote(),
+                'back_subjects' => null,
+                'suggested_result' => null,
+                'suggested_label' => null,
+                'departs' => false,
                 'honors' => null,
                 'honors_label' => null,
                 'honors_eligibility' => null,
@@ -391,11 +354,18 @@ final class AdviserPortalPresenter
                 'remarks' => null,
                 'sf9_name' => null,
                 'returned_reason' => null,
-                'issues' => array_merge(
-                    $sheet?->submissionIssues() ?? [],
-                    ['An action taken is required.'],
-                ),
+                'issues' => [
+                    'A general average is required for '.AcademicTerm::label($term).'.',
+                    'An action taken is required.',
+                ],
             ];
+        }
+
+        // Needed for the suggestion, which depends on whether this is an exit
+        // grade. The relation is not always loaded on a card read out of a
+        // grouped collection, so the roster passes the learner it already has.
+        if ($student !== null && ! $card->relationLoaded('student')) {
+            $card->setRelation('student', $student);
         }
 
         return [
@@ -417,12 +387,12 @@ final class AdviserPortalPresenter
             'result_fg' => $card->resultColor()['fg'],
             'back_subjects' => $card->back_subjects,
 
-            // What the encoded grades point at, and the sentence explaining it.
-            // The adviser confirms or departs from it; they do not compute it.
-            'suggested_result' => $sheet?->suggestedResult(),
-            'suggested_label' => $sheet?->suggestedLabel(),
-            'suggestion_note' => $sheet?->suggestionNote(),
-            'departs' => $sheet?->departsFromSuggestion($card->eosy_result) ?? false,
+            // What the average alone points at. The adviser confirms it or
+            // departs from it with a written reason; it is never applied for
+            // them.
+            'suggested_result' => $card->suggestedResult(),
+            'suggested_label' => $card->suggestedLabel(),
+            'departs' => $card->departsFromAverage(),
 
             'honors' => $card->honors,
             'honors_label' => $card->honorsLabel(),
@@ -435,7 +405,7 @@ final class AdviserPortalPresenter
             'submitted_at' => $card->submitted_at?->format('M d, Y'),
             'reviewed_at' => $card->reviewed_at?->format('M d, Y'),
             'published_at' => $card->published_at?->format('M d, Y'),
-            'issues' => $card->submissionIssues($sheet),
+            'issues' => $card->submissionIssues(),
         ];
     }
 
@@ -453,8 +423,6 @@ final class AdviserPortalPresenter
         Collection $sections,
         Collection $students,
         Collection $cards,
-        Collection $grades,
-        string $academicYear,
     ): array {
         $active = $students->reject(fn (Student $s) => $s->hasLeft());
         $temporary = $active->filter(fn (Student $s) => $s->isTemporary());
@@ -466,8 +434,8 @@ final class AdviserPortalPresenter
 
         // "Encoded" means it has left the adviser's hands, not that it has been
         // approved — the adviser's own progress is what this measures. A Senior
-        // High learner counts only once *both* terms are in: half a year's
-        // final grades is not an encoded learner.
+        // High learner counts only once *all three* terms are in: part of a
+        // year's results is not an encoded learner.
         $encoded = $active->filter(
             fn (Student $s) => collect(AcademicTerm::termsFor($s->grade_level))->every(
                 fn (string $term) => (self::cardFor($cards, $s, $term)?->status ?? StudentReportCard::DRAFT)
@@ -476,28 +444,20 @@ final class AdviserPortalPresenter
         );
 
         /*
-         * PROMOTION READINESS. A learner is ready only when every learning area
-         * in the cycle currently being worked carries a final rating — that is
-         * what makes the general average computable, and without it the
-         * promotion screen has nothing to review. Counted at request time like
-         * every other figure in this class.
-         *
-         * `not_configured` is separated from `incomplete` deliberately: one is a
-         * class with grades still to come in, the other is the school never
-         * having said what the grade level teaches. Telling an adviser to chase
-         * grades for subjects nobody has set up would send them after the wrong
-         * person entirely.
+         * PROMOTION READINESS. A learner is ready once the cycle currently being
+         * worked carries a general average — without one the promotion screen
+         * has nothing to review. Counted at request time like every other figure
+         * in this class.
          */
-        $sheets = $active->map(fn (Student $s) => GradeSheet::fromRows(
-            $s,
-            $academicYear,
-            AcademicTerm::currentFor($s->grade_level),
-            collect($grades->get($s->id) ?? []),
-        ));
+        $withResult = $active->filter(
+            fn (Student $s) => self::cardFor($cards, $s, AcademicTerm::currentFor($s->grade_level))
+                ?->general_average !== null
+        );
 
-        $gradesReady = $sheets->filter(fn (GradeSheet $g) => $g->readiness() === GradeSheet::READY);
-        $gradesPending = $sheets->filter(fn (GradeSheet $g) => $g->readiness() === GradeSheet::INCOMPLETE);
-        $unconfigured = $sheets->filter(fn (GradeSheet $g) => $g->readiness() === GradeSheet::NOT_CONFIGURED);
+        $awaitingResult = $active->reject(
+            fn (Student $s) => self::cardFor($cards, $s, AcademicTerm::currentFor($s->grade_level))
+                ?->general_average !== null
+        );
 
         return [
             'sections' => $sections->count(),
@@ -506,18 +466,17 @@ final class AdviserPortalPresenter
             'open_tasks' => $openTasks->count(),
             'encoded' => $encoded->count(),
 
-            'grades_ready' => $gradesReady->count(),
-            'grades_pending' => $gradesPending->count(),
-            'grades_unconfigured' => $unconfigured->count(),
+            'grades_ready' => $withResult->count(),
+            'grades_pending' => $awaitingResult->count(),
             'grades_percent' => $active->isEmpty()
                 ? 0
-                : (int) round($gradesReady->count() / $active->count() * 100),
+                : (int) round($withResult->count() / $active->count() * 100),
             'encoding_total' => $active->count(),
             'encoding_percent' => $active->isEmpty()
                 ? 0
                 : (int) round($encoded->count() / $active->count() * 100),
 
-            // The four alert lines on the dashboard. Only non-zero ones are
+            // The alert lines on the dashboard. Only non-zero ones are
             // rendered — an alert list padded with zeroes trains people to skim
             // past it.
             'alerts' => array_values(array_filter([
@@ -527,8 +486,8 @@ final class AdviserPortalPresenter
                     'transferee verification', 'transferee verifications', 'pending', 'transferee'
                 ),
                 self::alert(
-                    $gradesPending->count(),
-                    'learner', 'learners', 'with final grades still to come in', 'grades'
+                    $awaitingResult->count(),
+                    'learner', 'learners', 'with no term result recorded yet', 'grades'
                 ),
                 self::alert(
                     $active->count() - $encoded->count(),

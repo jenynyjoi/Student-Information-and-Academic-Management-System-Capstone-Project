@@ -7,13 +7,10 @@ use App\Models\AuditLog;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentReportCard;
-use App\Models\StudentSubjectGrade;
 use App\Support\AcademicTerm;
 use App\Support\AdviserPortalPresenter;
-use App\Support\Curriculum;
 use App\Support\GradeImportParser;
 use App\Support\GradeImportTemplate;
-use App\Support\GradeSheet;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,25 +19,32 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Final subject grades — the layer the general average is computed from.
+ * Term results — the general average a learner earned for one cycle.
  *
- * THIS IS NOT A GRADEBOOK AND MUST NOT BECOME ONE. What is recorded here is the
- * *final rating* a subject teacher arrived at in their own class record. There
- * are no quizzes, no activities, no component weights and no attendance, and
- * no endpoint here computes a subject grade from parts. MMSC's system keeps an
- * academic record and makes a promotion decision; the classroom work behind a
- * rating belongs to the teacher who did it.
+ * THIS IS NOT A GRADEBOOK AND MUST NOT BECOME ONE. MMSC has no Subject Teacher
+ * role: each subject teacher computes their own final ratings off-system and
+ * reports a *term result* to the Class Adviser, who records that one figure
+ * here. There are no quizzes, no activities, no component weights, no attendance
+ * and no learning-area breakdown — the classroom work behind a result belongs to
+ * the teacher who did it.
  *
- * Two ways in, one set of rules. The adviser types a learner's grades at the
- * counter, or imports the whole class from a sheet — and both land in the same
- * table through the same validation, so a batch can never write something the
- * form would have refused.
+ * THE AVERAGE IS THE FIGURE OF RECORD, AND NOTHING CHECKS ITS ARITHMETIC. It is
+ * typed or imported, not derived, which is a deliberate trade the school made
+ * when it decided the adviser should not be re-keying a breakdown their teachers
+ * had already reduced to one number. What is still enforced is the range, so a
+ * mistyped 9 or 910 cannot reach a permanent record, and a contradiction between
+ * the average and the action taken beside it asks for a written reason.
  *
- * THE CARD'S LOCK IS THE GRADES' LOCK. A cycle whose report card has left the
- * adviser's hands is closed to grade edits too. A general average that can
- * still move after the card was submitted is not a submission, and letting the
- * marks change underneath a card sitting in an approver's queue would be the
- * quietest possible way to corrupt a permanent record.
+ * Two ways in, one set of rules. The adviser types a learner's result at the
+ * counter, or imports the whole class from a sheet — and both land on the same
+ * `student_report_cards` row through the same validation, so a batch can never
+ * write something the form would have refused.
+ *
+ * THE CARD'S LOCK IS THE RESULT'S LOCK. A cycle whose card has left the
+ * adviser's hands is closed to edits. A general average that can still move
+ * after the card was submitted is not a submission, and letting it change
+ * underneath a card sitting in an approver's queue would be the quietest
+ * possible way to corrupt a permanent record.
  *
  * EVERY IMPORT STEP RE-READS THE FILE AND RE-VALIDATES AGAINST THE LIVE
  * DATABASE. The preview is advice; the commit is the decision, and it re-derives
@@ -50,15 +54,14 @@ use Illuminate\Validation\ValidationException;
 class AdviserGradeController extends Controller
 {
     /* ------------------------------------------------------------------
-     | Encoding by hand
+     | Recording by hand
      |----------------------------------------------------------------- */
 
     /**
-     * Record one learner's final grades for a cycle.
+     * Record one learner's term result.
      *
-     * Takes the whole set at once rather than a subject at a time: the adviser
-     * is reading a grade sheet across, and a save per cell would leave a
-     * half-entered learner behind on a dropped connection.
+     * Creates the cycle's card if it does not exist yet: the result *is* the
+     * card, so there is nothing to open separately first.
      */
     public function save(Request $request, Student $student): JsonResponse
     {
@@ -67,54 +70,48 @@ class AdviserGradeController extends Controller
 
         self::assertCycleOpen($student, $term);
 
-        $catalog = collect(Curriculum::subjects($student->grade_level, $student->strand, $term))
-            ->keyBy('code');
+        $min = (float) config('mmsc.term_results.min_average', 60);
+        $max = (float) config('mmsc.term_results.max_average', 100);
 
-        if ($catalog->isEmpty()) {
-            throw ValidationException::withMessages([
-                'grades' => Curriculum::unconfiguredNotice($student->grade_level, $student->strand, $term),
-            ]);
-        }
-
-        $request->validate([
-            'grades' => ['required', 'array'],
-            'grades.*.code' => ['required', 'string'],
-            'grades.*.grade' => ['nullable', 'numeric', 'min:'.Curriculum::minGrade(), 'max:'.Curriculum::maxGrade()],
-            'grades.*.remarks' => ['nullable', 'string', 'max:120'],
+        $data = $request->validate([
+            // Nullable: clearing a figure entered in error is a legitimate act,
+            // and a blank reads as "not yet recorded" rather than as a zero.
+            'general_average' => ['nullable', 'numeric', 'min:'.$min, 'max:'.$max],
+            'remarks' => ['nullable', 'string', 'max:2000'],
         ], [
-            'grades.*.grade.min' => 'A final rating must be between '.(int) Curriculum::minGrade()
-                .' and '.(int) Curriculum::maxGrade().'.',
-            'grades.*.grade.max' => 'A final rating must be between '.(int) Curriculum::minGrade()
-                .' and '.(int) Curriculum::maxGrade().'.',
+            'general_average.min' => 'A general average must be between '
+                .self::trim($min).' and '.self::trim($max).'.',
+            'general_average.max' => 'A general average must be between '
+                .self::trim($min).' and '.self::trim($max).'.',
         ]);
 
-        $written = 0;
+        $raw = $data['general_average'] ?? null;
 
-        DB::transaction(function () use ($request, $student, $term, $catalog, &$written) {
-            foreach ((array) $request->input('grades', []) as $row) {
-                $code = strtoupper(trim((string) ($row['code'] ?? '')));
+        $average = ($raw === null || $raw === '')
+            ? null
+            : round((float) $raw, (int) config('mmsc.term_results.decimals', 2));
 
-                // A learning area not in this cycle's curriculum is refused
-                // rather than filed: it would sit in the table counting toward
-                // nothing, and the adviser would never see it again to fix it.
-                if (! $catalog->has($code)) {
-                    throw ValidationException::withMessages([
-                        'grades' => $code.' is not one of this learner\'s learning areas for '
-                            .AcademicTerm::label($term).'.',
-                    ]);
-                }
+        $card = self::cardFor($student, $term);
 
-                self::write($student, $term, $catalog->get($code), $row, $request->user()->id, StudentSubjectGrade::SOURCE_MANUAL);
-                $written++;
-            }
-        });
+        $card->forceFill([
+            'general_average' => $average,
+            // Absent from the request leaves what is already there; an empty
+            // string is the adviser deliberately clearing the note.
+            'remarks' => $request->exists('remarks') ? ($data['remarks'] ?? null) : $card->remarks,
+        ])->save();
 
-        self::refreshCard($student, $term);
+        self::syncHonors($card);
+
+        AuditLog::record(
+            'Term result recorded — '.AcademicTerm::label($term).': '
+                .($average === null ? 'cleared' : self::trim($average)),
+            $student->student_no.' — '.$student->fullName(),
+            'adviser',
+        );
 
         return $this->fresh(
             $request,
-            $student->fullName().' — '.$written.' final grade'.($written === 1 ? '' : 's')
-                .' saved for '.AcademicTerm::label($term).'.'
+            $student->fullName().' — '.AcademicTerm::label($term).' result saved.'
         );
     }
 
@@ -123,12 +120,12 @@ class AdviserGradeController extends Controller
      |----------------------------------------------------------------- */
 
     /**
-     * The blank sheet, pre-filled with this class's learners and subjects.
+     * The blank sheet, pre-filled with this class's learners.
      *
      * Handing out an empty grid and asking the adviser to type forty names back
      * in is how an import picks up the errors it then reports. The learners are
-     * already down the side, keyed by LRN, and the learning areas are already
-     * across the top — the adviser fills in grades and nothing else.
+     * already down the page, keyed by LRN, with the term already stated — the
+     * adviser fills in the average and remarks and nothing else.
      */
     public function template(Request $request, Section $section): Response
     {
@@ -137,13 +134,9 @@ class AdviserGradeController extends Controller
         $term = self::sectionTerm($request, $section);
         $format = $request->query('format') === 'csv' ? 'csv' : 'xlsx';
 
-        try {
-            [$bytes, $filename, $mime] = $format === 'csv'
-                ? GradeImportTemplate::csv($section, $term)
-                : GradeImportTemplate::workbook($section, $term);
-        } catch (\RuntimeException $e) {
-            throw ValidationException::withMessages(['template' => $e->getMessage()]);
-        }
+        [$bytes, $filename, $mime] = $format === 'csv'
+            ? GradeImportTemplate::csv($section, $term)
+            : GradeImportTemplate::workbook($section, $term);
 
         return response($bytes, 200, [
             'Content-Type' => $mime,
@@ -184,34 +177,29 @@ class AdviserGradeController extends Controller
         }
 
         $learners = 0;
-        $grades = 0;
 
-        DB::transaction(function () use ($parsed, $request, $term, &$learners, &$grades) {
+        DB::transaction(function () use ($parsed, $term, &$learners) {
             foreach ($parsed->importable() as $row) {
+                /** @var Student $student */
                 $student = $row['student'];
 
-                foreach ($row['grades'] as $grade) {
-                    self::write(
-                        $student,
-                        $term,
-                        ['code' => $grade['code'], 'name' => $grade['name']],
-                        ['grade' => $grade['value'], 'remarks' => null],
-                        $request->user()->id,
-                        StudentSubjectGrade::SOURCE_IMPORT,
-                    );
-                    $grades++;
-                }
+                $card = self::cardFor($student, $term);
 
+                $card->forceFill([
+                    'general_average' => $row['average'],
+                    // A blank remarks column leaves whatever the adviser already
+                    // typed alone — an import supplies figures, and silently
+                    // erasing a note nobody re-entered would be a surprise.
+                    'remarks' => $row['remarks'] ?? $card->remarks,
+                ])->save();
+
+                self::syncHonors($card);
                 $learners++;
             }
         });
 
-        foreach ($parsed->importable() as $row) {
-            self::refreshCard($row['student'], $term);
-        }
-
         AuditLog::record(
-            'Imported '.$grades.' final grade(s) for '.$learners.' learner(s) — '
+            'Imported '.$learners.' term result(s) — '
                 .$section->displayName().', '.AcademicTerm::label($term),
             $section->displayName(),
             'adviser',
@@ -219,8 +207,8 @@ class AdviserGradeController extends Controller
 
         return $this->fresh(
             $request,
-            $grades.' final grade'.($grades === 1 ? '' : 's').' imported for '.$learners
-                .' learner'.($learners === 1 ? '' : 's').'.',
+            $learners.' term result'.($learners === 1 ? '' : 's').' imported for '
+                .$section->displayName().'.',
             $parsed->payload(),
         );
     }
@@ -234,7 +222,7 @@ class AdviserGradeController extends Controller
         $request->validate([
             'file' => [
                 'required', 'file', 'mimes:xlsx,xls,csv,txt',
-                'max:'.(int) config('mmsc.curriculum.import.max_upload_kb', 5120),
+                'max:'.(int) config('mmsc.term_results.import.max_upload_kb', 5120),
             ],
         ]);
 
@@ -246,74 +234,53 @@ class AdviserGradeController extends Controller
     }
 
     /**
-     * Write one learning area's rating.
+     * The cycle's card, created on first touch.
      *
-     * `subject_name` is stored alongside the code because the catalog is config
-     * and a school renames a learning area between years — a grade that read its
-     * name live would silently restate what it was awarded for.
-     *
-     * @param  array{code: string, name: string}  $subject
-     * @param  array<string, mixed>  $row
+     * The term result *is* the card — there is no separate record underneath it
+     * any more — so recording a figure for a cycle nobody has opened yet simply
+     * opens it, as a draft.
      */
-    private static function write(Student $student, string $term, array $subject, array $row, int $userId, string $source): void
+    private static function cardFor(Student $student, string $term): StudentReportCard
     {
-        $value = $row['grade'] ?? null;
-
-        StudentSubjectGrade::updateOrCreate(
+        return StudentReportCard::firstOrCreate(
             [
                 'student_id' => $student->id,
                 'academic_year' => $student->academic_year,
                 'term' => $term,
-                'subject_code' => $subject['code'],
             ],
-            [
-                'subject_name' => $subject['name'],
-                'final_grade' => $value === '' || $value === null ? null : round((float) $value, 2),
-                'remarks' => $row['remarks'] ?? null,
-                'source' => $source,
-                'encoded_by' => $userId,
-                'encoded_at' => now(),
-            ],
+            ['status' => StudentReportCard::DRAFT],
         );
     }
 
     /**
-     * Re-derive the card's general average from the grades just written.
+     * Re-check a recommended honor against the new average.
      *
-     * The average is never typed, so it has to be recomputed at the one moment
-     * it can change. Only ever touches a draft — a submitted card is closed, and
-     * `assertCycleOpen()` has already refused a write against one.
+     * Honors eligibility is derived from the average and the action taken, so a
+     * corrected figure has to re-run it — otherwise a card keeps an eligibility
+     * decided against a number that has since moved.
      */
-    private static function refreshCard(Student $student, string $term): void
+    private static function syncHonors(StudentReportCard $card): void
     {
-        $card = StudentReportCard::query()
-            ->where('student_id', $student->id)
-            ->where('academic_year', $student->academic_year)
-            ->where('term', $term)
-            ->first();
-
-        if ($card === null || ! $card->isEditable()) {
+        if (blank($card->honors)) {
             return;
         }
 
-        $sheet = GradeSheet::for($student, $card->academic_year, $term);
+        $evaluated = StudentReportCard::evaluateHonors(
+            $card->honors,
+            $card->eosy_result,
+            $card->general_average,
+        );
 
         $card->forceFill([
-            'general_average' => $sheet->generalAverage(),
-            'back_subjects' => StudentReportCard::resultNeedsBackSubjects($card->eosy_result)
-                ? $sheet->backSubjectsLine()
-                : null,
-            'honors_eligibility' => ($h = StudentReportCard::evaluateHonors(
-                $card->honors, $card->eosy_result, $sheet->generalAverage()
-            ))['eligibility'],
-            'honors_note' => $h['note'],
+            'honors_eligibility' => $evaluated['eligibility'],
+            'honors_note' => $evaluated['note'],
         ])->save();
     }
 
     /**
-     * Refuse a grade edit once the cycle's card has left the adviser.
+     * Refuse an edit once the cycle's card has left the adviser.
      *
-     * A report card sitting in an approver's queue is a statement about marks
+     * A report card sitting in an approver's queue is a statement about a result
      * that must not move underneath it.
      */
     private static function assertCycleOpen(Student $student, string $term): void
@@ -326,9 +293,9 @@ class AdviserGradeController extends Controller
 
         if ($card !== null && ! $card->isEditable()) {
             throw ValidationException::withMessages([
-                'grades' => 'The '.strtolower($card->termLabel()).' entry for '.$student->fullName()
-                    .' has already been submitted, so its grades can no longer be changed. '
-                    .'Ask the Registrar or School Head to return it if a rating is wrong.',
+                'general_average' => 'The '.strtolower($card->termLabel()).' entry for '.$student->fullName()
+                    .' has already been submitted, so its result can no longer be changed. '
+                    .'Ask the Registrar or School Head to return it if the figure is wrong.',
             ]);
         }
     }
@@ -373,6 +340,12 @@ class AdviserGradeController extends Controller
         }
 
         return $requested;
+    }
+
+    /** 75.00 reads as 75; 84.50 reads as 84.5. */
+    private static function trim(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
     }
 
     /** @param  array<string, mixed>|null  $preview */

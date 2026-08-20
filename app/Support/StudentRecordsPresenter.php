@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
 use App\Models\Student;
@@ -124,7 +125,7 @@ final class StudentRecordsPresenter
     {
         $student->loadMissing([
             'section.adviser', 'clearances.updatedBy', 'academicRecords',
-            'application.documents',
+            'application.documents', 'directDocuments',
         ]);
 
         $student->loadMissing('withdrawals');
@@ -137,6 +138,16 @@ final class StudentRecordsPresenter
             // (grouped, formatted, blanks dropped) and this one is the record.
             'editable' => self::editable($student),
             'documents' => self::documents($student),
+            // The SF10 requirement, kept apart from `documents`: it isn't an
+            // AdmissionDocument row at all — DepEd Order 54 s. 2016 moves a
+            // permanent record school-to-school, not by upload, so this reads
+            // sf10_status and the outbound record-transfer workflow instead.
+            'sf10' => self::sf10Record($student),
+            // Only set for a batch-imported learner still Temporarily
+            // Enrolled — an admission-sourced one already has this exact
+            // conversion on the Enrollment Status screen, and null here keeps
+            // the button from being offered twice for the same act.
+            'conversion' => self::conversion($student),
             'academic_history' => self::academicHistory($student),
             'clearance' => self::clearance($student),
             'withdrawal' => self::withdrawal($student),
@@ -306,6 +317,14 @@ final class StudentRecordsPresenter
             // Clearance / Financial Clearance / SF10 Release — separate from
             // Student Status, shown alongside it rather than folded into it.
             'hold' => self::holdIndicators($student),
+
+            // A provenance badge, not a status: only surfaced when it isn't
+            // the common case, the same "flag the exception" convention
+            // is_walk_in and correction_pending already follow — admission is
+            // the overwhelming majority of records, so naming it on every
+            // single one would be noise with no informational value.
+            'source' => $student->source ?: Student::SOURCE_ADMISSION,
+            'source_label' => ($student->source && $student->source !== Student::SOURCE_ADMISSION) ? $student->sourceLabel() : null,
         ];
     }
 
@@ -375,46 +394,167 @@ final class StudentRecordsPresenter
      * The requirements checklist, with scan and hard copy tracked separately —
      * a verified scan is not a document in the drawer.
      *
+     * Two routes raise a checklist and this reads both, because Documents &
+     * Compliance is the one place the Registrar checks regardless of where a
+     * learner came from — not a screen that only means something for an
+     * admission-sourced record:
+     *
+     *   Admission   the applicant's own declared checklist —
+     *               `documentChecklist()` derives which items apply (ESC,
+     *               voucher, Good Moral…) from what they answered, so an
+     *               inapplicable item is omitted rather than shown Not
+     *               Applicable.
+     *   Batch import  a fixed, always-required set
+     *               (`mmsc.import.new_intake_documents`) raised directly
+     *               against the learner, with no applicant answers behind it
+     *               to derive anything conditional from.
+     *
+     * A learner is only ever one or the other — `LearnerImporter` refuses to
+     * raise a checklist against a student who already has an application — so
+     * there is nothing to merge here, only to branch on.
+     *
      * @return array<int, array<string, mixed>>
      */
     private static function documents(Student $student): array
     {
         $application = $student->application;
 
-        if ($application === null) {
-            return [];
-        }
+        return $application !== null
+            ? self::admissionDocuments($application)
+            : self::importedDocuments($student);
+    }
 
+    /** @return array<int, array<string, mixed>> */
+    private static function admissionDocuments(AdmissionApplication $application): array
+    {
         $rows = $application->documents->keyBy('doc_key');
 
         return collect($application->documentChecklist())
-            ->map(function (array $definition) use ($rows) {
-                /** @var AdmissionDocument|null $doc */
-                $doc = $rows->get($definition['key']);
-
-                return [
-                    'key' => $definition['key'],
-                    'name' => $definition['name'],
-                    'required' => (bool) ($definition['required'] ?? true),
-
-                    'scan' => self::scanState($doc),
-                    'hard_copy' => self::hardCopyState($doc),
-                    'received_at' => $doc?->received_at?->format('M j, Y')
-                        ?? $doc?->verified_at?->format('M j, Y'),
-                    'status' => $doc?->statusLabel() ?? 'Missing',
-                    'remarks' => $doc?->remarks,
-
-                    // The Affidavit of Undertaking block, only where one was
-                    // actually demanded.
-                    'affidavit' => $doc?->requires_affidavit ? [
-                        'status' => $doc->affidavitLabel(),
-                        'deadline' => $doc->to_follow_deadline?->format('M j, Y'),
-                        'verified' => $doc->affidavit_status === AdmissionDocument::AFFIDAVIT_VERIFIED,
-                        'source' => $doc->to_follow_reason,
-                    ] : null,
-                ];
-            })
+            ->map(fn (array $definition) => self::documentRow(
+                $definition['key'],
+                $definition['name'],
+                (bool) ($definition['required'] ?? true),
+                $rows->get($definition['key']),
+            ))
             ->all();
+    }
+
+    /**
+     * The same row shape, built from the learner's own direct requirements
+     * instead of an application's declared checklist — every item MMSC always
+     * asks a new intake for, so `required` is always true.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function importedDocuments(Student $student): array
+    {
+        return $student->directDocuments
+            ->sortBy('doc_key')
+            ->map(fn (AdmissionDocument $doc) => self::documentRow(
+                $doc->doc_key,
+                EnrollmentStatusPresenter::documentName(null, $doc->doc_key),
+                true,
+                $doc,
+            ))
+            ->values()
+            ->all();
+    }
+
+    /** @return array<string, mixed> */
+    private static function documentRow(string $key, string $name, bool $required, ?AdmissionDocument $doc): array
+    {
+        return [
+            'key' => $key,
+            'name' => $name,
+            'required' => $required,
+
+            'scan' => self::scanState($doc),
+            'hard_copy' => self::hardCopyState($doc),
+            'received_at' => $doc?->received_at?->format('M j, Y')
+                ?? $doc?->verified_at?->format('M j, Y'),
+            'status' => $doc?->statusLabel() ?? 'Missing',
+            'remarks' => $doc?->remarks,
+
+            // The Affidavit of Undertaking block, only where one was actually
+            // demanded — never true for an imported checklist, which raises
+            // nothing beyond the plain requirement.
+            'affidavit' => $doc?->requires_affidavit ? [
+                'status' => $doc->affidavitLabel(),
+                'deadline' => $doc->to_follow_deadline?->format('M j, Y'),
+                'verified' => $doc->affidavit_status === AdmissionDocument::AFFIDAVIT_VERIFIED,
+                'source' => $doc->to_follow_reason,
+            ] : null,
+        ];
+    }
+
+    /**
+     * The "Confirm Official Enrollment" gate for a batch-imported learner.
+     *
+     * `EnrollmentStatusController::makeOfficial()` already performs this exact
+     * act for an admission-sourced learner, offered from the Enrollment
+     * Status screen — but that screen builds its rows from
+     * `fulfillmentDocuments()`, which is always empty with no application, so
+     * an imported learner never appears there to be actioned through it. This
+     * is the same act, surfaced where an imported learner's checklist is
+     * actually visible, reading the same {@see Student::canBeMadeOfficial()}
+     * gate so there is only one rule for what "ready" means.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function conversion(Student $student): ?array
+    {
+        if ($student->source !== Student::SOURCE_IMPORT || ! $student->isTemporary()) {
+            return null;
+        }
+
+        $unverified = $student->directDocuments
+            ->reject(fn (AdmissionDocument $doc) => $doc->isVerified())
+            ->map(fn (AdmissionDocument $doc) => EnrollmentStatusPresenter::documentName(null, $doc->doc_key))
+            ->values()
+            ->all();
+
+        return [
+            'can_make_official' => $student->canBeMadeOfficial(),
+            'unverified' => $unverified,
+        ];
+    }
+
+    /**
+     * The SF10 requirement — never an AdmissionDocument row. DepEd Order 54
+     * s. 2016 moves a permanent record school-to-school, not by upload, so
+     * this reads `sf10_status` and the outbound record-transfer request MMSC
+     * raised for it, the same "SF10 workflow" the Basic Information dropdown
+     * also writes to.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sf10Record(Student $student): array
+    {
+        $color = $student->sf10Color();
+        $request = $student->latestOutboundSf10Request();
+
+        return [
+            'status' => $student->sf10_status,
+            'label' => $student->sf10Label(),
+            'fg' => $color['fg'],
+            'icon' => $color['icon'],
+
+            // Never offered once on file — a second request against an
+            // already-satisfied requirement is not a real action.
+            'can_request' => $student->sf10_status !== Student::SF10_ON_FILE,
+
+            'request' => $request === null ? null : [
+                'id' => $request->id,
+                'reference' => $request->reference,
+                'status' => $request->status,
+                'status_label' => $request->statusLabel(),
+                'status_bg' => $request->statusColor()['bg'],
+                'status_fg' => $request->statusColor()['fg'],
+                'school_name' => $request->school_name,
+                'sent_at' => $request->sent_at?->format('M j, Y'),
+                'is_closed' => $request->isClosed(),
+            ],
+        ];
     }
 
     /** @return array{label: string, bg: string, fg: string} */

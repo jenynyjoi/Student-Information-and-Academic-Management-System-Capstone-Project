@@ -5,8 +5,8 @@ $navGroups = [
     ]],
     ['title' => 'Collections', 'items' => [
         ['tab' => 'admission', 'icon' => 'solar:user-plus-bold', 'label' => 'Admission Payments', 'count' => null],
-        // Non-tuition charges other offices raise. Real data — today the
-        // Library's lost and damaged materials.
+        // Non-tuition charges other offices raise — the Library's lost and
+        // damaged materials, and the Canteen's escalated balances.
         ['tab' => 'charges', 'icon' => 'solar:clipboard-list-bold', 'label' => 'Other Charges', 'count' => null],
         ['tab' => 'ledgers', 'icon' => 'solar:bill-list-bold', 'label' => 'Student Ledgers', 'count' => null],
         ['tab' => 'payments', 'icon' => 'solar:card-recive-bold', 'label' => 'Record Payment', 'count' => null],
@@ -25,92 +25,34 @@ $navGroups = [
 
     <script>
         function accountingPortalData() {
-            const ROSTER = [
-                { sid: '2024-0148', name: 'Rafael M. Aguilar', level: 'Grade 10 – Rizal', plan: 'Quarterly', t: 48500, tp: 24000, m: 8200, mp: 8200, p: 500, pp: 0, voucher: 'ESC', vAmt: 9000, cert: 'ESC-26-004812', vStatus: 'Submitted', remark: '3rd & 4th quarter instalments unpaid' },
-                { sid: '2023-0091', name: 'Hannah Mae B. Solis', level: 'Grade 9 – Del Pilar', plan: 'Annual', t: 46800, tp: 46800, m: 7900, mp: 7900, p: 500, pp: 500, voucher: 'None', vAmt: 0, cert: '—', vStatus: '—', remark: 'Fully settled Jun 14' },
-                { sid: '2022-0233', name: 'Joaquin R. Villamor', level: 'Grade 12 – STEM A', plan: 'Semestral', t: 62000, tp: 31000, m: 11400, mp: 11400, p: 500, pp: 500, voucher: 'SHS', vAmt: 17500, cert: 'SHS-26-11930', vStatus: 'Credited', remark: '2nd semester due Nov 15' },
-                { sid: '2025-0402', name: 'Andrea Nicole T. Lim', level: 'Grade 7 – St. Agnes', plan: 'Monthly', t: 44200, tp: 44200, m: 7400, mp: 7400, p: 500, pp: 500, voucher: 'None', vAmt: 0, cert: '—', vStatus: '—', remark: '' },
-                { sid: '2024-0317', name: 'Miguel Antonio C. Perez', level: 'Grade 11 – ABM B', plan: 'Quarterly', t: 59500, tp: 42000, m: 10800, mp: 10800, p: 500, pp: 500, voucher: 'SHS', vAmt: 17500, cert: 'SHS-26-11884', vStatus: 'For filing', remark: 'Voucher certificate not yet submitted' },
-                { sid: '2023-0176', name: 'Krizzia Mae D. Ocampo', level: 'Grade 8 – Bonifacio', plan: 'Monthly', t: 45500, tp: 41000, m: 7600, mp: 7600, p: 500, pp: 500, voucher: 'ESC', vAmt: 9000, cert: 'ESC-26-004901', vStatus: 'Credited', remark: 'One monthly instalment behind' },
-                { sid: '2021-0058', name: 'Paulo Enrique S. Bautista', level: 'Grade 12 – HUMSS', plan: 'Annual', t: 61200, tp: 61200, m: 11100, mp: 11100, p: 500, pp: 500, voucher: 'SHS', vAmt: 17500, cert: 'SHS-26-11702', vStatus: 'Credited', remark: 'Cleared for graduation requirements' },
-                { sid: '2025-0455', name: 'Sofia Elena V. Marquez', level: 'Grade 7 – St. Clare', plan: 'Quarterly', t: 44200, tp: 22100, m: 7400, mp: 3700, p: 500, pp: 0, voucher: 'None', vAmt: 0, cert: '—', vStatus: '—', remark: 'Promissory note filed, due Aug 15' },
-                { sid: '2024-0201', name: 'Gabriel Luis A. Reyes', level: 'Grade 10 – Mabini', plan: 'Monthly', t: 48500, tp: 48500, m: 8200, mp: 8200, p: 500, pp: 500, voucher: 'ESC', vAmt: 9000, cert: 'ESC-26-004776', vStatus: 'Credited', remark: '' },
-                { sid: '2023-0288', name: 'Bianca Therese L. Gonzales', level: 'Grade 9 – Rizal', plan: 'Quarterly', t: 46800, tp: 35100, m: 7900, mp: 7900, p: 500, pp: 500, voucher: 'None', vAmt: 0, cert: '—', vStatus: '—', remark: '4th quarter instalment outstanding' },
-                { sid: '2022-0119', name: 'Daniel Josef P. Cruz', level: 'Grade 11 – STEM B', plan: 'Semestral', t: 59500, tp: 59500, m: 10800, mp: 10800, p: 500, pp: 500, voucher: 'SHS', vAmt: 17500, cert: 'SHS-26-11815', vStatus: 'Credited', remark: '' },
-                { sid: '2025-0488', name: 'Althea Marie R. Domingo', level: 'Grade 8 – St. Agnes', plan: 'Monthly', t: 45500, tp: 45500, m: 7600, mp: 7600, p: 500, pp: 0, voucher: 'None', vAmt: 0, cert: '—', vStatus: '—', remark: 'PTA dues unpaid' },
-            ];
-
-            const SEED_TX = [
-                { ref: 'OR-26-04918', sid: '2024-0201', particular: 'Tuition', mode: 'Cash', amount: 12125, date: 'Jul 30, 2026' },
-                { ref: 'OR-26-04917', sid: '2023-0176', particular: 'Tuition', mode: 'Deposit slip', amount: 4550, date: 'Jul 30, 2026' },
-                { ref: 'OR-26-04916', sid: '2025-0488', particular: 'Miscellaneous', mode: 'Cash', amount: 7600, date: 'Jul 30, 2026' },
-                { ref: 'OR-26-04915', sid: '2022-0119', particular: 'Tuition', mode: 'Cheque', amount: 29750, date: 'Jul 30, 2026' },
-                { ref: 'OR-26-04914', sid: '2021-0058', particular: 'PTA dues', mode: 'Cash', amount: 500, date: 'Jul 30, 2026' },
-                { ref: 'OR-26-04902', sid: '2023-0091', particular: 'Tuition', mode: 'Deposit slip', amount: 23400, date: 'Jul 29, 2026' },
-                { ref: 'OR-26-04898', sid: '2025-0402', particular: 'Miscellaneous', mode: 'Cash', amount: 7400, date: 'Jul 29, 2026' },
-                { ref: 'OR-26-04780', sid: '2024-0148', particular: 'Tuition', mode: 'Cash', amount: 24000, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04781', sid: '2024-0148', particular: 'Miscellaneous', mode: 'Deposit slip', amount: 8200, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04782', sid: '2023-0091', particular: 'Tuition', mode: 'Deposit slip', amount: 23400, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04783', sid: '2023-0091', particular: 'Miscellaneous', mode: 'Cheque', amount: 7900, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04784', sid: '2023-0091', particular: 'PTA dues', mode: 'Cash', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04785', sid: '2022-0233', particular: 'Tuition', mode: 'Cheque', amount: 31000, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04786', sid: '2022-0233', particular: 'Miscellaneous', mode: 'Cash', amount: 11400, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04787', sid: '2022-0233', particular: 'PTA dues', mode: 'Deposit slip', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04788', sid: '2025-0402', particular: 'Tuition', mode: 'Cash', amount: 44200, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04789', sid: '2025-0402', particular: 'PTA dues', mode: 'Cheque', amount: 500, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04790', sid: '2024-0317', particular: 'Tuition', mode: 'Deposit slip', amount: 42000, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04791', sid: '2024-0317', particular: 'Miscellaneous', mode: 'Cheque', amount: 10800, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04792', sid: '2024-0317', particular: 'PTA dues', mode: 'Cash', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04793', sid: '2023-0176', particular: 'Tuition', mode: 'Cheque', amount: 36450, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04794', sid: '2023-0176', particular: 'Miscellaneous', mode: 'Cash', amount: 7600, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04795', sid: '2023-0176', particular: 'PTA dues', mode: 'Deposit slip', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04796', sid: '2021-0058', particular: 'Tuition', mode: 'Cash', amount: 61200, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04797', sid: '2021-0058', particular: 'Miscellaneous', mode: 'Deposit slip', amount: 11100, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04798', sid: '2025-0455', particular: 'Tuition', mode: 'Deposit slip', amount: 22100, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04799', sid: '2025-0455', particular: 'Miscellaneous', mode: 'Cheque', amount: 3700, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04800', sid: '2024-0201', particular: 'Tuition', mode: 'Cheque', amount: 36375, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04801', sid: '2024-0201', particular: 'Miscellaneous', mode: 'Cash', amount: 8200, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04802', sid: '2024-0201', particular: 'PTA dues', mode: 'Deposit slip', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04803', sid: '2023-0288', particular: 'Tuition', mode: 'Cash', amount: 35100, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04804', sid: '2023-0288', particular: 'Miscellaneous', mode: 'Deposit slip', amount: 7900, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04805', sid: '2023-0288', particular: 'PTA dues', mode: 'Cheque', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04806', sid: '2022-0119', particular: 'Tuition', mode: 'Deposit slip', amount: 29750, date: 'Jun 5, 2026' },
-                { ref: 'OR-26-04807', sid: '2022-0119', particular: 'Miscellaneous', mode: 'Cheque', amount: 10800, date: 'Jun 12, 2026' },
-                { ref: 'OR-26-04808', sid: '2022-0119', particular: 'PTA dues', mode: 'Cash', amount: 500, date: 'Jun 19, 2026' },
-                { ref: 'OR-26-04809', sid: '2025-0488', particular: 'Tuition', mode: 'Cheque', amount: 45500, date: 'Jun 5, 2026' },
-            ];
-
-            const DRAWER_HISTORY = [
-                { date: 'Jul 29, 2026', opening: '₱5,000', collected: '₱138,600', count: '22', status: 'Reviewed' },
-                { date: 'Jul 28, 2026', opening: '₱5,000', collected: '₱96,150', count: '17', status: 'Reviewed' },
-                { date: 'Jul 27, 2026', opening: '₱5,000', collected: '₱204,300', count: '31', status: 'Reviewed' },
-                { date: 'Jul 24, 2026', opening: '₱5,000', collected: '₱171,880', count: '28', status: 'Reviewed' },
-                { date: 'Jul 23, 2026', opening: '₱5,000', collected: '₱88,400', count: '14', status: 'Reviewed' },
-            ];
-
-            // Real admission queue from AccountingPortalController. Everything
-            // else on this portal is still the original static mockup.
-            const ADMISSION = @json($admissionRowsRaw ?? []);
-            const ADMISSION_STATS = @json($admissionStatsRaw ?? []);
-            const PAY_METHODS = @json($paymentMethodsRaw ?? []);
+            /*
+             * Every screen in this portal reads real data. Three payloads, kept
+             * apart because they answer three different questions about money:
+             *
+             *   ADMISSION  an *applicant's* enrollment payment, which gates
+             *              `payment_cleared` and has no students row behind it.
+             *   CHARGES    non-tuition assessments another office raised,
+             *              ordered by money rather than by learner.
+             *   ACCOUNTING an *enrolled learner's* annual bill, receipts,
+             *              balance and financial clearance — plus the drawer.
+             *
+             * Note: no `?? [...]` default inside any of the json directives
+             * below. Blade's argument matcher breaks on a nested bracket in the
+             * expression and emits PHP that only fails when the view is
+             * *executed* — `view:cache` compiles it happily and the error
+             * surfaces as a 500 on the live page. The controller always
+             * supplies these keys. (And the directive is deliberately not
+             * spelled out in this comment: a Blade comment is compiled too, so
+             * writing it here would trip the very bug it describes.)
+             */
+            const ADMISSION = @json($admissionRowsRaw);
+            const ADMISSION_STATS = @json($admissionStatsRaw);
+            const PAY_METHODS = @json($paymentMethodsRaw);
             const ADM_URLS = {
                 base: @json(url('accounting/admissions')),
                 csrf: @json(csrf_token()),
             };
 
-            /*
-             * The non-tuition charge ledger — also real. Other offices post
-             * assessments into it and only this screen settles them, which is
-             * what keeps the Library from keeping a second record of who paid.
-             *
-             * Reassigned wholesale by `syncLedger()`, so it is seeded from this
-             * const into a tracked property below rather than read from here.
-             */
-            // Note: no `?? [...]` default inside the directive below. Blade's
-            // argument matcher breaks on a nested bracket in the expression and
-            // emits PHP that only fails when the view is *executed* —
-            // `view:cache` compiles it happily and the error surfaces as a 500
-            // on the live page. The controller always supplies this key.
             const CHARGES = @json($chargeLedgerRaw);
             const CANTEEN_REQUESTS = @json($canteenRequestsRaw);
             const CHARGE_URLS = {
@@ -119,54 +61,72 @@ $navGroups = [
                 canteenAdjustments: @json(url('accounting/canteen-adjustments')),
             };
 
-            const SEED_DOCS = [
-                { type: 'Confirmation of Fees', student: 'Joaquin R. Villamor', date: 'Jul 30, 2026', no: 'CF-0412' },
-                { type: 'Statement of Account', student: 'Sofia Elena V. Marquez', date: 'Jul 29, 2026', no: 'SA-0388' },
-                { type: 'Certificate of Full Payment', student: 'Hannah Mae B. Solis', date: 'Jul 29, 2026', no: 'FP-0177' },
-                { type: 'Confirmation of Fees', student: 'Gabriel Luis A. Reyes', date: 'Jul 28, 2026', no: 'CF-0411' },
-            ];
+            const ACCOUNTING = @json($accountingRaw);
+            const ACCT_URLS = {
+                assessments: @json(url('accounting/assessments')),
+                ledger: @json(url('accounting/ledger/students')),
+                clearance: @json(url('accounting/clearance/students')),
+                drawer: @json(url('accounting/drawer')),
+                sync: @json(url('accounting/sync/portal')),
+            };
 
-            const TODAY = 'Jul 30, 2026';
-            const peso = (n) => '₱' + Math.round(n).toLocaleString('en-US');
-            const V_STYLE = { 'For filing': ['#fef2f2', '#b91c1c'], 'Submitted': ['#fffbeb', '#a16207'], 'Credited': ['#f0fdf4', '#15803d'] };
-            const NEXT_V = { 'For filing': 'Submitted', 'Submitted': 'Credited' };
+            const peso = (n) => '₱' + Math.round(n || 0).toLocaleString('en-US');
+
             const TITLES = {
-                dashboard: ['Finance Dashboard', 'Collections, receivables, and clearance standing for S.Y. 2026–2027'],
+                dashboard: ['Finance Dashboard', 'Collections, receivables, and financial clearance standing'],
                 ledgers: ['Student Ledgers', 'Assessed fees, payments received, and running balances'],
-                payments: ['Record Payment', 'Encode over-the-counter collections and issue official receipts'],
+                payments: ['Record Payment', 'Encode over-the-counter collections against a named liability'],
                 admission: ['Admission Payments', 'Down payments and fee agreements for applicants awaiting payment clearing'],
                 charges: ['Other Charges', 'Non-tuition assessments raised by other offices — only Accounting settles them'],
-                vouchers: ['Vouchers & Subsidies', 'ESC and SHS voucher filing, submission, and crediting'],
-                clearance: ['Financial Clearance', 'Toggle each student Cleared or Pending for the finance sign-off'],
-                documents: ['Fee Certifications', 'Confirmation of fees, statements of account, and full-payment certificates'],
-                drawer: ['Daily Collection Report', 'Close the drawer and submit the day summary to Admin'],
+                clearance: ['Financial Clearance', "Accounting's own sign-off — one of seven offices, and only ever its own"],
+                drawer: ['Daily Collection Report', 'Open the drawer, count it, and submit the day summary'],
                 settings: ['Profile & Settings', 'Your account details, window preferences, and receipt series'],
             };
 
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
                 userMenuOpen: false,
-                query: '', ledgerFilter: 'All', clearanceFilter: 'All',
-                tx: SEED_TX.slice(), orSeq: 4919,
-                vouchers: {}, clearance: {}, openSid: '', admission: {}, confirm: null, overrideReason: '',
-                paySid: '2024-0148', payQuery: '', payDropdownOpen: false, payParticular: 'Tuition', payAmount: '', payMode: 'Cash', payRemark: '',
-                docSid: '2024-0148', docQuery: '', docDropdownOpen: false, docType: 'Confirmation of Fees', docs: SEED_DOCS.slice(), docSeq: 413,
-                drawerClosed: false, toast: '', toastTimer: null,
-                wdCleared: {},
-                wdTasks: [
-                    { sid: '2024-0148', date: '2026-08-11', reason: 'Transfer to another school', dest: 'ABC Academy, Dasmariñas City' },
-                    { sid: '2023-0091', date: '2026-08-06', reason: 'Family relocation', dest: '' },
-                ],
-                prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false },
-                profile: { name: 'Annalyn P. Reyes', email: 'cashier@mmsc.edu.ph', ini: 'AR' },
+                toast: '', toastTimer: null,
+                profile: { name: @json(auth()->user()?->name ?? 'Accounting'), email: @json(auth()->user()?->email ?? ''), ini: 'AC' },
 
                 /*
-                 * Other Charges — real data. A tracked property, not the closed
-                 * -over const: a background sync reassigns it, and only a
-                 * property Alpine's proxy watches re-renders when it does.
+                 * Reactive properties, not the closed-over consts. A closure
+                 * variable reassignment is invisible to Alpine — only a
+                 * property its proxy tracks re-renders when a background sync
+                 * replaces it wholesale.
                  */
+                _acct: ACCOUNTING,
                 _ledger: CHARGES,
                 _canteenRequests: CANTEEN_REQUESTS,
+
+                /* Form state lives apart from server data on purpose: a
+                 * background refetch reassigns the latter and never touches
+                 * what the Cashier is mid-way through typing. */
+                query: '', ledgerFilter: 'All', clearanceFilter: 'All',
+                gradeFilter: 'All grade levels', sectionFilter: 'All sections',
+                busy: false, error: '',
+
+                openSid: null, ledgerOpen: false,
+                assessOpen: false,
+                assessForm: { payment_plan: 'quarterly', subsidy_type: '', subsidy_amount: '', subsidy_reference: '', notes: '' },
+                itemForm: { category: 'other', label: '', amount: '', note: '' },
+                editingItemId: null,
+                voidForm: { reason: '' }, voidTarget: null,
+
+                paySid: null, payQuery: '', payDropdownOpen: false,
+                payMethod: 'cash', payReference: '', payRemarks: '', payAlloc: {},
+
+                clearTarget: null, clearOverride: '', clearNote: '',
+                holdTarget: null, holdReason: '',
+                revertTarget: null, revertReason: '',
+
+                drawerFloat: '', drawerCount: '', drawerNotes: '',
+
+                // Cosmetic window preferences on the Settings screen. Not
+                // persisted anywhere yet — that screen is unchanged from the
+                // original and is the one part of this portal still to wire.
+                prefs: { confirmVoid: true, autoPrint: true, notifyParent: true, notifyRegistrar: false },
+
                 chargeQuery: '', chargeFilter: 'Open', chargeId: null, chargeAction: null,
                 chargeBusy: false, chargeError: '',
                 chargeForm: { amount: '', method: 'cash', reference_no: '', remarks: '', reason: '', authority: '' },
@@ -177,9 +137,377 @@ $navGroups = [
                     window.MMSCRealtime.onSync('accounting.workspace');
                     window.MMSCRealtime.sync.register('accounting:charges', () => this.syncLedger());
                     window.MMSCRealtime.sync.register('accounting:adjustments', () => this.syncLedger());
+                    window.MMSCRealtime.sync.register('accounting:ledger', () => this.syncAccounting());
+                    window.MMSCRealtime.sync.register('accounting:clearance', () => this.syncAccounting());
+                    window.MMSCRealtime.sync.register('accounting:drawer', () => this.syncAccounting());
                 },
 
-                /* --- Canteen corrections and waivers --- */
+                async syncAccounting() {
+                    try {
+                        const res = await fetch(ACCT_URLS.sync, { headers: { 'Accept': 'application/json' } });
+                        if (res.ok) this._acct = (await res.json()).accounting;
+                    } catch (e) { /* the screen keeps showing what it had */ }
+                },
+
+                /* ============ Shared helpers ============ */
+
+                peso(n) { return peso(n); },
+
+                get navExpanded() { return !this.collapsed || this.sidebarHover; },
+                sidebarMouseEnter() {
+                    if (!this.collapsed) return;
+                    clearTimeout(this.sidebarHoverTimer);
+                    this.sidebarHoverTimer = setTimeout(() => { this.sidebarHover = true; }, 150);
+                },
+                sidebarMouseLeave() {
+                    clearTimeout(this.sidebarHoverTimer);
+                    this.sidebarHover = false;
+                },
+                get navGroupsCounts() {
+                    return {
+                        admission: this.admWaiting.length,
+                        charges: this.chargeQueueCount,
+                        clearance: this.clearancePending,
+                    };
+                },
+
+                go(screen, extra) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; if (extra) Object.assign(this, extra); },
+                flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
+
+                get pageTitle() { return (TITLES[this.screen] || TITLES.dashboard)[0]; },
+                get pageSubtitle() { return (TITLES[this.screen] || TITLES.dashboard)[1]; },
+
+                /* Applicants the Registrar has released to this window but
+                 * whose enrollment payment has not cleared. Distinct from an
+                 * enrolled learner's balance: they hold no `students` row yet,
+                 * which is why admission has a queue of its own. */
+                get admWaiting() { return this.admissionQueue.filter(a => !a.cleared); },
+                get admBannerText() {
+                    const n = this.admWaiting.length;
+                    return n === 1
+                        ? '1 applicant has been verified onsite and is waiting at the cashier.'
+                        : n + ' applicants have been verified onsite and are waiting at the cashier.';
+                },
+                get chargeQueueCount() { return this.openCharges.length + this.canteenQueue.length; },
+
+                /* ============ The enrolled-learner ledger ============ */
+
+                get learners() { return this._acct.learners || []; },
+                get stats() { return this._acct.stats || {}; },
+                get receivables() { return this._acct.receivables || []; },
+                get drawer() { return this._acct.drawer || null; },
+                get categories() { return this._acct.categories || {}; },
+                get plans() { return this._acct.plans || {}; },
+                get methods() { return this._acct.methods || {}; },
+                get overrideReasons() { return this._acct.override_reasons || []; },
+                get gradeOptions() { return this._acct.grades || []; },
+                get sectionOptions() { return this._acct.sections || []; },
+
+                get filteredLearners() {
+                    const q = this.query.trim().toLowerCase();
+                    return this.learners.filter(l => {
+                        if (this.gradeFilter !== 'All grade levels' && l.grade_level !== this.gradeFilter) return false;
+                        if (this.sectionFilter !== 'All sections' && l.section !== this.sectionFilter) return false;
+                        if (this.ledgerFilter === 'Outstanding' && l.totals.balance <= 0) return false;
+                        if (this.ledgerFilter === 'Fully paid' && (l.totals.balance > 0 || l.financial_state !== 'assessed')) return false;
+                        if (this.ledgerFilter === 'Not yet assessed' && l.financial_state !== 'not_assessed') return false;
+                        if (!q) return true;
+                        return [l.name, l.student_no, l.level_label].filter(Boolean).some(v => String(v).toLowerCase().includes(q));
+                    });
+                },
+
+                get openStudent() { return this.learners.find(l => l.id === this.openSid) || null; },
+
+                openLedger(id) { this.openSid = id; this.ledgerOpen = true; this.error = ''; },
+                closeLedger() { this.ledgerOpen = false; this.assessOpen = false; this.editingItemId = null; },
+
+                /* ---- Assessment ---- */
+
+                openAssess() {
+                    const s = this.openStudent;
+                    if (!s) return;
+                    this.assessForm = {
+                        payment_plan: (s.assessment && s.assessment.payment_plan) || 'quarterly',
+                        subsidy_type: (s.assessment && s.assessment.subsidy_type) || '',
+                        subsidy_amount: (s.assessment && s.assessment.subsidy_amount) || '',
+                        subsidy_reference: (s.assessment && s.assessment.subsidy_reference) || '',
+                        notes: (s.assessment && s.assessment.notes) || '',
+                    };
+                    this.assessOpen = true;
+                    this.error = '';
+                },
+
+                async createAssessment() {
+                    const s = this.openStudent;
+                    if (!s) return;
+                    const body = Object.assign({}, this.assessForm);
+                    if (!body.subsidy_amount) { delete body.subsidy_amount; delete body.subsidy_type; delete body.subsidy_reference; }
+                    const res = await this.post(`${ACCT_URLS.assessments}/students/${s.id}`, body);
+                    if (res && !res.error) { this.assessOpen = false; this.flash(res.message); }
+                },
+
+                async addItem() {
+                    const s = this.openStudent;
+                    if (!s || !s.assessment) return;
+                    const res = await this.post(`${ACCT_URLS.assessments}/${s.assessment.id}/items`, {
+                        category: this.itemForm.category,
+                        label: this.itemForm.label,
+                        note: this.itemForm.note || null,
+                        amount: Number(this.itemForm.amount),
+                    });
+                    if (res && !res.error) {
+                        this.itemForm = { category: 'other', label: '', amount: '', note: '' };
+                        this.flash(res.message);
+                    }
+                },
+
+                async removeItem(itemId) {
+                    const s = this.openStudent;
+                    if (!s || !s.assessment) return;
+                    const res = await this.post(`${ACCT_URLS.assessments}/${s.assessment.id}/items/${itemId}`, {}, 'DELETE');
+                    if (res && !res.error) this.flash(res.message);
+                },
+
+                async finalizeAssessment() {
+                    const s = this.openStudent;
+                    if (!s || !s.assessment) return;
+                    const res = await this.post(`${ACCT_URLS.assessments}/${s.assessment.id}/finalize`, {});
+                    if (res && !res.error) this.flash(res.message);
+                },
+
+                async voidAssessment() {
+                    const s = this.openStudent;
+                    if (!s || !s.assessment) return;
+                    const res = await this.post(`${ACCT_URLS.assessments}/${s.assessment.id}/void`, { reason: this.voidForm.reason });
+                    if (res && !res.error) { this.voidTarget = null; this.voidForm.reason = ''; this.flash(res.message); }
+                },
+
+                /* ---- Record payment ----
+                 | A payment is always allocated to the liability it settles.
+                 | `payAlloc` is keyed by line id so the form can carry a split
+                 | across several lines, which is the ordinary case when a
+                 | family pays "everything outstanding" in one go.
+                 */
+
+                get payStudent() { return this.learners.find(l => l.id === this.paySid) || null; },
+
+                get payCandidates() {
+                    const q = this.payQuery.trim().toLowerCase();
+                    if (!q) return this.learners.slice(0, 8);
+                    return this.learners
+                        .filter(l => [l.name, l.student_no].filter(Boolean).some(v => String(v).toLowerCase().includes(q)))
+                        .slice(0, 8);
+                },
+
+                /* Only what a receipt can actually be taken against right now.
+                 * A discount is not a liability and a draft is not a bill. */
+                get payableLines() {
+                    const s = this.payStudent;
+                    if (!s) return [];
+                    return s.lines.filter(l => l.receiptable);
+                },
+
+                selectPayStudent(id) {
+                    this.paySid = id;
+                    this.payQuery = '';
+                    this.payDropdownOpen = false;
+                    this.payAlloc = {};
+                    this.error = '';
+                },
+
+                allocFor(line) { return this.payAlloc[line.kind + ':' + line.id] || ''; },
+                setAlloc(line, value) { this.payAlloc[line.kind + ':' + line.id] = value; },
+                payAll(line) { this.setAlloc(line, line.balance); },
+
+                get payTotal() {
+                    return Object.values(this.payAlloc).reduce((a, b) => a + (Number(b) || 0), 0);
+                },
+
+                /* Assessment lines and charge lines are settled through
+                 * different endpoints, because each liability has exactly one
+                 * settlement path. The screen offers both; this splits them. */
+                get payAssessmentAllocations() {
+                    return this.payableLines
+                        .filter(l => l.settle_via === 'assessment')
+                        .map(l => ({ item_id: l.id, amount: Number(this.allocFor(l)) || 0 }))
+                        .filter(a => a.amount > 0);
+                },
+                get payChargeAllocations() {
+                    return this.payableLines
+                        .filter(l => l.settle_via === 'charge')
+                        .map(l => ({ charge_id: l.id, amount: Number(this.allocFor(l)) || 0 }))
+                        .filter(a => a.amount > 0);
+                },
+                get payValid() {
+                    return this.paySid && this.payTotal > 0
+                        && (this.payAssessmentAllocations.length > 0 || this.payChargeAllocations.length > 0);
+                },
+
+                /* Named apart from the admission window's own `recordPayment()`
+                 * deliberately — both live on this one Alpine object, and a
+                 * duplicate key silently keeps whichever is declared last. The
+                 * two take money at different windows against different
+                 * things. */
+                async recordLedgerPayment() {
+                    if (!this.payValid || this.busy) return;
+                    const s = this.payStudent;
+                    let ok = true;
+                    let messages = [];
+
+                    /* Charges first, each through the endpoint that owns it.
+                     * Sequential rather than parallel: each answers with the
+                     * whole re-derived screen, and two in flight would race to
+                     * overwrite `_acct` with each other's snapshot. */
+                    for (const alloc of this.payChargeAllocations) {
+                        const res = await this.post(`${CHARGE_URLS.base}/${alloc.charge_id}/payments`, {
+                            amount: alloc.amount,
+                            method: this.payMethod,
+                            reference_no: this.payReference || null,
+                            remarks: this.payRemarks || null,
+                        });
+                        if (!res || res.error) { ok = false; break; }
+                        messages.push(res.message);
+                    }
+
+                    if (ok && this.payAssessmentAllocations.length) {
+                        const res = await this.post(`${ACCT_URLS.ledger}/${s.id}/payments`, {
+                            method: this.payMethod,
+                            reference_no: this.payReference || null,
+                            remarks: this.payRemarks || null,
+                            allocations: this.payAssessmentAllocations,
+                        });
+                        if (!res || res.error) ok = false;
+                        else messages.push(res.message);
+                    }
+
+                    if (ok) {
+                        this.payAlloc = {};
+                        this.payReference = '';
+                        this.payRemarks = '';
+                        this.flash(messages[messages.length - 1] || 'Payment recorded');
+                    }
+                },
+
+                async voidReceipt(paymentId, kind, chargeId) {
+                    const reason = this.voidForm.reason;
+                    if (!reason || reason.trim().length < 5) { this.error = 'Give a reason for voiding this receipt.'; return; }
+                    const s = this.openStudent;
+                    const url = kind === 'charge'
+                        ? `${CHARGE_URLS.base}/${chargeId}/payments/${paymentId}`
+                        : `${ACCT_URLS.ledger}/${s.id}/payments/${paymentId}`;
+                    const res = await this.post(url, { reason }, 'DELETE');
+                    if (res && !res.error) { this.voidTarget = null; this.voidForm.reason = ''; this.flash(res.message); }
+                },
+
+                /* ---- Financial clearance ----
+                 | Accounting publishes only its OWN status. There is no bulk
+                 | clear anywhere on this screen and no endpoint behind one —
+                 | the mockup's "clear all eligible" was driven by a computed
+                 | no-balance default, which meant most of a roster read cleared
+                 | with nobody having looked at it.
+                 */
+
+                get clearanceRows() {
+                    const q = this.query.trim().toLowerCase();
+                    return this.learners.filter(l => {
+                        if (this.gradeFilter !== 'All grade levels' && l.grade_level !== this.gradeFilter) return false;
+                        if (this.sectionFilter !== 'All sections' && l.section !== this.sectionFilter) return false;
+                        if (this.clearanceFilter === 'Cleared' && l.clearance.state !== 'cleared') return false;
+                        if (this.clearanceFilter === 'Balance due' && l.clearance.state !== 'balance_due') return false;
+                        if (this.clearanceFilter === 'On hold' && l.clearance.state !== 'accounting_hold') return false;
+                        if (this.clearanceFilter === 'Pending review' && l.clearance.state !== 'pending_review') return false;
+                        if (!q) return true;
+                        return [l.name, l.student_no].filter(Boolean).some(v => String(v).toLowerCase().includes(q));
+                    });
+                },
+
+                get clearancePending() {
+                    return this.learners.filter(l => l.clearance.state !== 'cleared').length;
+                },
+
+                openClear(l) { this.clearTarget = l; this.clearOverride = ''; this.clearNote = ''; this.error = ''; },
+                openHold(l) { this.holdTarget = l; this.holdReason = ''; this.error = ''; },
+                openRevert(l) { this.revertTarget = l; this.revertReason = ''; this.error = ''; },
+
+                async doClear() {
+                    const l = this.clearTarget;
+                    if (!l) return;
+                    const body = { note: this.clearNote || null };
+                    if (l.clearance.needs_override) body.override_reason = this.clearOverride;
+                    const res = await this.post(`${ACCT_URLS.clearance}/${l.id}/clear`, body);
+                    if (res && !res.error) { this.clearTarget = null; this.flash(res.message); }
+                },
+                async doHold() {
+                    const l = this.holdTarget;
+                    if (!l) return;
+                    const res = await this.post(`${ACCT_URLS.clearance}/${l.id}/hold`, { reason: this.holdReason });
+                    if (res && !res.error) { this.holdTarget = null; this.flash(res.message); }
+                },
+                async doRevert() {
+                    const l = this.revertTarget;
+                    if (!l) return;
+                    const res = await this.post(`${ACCT_URLS.clearance}/${l.id}/revert`, { reason: this.revertReason });
+                    if (res && !res.error) { this.revertTarget = null; this.flash(res.message); }
+                },
+
+                /* ---- The drawer ---- */
+
+                async openDrawer() {
+                    const res = await this.post(`${ACCT_URLS.drawer}/open`, {
+                        opening_float: Number(this.drawerFloat) || 0,
+                    });
+                    if (res && !res.error) { this.drawerFloat = ''; this.flash(res.message); }
+                },
+                async closeDrawer() {
+                    const d = this.drawer && this.drawer.session;
+                    if (!d) return;
+                    const res = await this.post(`${ACCT_URLS.drawer}/${d.id}/close`, {
+                        counted_cash: Number(this.drawerCount) || 0,
+                        closing_notes: this.drawerNotes || null,
+                    });
+                    if (res && !res.error) { this.drawerCount = ''; this.drawerNotes = ''; this.flash(res.message); }
+                },
+                async submitDrawer() {
+                    const d = this.drawer && this.drawer.session;
+                    if (!d) return;
+                    const res = await this.post(`${ACCT_URLS.drawer}/${d.id}/submit`, {});
+                    if (res && !res.error) this.flash(res.message);
+                },
+
+                /* ---- One request helper for every ledger action ---- */
+
+                async post(url, body, method = 'POST') {
+                    if (this.busy) return null;
+                    this.busy = true;
+                    this.error = '';
+                    try {
+                        const res = await fetch(url, {
+                            method,
+                            headers: {
+                                'X-CSRF-TOKEN': ADM_URLS.csrf,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify(body || {}),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            const msg = Object.values(data.errors || {}).flat()[0] || data.message || 'That action could not be completed.';
+                            this.error = msg;
+                            this.flash(msg);
+                            return { error: msg };
+                        }
+                        if (data.accounting) this._acct = data.accounting;
+                        if (data.ledger) this._ledger = data.ledger;
+                        return data;
+                    } catch (e) {
+                        this.error = 'Could not reach the server. Please try again.';
+                        this.flash(this.error);
+                        return { error: this.error };
+                    } finally { this.busy = false; }
+                },
+
+                /* ============ Canteen corrections and waivers ============ */
 
                 get canteenQueue() { return this._canteenRequests.filter(r => r.pending); },
                 get openAdj() { return this._canteenRequests.find(r => r.id === this.adjId) || null; },
@@ -205,125 +533,6 @@ $navGroups = [
                         return;
                     }
                     if (res) { this.chargeError = res.error; this.flash(res.error); }
-                },
-
-                get navExpanded() { return !this.collapsed || this.sidebarHover; },
-                sidebarMouseEnter() {
-                    if (!this.collapsed) return;
-                    clearTimeout(this.sidebarHoverTimer);
-                    this.sidebarHoverTimer = setTimeout(() => { this.sidebarHover = true; }, 150);
-                },
-                sidebarMouseLeave() {
-                    clearTimeout(this.sidebarHoverTimer);
-                    this.sidebarHover = false;
-                },
-
-                go(screen, extra) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; if (extra) Object.assign(this, extra); },
-                flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
-
-                get pageTitle() { return (TITLES[this.screen] || TITLES.dashboard)[0]; },
-                get pageSubtitle() { return (TITLES[this.screen] || TITLES.dashboard)[1]; },
-
-                paidExtra(sid, particular) {
-                    return this.tx.filter(t => t.sid === sid && t.particular === particular).reduce((a, b) => a + b.amount, 0);
-                },
-                voucherStatus(r) { return this.vouchers[r.sid] || r.vStatus; },
-                calc(r) {
-                    const credited = r.voucher !== 'None' && this.voucherStatus(r) === 'Credited' ? r.vAmt : 0;
-                    const tuitionPaid = r.tp + this.paidExtra(r.sid, 'Tuition') + credited;
-                    const miscPaid = r.mp + this.paidExtra(r.sid, 'Miscellaneous');
-                    const ptaPaid = r.pp + this.paidExtra(r.sid, 'PTA dues');
-                    const tDue = Math.max(0, r.t - tuitionPaid);
-                    const mDue = Math.max(0, r.m - miscPaid);
-                    const pDue = Math.max(0, r.p - ptaPaid);
-                    const assessed = r.t + r.m + r.p;
-                    const paid = Math.min(assessed, tuitionPaid + miscPaid + ptaPaid);
-                    return { tDue, mDue, pDue, balance: tDue + mDue + pDue, assessed, paid, credited, tuitionPaid, miscPaid, ptaPaid };
-                },
-                isCleared(r) {
-                    const manual = this.clearance[r.sid];
-                    if (manual) return manual === 'Cleared';
-                    return this.calc(r).balance === 0;
-                },
-                toggleClearance(r) {
-                    const cleared = this.isCleared(r);
-                    if (!cleared && this.calc(r).balance > 0) {
-                        this.flash('Cannot clear ' + r.name.split(' ')[0] + ' — balance still outstanding');
-                        return;
-                    }
-                    this.confirm = { kind: cleared ? 'revert' : 'clear', sid: r.sid };
-                    this.overrideReason = '';
-                },
-                commitClearance() {
-                    if (!this.confirm) return;
-                    if (this.confirm.kind === 'bulk') {
-                        const targets = ROSTER.filter(r => !this.isCleared(r) && this.calc(r).balance === 0);
-                        targets.forEach(r => { this.clearance[r.sid] = 'Cleared'; });
-                        this.confirm = null;
-                        this.flash(targets.length + ' students cleared — Registrar notified');
-                        return;
-                    }
-                    const r = ROSTER.find(x => x.sid === this.confirm.sid);
-                    const to = this.confirm.kind === 'revert' ? 'Pending' : 'Cleared';
-                    if (to === 'Cleared' && this.calc(r).balance > 0 && !this.overrideReason) return;
-                    this.clearance[r.sid] = to;
-                    this.flash(r.name + ' marked ' + to + (this.overrideReason ? ' (override: ' + this.overrideReason + ')' : '') + ' — Registrar notified');
-                    this.confirm = null; this.overrideReason = '';
-                },
-
-                get enriched() { return ROSTER.map(r => ({ r, c: this.calc(r), cleared: this.isCleared(r) })); },
-                get pendingCount() { return this.enriched.filter(e => !e.cleared).length; },
-                get clearedCount() { return this.enriched.length - this.pendingCount; },
-                get outstanding() { return this.enriched.reduce((a, e) => a + e.c.balance, 0); },
-                get todayTx() { return this.tx.filter(x => x.date === TODAY); },
-                get collectedToday() { return this.todayTx.reduce((a, b) => a + b.amount, 0); },
-                nameOf(sid) { return (ROSTER.find(r => r.sid === sid) || {}).name || sid; },
-                rosterBySid(sid) { return ROSTER.find(r => r.sid === sid); },
-                get admWaiting() { return this.admissionQueue.filter(a => !a.cleared); },
-                get voucherAll() { return ROSTER.filter(r => r.voucher !== 'None'); },
-                get voucherCredited() { return this.enriched.filter(e => e.r.voucher !== 'None' && this.voucherStatus(e.r) === 'Credited'); },
-
-                matches(e) {
-                    const q = this.query.trim().toLowerCase();
-                    return !q || e.r.name.toLowerCase().includes(q) || e.r.sid.toLowerCase().includes(q);
-                },
-
-                get ledgerVisible() {
-                    return this.enriched.filter(e => {
-                        if (!this.matches(e)) return false;
-                        if (this.ledgerFilter === 'Outstanding') return e.c.balance > 0;
-                        if (this.ledgerFilter === 'Fully paid') return e.c.balance === 0;
-                        if (this.ledgerFilter === 'With subsidy') return e.r.voucher !== 'None';
-                        return true;
-                    });
-                },
-                get clearanceVisible() {
-                    return this.enriched.filter(e => {
-                        if (!this.matches(e)) return false;
-                        if (this.clearanceFilter === 'Pending') return !e.cleared;
-                        if (this.clearanceFilter === 'Cleared') return e.cleared;
-                        return true;
-                    });
-                },
-
-                get payTarget() { return ROSTER.find(r => r.sid === this.paySid) || ROSTER[0]; },
-                get payTargetCalc() { return this.calc(this.payTarget); },
-                get docTarget() { return ROSTER.find(r => r.sid === this.docSid) || ROSTER[0]; },
-                get docCalc() { return this.calc(this.docTarget); },
-                get openStudent() { return ROSTER.find(r => r.sid === this.openSid); },
-                get openCalc() { return this.openStudent ? this.calc(this.openStudent) : null; },
-                get openHistory() { return this.openStudent ? this.tx.filter(x => x.sid === this.openStudent.sid) : []; },
-
-                byMode(m) { return this.todayTx.filter(x => x.mode === m).reduce((a, b) => a + b.amount, 0); },
-
-                get navGroupsCounts() {
-                    return {
-                        ledgers: ROSTER.length,
-                        admission: this.admWaiting.length,
-                        charges: this.openCharges.length + this.canteenQueue.length,
-                        vouchers: this.voucherAll.length,
-                        clearance: this.pendingCount,
-                    };
                 },
 
                 /* ---------------- Other Charges (real data) ---------------- */
@@ -431,93 +640,6 @@ $navGroups = [
                         'DELETE',
                     );
                     this.chargeHandle(res);
-                },
-
-                get stats() {
-                    return [
-                        { label: 'Collected today', value: peso(this.collectedToday), sub: this.todayTx.length + ' counter transactions', icon: 'solar:card-recive-bold', tileBg: '#f0fdf4', tileFg: '#15803d' },
-                        { label: 'Outstanding receivables', value: peso(this.outstanding), sub: this.enriched.filter(e => e.c.balance > 0).length + ' students with a balance', icon: 'solar:wallet-money-bold', tileBg: '#fef2f2', tileFg: '#b91c1c' },
-                        { label: 'Financially cleared', value: String(this.clearedCount), sub: 'signed off for the Registrar', icon: 'solar:verified-check-bold', tileBg: '#eff6ff', tileFg: '#0d4c8f' },
-                        { label: 'Pending clearance', value: String(this.pendingCount), sub: 'blocked from document release', icon: 'solar:clock-circle-bold', tileBg: '#fffbeb', tileFg: '#a16207' },
-                    ];
-                },
-                get admBannerText() {
-                    const n = this.admWaiting.length;
-                    return n === 1
-                        ? '1 applicant has passed Registrar hard-copy verification and is waiting for payment clearing.'
-                        : n + ' applicants have passed Registrar hard-copy verification and are waiting for payment clearing.';
-                },
-                get todayTxRows() {
-                    return this.todayTx.slice(0, 6).map(x => ({ ref: x.ref, student: x.who || this.nameOf(x.sid), particular: x.particular, mode: x.mode, amount: peso(x.amount) }));
-                },
-                get topBalances() {
-                    return this.enriched.filter(e => e.c.balance > 0).sort((a, b) => b.c.balance - a.c.balance).slice(0, 5).map(e => ({
-                        name: e.r.name, level: e.r.level, balance: peso(e.c.balance),
-                        ini: e.r.name.split(' ').filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join(''),
-                        sid: e.r.sid,
-                    }));
-                },
-                get progressCards() {
-                    const paidSum = this.enriched.reduce((a, e) => a + e.c.paid, 0);
-                    const assessedSum = this.enriched.reduce((a, e) => a + e.c.assessed, 0);
-                    return [
-                        { label: 'Collection rate', sub: peso(paidSum) + ' of ' + peso(assessedSum) + ' assessed', pct: Math.round(paidSum / assessedSum * 100), color: '#15803d' },
-                        { label: 'Clearance completion', sub: this.clearedCount + ' of ' + this.enriched.length + ' students signed off', pct: Math.round(this.clearedCount / this.enriched.length * 100), color: '#0d4c8f' },
-                        { label: 'Vouchers credited', sub: this.voucherCredited.length + ' of ' + this.voucherAll.length + ' beneficiaries applied', pct: Math.round(this.voucherCredited.length / this.voucherAll.length * 100), color: '#f29c35' },
-                    ];
-                },
-
-                get ledgerRows() {
-                    return this.ledgerVisible.map(e => ({
-                        name: e.r.name, sid: e.r.sid, level: e.r.level, plan: e.r.plan,
-                        subsidy: e.r.voucher === 'None' ? 'None' : e.r.voucher,
-                        subBg: e.r.voucher === 'None' ? '#f1f5f9' : '#fff7ed',
-                        subFg: e.r.voucher === 'None' ? '#94a3b8' : '#c2410c',
-                        assessed: peso(e.c.assessed), paid: peso(e.c.paid), balance: peso(e.c.balance),
-                        balColor: e.c.balance > 0 ? '#b91c1c' : '#15803d',
-                        clearance: e.cleared ? 'Cleared' : 'Pending',
-                        clrBg: e.cleared ? '#f0fdf4' : '#fffbeb', clrFg: e.cleared ? '#15803d' : '#a16207',
-                    }));
-                },
-                openLedger(sid) { this.openSid = sid; },
-                payFor(sid) { this.screen = 'payments'; this.paySid = sid; },
-
-                get payStudentOptions() {
-                    const pq = this.payQuery.trim().toLowerCase();
-                    return ROSTER.filter(r => !pq || r.name.toLowerCase().includes(pq) || r.sid.toLowerCase().includes(pq) || r.level.toLowerCase().includes(pq))
-                        .map(r => ({ sid: r.sid, label: r.name + ' · ' + r.level }));
-                },
-                get payNoMatch() {
-                    const pq = this.payQuery.trim().toLowerCase();
-                    return !!pq && !ROSTER.some(r => r.name.toLowerCase().includes(pq) || r.sid.toLowerCase().includes(pq) || r.level.toLowerCase().includes(pq));
-                },
-                pickPayStudent(sid) { this.paySid = sid; this.payQuery = ''; this.payDropdownOpen = false; },
-                get payTargetBreakdown() {
-                    const c = this.payTargetCalc;
-                    return [
-                        { label: 'Tuition due', value: peso(c.tDue), color: c.tDue ? '#b91c1c' : '#15803d' },
-                        { label: 'Miscellaneous due', value: peso(c.mDue), color: c.mDue ? '#b91c1c' : '#15803d' },
-                        { label: 'PTA dues', value: peso(c.pDue), color: c.pDue ? '#b91c1c' : '#15803d' },
-                        { label: 'Total balance', value: peso(c.balance), color: c.balance ? '#b91c1c' : '#15803d' },
-                    ];
-                },
-                get nextOr() { return 'OR-26-0' + this.orSeq; },
-                postPayment() {
-                    const amt = parseFloat(this.payAmount);
-                    if (!amt || amt <= 0) { this.flash('Enter the amount received'); return; }
-                    const entry = { ref: this.nextOr, sid: this.paySid, particular: this.payParticular, mode: this.payMode, amount: amt, date: TODAY, fresh: true };
-                    this.tx.unshift(entry);
-                    this.orSeq += 1;
-                    const name = this.nameOf(this.paySid);
-                    this.payAmount = ''; this.payRemark = '';
-                    this.flash('O.R. ' + entry.ref + ' issued · ' + peso(amt) + ' posted to ' + name);
-                },
-                get registerTotal() { return peso(this.collectedToday); },
-                get register() {
-                    return this.tx.slice(0, 12).map(x => ({
-                        ref: x.ref, date: x.date, student: x.who || this.nameOf(x.sid), particular: x.particular, mode: x.mode,
-                        amount: peso(x.amount), rowBg: x.fresh ? '#f0fdf4' : 'transparent',
-                    }));
                 },
 
                 // ============ ADMISSION PAYMENTS (real data) ============
@@ -647,225 +769,6 @@ $navGroups = [
                     const done = await this.admPost('/clear', {});
                     if (done) this.admOpenId = null;
                 },
-
-                get voucherStats() {
-                    return [
-                        { label: 'Beneficiaries', value: String(this.voucherAll.length), sub: this.voucherAll.filter(r => r.voucher === 'ESC').length + ' ESC · ' + this.voucherAll.filter(r => r.voucher === 'SHS').length + ' SHS' },
-                        { label: 'Credited to tuition', value: peso(this.voucherCredited.reduce((a, e) => a + e.r.vAmt, 0)), sub: this.voucherCredited.length + ' certificates applied' },
-                        { label: 'Awaiting action', value: String(this.voucherAll.length - this.voucherCredited.length), sub: 'filing or DepEd confirmation pending' },
-                    ];
-                },
-                get voucherRows() {
-                    return this.voucherAll.map(r => {
-                        const st = this.voucherStatus(r);
-                        const style = V_STYLE[st] || V_STYLE['For filing'];
-                        const done = st === 'Credited';
-                        return {
-                            sid: r.sid, name: r.name, level: r.level, type: r.voucher === 'ESC' ? 'ESC (JHS)' : 'SHS Voucher', cert: r.cert,
-                            amount: peso(r.vAmt), status: st, stBg: style[0], stFg: style[1], done,
-                            btnLabel: done ? 'Applied' : (st === 'For filing' ? 'Mark submitted' : 'Credit to tuition'),
-                            btnBg: done ? '#f8fafc' : '#0d4c8f', btnFg: done ? '#94a3b8' : '#fff',
-                            btnBorder: done ? '#e2e8f0' : '#0d4c8f', btnCursor: done ? 'default' : 'pointer',
-                        };
-                    });
-                },
-                advanceVoucher(row) {
-                    if (row.done) return;
-                    const r = ROSTER.find(x => x.sid === row.sid);
-                    const st = this.voucherStatus(r);
-                    const next = NEXT_V[st];
-                    this.vouchers[r.sid] = next;
-                    this.flash(r.name + ' · voucher ' + next.toLowerCase() + (next === 'Credited' ? ' — ' + peso(r.vAmt) + ' deducted from tuition' : ''));
-                },
-
-                get wdQueueLabel() { return this.wdTasks.filter(w => !this.wdCleared[w.sid]).length + ' awaiting accounting sign-off'; },
-                get wdQueueEmpty() { return !this.wdTasks.length; },
-                get wdQueue() {
-                    return this.wdTasks.map(w => {
-                        const r = ROSTER.find(x => x.sid === w.sid);
-                        if (!r) return null;
-                        const c = this.calc(r);
-                        const start = new Date('2026-08-03'), d = new Date(w.date);
-                        const days = Math.round((d - start) / 86400000);
-                        const pct = days <= 7 ? 10 : (days <= 14 ? 20 : 100);
-                        const band = days <= 7 ? 'Within week 1 · 10%' : (days <= 14 ? 'Within week 2 · 20%' : 'After week 2 · 100%');
-                        const on = !!this.wdCleared[w.sid];
-                        const blocked = !on && c.balance > 0;
-                        return {
-                            sid: r.sid, name: r.name, level: r.level,
-                            date: d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-                            reason: w.reason, destSuffix: w.dest ? ' → ' + w.dest : '',
-                            charge: peso(r.t * pct / 100), band,
-                            balance: peso(c.balance), balColor: c.balance > 0 ? '#b91c1c' : '#15803d',
-                            on, blocked,
-                            btnLabel: on ? 'Cleared' : (blocked ? 'Balance due' : 'Sign off'),
-                            btnIcon: on ? 'solar:check-read-bold' : (blocked ? 'solar:lock-keyhole-minimalistic-bold' : 'solar:verified-check-bold'),
-                            btnBg: on ? '#f0fdf4' : (blocked ? '#f1f5f9' : '#0d4c8f'),
-                            btnFg: on ? '#15803d' : (blocked ? '#94a3b8' : '#fff'),
-                            btnBorder: on ? '#bbf7d0' : (blocked ? '#e2e8f0' : '#0d4c8f'),
-                            btnCursor: blocked ? 'not-allowed' : 'pointer',
-                            btnTitle: blocked ? 'Settle the outstanding balance first — Sec. 128 permits holding SF10 and Transfer Clearance' : (on ? 'Revert finance sign-off' : 'Sign off finance clearance for this withdrawal'),
-                            dashTag: on ? 'CLEARED' : (blocked ? 'BALANCE DUE' : 'AWAITING SIGN-OFF'),
-                            btnFg2: on ? '#15803d' : (blocked ? '#b91c1c' : '#a16207'),
-                        };
-                    }).filter(Boolean);
-                },
-                toggleWithdrawal(w) {
-                    if (w.blocked) { this.flash('Balance outstanding — SF10 and Transfer Clearance stay on hold'); return; }
-                    this.wdCleared[w.sid] = !this.wdCleared[w.sid];
-                    const r = ROSTER.find(x => x.sid === w.sid);
-                    this.flash(r.name + (w.on ? ' withdrawal clearance reverted' : ' cleared for withdrawal — Registrar notified'));
-                },
-
-                get eligibleCount() { return this.enriched.filter(e => !e.cleared && e.c.balance === 0).length; },
-                clearAllEligible() {
-                    if (!this.eligibleCount) { this.flash('No zero-balance students left to clear'); return; }
-                    this.confirm = { kind: 'bulk' };
-                },
-
-                get confirmOpen() { return !!this.confirm; },
-                closeConfirm() { this.confirm = null; },
-                get confirmSubjectRow() { return this.confirm && this.confirm.sid ? ROSTER.find(x => x.sid === this.confirm.sid) : null; },
-                get confirmTitle() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Clear all zero-balance students?';
-                    return this.confirm.kind === 'revert' ? 'Revert this clearance to Pending?' : 'Issue financial clearance?';
-                },
-                get confirmBody() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') {
-                        return this.eligibleCount + ' students with a zero balance will be signed off at once. Each sign-off is logged under your account and released to the Registrar immediately.';
-                    }
-                    const r = this.confirmSubjectRow || {};
-                    if (this.confirm.kind === 'revert') {
-                        return 'Reverting ' + r.name + ' to Pending will block document release and re-enrolment until the finance sign-off is issued again. The reversal is logged under your account.';
-                    }
-                    return 'This confirms ' + r.name + ' has fully settled tuition, miscellaneous fees, and PTA dues. The Registrar and the parent portal see the cleared status right away.';
-                },
-                get confirmSubject() {
-                    if (!this.confirm) return '';
-                    if (this.confirm.kind === 'bulk') return 'Bulk financial sign-off';
-                    const r = this.confirmSubjectRow || {};
-                    return r.name + ' · ' + r.sid;
-                },
-                get confirmMeta() {
-                    if (!this.confirm || this.confirm.kind === 'bulk') return this.profile.name + ' · Finance Office';
-                    const r = this.confirmSubjectRow || {};
-                    const c = this.calc(r);
-                    return r.level + ' · outstanding ' + peso(c.balance);
-                },
-                get confirmIcon() { return this.confirm && this.confirm.kind === 'revert' ? 'solar:undo-left-round-bold' : 'solar:verified-check-bold'; },
-                get confirmIconBg() { return this.confirm && this.confirm.kind === 'revert' ? '#fffbeb' : '#f0fdf4'; },
-                get confirmIconFg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
-                get confirmBtnLabel() { return this.confirm && this.confirm.kind === 'revert' ? 'Revert to Pending' : 'Confirm clearance'; },
-                get confirmBtnBg() { return this.confirm && this.confirm.kind === 'revert' ? '#a16207' : '#15803d'; },
-                get confirmNeedsReason() {
-                    if (!this.confirm || this.confirm.kind !== 'clear') return false;
-                    const r = this.confirmSubjectRow;
-                    return !!(r && this.calc(r).balance > 0);
-                },
-                confirmReasonOptions: ['Promissory Note Signed', 'Management Approved Discount', 'Special Registrar Exemption'],
-                get confirmBtnDisabled() { return this.confirmNeedsReason && !this.overrideReason; },
-
-                get clearanceRows() {
-                    return this.clearanceVisible.map(e => ({
-                        sid: e.r.sid, name: e.r.name, level: e.r.level,
-                        tuition: peso(e.c.tDue), misc: peso(e.c.mDue), pta: peso(e.c.pDue), total: peso(e.c.balance),
-                        tColor: e.c.tDue ? '#b91c1c' : '#94a3b8',
-                        mColor: e.c.mDue ? '#b91c1c' : '#94a3b8',
-                        pColor: e.c.pDue ? '#b91c1c' : '#94a3b8',
-                        balColor: e.c.balance ? '#b91c1c' : '#15803d',
-                        remark: e.c.balance ? (e.r.remark || 'Balance outstanding') : (e.r.remark || 'No outstanding obligation'),
-                        tgLabel: e.cleared ? 'Cleared' : 'Pending',
-                        tgIcon: e.cleared ? 'solar:check-circle-bold' : 'solar:clock-circle-bold',
-                        tgBg: e.cleared ? '#f0fdf4' : '#fffbeb',
-                        tgFg: e.cleared ? '#15803d' : '#a16207',
-                        tgBorder: e.cleared ? '#bbf7d0' : '#fde68a',
-                        tgCursor: (!e.cleared && e.c.balance > 0) ? 'not-allowed' : 'pointer',
-                        toggleTitle: (!e.cleared && e.c.balance > 0) ? 'Settle the balance first' : 'Toggle financial sign-off',
-                    }));
-                },
-
-                get docStudentOptions() {
-                    const dq = this.docQuery.trim().toLowerCase();
-                    return ROSTER.filter(r => !dq || r.name.toLowerCase().includes(dq) || r.sid.toLowerCase().includes(dq) || r.level.toLowerCase().includes(dq))
-                        .map(r => ({ sid: r.sid, label: r.name + ' · ' + r.level }));
-                },
-                get docNoMatch() {
-                    const dq = this.docQuery.trim().toLowerCase();
-                    return !!dq && !ROSTER.some(r => r.name.toLowerCase().includes(dq) || r.sid.toLowerCase().includes(dq) || r.level.toLowerCase().includes(dq));
-                },
-                pickDocStudent(sid) { this.docSid = sid; this.docQuery = ''; this.docDropdownOpen = false; },
-                get docStudentLine() { const t = this.docTarget; return t.name + ' · ' + t.sid + ' · ' + t.level; },
-                get docLines() {
-                    const c = this.docCalc;
-                    return [
-                        { label: 'Total assessed', value: peso(c.assessed), color: '#334155' },
-                        { label: 'Subsidy credited', value: c.credited ? '−' + peso(c.credited) : '₱0', color: '#c2410c' },
-                        { label: 'Payments received', value: peso(c.paid - c.credited), color: '#15803d' },
-                        { label: 'Outstanding balance', value: peso(c.balance), color: c.balance ? '#b91c1c' : '#15803d' },
-                        { label: 'Financial clearance', value: this.isCleared(this.docTarget) ? 'Cleared' : 'Pending', color: this.isCleared(this.docTarget) ? '#15803d' : '#a16207' },
-                    ];
-                },
-                issueDoc() {
-                    const rec = { type: this.docType, student: this.docTarget.name, date: TODAY, no: 'CF-0' + this.docSeq };
-                    this.docs.unshift(rec);
-                    this.docSeq += 1;
-                    this.flash(this.docType + ' issued for ' + this.docTarget.name);
-                },
-
-                get drawerLines() {
-                    return [
-                        { label: 'Opening float', value: '₱5,000', color: '#334155' },
-                        { label: 'Cash', value: peso(this.byMode('Cash')), color: '#334155' },
-                        { label: 'Cheque', value: peso(this.byMode('Cheque')), color: '#334155' },
-                        { label: 'Deposit slips', value: peso(this.byMode('Deposit slip')), color: '#334155' },
-                        { label: 'Transactions', value: String(this.todayTx.length), color: '#334155' },
-                        { label: 'Total collected', value: peso(this.collectedToday), color: '#15803d' },
-                    ];
-                },
-                get closeBtnLabel() { return this.drawerClosed ? 'Submitted to Admin' : 'Close drawer & submit'; },
-                get closeBtnIcon() { return this.drawerClosed ? 'solar:check-circle-bold' : 'solar:safe-2-bold'; },
-                get closeBtnBg() { return this.drawerClosed ? '#f0fdf4' : '#0d4c8f'; },
-                get closeBtnFg() { return this.drawerClosed ? '#15803d' : '#fff'; },
-                closeDrawer() {
-                    if (this.drawerClosed) return;
-                    this.drawerClosed = true;
-                    this.flash('Collection report for Jul 30 submitted to Admin');
-                },
-                drawerHistory: DRAWER_HISTORY.map(h => ({ ...h, stBg: '#f0fdf4', stFg: '#15803d' })),
-
-                get ledgerOpen() { return !!this.openStudent; },
-                closeLedger() { this.openSid = ''; },
-                get ledgerSummary() {
-                    if (!this.openStudent) return [];
-                    const c = this.openCalc;
-                    return [
-                        { label: 'Assessed', value: peso(c.assessed), color: '#334155' },
-                        { label: 'Paid', value: peso(c.paid), color: '#15803d' },
-                        { label: 'Balance', value: peso(c.balance), color: c.balance ? '#b91c1c' : '#15803d' },
-                    ];
-                },
-                get ledgerBreakdown() {
-                    if (!this.openStudent) return [];
-                    const o = this.openStudent, c = this.openCalc;
-                    return [
-                        { label: 'Tuition', assessed: peso(o.t), paid: peso(Math.min(o.t, c.tuitionPaid)), due: peso(c.tDue), color: c.tDue ? '#b91c1c' : '#15803d' },
-                        { label: 'Miscellaneous fees', assessed: peso(o.m), paid: peso(Math.min(o.m, c.miscPaid)), due: peso(c.mDue), color: c.mDue ? '#b91c1c' : '#15803d' },
-                        { label: 'PTA dues', assessed: peso(o.p), paid: peso(Math.min(o.p, c.ptaPaid)), due: peso(c.pDue), color: c.pDue ? '#b91c1c' : '#15803d' },
-                    ];
-                },
-                get ledgerHistoryRows() {
-                    return this.openHistory.map(x => ({ particular: x.particular, date: x.date, mode: x.mode, ref: x.ref, amount: peso(x.amount) }));
-                },
-                get ledgerClrCleared() { return this.openStudent ? this.isCleared(this.openStudent) : false; },
-                get ledgerVoucherLine() {
-                    if (!this.openStudent || this.openStudent.voucher === 'None') return null;
-                    return { label: 'Less: ' + this.openStudent.voucher + ' Voucher Grant', amount: '-' + peso(this.openStudent.vAmt) };
-                },
-                ledgerTogglePay() { if (this.openStudent) this.toggleClearance(this.openStudent); },
-
-                toggleAndClose(w) { this.toggleWithdrawal(w); },
             };
         }
     </script>
@@ -953,9 +856,11 @@ $navGroups = [
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
                         <input x-model="query" placeholder="Search name, Student no.." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
                     </div>
+                    {{-- The dot is the cashier's own drawer, read live: green
+                         while it is open, grey once counted and closed. --}}
                     <div class="hidden h-9 items-center gap-2 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
-                        <span :class="drawerClosed ? 'bg-slate-400' : 'bg-emerald-400'" class="h-1.75 w-1.75 flex-none rounded-full"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. 2026–2027</span>
+                        <span :class="(drawer && drawer.session && drawer.session.is_open) ? 'bg-emerald-400' : 'bg-slate-400'" class="h-1.75 w-1.75 flex-none rounded-full"></span>
+                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_acct.academic_year"></span></span>
                     </div>
                     <div class="flex items-center gap-0.5">
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
@@ -994,24 +899,74 @@ $navGroups = [
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6" style="background:#F9FAFB">
 
-                {{-- DASHBOARD --}}
+                {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="s in stats" :key="s.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
-                                <div class="mb-3 flex items-center justify-between gap-2.5">
-                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.tileBg">
-                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.tileFg"></iconify-icon>
-                                    </div>
-                                    <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="s.value"></h3>
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
+                            <div class="mb-3 flex items-center justify-between gap-2.5">
+                                <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-[#f0fdf4]">
+                                    <iconify-icon icon="solar:card-recive-bold" width="21" style="color:#15803d"></iconify-icon>
                                 </div>
-                                <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200" x-text="s.label"></p>
-                                <p class="m-0 mt-0.5 text-[11.5px] text-slate-400" x-text="s.sub"></p>
+                                <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="stats.collected_today_label"></h3>
                             </div>
-                        </template>
+                            <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200">Collected today</p>
+                            <p class="m-0 mt-0.5 text-[11.5px] text-slate-400"><span x-text="stats.transactions_today"></span> counter transactions</p>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
+                            <div class="mb-3 flex items-center justify-between gap-2.5">
+                                <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-[#fef2f2]">
+                                    <iconify-icon icon="solar:wallet-money-bold" width="21" style="color:#b91c1c"></iconify-icon>
+                                </div>
+                                <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="stats.outstanding_label"></h3>
+                            </div>
+                            <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200">Outstanding receivables</p>
+                            <p class="m-0 mt-0.5 text-[11.5px] text-slate-400"><span x-text="stats.with_balance"></span> learners with a balance</p>
+                        </div>
+
+                        {{-- Counts sign-offs, never "learners with no balance". A
+                             learner nobody has looked at has not been cleared —
+                             the mockup's computed default is what this replaces. --}}
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
+                            <div class="mb-3 flex items-center justify-between gap-2.5">
+                                <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-[#eff6ff]">
+                                    <iconify-icon icon="solar:verified-check-bold" width="21" style="color:#0d4c8f"></iconify-icon>
+                                </div>
+                                <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="stats.cleared"></h3>
+                            </div>
+                            <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200">Financially cleared learners</p>
+                            <p class="m-0 mt-0.5 text-[11.5px] text-slate-400">Signed off by this office</p>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
+                            <div class="mb-3 flex items-center justify-between gap-2.5">
+                                <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-[#fffbeb]">
+                                    <iconify-icon icon="solar:clock-circle-bold" width="21" style="color:#a16207"></iconify-icon>
+                                </div>
+                                <h3 class="m-0 text-[27px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="stats.balance_due + stats.hold + stats.pending_review"></h3>
+                            </div>
+                            <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200">Awaiting financial clearance</p>
+                            <p class="m-0 mt-0.5 text-[11.5px] text-slate-400"><span x-text="stats.balance_due"></span> with a balance · <span x-text="stats.hold"></span> on hold · <span x-text="stats.pending_review"></span> unreviewed</p>
+                        </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
+                    {{-- The batch-import connection, made visible. An imported
+                         learner appears here because they exist for the school
+                         year — nothing created a bill on their behalf. --}}
+                    <div x-show="stats.awaiting_assessment > 0" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
+                        <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[9px] bg-[#f8fafc] dark:bg-slate-900">
+                            <iconify-icon icon="solar:bill-list-bold" width="18" class="text-slate-500"></iconify-icon>
+                        </div>
+                        <div class="min-w-60 flex-1">
+                            <div class="text-[12.5px] font-bold text-slate-900 dark:text-white"><span x-text="stats.awaiting_assessment"></span> enrolled learner(s) not yet assessed</div>
+                            <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+                                Newly enrolled and batch-imported learners carry no financial assessment until this office draws one up. They read <strong>Not Yet Assessed</strong> — which is not the same as owing nothing.
+                            </div>
+                        </div>
+                        <button @click="go('ledgers', { ledgerFilter: 'Not yet assessed' })" class="h-8.5 flex-none rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">Open assessment queue</button>
+                    </div>
+
+                    <div x-show="admWaiting.length" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
                         <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[9px] bg-[#f8fafc] dark:bg-slate-900">
                             <iconify-icon icon="solar:user-plus-bold" width="18" class="text-slate-500"></iconify-icon>
                         </div>
@@ -1027,7 +982,7 @@ $navGroups = [
                             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
                                 <div>
                                     <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Counter transactions today</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Every payment is received at the Finance window and encoded here</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Every receipt issued today, from all three books</div>
                                 </div>
                                 <button @click="go('payments')" class="flex h-8.25 flex-none items-center gap-1.5 rounded-lg border-none bg-mmsc-blue px-3.25 text-xs font-semibold text-white cursor-pointer">
                                     <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Record payment
@@ -1038,22 +993,25 @@ $navGroups = [
                                 <thead>
                                     <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
                                         <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">O.R. no.</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
+                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Payer</th>
                                         <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Particular</th>
                                         <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Mode</th>
                                         <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="t in todayTxRows" :key="t.ref">
-                                        <tr class="border-t border-slate-100 dark:border-slate-700">
-                                            <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="t.ref"></td>
-                                            <td class="px-3 py-3 text-slate-700 dark:text-slate-300" x-text="t.student"></td>
+                                    <template x-for="t in (drawer ? drawer.transactions : [])" :key="t.or_number">
+                                        <tr class="border-t border-slate-100 dark:border-slate-700" :class="t.voided ? 'opacity-45 line-through' : ''">
+                                            <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="t.or_number"></td>
+                                            <td class="px-3 py-3 text-slate-700 dark:text-slate-300" x-text="t.payer || '—'"></td>
                                             <td class="px-3 py-3 text-slate-400" x-text="t.particular"></td>
-                                            <td class="px-3 py-3 text-slate-400" x-text="t.mode"></td>
-                                            <td class="px-5 py-3 text-right font-bold text-[#15803d]" x-text="t.amount"></td>
+                                            <td class="px-3 py-3 text-slate-400" x-text="t.method_label"></td>
+                                            <td class="px-5 py-3 text-right font-bold text-[#15803d]" x-text="t.amount_label"></td>
                                         </tr>
                                     </template>
+                                    <tr x-show="!drawer || !drawer.transactions.length">
+                                        <td colspan="5" class="px-5 py-9 text-center text-xs text-slate-400">No payments recorded today yet.</td>
+                                    </tr>
                                 </tbody>
                             </table>
                             </div>
@@ -1063,80 +1021,57 @@ $navGroups = [
                             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                                 <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
                                     <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Largest outstanding balances</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Financial clearance stays on hold until settled</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Assessed fees and other offices' charges together</div>
                                 </div>
                                 <div class="flex flex-col px-5 pb-4 pt-2">
-                                    <template x-for="b in topBalances" :key="b.sid">
-                                        <button @click="openLedger(b.sid)" class="flex items-center gap-3 border-0 border-b border-b-[#f8fafc] py-2.75 text-left cursor-pointer bg-transparent dark:border-b-slate-700">
-                                            <div class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#fef2f2] text-[11px] font-bold text-[#b91c1c]" x-text="b.ini"></div>
+                                    <template x-for="b in receivables" :key="b.id">
+                                        <button @click="go('ledgers'); openLedger(b.id)" class="flex items-center gap-3 border-0 border-b border-b-[#f8fafc] py-2.75 text-left cursor-pointer bg-transparent dark:border-b-slate-700">
                                             <div class="min-w-0 flex-1">
                                                 <div class="text-[12.5px] font-semibold text-slate-900 dark:text-white" x-text="b.name"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="b.level"></div>
+                                                <div class="text-[11px] text-slate-400">
+                                                    <span x-text="b.level_label"></span>
+                                                    <span x-show="b.charge_balance > 0" class="text-[#c2410c]"> · <span x-text="peso(b.charge_balance)"></span> other offices</span>
+                                                </div>
                                             </div>
-                                            <div class="flex-none text-[13px] font-bold text-[#b91c1c]" x-text="b.balance"></div>
+                                            <div class="flex-none text-[13px] font-bold text-[#b91c1c]" x-text="b.balance_label"></div>
                                         </button>
                                     </template>
+                                    <div x-show="!receivables.length" class="py-5 text-center text-xs text-slate-400">Nothing outstanding.</div>
                                 </div>
                             </div>
 
-                            <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
-                                <div class="flex items-center gap-2.5 border-b border-[#fed7aa] px-5 py-4">
-                                    <iconify-icon icon="solar:forbidden-circle-bold" width="17" class="flex-none text-[#c2410c]"></iconify-icon>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[13.5px] font-semibold text-[#9a3412]">Withdrawal Clearance Tasks</div>
-                                        <div class="mt-0.5 text-[11.5px] text-[#a16207]" x-text="wdQueueLabel"></div>
-                                    </div>
+                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                                <div class="flex items-baseline justify-between gap-2.5">
+                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white">Financial Clearance Completion</div>
+                                    <div class="text-xs font-bold text-[#0d4c8f]"><span x-text="stats.completion_percent"></span>%</div>
                                 </div>
-                                <div class="flex flex-col px-5 pb-3.5 pt-2">
-                                    <template x-for="w in wdQueue" :key="w.sid">
-                                        <div class="flex items-center gap-3 border-b border-[#fef3c7] py-2.75">
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-semibold text-slate-900" x-text="w.name"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="'Effective ' + w.date + ' · ' + w.band"></div>
-                                            </div>
-                                            <div class="flex-none text-right">
-                                                <div class="font-variant-numeric-tabular text-[12.5px] font-bold text-[#9a3412]" x-text="w.charge"></div>
-                                                <div class="mt-0.25 text-[10.5px] font-bold" :style="'color:' + w.btnFg2" x-text="w.dashTag"></div>
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <div x-show="wdQueueEmpty" class="py-4.5 text-center text-xs text-[#a16207]">No withdrawal tasks routed to Finance.</div>
-                                    <button @click="go('clearance')" class="mt-3 flex h-8.5 items-center justify-center gap-1.75 rounded-lg border border-[#fdba74] bg-white text-xs font-semibold text-[#c2410c] cursor-pointer">
-                                        <iconify-icon icon="solar:arrow-right-linear" width="14"></iconify-icon>Open Financial Clearance
-                                    </button>
+                                <div class="mb-3 mt-0.75 text-[11.5px] text-slate-400">
+                                    <span x-text="stats.cleared"></span> of <span x-text="stats.total_learners"></span> learners signed off by <strong>this office only</strong> — one of seven. The Registrar consolidates the rest.
+                                </div>
+                                <div class="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                                    <div class="h-full rounded-full bg-[#0d4c8f] transition-[width] duration-300" :style="'width:' + stats.completion_percent + '%'"></div>
                                 </div>
                             </div>
                         </div>
                     </div>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <template x-for="p in progressCards" :key="p.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                                <div class="flex items-baseline justify-between gap-2.5">
-                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white" x-text="p.label"></div>
-                                    <div class="text-xs font-bold" :style="'color:' + p.color" x-text="p.pct + '%'"></div>
-                                </div>
-                                <div class="mb-3 mt-0.75 text-[11.5px] text-slate-400" x-text="p.sub"></div>
-                                <div class="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                                    <div class="h-full rounded-full transition-[width] duration-300" :style="'width:' + p.pct + '%;background:' + p.color"></div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
                 </div>
 
-                {{-- STUDENT LEDGERS --}}
+                {{-- ================= STUDENT LEDGERS ================= --}}
                 <div x-show="screen === 'ledgers'" x-cloak class="flex flex-col gap-3.5">
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="relative h-8.5 w-60 max-w-full flex-none">
                             <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name or Student no.." class="h-full w-full rounded-full border border-slate-200 bg-white px-3 pl-8 text-xs text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                            <input x-model="query" placeholder="Search name or Student no." class="h-full w-full rounded-full border border-slate-200 bg-white px-3 pl-8 text-xs text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                         </div>
-                        <template x-for="f in ['All', 'Outstanding', 'Fully paid', 'With subsidy']" :key="f">
-                            <button @click="ledgerFilter = f" :class="ledgerFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
+                        <template x-for="f in ['All', 'Outstanding', 'Fully paid', 'Not yet assessed']" :key="f">
+                            <button @click="ledgerFilter = f" :class="ledgerFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
                         </template>
-                        <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="ledgerVisible.length + ' of ' + enriched.length + ' students'"></span>
+                        <select x-model="gradeFilter" class="h-8.5 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <template x-for="g in gradeOptions" :key="g"><option x-text="g" :value="g"></option></template>
+                        </select>
+                        <select x-model="sectionFilter" class="h-8.5 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <template x-for="s in sectionOptions" :key="s"><option x-text="s" :value="s"></option></template>
+                        </select>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -1144,154 +1079,236 @@ $navGroups = [
                         <table class="w-full min-w-205 border-collapse text-[12.5px]">
                             <thead>
                                 <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
+                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Level / Section</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Assessment</th>
                                     <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Plan</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Subsidy</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Assessed</th>
+                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Total due</th>
                                     <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Paid</th>
                                     <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Balance</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Clearance</th>
-                                    <th class="px-5 py-2.75"></th>
+                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Clearance</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="r in ledgerRows" :key="r.sid">
-                                    <tr class="border-t border-slate-100 dark:border-slate-700">
+                                <template x-for="l in filteredLearners" :key="l.id">
+                                    <tr @click="openLedger(l.id)" class="cursor-pointer border-t border-slate-100 hover:bg-[#f8fafc] dark:border-slate-700 dark:hover:bg-slate-900/40">
                                         <td class="px-5 py-3">
-                                            <div class="font-semibold text-slate-900 dark:text-white" x-text="r.name"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="r.sid"></div>
+                                            <div class="font-semibold text-slate-900 dark:text-white" x-text="l.name"></div>
+                                            <div class="text-[11px] text-slate-400" x-text="l.student_no"></div>
                                         </td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="r.level"></td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="r.plan"></td>
-                                        <td class="px-3 py-3"><span class="rounded-full px-2.25 py-0.75 text-[11px] font-bold" :style="'background:' + r.subBg + ';color:' + r.subFg" x-text="r.subsidy"></span></td>
-                                        <td class="px-3 py-3 text-right text-slate-500 dark:text-slate-400" x-text="r.assessed"></td>
-                                        <td class="px-3 py-3 text-right font-semibold text-[#15803d]" x-text="r.paid"></td>
-                                        <td class="px-3 py-3 text-right font-bold" :style="'color:' + r.balColor" x-text="r.balance"></td>
+                                        <td class="px-3 py-3 text-slate-500" x-text="l.level_label"></td>
                                         <td class="px-3 py-3">
-                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + r.clrBg + ';color:' + r.clrFg">
-                                                <span class="h-1.5 w-1.5 rounded-full" :style="'background:' + r.clrFg"></span><span x-text="r.clearance"></span>
-                                            </span>
+                                            <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="{ background: l.financial_state_bg, color: l.financial_state_fg }" x-text="l.financial_state_label"></span>
                                         </td>
-                                        <td class="whitespace-nowrap px-5 py-3 text-right">
-                                            <button @click="openLedger(r.sid)" class="h-7.5 rounded-lg border border-slate-200 bg-white px-2.75 text-[11.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Ledger</button>
-                                            <button @click="payFor(r.sid)" class="ml-1.5 h-7.5 rounded-lg border-none bg-mmsc-blue px-2.75 text-[11.5px] font-semibold text-white cursor-pointer">Post payment</button>
+                                        <td class="px-3 py-3 text-slate-400" x-text="l.assessment ? l.assessment.plan_label : '—'"></td>
+                                        <td class="px-3 py-3 text-right font-semibold text-slate-700 dark:text-slate-200" x-text="l.totals.total_due_label"></td>
+                                        <td class="px-3 py-3 text-right text-[#15803d]" x-text="l.totals.paid_label"></td>
+                                        <td class="px-3 py-3 text-right font-bold" :class="l.totals.balance > 0 ? 'text-[#b91c1c]' : 'text-slate-300'" x-text="l.totals.balance_label"></td>
+                                        <td class="px-5 py-3">
+                                            <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="{ background: l.clearance.bg, color: l.clearance.fg }" x-text="l.clearance.label"></span>
                                         </td>
                                     </tr>
                                 </template>
+                                <tr x-show="!filteredLearners.length">
+                                    <td colspan="8" class="px-5 py-9 text-center text-xs text-slate-400">No learners match this view.</td>
+                                </tr>
                             </tbody>
                         </table>
                         </div>
-                        <div x-show="ledgerVisible.length === 0" class="p-10 text-center text-[12.5px] text-slate-400">No students match this filter</div>
                     </div>
                 </div>
 
-                {{-- RECORD PAYMENT --}}
+                {{-- ================= RECORD PAYMENT ================= --}}
                 <div x-show="screen === 'payments'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[400px_1fr]">
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Record a counter payment</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Cash, cheque, or a validated bank deposit slip presented at the window</div>
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Record a payment</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400">Choose the learner, then allocate the amount against what they actually owe</div>
                         </div>
-                        <div class="flex flex-col gap-3.25 px-5 py-4.5">
-                            <div class="relative flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Student</span>
-                                <div class="relative">
-                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                    <input
-                                        x-model="payQuery"
-                                        @focus="payDropdownOpen = true"
-                                        @blur="setTimeout(() => payDropdownOpen = false, 150)"
-                                        :placeholder="payTarget.name + ' · ' + payTarget.level"
-                                        class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pl-8 pr-7.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                    <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="pointer-events-none absolute right-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
-                                </div>
-                                <div x-show="payDropdownOpen" x-cloak class="absolute top-full z-20 mt-1 max-h-50 w-full overflow-y-auto rounded-[9px] border border-slate-200 bg-white p-1.25 shadow-[0_12px_28px_-6px_rgba(15,23,42,.18)] dark:border-slate-600 dark:bg-slate-800">
-                                    <template x-for="o in payStudentOptions" :key="o.sid">
-                                        <button @mousedown.prevent="pickPayStudent(o.sid)" class="block w-full rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] text-slate-800 cursor-pointer hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700" x-text="o.label"></button>
-                                    </template>
-                                    <div x-show="payNoMatch" class="px-2.5 py-2.25 text-[11.5px] text-slate-400">No student matches that search</div>
-                                </div>
-                            </div>
-                            <div class="flex flex-col gap-1.5 rounded-[9px] border border-[#eef2f7] bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-900">
-                                <template x-for="b in payTargetBreakdown" :key="b.label">
-                                    <div class="flex items-center justify-between text-[11.5px]">
-                                        <span class="text-slate-500 dark:text-slate-400" x-text="b.label"></span>
-                                        <span class="font-bold" :style="'color:' + b.color" x-text="b.value"></span>
+                        <div class="flex flex-col gap-3.5 px-5 py-4.5">
+                          <div
+                            class="relative"
+                            @click.outside="payDropdownOpen = false"
+                        >
+                            <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">
+                                Learner
+                            </label>
+
+                            <input
+                                type="text"
+                                x-model="payQuery"
+                                @focus="payDropdownOpen = true"
+                                placeholder="Search name or Student no."
+                                autocomplete="off"
+                                class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                            >
+
+                            <div
+                                x-show="payDropdownOpen"
+                                x-cloak
+                                x-transition
+                                class="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-900"
+                            >
+                                <template x-if="payCandidates.length > 0">
+                                    <div>
+                                        <template x-for="c in payCandidates" :key="c.id">
+                                            <button
+                                                type="button"
+                                                @click="selectPayStudent(c.id)"
+                                                class="flex w-full cursor-pointer items-center justify-between gap-2 border-0 border-b border-slate-100 bg-transparent px-3 py-2 text-left text-[12px] hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                                            >
+                                                <span class="min-w-0">
+                                                    <span
+                                                        class="block truncate font-semibold text-slate-800 dark:text-slate-200"
+                                                        x-text="c.name"
+                                                    ></span>
+
+                                                    <span
+                                                        class="block text-[10.5px] text-slate-400"
+                                                        x-text="c.student_no + ' · ' + c.level_label"
+                                                    ></span>
+                                                </span>
+
+                                                <span
+                                                    class="flex-none text-[11px] font-bold"
+                                                    :class="c.totals?.balance > 0
+                                                        ? 'text-[#b91c1c]'
+                                                        : 'text-slate-300'"
+                                                    x-text="c.totals?.balance_label ?? '₱0.00'"
+                                                ></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="payCandidates.length === 0">
+                                    <div class="px-3 py-3 text-center text-[11.5px] text-slate-400">
+                                        No learners found.
                                     </div>
                                 </template>
                             </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Particular</span>
-                                <select x-model="payParticular" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                    <option value="Tuition">Tuition</option>
-                                    <option value="Miscellaneous">Other Fees</option>
+                        </div>
+
+                            <div>
+                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Payment mode</label>
+                                <select x-model="payMethod" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                    <template x-for="(label, key) in methods" :key="key"><option :value="key" x-text="label"></option></template>
                                 </select>
-                            </label>
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <label class="flex flex-col gap-1.5">
-                                    <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Amount received</span>
-                                    <input x-model="payAmount" placeholder="0.00" inputmode="numeric" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                </label>
-                                <label class="flex flex-col gap-1.5">
-                                    <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Mode</span>
-                                    <select x-model="payMode" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                        <option value="Cash">Cash</option>
-                                        <option value="Cheque">Cheque</option>
-                                        <option value="Deposit slip">Deposit slip</option>
-                                    </select>
-                                </label>
                             </div>
-                            <label class="flex flex-col gap-1.5">
-                                <span class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Remarks (optional)</span>
-                                <input x-model="payRemark" placeholder="e.g. 2nd quarterly instalment" class="h-9.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                            </label>
-                            <div class="flex items-center justify-between rounded-[9px] border border-[#dbeafe] bg-[#eff6ff] px-3.25 py-2.75">
-                                <span class="text-[11.5px] font-semibold text-mmsc-blue">Next O.R. number</span>
-                                <span class="text-[12.5px] font-bold text-mmsc-blue" x-text="nextOr"></span>
+
+                            <div x-show="payMethod !== 'cash'" x-cloak>
+                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Reference no.</label>
+                                <input x-model="payReference" placeholder="Deposit slip / transaction reference" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                             </div>
-                            <button @click="postPayment()" class="flex h-10.5 items-center justify-center gap-2 rounded-[9px] border-none bg-mmsc-blue text-[13px] font-bold text-white cursor-pointer">
-                                <iconify-icon icon="solar:card-recive-bold" width="16"></iconify-icon>Post payment &amp; issue O.R.
+
+                            <div>
+                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Remarks</label>
+                                <input x-model="payRemarks" placeholder="Optional" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                            </div>
+
+                            {{-- The O.R. number is allocated by the system inside
+                                 a locking transaction, never typed: a receipt book
+                                 with a duplicate or a gap is an audit problem. --}}
+                            <div class="rounded-lg border border-dashed border-slate-200 bg-[#f8fafc] px-3 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-slate-600 dark:bg-slate-900">
+                                The official receipt number is allocated by the system when the payment is posted, from the school's single <strong>OR-</strong> series.
+                            </div>
+
+                            <div class="flex items-center justify-between rounded-lg bg-[#eff6ff] px-3.5 py-3 dark:bg-slate-900">
+                                <span class="text-[12px] font-semibold text-slate-600 dark:text-slate-300">Total to receipt</span>
+                                <span class="text-[16px] font-bold text-[#0d4c8f]" x-text="peso(payTotal)"></span>
+                            </div>
+
+                            <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+
+                            <button @click="recordLedgerPayment()" :disabled="!payValid || busy" :class="payValid && !busy ? 'bg-mmsc-blue text-white cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed dark:bg-slate-700'" class="flex h-10 items-center justify-center gap-2 rounded-lg border-none text-[13px] font-bold">
+                                <iconify-icon icon="solar:card-recive-bold" width="16"></iconify-icon>Post payment &amp; issue receipt
                             </button>
-                            <div class="text-center text-[11px] leading-relaxed text-slate-400">Posting updates the student's balance and the parent's portal view immediately.</div>
                         </div>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Outstanding liabilities</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400">A payment is always allocated to what it settles — that is what makes the ledger auditable afterwards</div>
+                        </div>
+
+                        <div x-show="!payStudent" x-cloak class="px-5 py-14 text-center">
+                            <iconify-icon icon="solar:user-hand-up-linear" width="34" class="text-slate-200"></iconify-icon>
+                            <div class="mt-2 text-[12.5px] text-slate-400">Choose a learner to see what they owe.</div>
+                        </div>
+
+                        <template x-if="payStudent">
                             <div>
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Transaction register</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Newest first — voiding requires Admin authorisation</div>
+                                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-[#f8fafc] px-5 py-3.5 dark:border-slate-700 dark:bg-slate-900/40">
+                                    <div>
+                                        <div class="text-[13px] font-bold text-slate-900 dark:text-white" x-text="payStudent.name"></div>
+                                        <div class="text-[11px] text-slate-400" x-text="payStudent.student_no + ' · ' + payStudent.level_label"></div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-[10.5px] uppercase tracking-wide text-slate-400">Balance</div>
+                                        <div class="text-[15px] font-bold text-[#b91c1c]" x-text="payStudent.totals.balance_label"></div>
+                                    </div>
+                                </div>
+
+                                <div x-show="!payableLines.length" x-cloak class="px-5 py-12 text-center">
+                                    <template x-if="payStudent.financial_state === 'not_assessed'">
+                                        <div>
+                                            <iconify-icon icon="solar:bill-list-linear" width="34" class="text-slate-200"></iconify-icon>
+                                            <div class="mt-2 text-[12.5px] font-medium text-slate-500">Not yet assessed</div>
+                                            <div class="mt-1 text-[11.5px] text-slate-400">This learner has no assessment for the year, so there is nothing to take a payment against. Draw one up from Student Ledgers first.</div>
+                                        </div>
+                                    </template>
+                                    <template x-if="payStudent.financial_state === 'draft'">
+                                        <div>
+                                            <iconify-icon icon="solar:document-add-linear" width="34" class="text-slate-200"></iconify-icon>
+                                            <div class="mt-2 text-[12.5px] font-medium text-slate-500">Assessment is still a draft</div>
+                                            <div class="mt-1 text-[11.5px] text-slate-400">Issue it before taking a payment against it — a draft is not yet the learner's bill.</div>
+                                        </div>
+                                    </template>
+                                    <template x-if="payStudent.financial_state === 'assessed'">
+                                        <div>
+                                            <iconify-icon icon="solar:check-circle-bold" width="34" class="text-[#bbf7d0]"></iconify-icon>
+                                            <div class="mt-2 text-[12.5px] font-medium text-slate-500">Nothing outstanding.</div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="overflow-x-auto">
+                                <table class="w-full min-w-155 border-collapse text-[12.5px]">
+                                    <thead x-show="payableLines.length">
+                                        <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
+                                            <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Liability</th>
+                                            <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Assessed</th>
+                                            <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Balance</th>
+                                            <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Pay now</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="line in payableLines" :key="line.kind + ':' + line.id">
+                                            <tr class="border-t border-slate-100 dark:border-slate-700">
+                                                <td class="px-5 py-3">
+                                                    <div class="font-medium text-slate-800 dark:text-slate-200" x-text="line.label"></div>
+                                                    <div class="text-[10.5px]" :class="line.kind === 'charge' ? 'text-[#c2410c]' : 'text-slate-400'" x-text="line.kind === 'charge' ? line.note : line.category_label"></div>
+                                                </td>
+                                                <td class="px-3 py-3 text-right text-slate-400" x-text="line.amount_label"></td>
+                                                <td class="px-3 py-3 text-right font-semibold text-[#b91c1c]" x-text="line.balance_label"></td>
+                                                <td class="px-5 py-3">
+                                                    <div class="flex items-center justify-end gap-1.5">
+                                                        <input type="number" min="0" :max="line.balance" :value="allocFor(line)" @input="setAlloc(line, $event.target.value)" placeholder="0" class="h-8 w-24 rounded-lg border border-slate-200 bg-[#f8fafc] px-2 text-right text-[12px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                                        <button @click="payAll(line)" class="h-8 flex-none rounded-lg border border-slate-200 bg-white px-2 text-[10.5px] font-semibold text-[#0d4c8f] cursor-pointer dark:bg-slate-800 dark:border-slate-600">All</button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                                </div>
+
+                                <div x-show="payChargeAllocations.length" x-cloak class="border-t border-slate-100 bg-[#fff7ed] px-5 py-3 text-[11px] leading-relaxed text-[#9a3412] dark:border-slate-700">
+                                    <strong>Note:</strong> charges raised by another office are receipted on the school's separate <strong>MR-</strong> series and settled against that office's own record. Posting here issues both receipts.
+                                </div>
                             </div>
-                            <span class="text-xs font-bold text-[#15803d]"><span x-text="registerTotal"></span> collected today</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                        <table class="w-full min-w-170 border-collapse text-[12.5px]">
-                            <thead>
-                                <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">O.R.</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Date</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Particular</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Mode</th>
-                                    <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="t in register" :key="t.ref">
-                                    <tr class="border-t border-slate-100 dark:border-slate-700" :style="'background:' + t.rowBg">
-                                        <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="t.ref"></td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="t.date"></td>
-                                        <td class="px-3 py-3 text-slate-700 dark:text-slate-300" x-text="t.student"></td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="t.particular"></td>
-                                        <td class="px-3 py-3 text-slate-500 dark:text-slate-400" x-text="t.mode"></td>
-                                        <td class="px-5 py-3 text-right font-bold text-[#15803d]" x-text="t.amount"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                        </div>
+                        </template>
                     </div>
                 </div>
 
@@ -1681,157 +1698,242 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- FINANCIAL CLEARANCE --}}
+                {{-- ================= FINANCIAL CLEARANCE ================= --}}
                 <div x-show="screen === 'clearance'" x-cloak class="flex flex-col gap-3.5">
-                    <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-4">
-                        <iconify-icon icon="solar:verified-check-bold" width="20" class="flex-none text-mmsc-blue"></iconify-icon>
-                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">Financial sign-off is one of the department clearances the Registrar needs before releasing Form 137, a Certificate of Enrolment, or the next school year's slot. Toggle a student to <strong>Cleared</strong> once tuition, and , Other fees are fully settled.</div>
-                        <button @click="clearAllEligible()" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">
-                            <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>Clear all zero-balance (<span x-text="eligibleCount"></span>)
-                        </button>
+                    {{-- Accounting publishes only its own status. There is no bulk
+                         clear here and no endpoint behind one — the mockup's
+                         "clear all eligible" was a computed no-balance default,
+                         which meant most of a roster read cleared with nobody
+                         having looked at it. --}}
+                    <div class="flex flex-wrap items-start gap-3 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
+                        <iconify-icon icon="solar:info-circle-bold" width="18" class="mt-0.25 flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-400">
+                            This screen records <strong>Accounting's own sign-off</strong> and nothing else — one of the school's seven clearance offices. It does not know whether Guidance, the Library, the Canteen, the Class Adviser or the School Head have signed, and it cannot clear them. The Registrar consolidates all six, and the School Head signs last.
+                        </div>
                     </div>
 
-                    <div class="overflow-hidden rounded-xl border border-[#fed7aa] bg-[#fff7ed]">
-                        <div class="flex flex-wrap items-center gap-3 border-b border-[#fed7aa] px-5 py-3.75">
-                            <iconify-icon icon="solar:forbidden-circle-bold" width="19" class="flex-none text-[#c2410c]"></iconify-icon>
-                            <div class="min-w-60 flex-1">
-                                <div class="text-[13px] font-bold text-[#9a3412]">Withdrawal Clearance Tasks</div>
-                                <div class="mt-0.5 text-[11.5px] leading-relaxed text-[#a16207]">Routed by the Registrar when a learner withdraws. Accounting is one of five offices — Librarian, Canteen, Guidance, Accounting, School Head — that must sign off before the withdrawal finalizes. Once all five sign off, the record moves to Withdrawn / Transferred Out.</div>
-                            </div>
-                            <span class="flex-none text-[11.5px] font-bold text-[#c2410c]" x-text="wdQueueLabel"></span>
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                            <div class="text-[19px] font-bold text-[#15803d]" x-text="stats.cleared"></div>
+                            <div class="mt-0.5 text-[11px] font-medium text-slate-500">Financially cleared</div>
                         </div>
-                        <div class="flex flex-col">
-                            <template x-for="w in wdQueue" :key="w.sid">
-                                <div class="flex flex-wrap items-center gap-4 border-b border-[#fed7aa] bg-white px-5 py-3.5">
-                                    <div class="min-w-50 flex-1">
-                                        <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-900" x-text="w.name"></div>
-                                        <div class="mt-0.5 text-[11px] text-slate-400" x-text="w.level + ' · ' + w.sid + ' · Effective ' + w.date"></div>
-                                        <div class="mt-0.75 text-[11px] text-[#a16207]" x-text="w.reason + w.destSuffix"></div>
-                                    </div>
-                                    <div class="min-w-37.5 flex-none text-right">
-                                        <div class="text-[10px] font-bold uppercase tracking-[.05em] text-slate-400">Computed charge</div>
-                                        <div class="mt-0.5 text-sm font-bold text-[#9a3412]" x-text="w.charge"></div>
-                                        <div class="mt-0.25 text-[10.5px] text-slate-400" x-text="w.band"></div>
-                                    </div>
-                                    <div class="min-w-30 flex-none text-right">
-                                        <div class="text-[10px] font-bold uppercase tracking-[.05em] text-slate-400">Outstanding</div>
-                                        <div class="mt-0.5 text-sm font-bold" :style="'color:' + w.balColor" x-text="w.balance"></div>
-                                    </div>
-                                    <button @click="toggleWithdrawal(w)" :title="w.btnTitle" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg px-3.5 text-xs font-semibold" :style="'border:1px solid ' + w.btnBorder + ';background:' + w.btnBg + ';color:' + w.btnFg + ';cursor:' + w.btnCursor">
-                                        <iconify-icon :icon="w.btnIcon" width="14"></iconify-icon><span x-text="w.btnLabel"></span>
-                                    </button>
-                                </div>
-                            </template>
-                            <div x-show="wdQueueEmpty" class="bg-white py-6.5 text-center text-[12.5px] text-slate-400">No withdrawal clearance tasks routed to Finance.</div>
+                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                            <div class="text-[19px] font-bold text-[#a16207]" x-text="stats.balance_due"></div>
+                            <div class="mt-0.5 text-[11px] font-medium text-slate-500">Balance due</div>
                         </div>
-                        <div class="flex items-start gap-2.25 bg-[#fffbeb] px-5 py-2.75">
-                            <iconify-icon icon="solar:info-circle-linear" width="14" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
-                            <div class="text-[10.5px] leading-relaxed text-[#a16207]">Charge computed per Art. XIII Sec. 66, Manual of Regulations for Private Schools (10% within week 1, 20% within week 2, 100% thereafter). Finance may override for approved discounts. Sec. 128 permits holding SF10 and Transfer Clearance until the balance is settled.</div>
+                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                            <div class="text-[19px] font-bold text-[#b91c1c]" x-text="stats.hold"></div>
+                            <div class="mt-0.5 text-[11px] font-medium text-slate-500">Accounting hold</div>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                            <div class="text-[19px] font-bold text-slate-500" x-text="stats.pending_review"></div>
+                            <div class="mt-0.5 text-[11px] font-medium text-slate-500">Pending review</div>
                         </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <template x-for="f in ['All', 'Pending', 'Cleared']" :key="f">
-                            <button @click="clearanceFilter = f" :class="clearanceFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
-                        </template>
-                        <div class="flex h-8.5 min-w-65 max-w-90 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 dark:border-slate-600 dark:bg-slate-800">
-                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
-                            <input x-model="query" placeholder="Search name, student no., or level" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
+                        <div class="relative h-8.5 w-60 max-w-full flex-none">
+                            <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.75 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
+                            <input x-model="query" placeholder="Search name or Student no." class="h-full w-full rounded-full border border-slate-200 bg-white px-3 pl-8 text-xs text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                         </div>
-                        <span class="flex-1"></span>
-                        <span class="text-xs text-slate-400" x-text="clearedCount + ' cleared · ' + pendingCount + ' pending'"></span>
+                        <template x-for="f in ['All', 'Cleared', 'Balance due', 'On hold', 'Pending review']" :key="f">
+                            <button @click="clearanceFilter = f" :class="clearanceFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="h-8.5 rounded-full border px-3.5 text-xs font-semibold cursor-pointer" x-text="f"></button>
+                        </template>
+                        <select x-model="gradeFilter" class="h-8.5 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <template x-for="g in gradeOptions" :key="g"><option x-text="g" :value="g"></option></template>
+                        </select>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="overflow-x-auto">
-                        <table class="w-full min-w-205 border-collapse text-[12.5px]">
+                        <table class="w-full min-w-195 border-collapse text-[12.5px]">
                             <thead>
                                 <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Student</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Tuition</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Other Fees</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Total due</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Remarks</th>
-                                    <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Financial sign-off</th>
+                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Learner</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Level</th>
+                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Outstanding</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Accounting status</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Reason / signatory</th>
+                                    <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="c in clearanceRows" :key="c.sid">
+                                <template x-for="l in clearanceRows" :key="l.id">
                                     <tr class="border-t border-slate-100 dark:border-slate-700">
                                         <td class="px-5 py-3">
-                                            <div class="font-semibold text-slate-900 dark:text-white" x-text="c.name"></div>
-                                            <div class="text-[11px] text-slate-400" x-text="c.sid + ' · ' + c.level"></div>
+                                            <div class="font-semibold text-slate-900 dark:text-white" x-text="l.name"></div>
+                                            <div class="text-[11px] text-slate-400" x-text="l.student_no"></div>
                                         </td>
-                                        <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.tColor" x-text="c.tuition"></td>
-                                        <td class="px-3 py-3 text-right font-semibold" :style="'color:' + c.mColor" x-text="c.misc"></td>
-                                        <td class="px-3 py-3 text-right font-bold" :style="'color:' + c.balColor" x-text="c.total"></td>
-                                        <td class="max-w-57.5 px-3 py-3 text-[11.5px] text-slate-400" x-text="c.remark"></td>
-                                        <td class="px-5 py-3 text-right">
-                                            <button
-                                                @click="toggleClearance(rosterBySid(c.sid))"
-                                                :title="c.toggleTitle"
-                                                class="inline-flex h-8 min-w-32.5 items-center justify-center gap-1.75 rounded-full px-3.25 text-[11.5px] font-bold"
-                                                :style="'border:1px solid ' + c.tgBorder + ';background:' + c.tgBg + ';color:' + c.tgFg + ';cursor:' + c.tgCursor"
-                                            >
-                                                <iconify-icon :icon="c.tgIcon" width="14"></iconify-icon><span x-text="c.tgLabel"></span>
-                                            </button>
+                                        <td class="px-3 py-3 text-slate-500" x-text="l.level_label"></td>
+                                        <td class="px-3 py-3 text-right font-bold" :class="l.totals.balance > 0 ? 'text-[#b91c1c]' : 'text-slate-300'" x-text="l.totals.balance_label"></td>
+                                        <td class="px-3 py-3">
+                                            <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="{ background: l.clearance.bg, color: l.clearance.fg }" x-text="l.clearance.label"></span>
+                                        </td>
+                                        <td class="px-3 py-3 max-w-70">
+                                            <div class="text-[11.5px] leading-relaxed text-slate-500" x-text="l.clearance.reason || '—'"></div>
+                                            <div x-show="l.clearance.cleared_by" class="mt-0.5 text-[10.5px] text-slate-400">
+                                                Signed by <span x-text="l.clearance.cleared_by"></span><span x-show="l.clearance.cleared_at"> · <span x-text="l.clearance.cleared_at"></span></span>
+                                            </div>
+                                            <div x-show="l.clearance.override_reason" class="mt-0.5 text-[10.5px] font-semibold text-[#c2410c]">
+                                                Cleared over <span x-text="peso(l.clearance.override_amount)"></span> — <span x-text="l.clearance.override_reason"></span>
+                                            </div>
+                                        </td>
+                                        <td class="px-5 py-3">
+                                            <div class="flex items-center justify-end gap-1.5">
+                                                <button x-show="l.clearance.state !== 'cleared'" @click="openClear(l)" class="h-8 rounded-lg border-none bg-[#0d4c8f] px-2.75 text-[11px] font-semibold text-white cursor-pointer">Sign off</button>
+                                                <button x-show="l.clearance.state !== 'cleared' && l.clearance.state !== 'accounting_hold'" @click="openHold(l)" class="h-8 rounded-lg border border-slate-200 bg-white px-2.75 text-[11px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-800 dark:border-slate-600">Hold</button>
+                                                <button x-show="l.clearance.state === 'cleared' || l.clearance.state === 'accounting_hold'" @click="openRevert(l)" class="h-8 rounded-lg border border-slate-200 bg-white px-2.75 text-[11px] font-semibold text-[#b91c1c] cursor-pointer dark:bg-slate-800 dark:border-slate-600">Withdraw</button>
+                                            </div>
                                         </td>
                                     </tr>
                                 </template>
+                                <tr x-show="!clearanceRows.length">
+                                    <td colspan="6" class="px-5 py-9 text-center text-xs text-slate-400">No learners match this view.</td>
+                                </tr>
                             </tbody>
                         </table>
                         </div>
                     </div>
                 </div>
 
-
-                {{-- DAILY COLLECTION REPORT --}}
+                {{-- ================= DAILY COLLECTION ================= --}}
                 <div x-show="screen === 'drawer'" x-cloak class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[380px_1fr]">
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Today's drawer</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">July 30, 2026 · Window 1</div>
-                        </div>
-                        <div class="flex flex-col gap-2.5 px-5 py-4.5">
-                            <template x-for="l in drawerLines" :key="l.label">
-                                <div class="flex items-center justify-between border-b border-[#f8fafc] py-2.25 dark:border-slate-700">
-                                    <span class="text-xs text-slate-500 dark:text-slate-400" x-text="l.label"></span>
-                                    <span class="text-[13px] font-bold" :style="'color:' + l.color" x-text="l.value"></span>
+                    <div class="flex flex-col gap-4">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Your drawer</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="drawer ? drawer.business_date_label : ''"></div>
+                            </div>
+
+                            <template x-if="!drawer || !drawer.session">
+                                <div class="flex flex-col gap-3.5 px-5 py-4.5">
+                                    <div class="rounded-lg border border-dashed border-slate-200 bg-[#f8fafc] px-3.5 py-3 text-[11.5px] leading-relaxed text-slate-500 dark:border-slate-600 dark:bg-slate-900">
+                                        No drawer open. Payments can still be taken — reconciliation is a control over the day's cash, never a gate on collection.
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Opening float</label>
+                                        <input x-model="drawerFloat" type="number" min="0" placeholder="0" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                    </div>
+                                    <button @click="openDrawer()" :disabled="busy" class="flex h-9.5 items-center justify-center gap-2 rounded-lg border-none bg-mmsc-blue text-[12.5px] font-bold text-white cursor-pointer">
+                                        <iconify-icon icon="solar:safe-2-bold" width="15"></iconify-icon>Open drawer
+                                    </button>
                                 </div>
                             </template>
-                            <button @click="closeDrawer()" :disabled="drawerClosed" class="mt-1.5 flex h-10.5 items-center justify-center gap-2 rounded-[9px] border-none text-[12.5px] font-bold" :style="'background:' + closeBtnBg + ';color:' + closeBtnFg + ';cursor:' + (drawerClosed ? 'default' : 'pointer')">
-                                <iconify-icon :icon="closeBtnIcon" width="15"></iconify-icon><span x-text="closeBtnLabel"></span>
-                            </button>
-                            <div class="text-center text-[11px] leading-relaxed text-slate-400">Closing submits the day's collection summary to the Admin Portal for review.</div>
+
+                            <template x-if="drawer && drawer.session">
+                                <div class="flex flex-col gap-3 px-5 py-4.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="rounded-full px-2.5 py-0.75 text-[10px] font-bold" :style="{ background: drawer.session.status_bg, color: drawer.session.status_fg }" x-text="drawer.session.status_label"></span>
+                                        <span class="text-[11px] text-slate-400">Opened <span x-text="drawer.session.opened_at"></span></span>
+                                    </div>
+
+                                    <div class="flex flex-col gap-1.5 rounded-lg bg-[#f8fafc] px-3.5 py-3 dark:bg-slate-900">
+                                        <div class="flex items-center justify-between text-[12px]">
+                                            <span class="text-slate-500">Opening float</span>
+                                            <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="drawer.session.opening_float_label"></span>
+                                        </div>
+                                        <div class="flex items-center justify-between text-[12px]">
+                                            <span class="text-slate-500">Collected (all modes)</span>
+                                            <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="drawer.session.collected_label"></span>
+                                        </div>
+                                        <div class="flex items-center justify-between border-t border-slate-200 pt-1.5 text-[12px] dark:border-slate-700">
+                                            <span class="font-semibold text-slate-600 dark:text-slate-300">Expected in drawer</span>
+                                            <span class="font-bold text-[#0d4c8f]" x-text="drawer.session.expected_cash_label"></span>
+                                        </div>
+                                        <div class="text-[10.5px] leading-relaxed text-slate-400">Cash receipts only — a GCash or bank transfer is money the school received and no money in the till.</div>
+                                    </div>
+
+                                    <template x-if="drawer.session.is_open">
+                                        <div class="flex flex-col gap-3">
+                                            <div>
+                                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Cash counted</label>
+                                                <input x-model="drawerCount" type="number" min="0" placeholder="0" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                            </div>
+                                            <div>
+                                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Notes <span class="font-normal text-slate-400">(required if the count differs)</span></label>
+                                                <textarea x-model="drawerNotes" rows="2" placeholder="Explain any difference from the expected figure" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                                            </div>
+                                            <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                                            <button @click="closeDrawer()" :disabled="busy" class="flex h-9.5 items-center justify-center gap-2 rounded-lg border-none bg-[#0d4c8f] text-[12.5px] font-bold text-white cursor-pointer">
+                                                <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="15"></iconify-icon>Close &amp; count
+                                            </button>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="!drawer.session.is_open">
+                                        <div class="flex flex-col gap-3">
+                                            <div class="flex items-center justify-between rounded-lg px-3.5 py-3" :class="drawer.session.variance === 0 ? 'bg-[#f0fdf4]' : 'bg-[#fffbeb]'">
+                                                <span class="text-[12px] font-semibold" :class="drawer.session.variance === 0 ? 'text-[#15803d]' : 'text-[#a16207]'">Variance</span>
+                                                <span class="text-[15px] font-bold" :class="drawer.session.variance === 0 ? 'text-[#15803d]' : 'text-[#a16207]'" x-text="drawer.session.variance_label"></span>
+                                            </div>
+                                            <div x-show="drawer.session.closing_notes" class="text-[11.5px] leading-relaxed text-slate-500" x-text="drawer.session.closing_notes"></div>
+                                            <button x-show="drawer.session.status === 'closed'" @click="submitDrawer()" :disabled="busy" class="flex h-9.5 items-center justify-center gap-2 rounded-lg border-none bg-[#16a34a] text-[12.5px] font-bold text-white cursor-pointer">
+                                                <iconify-icon icon="solar:file-send-bold" width="15"></iconify-icon>Submit collection report
+                                            </button>
+                                            <div x-show="drawer.session.submitted_at" class="rounded-lg bg-[#f8fafc] px-3.5 py-2.5 text-[11.5px] text-slate-500 dark:bg-slate-900">
+                                                Submitted <span x-text="drawer.session.submitted_at"></span>.
+                                                <span x-show="drawer.session.reviewed_by">Reviewed by <span x-text="drawer.session.reviewed_by"></span>.</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div x-show="drawer" x-cloak class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Today by payment mode</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">What a reconciliation is actually done against</div>
+                            </div>
+                            <div class="flex flex-col px-5 pb-4 pt-2">
+                                <template x-for="m in (drawer ? drawer.totals.by_method : [])" :key="m.key">
+                                    <div class="flex items-center justify-between border-b border-b-[#f8fafc] py-2.5 text-[12px] dark:border-b-slate-700">
+                                        <span class="text-slate-600 dark:text-slate-300" x-text="m.label"></span>
+                                        <span>
+                                            <span class="text-[10.5px] text-slate-400" x-text="m.count + ' ×'"></span>
+                                            <span class="ml-2 font-bold text-slate-800 dark:text-slate-100" x-text="m.amount_label"></span>
+                                        </span>
+                                    </div>
+                                </template>
+                                <div class="flex items-center justify-between pt-3 text-[13px]">
+                                    <span class="font-bold text-slate-900 dark:text-white">Total</span>
+                                    <span class="font-bold text-[#15803d]" x-text="drawer ? drawer.totals.total_label : ''"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Submitted collection reports</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Mirrors what Admin sees under Finance &amp; Fees</div>
+                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Receipts issued today</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400">Every book — enrolled-learner fees, admission payments, and other offices' charges</div>
                         </div>
                         <div class="overflow-x-auto">
-                        <table class="w-full min-w-170 border-collapse text-[12.5px]">
+                        <table class="w-full min-w-180 border-collapse text-[12.5px]">
                             <thead>
                                 <tr class="bg-[#f8fafc] dark:bg-slate-900/40">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Date</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Opening float</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Collected</th>
-                                    <th class="px-3 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Transactions</th>
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
+                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">O.R. no.</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Payer</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Particular</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Mode</th>
+                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Time</th>
+                                    <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Amount</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="h in drawerHistory" :key="h.date">
-                                    <tr class="border-t border-slate-100 dark:border-slate-700">
-                                        <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="h.date"></td>
-                                        <td class="px-3 py-3 text-right text-slate-500 dark:text-slate-400" x-text="h.opening"></td>
-                                        <td class="px-3 py-3 text-right font-bold text-[#15803d]" x-text="h.collected"></td>
-                                        <td class="px-3 py-3 text-right text-slate-500 dark:text-slate-400" x-text="h.count"></td>
-                                        <td class="px-5 py-3"><span class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" :style="'background:' + h.stBg + ';color:' + h.stFg" x-text="h.status"></span></td>
+                                <template x-for="t in (drawer ? drawer.transactions : [])" :key="t.or_number">
+                                    <tr class="border-t border-slate-100 dark:border-slate-700" :class="t.voided ? 'opacity-45 line-through' : ''">
+                                        <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white" x-text="t.or_number"></td>
+                                        <td class="px-3 py-3 text-slate-700 dark:text-slate-300" x-text="t.payer || '—'"></td>
+                                        <td class="px-3 py-3 text-slate-400" x-text="t.particular"></td>
+                                        <td class="px-3 py-3 text-slate-400" x-text="t.method_label"></td>
+                                        <td class="px-3 py-3 text-slate-400" x-text="t.paid_at"></td>
+                                        <td class="px-5 py-3 text-right font-bold text-[#15803d]" x-text="t.amount_label"></td>
                                     </tr>
                                 </template>
+                                <tr x-show="!drawer || !drawer.transactions.length">
+                                    <td colspan="6" class="px-5 py-9 text-center text-xs text-slate-400">No receipts issued today yet.</td>
+                                </tr>
                             </tbody>
                         </table>
                         </div>
@@ -1913,19 +2015,28 @@ $navGroups = [
                                 <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Receipt series</div>
                                 <div class="mt-0.5 text-[11.5px] text-slate-400">Official receipt numbering for this window</div>
                             </div>
-                            <div class="grid grid-cols-1 gap-3.5 px-5 py-4.5 sm:grid-cols-3">
+                            {{-- No "next number" here, deliberately. The O.R. is
+                                 allocated server-side inside a locking
+                                 transaction at the moment a payment is posted,
+                                 shared across the admission and enrolled-learner
+                                 windows — so a number predicted on this page
+                                 would be wrong as soon as a second cashier
+                                 receipted anything, which is precisely the
+                                 duplicate the lock exists to prevent. --}}
+                            <div class="grid grid-cols-1 gap-3.5 px-5 py-4.5 sm:grid-cols-2">
                                 <div class="rounded-[10px] border border-[#eef2f7] bg-[#f8fafc] p-3.5 dark:border-slate-700 dark:bg-slate-900">
-                                    <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Current series</div>
-                                    <div class="mt-1.25 text-[15px] font-bold text-slate-900 dark:text-white">OR-26</div>
+                                    <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">School fees &amp; admission</div>
+                                    <div class="mt-1.25 text-[15px] font-bold text-slate-900 dark:text-white">OR-<span x-text="String(new Date().getFullYear()).slice(2)"></span>-#####</div>
+                                    <div class="mt-1 text-[10.5px] leading-relaxed text-slate-400">One series, shared by both windows.</div>
                                 </div>
                                 <div class="rounded-[10px] border border-[#eef2f7] bg-[#f8fafc] p-3.5 dark:border-slate-700 dark:bg-slate-900">
-                                    <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Next number</div>
-                                    <div class="mt-1.25 text-[15px] font-bold text-slate-900 dark:text-white" x-text="nextOr"></div>
+                                    <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Other offices' charges</div>
+                                    <div class="mt-1.25 text-[15px] font-bold text-slate-900 dark:text-white">MR-<span x-text="String(new Date().getFullYear()).slice(2)"></span>-#####</div>
+                                    <div class="mt-1 text-[10.5px] leading-relaxed text-slate-400">A separate book — a library or canteen charge receipt is a different document.</div>
                                 </div>
-                                <div class="rounded-[10px] border border-[#eef2f7] bg-[#f8fafc] p-3.5 dark:border-slate-700 dark:bg-slate-900">
-                                    <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Booklet ends at</div>
-                                    <div class="mt-1.25 text-[15px] font-bold text-slate-900 dark:text-white">OR-26-05000</div>
-                                </div>
+                            </div>
+                            <div class="border-t border-slate-100 px-5 py-3.5 text-[11px] leading-relaxed text-slate-400 dark:border-slate-700">
+                                Numbers are allocated by the system when a payment is posted, never typed. A receipt book with a duplicate or a gap in it is an audit problem.
                             </div>
                         </div>
 
@@ -1946,82 +2057,317 @@ $navGroups = [
             </main>
         </div>
 
-        {{-- LEDGER MODAL --}}
-        <div x-show="ledgerOpen" x-cloak @click="closeLedger()" class="fixed inset-0 z-80 flex items-center justify-center bg-slate-900/45 p-8">
-            <div @click.stop class="max-h-full w-full max-w-165 overflow-y-auto rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.3)] dark:bg-slate-900" x-show="openStudent">
+        {{-- ================= STUDENT LEDGER MODAL ================= --}}
+        <div x-show="ledgerOpen" x-cloak @click="closeLedger()" class="fixed inset-0 z-80 flex items-start justify-center overflow-y-auto bg-slate-900/45 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-190 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.3)] dark:bg-slate-900" x-show="openStudent">
                 <template x-if="openStudent">
                     <div>
-                        <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5.5 py-4.5 dark:border-slate-700">
+                        <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4.5 dark:border-slate-700">
                             <div>
                                 <div class="text-[15px] font-bold text-slate-900 dark:text-white" x-text="openStudent.name"></div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="openStudent.sid + ' · ' + openStudent.level + ' · ' + openStudent.plan + ' plan'"></div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">
+                                    <span x-text="openStudent.student_no"></span> · <span x-text="openStudent.level_label"></span> · S.Y. <span x-text="openStudent.academic_year"></span>
+                                </div>
                             </div>
-                            <button @click="closeLedger()" class="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 cursor-pointer dark:border-slate-600 dark:bg-slate-800">
-                                <iconify-icon icon="solar:close-circle-linear" width="15"></iconify-icon>
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <span class="rounded-full px-2.5 py-0.75 text-[10px] font-bold" :style="{ background: openStudent.clearance.bg, color: openStudent.clearance.fg }" x-text="openStudent.clearance.label"></span>
+                                <button @click="closeLedger()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-slate-100 cursor-pointer dark:bg-slate-800">
+                                    <iconify-icon icon="solar:close-circle-linear" width="17" class="text-slate-500"></iconify-icon>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex flex-col gap-4 px-5.5 py-5">
-                            <div class="flex items-center gap-2 rounded-[9px] px-3.25 py-2.25 text-[11.5px] font-bold tracking-[.02em]" :class="ledgerClrCleared ? 'text-[#15803d]' : 'text-[#a16207]'" :style="ledgerClrCleared ? 'background:#f0fdf4;border:1px solid #bbf7d0' : 'background:#fffbeb;border:1px solid #fde68a'">
-                                <iconify-icon :icon="ledgerClrCleared ? 'solar:check-circle-bold' : 'solar:hourglass-bold'" width="15"></iconify-icon>ACCOUNT STATUS: <span x-text="ledgerClrCleared ? 'CLEARED' : 'PENDING'"></span>
-                            </div>
-                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                                <template x-for="s in ledgerSummary" :key="s.label">
-                                    <div class="rounded-[10px] border border-[#eef2f7] bg-[#f8fafc] p-3.5 dark:border-slate-700 dark:bg-slate-800">
-                                        <div class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400" x-text="s.label"></div>
-                                        <div class="mt-1 text-[17px] font-bold" :style="'color:' + s.color" x-text="s.value"></div>
+
+                        <div class="max-h-[70vh] overflow-y-auto px-6 py-5">
+                            {{-- Not Yet Assessed: the state a batch-imported learner
+                                 lands in. Not "₱0 owed" — the school has not billed
+                                 them, and the two must never render alike. --}}
+                            <template x-if="!openStudent.assessment">
+                                <div class="rounded-xl border border-dashed border-slate-200 bg-[#f8fafc] px-5 py-8 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                                    <iconify-icon icon="solar:bill-list-linear" width="38" class="text-slate-200"></iconify-icon>
+                                    <div class="mt-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200">Not Yet Assessed</div>
+                                    <div class="mx-auto mt-1 max-w-100 text-[11.5px] leading-relaxed text-slate-400">
+                                        This learner is enrolled for the school year but carries no financial assessment. Nothing has been billed and nothing is owed — an assessment is drawn up here, by this office, never generated automatically.
                                     </div>
-                                </template>
-                            </div>
-                            <div>
-                                <div class="mb-2 text-xs font-bold text-slate-900 dark:text-white">Assessment breakdown</div>
-                                <div class="overflow-hidden rounded-[10px] border border-[#eef2f7] dark:border-slate-700">
-                                    <div class="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-2 bg-[#f8fafc] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.04em] text-slate-400 dark:bg-slate-800">
-                                        <span>Particulars</span><span class="text-right">Assessed</span><span class="text-right">Paid</span><span class="text-right">Balance</span>
+                                    <div x-show="!openStudent.plan_configured" x-cloak class="mx-auto mt-3 max-w-110 rounded-lg bg-[#fffbeb] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#a16207]">
+                                        No tuition rate is configured for <strong x-text="openStudent.grade_level"></strong>. The proposal will be empty — add the fee lines by hand, or set <code>mmsc.fees.tuition</code>.
                                     </div>
-                                    <template x-for="b in ledgerBreakdown" :key="b.label">
-                                        <div class="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-2 border-t border-[#f8fafc] px-3.5 py-2.75 text-xs dark:border-slate-700">
-                                            <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="b.label"></span>
-                                            <span class="text-right text-slate-400" x-text="b.assessed"></span>
-                                            <span class="text-right font-semibold text-[#15803d]" x-text="b.paid"></span>
-                                            <span class="text-right font-bold" :style="'color:' + b.color" x-text="b.due"></span>
+                                    <button @click="openAssess()" class="mt-4 h-9 rounded-lg border-none bg-mmsc-blue px-4 text-[12.5px] font-bold text-white cursor-pointer">Draw up an assessment</button>
+                                </div>
+                            </template>
+
+                            <template x-if="openStudent.assessment">
+                                <div class="flex flex-col gap-4">
+                                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8fafc] px-4 py-3 dark:bg-slate-800/60">
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="rounded-full px-2.25 py-0.75 text-[10px] font-bold" :style="{ background: openStudent.assessment.status_bg, color: openStudent.assessment.status_fg }" x-text="openStudent.assessment.status_label"></span>
+                                            <span class="text-[11.5px] text-slate-500" x-text="openStudent.assessment.plan_label"></span>
+                                            <span x-show="openStudent.assessment.installments" class="text-[11px] text-slate-400">· <span x-text="openStudent.assessment.installments"></span> instalment(s)</span>
                                         </div>
-                                    </template>
-                                    <div x-show="ledgerVoucherLine" class="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-2 border-t border-[#f8fafc] bg-[#eff6ff] px-3.5 py-2.75 text-xs dark:border-slate-700">
-                                        <span class="font-semibold text-[#1d4ed8]" x-text="ledgerVoucherLine?.label"></span>
-                                        <span class="text-right text-[#1d4ed8]" x-text="ledgerVoucherLine?.amount"></span>
-                                        <span class="text-right text-[#1d4ed8]">Credited</span>
-                                        <span class="text-right text-[#1d4ed8]">—</span>
+                                        <div class="flex items-center gap-2">
+                                            <button x-show="openStudent.assessment.is_draft" @click="finalizeAssessment()" :disabled="busy" class="h-8 rounded-lg border-none bg-[#16a34a] px-3 text-[11.5px] font-bold text-white cursor-pointer">Issue assessment</button>
+                                            <button @click="voidTarget = openStudent.assessment" class="h-8 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#b91c1c] cursor-pointer dark:bg-slate-800 dark:border-slate-600">Void</button>
+                                        </div>
+                                    </div>
+
+                                    <div x-show="openStudent.assessment.is_draft" x-cloak class="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-4 py-2.75 text-[11.5px] leading-relaxed text-[#a16207]">
+                                        This is a <strong>draft</strong>. It moves no balance, blocks no clearance and is visible to nobody outside this office until it is issued.
+                                    </div>
+
+                                    {{-- The line-item ledger. A single "total assessed"
+                                         figure cannot say which liability a payment
+                                         settled. --}}
+                                    <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                                        <table class="w-full border-collapse text-[12.5px]">
+                                            <thead>
+                                                <tr class="bg-[#f8fafc] dark:bg-slate-800">
+                                                    <th class="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-400">Particular</th>
+                                                    <th class="px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wide text-slate-400">Amount</th>
+                                                    <th class="px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wide text-slate-400">Paid</th>
+                                                    <th class="px-4 py-2.5 text-right text-[10px] font-bold uppercase tracking-wide text-slate-400">Balance</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template x-for="line in openStudent.lines" :key="line.kind + ':' + line.id">
+                                                    <tr class="border-t border-slate-100 dark:border-slate-700">
+                                                        <td class="px-4 py-2.75">
+                                                            <div class="flex items-center gap-2">
+                                                                <span :class="line.sign < 0 ? 'text-[#15803d]' : 'text-slate-800 dark:text-slate-200'" x-text="line.label"></span>
+                                                                <span x-show="line.kind === 'charge'" class="rounded px-1.5 py-0.25 text-[9.5px] font-bold uppercase" :class="'bg-[#fff7ed] text-[#c2410c]'" x-text="line.category_label"></span>
+                                                                <button x-show="openStudent.assessment.is_draft && line.kind === 'assessment'" @click="removeItem(line.id)" class="text-[10px] font-semibold text-[#b91c1c] cursor-pointer">remove</button>
+                                                            </div>
+                                                            <div x-show="line.note" class="mt-0.25 text-[10.5px] text-slate-400" x-text="line.note"></div>
+                                                        </td>
+                                                        <td class="px-3 py-2.75 text-right" :class="line.sign < 0 ? 'text-[#15803d]' : 'text-slate-600 dark:text-slate-300'" x-text="line.amount_label"></td>
+                                                        <td class="px-3 py-2.75 text-right text-slate-400" x-text="line.payable ? line.paid_label : '—'"></td>
+                                                        <td class="px-4 py-2.75 text-right font-semibold" :class="line.payable && line.balance > 0 ? 'text-[#b91c1c]' : 'text-slate-300'" x-text="line.payable ? line.balance_label : '—'"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                            <tfoot>
+                                                <tr class="border-t-2 border-slate-200 bg-[#f8fafc] dark:border-slate-600 dark:bg-slate-800">
+                                                    <td class="px-4 py-3 text-[12px] font-bold text-slate-900 dark:text-white">Total</td>
+                                                    <td class="px-3 py-3 text-right text-[12px] font-bold text-slate-900 dark:text-white" x-text="openStudent.totals.total_due_label"></td>
+                                                    <td class="px-3 py-3 text-right text-[12px] font-bold text-[#15803d]" x-text="openStudent.totals.paid_label"></td>
+                                                    <td class="px-4 py-3 text-right text-[13px] font-bold" :class="openStudent.totals.balance > 0 ? 'text-[#b91c1c]' : 'text-[#15803d]'" x-text="openStudent.totals.balance_label"></td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+
+                                    {{-- Adding a line, while it is still a draft --}}
+                                    <div x-show="openStudent.assessment.is_draft" x-cloak class="rounded-xl border border-dashed border-slate-200 px-4 py-3.5 dark:border-slate-700">
+                                        <div class="mb-2.5 text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Add a line item</div>
+                                        <div class="flex flex-wrap items-end gap-2">
+                                            <label class="flex min-w-35 flex-1 flex-col gap-1">
+                                                <span class="text-[10.5px] font-semibold text-slate-400">Category</span>
+                                                <select x-model="itemForm.category" class="h-8.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2 text-[12px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                                    <template x-for="(label, key) in categories" :key="key"><option :value="key" x-text="label"></option></template>
+                                                </select>
+                                            </label>
+                                            <label class="flex min-w-45 flex-[2] flex-col gap-1">
+                                                <span class="text-[10.5px] font-semibold text-slate-400">Description</span>
+                                                <input x-model="itemForm.label" placeholder="e.g. Laboratory Fee" class="h-8.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                            </label>
+                                            <label class="flex w-28 flex-none flex-col gap-1">
+                                                <span class="text-[10.5px] font-semibold text-slate-400">Amount</span>
+                                                <input x-model="itemForm.amount" type="number" min="1" placeholder="0" class="h-8.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-right text-[12px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                            </label>
+                                            <button @click="addItem()" :disabled="busy || !itemForm.label || !itemForm.amount" class="h-8.5 flex-none rounded-lg border-none bg-mmsc-blue px-3.5 text-[11.5px] font-bold text-white cursor-pointer disabled:bg-slate-200 disabled:text-slate-400">Add</button>
+                                        </div>
+                                    </div>
+
+                                    {{-- Receipt history --}}
+                                    <div>
+                                        <div class="mb-2 text-[12px] font-semibold text-slate-700 dark:text-slate-200">Payment history</div>
+                                        <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                                            <template x-for="p in openStudent.payments" :key="p.kind + ':' + p.id">
+                                                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.75 last:border-b-0 dark:border-slate-700" :class="p.voided ? 'opacity-50' : ''">
+                                                    <div class="min-w-0">
+                                                        <div class="flex items-center gap-2 text-[12px]">
+                                                            <span class="font-semibold text-slate-900 dark:text-white" :class="p.voided ? 'line-through' : ''" x-text="p.or_number"></span>
+                                                            <span class="text-[10.5px] text-slate-400" x-text="p.method_label"></span>
+                                                            <span x-show="p.voided" class="rounded bg-slate-100 px-1.5 py-0.25 text-[9.5px] font-bold uppercase text-slate-500 dark:bg-slate-700">Voided</span>
+                                                        </div>
+                                                        <div class="mt-0.25 text-[10.5px] text-slate-400" x-text="p.particulars.join(' · ')"></div>
+                                                        <div class="text-[10.5px] text-slate-400"><span x-text="p.paid_at"></span><span x-show="p.received_by"> · <span x-text="p.received_by"></span></span></div>
+                                                        <div x-show="p.void_reason" class="mt-0.25 text-[10.5px] italic text-[#b91c1c]" x-text="p.void_reason"></div>
+                                                    </div>
+                                                    <div class="flex flex-none items-center gap-2">
+                                                        <span class="text-[13px] font-bold text-[#15803d]" :class="p.voided ? 'line-through' : ''" x-text="p.amount_label"></span>
+                                                        <button x-show="p.voidable" @click="voidTarget = p" class="text-[10.5px] font-semibold text-[#dc2626] cursor-pointer">Void</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <div x-show="!openStudent.payments.length" class="py-6 text-center text-[11.5px] text-slate-400">No payments recorded yet.</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="rounded-lg bg-[#f8fafc] px-4 py-3 text-[11px] leading-relaxed text-slate-500 dark:bg-slate-800/60">
+                                        <strong>Financial clearance:</strong> <span x-text="openStudent.clearance.label"></span><span x-show="openStudent.clearance.reason"> — <span x-text="openStudent.clearance.reason"></span></span>.
+                                        This is Accounting's own sign-off, one of seven offices; the Registrar consolidates the rest.
                                     </div>
                                 </div>
-                            </div>
-                            <div>
-                                <div class="mb-2 text-xs font-bold text-slate-900 dark:text-white">Payment history</div>
-                                <div class="flex flex-col">
-                                    <template x-for="h in ledgerHistoryRows" :key="h.ref">
-                                        <div class="flex items-center gap-3 border-b border-[#f8fafc] py-2.5 dark:border-slate-700">
-                                            <div class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] bg-[#f0fdf4]">
-                                                <iconify-icon icon="solar:card-recive-bold" width="14" class="text-[#15803d]"></iconify-icon>
-                                            </div>
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-xs font-semibold text-slate-900 dark:text-white" x-text="h.particular"></div>
-                                                <div class="text-[11px] text-slate-400" x-text="h.date + ' · ' + h.mode + ' · O.R. ' + h.ref"></div>
-                                            </div>
-                                            <span class="flex-none text-[12.5px] font-bold text-[#15803d]" x-text="h.amount"></span>
-                                        </div>
-                                    </template>
-                                    <div x-show="ledgerHistoryRows.length === 0" class="py-5 text-center text-xs text-slate-400">No payments recorded yet</div>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 rounded-[11px] px-4 py-3.5" :class="ledgerClrCleared ? 'text-[#15803d]' : 'text-[#a16207]'" :style="ledgerClrCleared ? 'background:#f0fdf4;border:1px solid #bbf7d0' : 'background:#fffbeb;border:1px solid #fde68a'">
-                                <div>
-                                    <div class="text-xs font-bold" x-text="'Financial clearance · ' + (ledgerClrCleared ? 'Cleared' : 'Pending')"></div>
-                                    <div class="mt-0.5 text-[11px] text-slate-500" x-text="ledgerClrCleared ? 'Visible to the Registrar and to the parent portal' : 'Document release stays blocked until settled'"></div>
-                                </div>
-                                <button @click="ledgerTogglePay()" class="h-8.5 flex-none rounded-lg px-3.5 text-xs font-bold" :class="ledgerClrCleared ? 'bg-white text-[#a16207] border border-[#fde68a]' : 'bg-mmsc-blue text-white border-none'" x-text="ledgerClrCleared ? 'Revert to Pending' : 'Mark Cleared'"></button>
-                            </div>
+                            </template>
                         </div>
                     </div>
                 </template>
+            </div>
+        </div>
+
+        {{-- ---- Draw up an assessment ---- --}}
+        <div x-show="assessOpen" x-cloak @click="assessOpen = false" class="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/55 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-115 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                    <div class="text-sm font-semibold text-slate-900 dark:text-white">Draw up an assessment</div>
+                    <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="openStudent ? openStudent.name + ' · ' + openStudent.level_label : ''"></div>
+                </div>
+                <div class="flex flex-col gap-3.5 px-5 py-4.5">
+                    <div class="rounded-lg bg-[#eff6ff] px-3.5 py-2.75 text-[11.5px] leading-relaxed text-slate-600 dark:bg-slate-800">
+                        The fee table proposes the lines; every one of them is editable before you issue it. It opens as a <strong>draft</strong> and owes nothing until issued.
+                    </div>
+                    <label class="flex flex-col gap-1.25">
+                        <span class="text-[11px] font-semibold text-slate-500">Payment plan</span>
+                        <select x-model="assessForm.payment_plan" class="h-9 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                            <template x-for="(label, key) in plans" :key="key"><option :value="key" x-text="label"></option></template>
+                        </select>
+                    </label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <label class="flex min-w-0 flex-col gap-1.25">
+                            <span class="text-[11px] font-semibold text-slate-500">Subsidy / discount</span>
+                            <input x-model="assessForm.subsidy_type" placeholder="e.g. ESC" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                        </label>
+                        <label class="flex min-w-0 flex-col gap-1.25">
+                            <span class="text-[11px] font-semibold text-slate-500">Amount</span>
+                            <input x-model="assessForm.subsidy_amount" type="number" min="0" placeholder="0" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-right text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                        </label>
+                    </div>
+                    <label class="flex flex-col gap-1.25">
+                        <span class="text-[11px] font-semibold text-slate-500">Certificate / reference no.</span>
+                        <input x-model="assessForm.subsidy_reference" placeholder="Optional" class="h-9 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                    </label>
+                    <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                </div>
+                <div class="flex justify-end gap-2 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                    <button @click="assessOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-900 dark:border-slate-600">Cancel</button>
+                    <button @click="createAssessment()" :disabled="busy" class="rounded-lg border-none bg-mmsc-blue px-4 py-2.25 text-[12.5px] font-bold text-white cursor-pointer">Open draft</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- ---- Void (an assessment, or a receipt) ---- --}}
+        <div x-show="voidTarget" x-cloak @click="voidTarget = null" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/55 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-105 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                    <div class="text-sm font-semibold text-slate-900 dark:text-white" x-text="voidTarget && voidTarget.or_number ? 'Void receipt ' + voidTarget.or_number : 'Void this assessment'"></div>
+                </div>
+                <div class="flex flex-col gap-3 px-5 py-4.5">
+                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500">
+                        The row is kept either way — a cancelled document is evidence one was issued, and deleting it would leave an unexplained gap in a numbered series.
+                    </p>
+                    <textarea x-model="voidForm.reason" rows="3" placeholder="Why is this being voided?" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                    <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                </div>
+                <div class="flex justify-end gap-2 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                    <button @click="voidTarget = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-900 dark:border-slate-600">Cancel</button>
+                    <button @click="voidTarget.or_number ? voidReceipt(voidTarget.id, voidTarget.kind, voidTarget.charge_id) : voidAssessment()" :disabled="busy" class="rounded-lg border-none bg-[#dc2626] px-4 py-2.25 text-[12.5px] font-bold text-white cursor-pointer">Void</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- ---- Financial clearance sign-off ---- --}}
+        <div x-show="clearTarget" x-cloak @click="clearTarget = null" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/55 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-115 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <template x-if="clearTarget">
+                    <div>
+                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-700">
+                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#dcfce7]"><iconify-icon icon="solar:verified-check-bold" width="18" class="text-[#16a34a]"></iconify-icon></div>
+                            <div>
+                                <div class="text-sm font-semibold text-slate-900 dark:text-white">Financial clearance sign-off</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="clearTarget.name + ' · ' + clearTarget.level_label"></div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-3.5 px-5 py-4.5">
+                            <div class="rounded-lg px-3.5 py-2.75 text-[11.5px] leading-relaxed" :class="clearTarget.clearance.needs_override ? 'bg-[#fffbeb] text-[#a16207]' : 'bg-[#f0fdf4] text-[#15803d]'">
+                                <template x-if="clearTarget.clearance.needs_override">
+                                    <span>This learner still owes <strong x-text="clearTarget.clearance.amount_outstanding_label"></strong>. Clearing them anyway is an authorised exception and is recorded as one.</span>
+                                </template>
+                                <template x-if="!clearTarget.clearance.needs_override">
+                                    <span>Nothing is outstanding. This records <strong>Accounting's</strong> sign-off — one of seven offices.</span>
+                                </template>
+                            </div>
+
+                            <div x-show="clearTarget.clearance.obligations.length" x-cloak class="flex flex-col gap-1.5 rounded-lg border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <template x-for="o in clearTarget.clearance.obligations" :key="o.type + ':' + o.id">
+                                    <div class="flex items-start justify-between gap-3 text-[11.5px]">
+                                        <span class="text-slate-600 dark:text-slate-300" x-text="o.label"></span>
+                                        <span class="flex-none font-bold text-[#b91c1c]" x-text="peso(o.balance)"></span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <label x-show="clearTarget.clearance.needs_override" x-cloak class="flex flex-col gap-1.25">
+                                <span class="text-[11px] font-semibold text-slate-500">Authority for clearing over a balance <span class="text-[#b91c1c]">*</span></span>
+                                <select x-model="clearOverride" class="h-9 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                                    <option value="">Choose a reason…</option>
+                                    <template x-for="r in overrideReasons" :key="r"><option :value="r" x-text="r"></option></template>
+                                </select>
+                            </label>
+
+                            <label class="flex flex-col gap-1.25">
+                                <span class="text-[11px] font-semibold text-slate-500">Note <span class="font-normal text-slate-400">(optional)</span></span>
+                                <input x-model="clearNote" class="h-9 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                            </label>
+
+                            <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                        </div>
+                        <div class="flex justify-end gap-2 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                            <button @click="clearTarget = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-900 dark:border-slate-600">Cancel</button>
+                            <button @click="doClear()" :disabled="busy || (clearTarget.clearance.needs_override && !clearOverride)" class="rounded-lg border-none bg-[#16a34a] px-4 py-2.25 text-[12.5px] font-bold text-white cursor-pointer disabled:bg-slate-200 disabled:text-slate-400">Sign off</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        {{-- ---- Place a hold ---- --}}
+        <div x-show="holdTarget" x-cloak @click="holdTarget = null" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/55 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-105 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                    <div class="text-sm font-semibold text-slate-900 dark:text-white">Place an Accounting hold</div>
+                    <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="holdTarget ? holdTarget.name : ''"></div>
+                </div>
+                <div class="flex flex-col gap-3 px-5 py-4.5">
+                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500">
+                        A deliberate hold, distinct from an outstanding balance. Another office reads this line and acts on it, so name the actual issue — it does not lift itself when money settles.
+                    </p>
+                    <textarea x-model="holdReason" rows="3" placeholder="e.g. Cheque returned unpaid by the bank — awaiting replacement" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                    <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                </div>
+                <div class="flex justify-end gap-2 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                    <button @click="holdTarget = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-900 dark:border-slate-600">Cancel</button>
+                    <button @click="doHold()" :disabled="busy" class="rounded-lg border-none bg-[#dc2626] px-4 py-2.25 text-[12.5px] font-bold text-white cursor-pointer">Place hold</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- ---- Withdraw a decision ---- --}}
+        <div x-show="revertTarget" x-cloak @click="revertTarget = null" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/55 p-4 sm:p-8">
+            <div @click.stop class="w-full max-w-105 overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                    <div class="text-sm font-semibold text-slate-900 dark:text-white">Withdraw this decision</div>
+                    <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="revertTarget ? revertTarget.name : ''"></div>
+                </div>
+                <div class="flex flex-col gap-3 px-5 py-4.5">
+                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500">
+                        Something downstream may already have relied on this — a document released, or a withdrawal chain advanced. The reason is recorded at warning level.
+                    </p>
+                    <textarea x-model="revertReason" rows="3" placeholder="Why is this decision being withdrawn?" class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"></textarea>
+                    <div x-show="error" x-cloak class="rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="error"></div>
+                </div>
+                <div class="flex justify-end gap-2 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                    <button @click="revertTarget = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.25 text-[12.5px] font-semibold text-slate-500 cursor-pointer dark:bg-slate-900 dark:border-slate-600">Cancel</button>
+                    <button @click="doRevert()" :disabled="busy" class="rounded-lg border-none bg-[#dc2626] px-4 py-2.25 text-[12.5px] font-bold text-white cursor-pointer">Withdraw</button>
+                </div>
             </div>
         </div>
 
@@ -2202,37 +2548,6 @@ $navGroups = [
                     </div>
                 </div>
             </template>
-        </div>
-
-        {{-- CONFIRM DIALOG --}}
-        <div x-show="confirmOpen" x-cloak @click="closeConfirm()" class="fixed inset-0 z-95 flex items-center justify-center bg-slate-900/50 p-8">
-            <div @click.stop class="w-full max-w-110 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,.32)] dark:bg-slate-900">
-                <div class="flex items-start gap-3.5 px-6 pb-4.5 pt-5.5">
-                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-[10px]" :style="'background:' + confirmIconBg">
-                        <iconify-icon :icon="confirmIcon" width="20" :style="'color:' + confirmIconFg"></iconify-icon>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[14.5px] font-bold text-slate-900 dark:text-white" x-text="confirmTitle"></div>
-                        <div class="mt-0.75 text-xs font-semibold text-slate-700 dark:text-slate-300" x-text="confirmSubject"></div>
-                        <div class="mt-0.25 text-[11.5px] text-slate-400" x-text="confirmMeta"></div>
-                    </div>
-                </div>
-                <div class="px-6 pb-4.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300" x-text="confirmBody"></div>
-                <div x-show="confirmNeedsReason" class="px-6 pb-4.5">
-                    <div class="mb-2 text-[11.5px] font-bold text-[#b91c1c]">Outstanding balance override — select a reason:</div>
-                    <div class="flex flex-col gap-1.5">
-                        <template x-for="ro in confirmReasonOptions" :key="ro">
-                            <button @click="overrideReason = ro" :class="overrideReason === ro ? 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="flex h-9 items-center gap-2 rounded-lg border px-3 text-left text-xs font-semibold cursor-pointer">
-                                <iconify-icon :icon="overrideReason === ro ? 'solar:check-circle-bold' : 'solar:record-circle-linear'" width="14" class="flex-none"></iconify-icon><span x-text="ro"></span>
-                            </button>
-                        </template>
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2.25 border-t border-slate-100 bg-[#f8fafc] px-6 py-3.5 dark:border-slate-700 dark:bg-slate-800/40">
-                    <button @click="closeConfirm()" class="h-9 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900">Cancel</button>
-                    <button @click="commitClearance()" :disabled="confirmBtnDisabled" :style="'background:' + confirmBtnBg + ';opacity:' + (confirmBtnDisabled ? '.5' : '1') + ';cursor:' + (confirmBtnDisabled ? 'not-allowed' : 'pointer')" class="h-9 rounded-lg border-none px-4 text-[12.5px] font-bold text-white" x-text="confirmBtnLabel"></button>
-                </div>
-            </div>
         </div>
 
         {{-- TOAST --}}

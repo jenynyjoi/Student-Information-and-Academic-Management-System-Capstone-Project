@@ -125,6 +125,7 @@ final class AdmissionEnroller
             'enrollment_type' => $application->applicant_type === 'transferee'
                 ? Student::TYPE_TRANSFEREE
                 : Student::TYPE_NEW,
+            'source' => Student::SOURCE_ADMISSION,
         ]);
 
         self::seedAcademicHistory($student, $application);

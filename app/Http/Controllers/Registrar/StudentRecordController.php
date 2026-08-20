@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Registrar;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\StudentClearance;
 use App\Models\StudentWithdrawal;
+use App\Support\EnrollmentStatusPresenter;
 use App\Support\GuidanceClearance;
+use App\Support\RealtimeSync;
 use App\Support\StudentRecordsPresenter;
 use App\Support\WithdrawalCharge;
 use Illuminate\Http\JsonResponse;
@@ -148,6 +151,51 @@ class StudentRecordController extends Controller
         $this->log($student, "SF10 status changed: {$previous} → {$student->sf10Label()}");
 
         return $this->fresh($student, 'SF10 status updated');
+    }
+
+    /**
+     * Sight a batch-imported learner's own requirement — the same "hard copy
+     * sighted" act the walk-in intake and onsite verification already record,
+     * for the one route that raises a checklist with no application and so no
+     * scan to verify against. Toggles, so a Registrar who ticks the wrong row
+     * can undo it before it feeds {@see Student::canBeMadeOfficial()}.
+     *
+     * Scoped to this student's own directly-raised documents only — an
+     * application-sourced checklist item goes through Admission Review
+     * instead, which is where its scan actually lives.
+     */
+    public function toggleDirectDocument(Request $request, Student $student): JsonResponse
+    {
+        $validated = $request->validate([
+            'doc_key' => ['required', 'string'],
+        ]);
+
+        $doc = $student->directDocuments->firstWhere('doc_key', $validated['doc_key']);
+
+        if ($doc === null) {
+            throw ValidationException::withMessages([
+                'doc_key' => 'That requirement is not on this learner\'s checklist.',
+            ]);
+        }
+
+        $name = EnrollmentStatusPresenter::documentName(null, $doc->doc_key);
+        $nowVerified = ! $doc->isVerified();
+
+        $doc->forceFill($nowVerified ? [
+            'status' => AdmissionDocument::VERIFIED_ORIGINAL,
+            'verified_at' => now(),
+            'verified_by' => $request->user()->id,
+        ] : [
+            'status' => AdmissionDocument::PENDING,
+            'verified_at' => null,
+            'verified_by' => null,
+        ])->save();
+
+        $this->log($student, ($nowVerified ? 'Document verified — ' : 'Document verification undone — ').$name);
+
+        RealtimeSync::registrar([RealtimeSync::STUDENT_RECORDS]);
+
+        return $this->fresh($student, $nowVerified ? "{$name} marked verified" : "{$name} verification undone");
     }
 
     /* ------------------------------------------------------------------

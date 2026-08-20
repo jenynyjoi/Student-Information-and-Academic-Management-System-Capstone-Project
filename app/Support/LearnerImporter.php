@@ -140,6 +140,7 @@ final class LearnerImporter
             $student = Student::create(array_merge($attributes, [
                 'student_no' => $studentNo,
                 'student_status' => Student::ACTIVE,
+                'source' => Student::SOURCE_IMPORT,
             ]));
 
             self::log($batch, $student, 'imported', $actor);
@@ -235,11 +236,9 @@ final class LearnerImporter
 
     private static function enrollmentStatus(LearnerImport $batch): string
     {
-        return match ($batch->enrollment_status) {
-            'officially_enrolled' => Student::OFFICIALLY_ENROLLED,
-            'pending' => Student::TEMPORARILY_ENROLLED,
-            default => Student::TEMPORARILY_ENROLLED,
-        };
+        return $batch->enrollment_status === 'officially_enrolled'
+            ? Student::OFFICIALLY_ENROLLED
+            : Student::TEMPORARILY_ENROLLED;
     }
 
     /* ------------------------------------------------------------------
@@ -280,7 +279,7 @@ final class LearnerImporter
         foreach ((array) config('mmsc.import.new_intake_documents', []) as $key) {
             AdmissionDocument::firstOrCreate(
                 ['student_id' => $student->id, 'doc_key' => $key],
-                ['status' => AdmissionDocument::PENDING, 'to_follow' => false],
+                ['status' => AdmissionDocument::PENDING, 'to_follow' => false, 'source' => AdmissionDocument::SOURCE_IMPORT],
             );
         }
     }
