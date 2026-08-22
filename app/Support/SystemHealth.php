@@ -2,9 +2,10 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Carbon;
+use App\Models\SystemBackup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -186,9 +187,8 @@ final class SystemHealth
      */
     private static function backup(): array
     {
-        $path = (string) config('mmsc.system.backup_marker', storage_path('app/backups/last-run.txt'));
-
-        if (! File::exists($path)) {
+        // Safe before the Super Admin migration has run.
+        if (! Schema::hasTable('system_backups')) {
             return self::check(
                 'Backup', self::UNKNOWN,
                 'No backup has been recorded. Nothing here can confirm the database is being backed up.',
@@ -196,13 +196,41 @@ final class SystemHealth
             );
         }
 
-        $when = Carbon::createFromTimestamp(File::lastModified($path));
-        $hours = $when->diffInHours(now());
+        $last = SystemBackup::query()
+            ->whereIn('status', [SystemBackup::COMPLETED, SystemBackup::VERIFIED])
+            ->latest('finished_at')
+            ->first();
+
+        if ($last === null) {
+            $failed = SystemBackup::query()->where('status', SystemBackup::FAILED)->latest()->first();
+
+            return self::check(
+                'Backup',
+                $failed ? self::FAIL : self::UNKNOWN,
+                $failed
+                    ? 'The last attempt failed: '.Str::limit((string) $failed->error, 120)
+                    : 'No backup has ever completed. Nothing here can confirm the database is being backed up.',
+                'solar:cloud-upload-bold',
+            );
+        }
+
+        $hours = $last->finished_at ? $last->finished_at->diffInHours(now()) : 999;
+
+        // A row saying a backup happened is not the same as the file still
+        // being there — the second is what a restore actually needs.
+        if (! $last->fileExists()) {
+            return self::check(
+                'Backup', self::FAIL,
+                $last->reference.' is recorded but its file is missing from storage.',
+                'solar:cloud-upload-bold',
+            );
+        }
 
         return self::check(
             'Backup',
             $hours > 48 ? self::WARN : self::OK,
-            'Last recorded '.$when->diffForHumans().' · '.$when->format('M j, Y · g:i A'),
+            $last->reference.' · '.$last->sizeLabel().' · '.$last->finished_at->diffForHumans()
+                .($last->status === SystemBackup::VERIFIED ? ' · verified' : ' · not yet verified'),
             'solar:cloud-upload-bold',
         );
     }

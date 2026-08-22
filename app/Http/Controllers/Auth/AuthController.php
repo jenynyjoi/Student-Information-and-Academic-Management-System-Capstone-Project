@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Student;
+use App\Models\User;
+use App\Support\SecurityPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +33,19 @@ class AuthController extends Controller
         ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            /*
+             * Count it against the account, and lock it once the school's own
+             * threshold is reached. This is what makes the failed-login setting
+             * in the Super Administrator's Security Policy an actual rule
+             * rather than a number on a screen.
+             *
+             * The message never changes with the count: telling somebody
+             * "3 of 5 attempts" hands an attacker a progress bar, and saying
+             * the account exists at all is the enumeration this deliberately
+             * generic message already exists to prevent.
+             */
+            self::recordFailedAttempt($credentials['email']);
+
             return back()
                 ->withErrors(['email' => 'Those credentials don\'t match our records.'])
                 ->onlyInput('email');
@@ -59,7 +75,9 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        $user->forceFill(['last_login_at' => now()])->save();
+        // A successful sign-in clears the count — the threshold is about
+        // CONSECUTIVE failures, not a tally that never resets.
+        $user->forceFill(['last_login_at' => now(), 'failed_login_attempts' => 0])->save();
 
         $portal = config("mmsc.roles.{$user->role}");
 
@@ -96,5 +114,46 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('portal.login');
+    }
+
+    /**
+     * Count a failed sign-in, and lock the account at the school's threshold.
+     *
+     * Silent by design: nothing about the response changes, whether the address
+     * belongs to anybody or not. An attacker learns neither that an account
+     * exists nor how close they are to the limit.
+     *
+     * With no threshold configured this only counts — a school that has not
+     * chosen a number has not asked for accounts to be locked, and inventing
+     * one would start locking people out of a system nobody set up.
+     */
+    private static function recordFailedAttempt(string $email): void
+    {
+        $user = User::where('email', $email)->first();
+
+        if ($user === null || in_array($user->status, ['Locked', 'Suspended'], true)) {
+            return;
+        }
+
+        $attempts = ((int) $user->failed_login_attempts) + 1;
+        $threshold = SecurityPolicy::failedLoginThreshold();
+
+        $user->forceFill([
+            'failed_login_attempts' => $attempts,
+            'last_failed_login_at' => now(),
+        ])->save();
+
+        if ($threshold === null || $attempts < $threshold) {
+            return;
+        }
+
+        $user->forceFill(['status' => 'Locked'])->save();
+
+        AuditLog::record(
+            'Account locked after '.$attempts.' consecutive failed sign-ins (threshold '.$threshold.')',
+            $user->name.' · '.$user->email,
+            'security',
+            'warning',
+        );
     }
 }

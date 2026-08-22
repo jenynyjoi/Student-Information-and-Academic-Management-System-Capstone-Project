@@ -187,8 +187,10 @@ final class PromotionRollover
                 continue;
             }
 
+            $candidate = null;
+
             if ($commit) {
-                EnrollmentCandidate::create([
+                $candidate = EnrollmentCandidate::create([
                     'student_id' => $student->id,
                     'from_academic_year' => $fromYear,
                     'to_academic_year' => $toYear,
@@ -204,6 +206,9 @@ final class PromotionRollover
             }
 
             $created[] = [
+                // Carried so a run can be recorded and, if it turns out to be
+                // corrupted, reversed as data — see App\Models\RolloverRun.
+                'candidate_id' => $candidate?->id,
                 'student_id' => $student->id,
                 'name' => $student->fullName(),
                 'from' => $student->grade_level,

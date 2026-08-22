@@ -86,7 +86,7 @@ return [
          * landing the highest-privilege account on fixture data would be the
          * worst place in the system to do it.
          */
-        'super_admin' => ['tab' => 'staff', 'label' => 'Super Admin', 'route' => 'admin.portal'],
+        'super_admin' => ['tab' => 'staff', 'label' => 'Super Admin', 'route' => 'superadmin.portal'],
         'adviser' => ['tab' => 'staff', 'label' => 'Class Adviser', 'route' => 'adviser.portal'],
         'accounting' => ['tab' => 'staff', 'label' => 'Accounting', 'route' => 'accounting.portal'],
         'canteen' => ['tab' => 'staff', 'label' => 'Canteen', 'route' => 'canteen.portal'],

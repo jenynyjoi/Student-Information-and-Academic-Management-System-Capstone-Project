@@ -78,6 +78,12 @@ use App\Http\Controllers\SchoolHead\SchoolHeadEscalationController;
 use App\Http\Controllers\SchoolHead\SchoolHeadPortalController;
 use App\Http\Controllers\SchoolHead\SchoolHeadReportController;
 use App\Http\Controllers\SchoolHead\SchoolHeadSyncController;
+use App\Http\Controllers\SuperAdmin\BackupController;
+use App\Http\Controllers\SuperAdmin\RolloverRecoveryController;
+use App\Http\Controllers\SuperAdmin\SecurityIncidentController;
+use App\Http\Controllers\SuperAdmin\SecurityPolicyController;
+use App\Http\Controllers\SuperAdmin\SuperAdminPortalController;
+use App\Http\Controllers\SuperAdmin\SuperAdminSyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -807,10 +813,55 @@ Route::middleware(['auth', 'role:canteen'])->prefix('canteen')->name('canteen.')
     });
 });
 
-Route::middleware(['auth', 'role:super_admin'])->group(function () {
-    Route::get('/superadmin', function () {
-        return view('portal.superadmin');
-    })->name('superadmin.portal');
+/*
+ | SUPER ADMINISTRATOR — the IT owner's ground.
+ |
+ | Four things live here and nowhere else: the database's own safety net, the
+ | school's sign-in rules, the security-incident record, and reversing a
+ | corrupted year-end run as DATA.
+ |
+ | What is absent is as deliberate as what is here. There is no route that
+ | creates an Administrator (that is `admin.accounts.super`, already built and
+ | already audited), none that creates ordinary staff, and none that edits the
+ | permission matrix — a Super Administrator reaches all three in the Admin
+ | portal, which shows them strictly more than it shows an Administrator. One
+ | implementation, two entrances.
+ |
+ | And nothing here re-decides a promotion: `rollover/{run}/reverse` removes
+ | candidacies a recorded run created and that nobody has acted on, and touches
+ | no learner record. See RolloverRecoveryController.
+ */
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+    Route::get('/', [SuperAdminPortalController::class, 'index'])->name('portal');
+
+    // Screens, fetched on first open — the page seeds only the Overview.
+    Route::prefix('sync')->name('sync.')->group(function () {
+        Route::get('/overview', [SuperAdminSyncController::class, 'overview'])->name('overview');
+        Route::get('/system', [SuperAdminSyncController::class, 'system'])->name('system');
+        Route::get('/policy', [SuperAdminSyncController::class, 'policy'])->name('policy');
+        Route::get('/backups', [SuperAdminSyncController::class, 'backups'])->name('backups');
+        Route::get('/rollover', [SuperAdminSyncController::class, 'rollover'])->name('rollover');
+        Route::get('/accounts', [SuperAdminSyncController::class, 'accounts'])->name('accounts');
+        Route::get('/log', [SuperAdminSyncController::class, 'log'])->name('log');
+        Route::get('/incidents', [SuperAdminSyncController::class, 'incidents'])->name('incidents');
+        Route::get('/health', [SuperAdminSyncController::class, 'health'])->name('health');
+    });
+
+    Route::patch('/policy', [SecurityPolicyController::class, 'update'])->name('policy.update');
+
+    // Backups. A restore demands a written reason and is audited at warning
+    // BEFORE it runs — it can take the database back past its own record.
+    Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
+    Route::post('/backups/{backup}/verify', [BackupController::class, 'verify'])->name('backups.verify');
+    Route::post('/backups/{backup}/restore', [BackupController::class, 'restore'])->name('backups.restore');
+
+    Route::post('/rollover/{run}/reverse', [RolloverRecoveryController::class, 'reverse'])->name('rollover.reverse');
+
+    Route::post('/incidents', [SecurityIncidentController::class, 'store'])->name('incidents.store');
+    Route::patch('/incidents/{incident}/status', [SecurityIncidentController::class, 'updateStatus'])->name('incidents.status');
+    Route::patch('/incidents/{incident}/action', [SecurityIncidentController::class, 'recordAction'])->name('incidents.action');
+    Route::patch('/incidents/{incident}/notifiability', [SecurityIncidentController::class, 'decideNotifiability'])->name('incidents.notifiability');
+    Route::patch('/incidents/{incident}/notification', [SecurityIncidentController::class, 'updateNotification'])->name('incidents.notification');
 });
 
 /*

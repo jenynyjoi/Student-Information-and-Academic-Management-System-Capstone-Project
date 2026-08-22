@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\AcademicTerm;
 use App\Support\SchoolCalendar;
+use App\Support\SecurityPolicy;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -59,6 +60,18 @@ class SchoolSettingsServiceProvider extends ServiceProvider
 
         if (filled($terms['term2'] ?? null)) {
             config(['mmsc.academic_terms.term_2_ends_at' => $terms['term2']]);
+        }
+
+        /*
+         * The session timeout the Super Administrator set, folded into the
+         * framework's own lifetime — the same trick the academic year uses, and
+         * for the same reason: the setting has to reach code that never asked
+         * about it. Left alone when unset, so `SESSION_LIFETIME` still governs.
+         */
+        $timeout = SecurityPolicy::sessionTimeoutMinutes();
+
+        if ($timeout !== null) {
+            config(['session.lifetime' => $timeout]);
         }
     }
 

@@ -1,665 +1,1343 @@
 @php
+/*
+|--------------------------------------------------------------------------
+| SUPER ADMINISTRATOR PORTAL — the IT owner's ground
+|--------------------------------------------------------------------------
+|
+| Four things live here and nowhere else in the system:
+|
+|   Database Backups     the database's own safety net. Admin's health check
+|                        can say whether a backup exists; it cannot take one,
+|                        and it certainly cannot put one back.
+|   Security Policy      the school's sign-in rules. Admin has always REPORTED
+|                        who is out of compliance with a 2FA rule; nothing
+|                        anywhere SET the rule. This is that missing half.
+|   Security Incidents   the DPA record. Its own lifecycle — containment,
+|                        investigation, a notifiability decision — which a
+|                        filtered view of an append-only log cannot carry.
+|   Rollover Recovery    reversing a corrupted year-end run as DATA. Never a
+|                        re-decision of who was promoted.
+|
+| WHAT IT LINKS TO RATHER THAN REBUILDS, because one implementation with two
+| entrances is the rule this codebase follows everywhere:
+|
+|   Creating an Administrator  -> admin.accounts.super, already built, already
+|                                 audited at warning with a written reason.
+|   Creating ordinary staff    -> the Admin flow, with its temporary password,
+|                                 must_change_password and activation email.
+|   The permission matrix      -> one grid, in Admin. A Super Administrator's
+|                                 privilege is seeing the Administrator column
+|                                 UNLOCKED within it, not a second matrix.
+|   The audit trail            -> one append-only log. The Security Log screen
+|                                 here is a FILTER over it, the same move the
+|                                 Admin Security panel makes for account hygiene.
+|
+| The chrome is deliberately dark navy with a yellow accent — the visual signal
+| that this is the role sitting above Admin. That was true of the mockup and is
+| kept.
+|
+| Only the Overview is seeded; every other screen is fetched on first open.
+*/
+
 $navGroups = [
     ['title' => 'Overview', 'items' => [
-        ['tab' => 'overview', 'icon' => 'solar:widget-5-bold', 'label' => 'Overview', 'count' => null],
+        ['key' => 'overview', 'label' => 'Overview', 'icon' => 'solar:widget-5-bold'],
     ]],
-    ['title' => 'Infrastructure', 'items' => [
-        ['tab' => 'setup', 'icon' => 'solar:server-2-bold', 'label' => 'System Setup', 'count' => null],
-        ['tab' => 'backups', 'icon' => 'solar:database-bold', 'label' => 'Database Backups', 'count' => null],
+    ['title' => 'System', 'items' => [
+        ['key' => 'system', 'label' => 'System Information', 'icon' => 'solar:server-square-bold'],
+        ['key' => 'policy', 'label' => 'Security Policy', 'icon' => 'solar:shield-keyhole-bold'],
+        ['key' => 'health', 'label' => 'System Health', 'icon' => 'solar:pulse-bold'],
     ]],
-    ['title' => 'Access & security', 'items' => [
-        ['tab' => 'users', 'icon' => 'solar:shield-user-bold', 'label' => 'Admin Accounts', 'count' => null],
-        ['tab' => 'logs', 'icon' => 'solar:document-text-bold', 'label' => 'Security Logs', 'count' => null],
+    ['title' => 'Recovery', 'items' => [
+        ['key' => 'backups', 'label' => 'Database Backups', 'icon' => 'solar:cloud-upload-bold'],
+        ['key' => 'rollover', 'label' => 'Rollover Recovery', 'icon' => 'solar:restart-square-bold'],
+    ]],
+    ['title' => 'Security', 'items' => [
+        ['key' => 'incidents', 'label' => 'Security Incidents', 'icon' => 'solar:danger-triangle-bold'],
+        ['key' => 'log', 'label' => 'Security Log', 'icon' => 'solar:document-text-bold'],
+        ['key' => 'accounts', 'label' => 'Accounts & Access', 'icon' => 'solar:users-group-two-rounded-bold'],
     ]],
 ];
+
+$titles = [
+    'overview' => ['System Overview', 'What is running, what is not, and what needs a decision'],
+    'system' => ['System Information', 'The infrastructure this school runs on'],
+    'policy' => ['Security Policy', 'The sign-in rules — and which of them actually enforce'],
+    'health' => ['System Health', 'Every dependency, checked rather than asserted'],
+    'backups' => ['Database Backups', 'The safety net, and putting it back'],
+    'rollover' => ['Rollover Recovery', 'Reversing a corrupted year-end run as data — never a promotion'],
+    'incidents' => ['Security Incidents', 'The record. A security alert is not automatically a breach'],
+    'log' => ['Security Log', 'The one audit trail, filtered to infrastructure events'],
+    'accounts' => ['Accounts & Access', 'Unlock somebody. Accounts and roles are managed in the Admin portal'],
+];
 @endphp
-<x-layout title="Super Admin — myMMSC" body-class="font-poppins">
+<x-layout title="myMMSC Super Admin" body-class="font-poppins">
     <x-slot:head>
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
         <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     </x-slot:head>
 
     <script>
-        function superadminPortalData() {
-            const ACCOUNTS = [
-                ['Fr. Ramon P. Dizon', 'director@mmsc.edu.ph', 'Admin', 'Active', 'Today, 7:42 AM'],
-                ['Annalyn P. Reyes', 'cashier@mmsc.edu.ph', 'Cashier', 'Locked', 'Yesterday, 9:02 AM'],
-                ['Ma. Rosario Cruz', 'registrar@mmsc.edu.ph', 'Registrar', 'Active', 'Today, 7:10 AM'],
-            ];
-
-            const ROLE_CHIP = { Admin: ['#ede9fe', '#6d28d9'], Cashier: ['#fef3c7', '#a16207'], Registrar: ['#dbeafe', '#1d4ed8'] };
-            const SEV = { high: ['#fee2e2', '#b91c1c', 'CRITICAL'], med: ['#fef3c7', '#a16207', 'NOTICE'], low: ['#f1f5f9', '#475569', 'INFO'] };
-
-            const LOGS = [
-                ['high', '2026-07-28 11:52 PM', 'Account locked', 'system', '203.177.12.9', "auth_fail_count=10 user='cashier@mmsc.edu.ph' action=AUTO_LOCK"],
-                ['med', '2026-07-28 11:00 PM', 'Backup completed', 'scheduler', 'internal', "job=nightly_backup snapshot='SNP-20260728-2300' size=214MB checksum=OK"],
-                ['high', '2026-07-28 9:41 PM', 'Permission changed', 'Fr. Ramon P. Dizon', '192.168.1.10', "role='Guidance' capability='clearance.sign_off' old=view new=full"],
-                ['med', '2026-07-28 7:10 AM', 'Admin account created', 'Jerome Dela Cruz', '192.168.1.24', "new_user='director@mmsc.edu.ph' role=Admin mfa_required=true"],
-                ['low', '2026-07-28 6:58 AM', 'Sign-in success', 'Mark Anthony Sy', '112.204.8.77', "mfa=false ua='Chrome/124 Windows'"],
-                ['high', '2026-07-26 4:47 PM', 'Export downloaded', 'Ma. Rosario Cruz', '192.168.1.33', "dataset=master_registry rows=441 reason='DepEd submission'"],
-                ['low', '2026-07-25 6:15 PM', 'Config changed', 'Jerome Dela Cruz', '192.168.1.24', "setting=session_timeout old=60min new=30min"],
-                ['high', '2026-07-24 1:14 PM', 'Restore rehearsal', 'Jerome Dela Cruz', '192.168.1.24', "snapshot='SNP-20260723-2300' target=sandbox production_impact=none"],
-                ['med', '2026-07-23 8:02 AM', 'Server restart', 'Jerome Dela Cruz', '192.168.1.24', "reason='PHP version upgrade 8.1 to 8.3' downtime=4min"],
-                ['low', '2026-07-22 5:30 PM', 'Failed sign-in', 'unknown', '77.91.4.201', "user='admin@mmsc.edu.ph' result=blocked_geo_mismatch"],
-            ];
-
+        function superAdminData() {
             return {
-                screen: 'overview', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false, toast: '', toastTimer: null, newAdminOpen: false,
-                accountState: {}, sysPolicy: { mfaAdmin: true, geoBlock: true, autoLock: true, ipAllowlist: false },
-                logFilter: 'All',
-                forceRollbackOpen: false, forceRollbackText: '', rolloverBatchRolledBack: false,
-                profile: { name: 'Jerome Dela Cruz', email: 'jdelacruz@mmsc.edu.ph', ini: 'JD' },
+                screen: 'overview',
+                collapsed: false, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
+                userMenuOpen: false,
+                csrfToken: document.querySelector('meta[name="csrf-token"]').content,
+                toast: '', toastTimer: null,
 
+                overview: @json($overviewRaw),
+                system: @json($systemRaw),
+                policy: @json($policyRaw),
+                backups: @json($backupsRaw),
+                rollover: @json($rolloverRaw),
+                accounts: @json($accountsRaw),
+                log: @json($logRaw),
+                incidents: @json($incidentsRaw),
+                health: @json($healthRaw),
+
+                titles: @json($titles),
+
+                /* ---- lazy screens, per source ---- */
+                sources: {
+                    overview: ['syncOverview'],
+                    system: ['syncSystem'],
+                    policy: ['syncPolicy'],
+                    health: ['syncHealth'],
+                    backups: ['syncBackups'],
+                    rollover: ['syncRollover'],
+                    incidents: ['syncIncidents'],
+                    log: ['syncLog'],
+                    accounts: ['syncAccounts'],
+                },
+                srcLoaded: {}, srcBusy: {}, srcFailed: {},
+
+                async ensure(screen, force = false) {
+                    const jobs = (this.sources[screen] || []).filter(j =>
+                        !this.srcBusy[j] && (force || (!this.srcLoaded[j] && !this.srcFailed[j]))
+                    );
+                    if (!jobs.length) return;
+                    await Promise.all(jobs.map(async job => {
+                        this.srcBusy[job] = true; this.srcFailed[job] = false;
+                        try {
+                            const ok = await this[job]();
+                            if (ok === false) { this.srcFailed[job] = true; } else { this.srcLoaded[job] = true; }
+                        } catch (e) { this.srcFailed[job] = true; }
+                        finally { this.srcBusy[job] = false; }
+                    }));
+                },
+                retry(s) { this.ensure(s, true); },
+                loadingSrc(j) { return !!this.srcBusy[j] && !this.srcLoaded[j]; },
+                loading(s) { return (this.sources[s] || []).some(j => this.loadingSrc(j)); },
+                failed(s) { return (this.sources[s] || []).some(j => this.srcFailed[j] && !this.srcBusy[j]); },
+
+                async getJson(url) {
+                    try { const r = await fetch(url, { headers: { 'Accept': 'application/json' } }); return r.ok ? await r.json() : null; }
+                    catch (e) { return null; }
+                },
+
+                async syncOverview() { const d = await this.getJson('{{ route('superadmin.sync.overview') }}'); if (!d) return false; this.overview = d; return true; },
+                async syncSystem() { const d = await this.getJson('{{ route('superadmin.sync.system') }}'); if (!d) return false; this.system = d; return true; },
+                async syncPolicy() {
+                    const d = await this.getJson('{{ route('superadmin.sync.policy') }}');
+                    if (!d) return false;
+                    this.policy = d; this.loadPolicyDraft();
+                    return true;
+                },
+                async syncHealth() { const d = await this.getJson('{{ route('superadmin.sync.health') }}'); if (!d) return false; this.health = d; return true; },
+                async syncBackups() { const d = await this.getJson('{{ route('superadmin.sync.backups') }}'); if (!d) return false; this.backups = d; return true; },
+                async syncRollover() { const d = await this.getJson('{{ route('superadmin.sync.rollover') }}'); if (!d) return false; this.rollover = d; return true; },
+                async syncIncidents() { const d = await this.getJson('{{ route('superadmin.sync.incidents') }}'); if (!d) return false; this.incidents = d; return true; },
+                async syncAccounts() { const d = await this.getJson('{{ route('superadmin.sync.accounts') }}'); if (!d) return false; this.accounts = d; return true; },
+                async syncLog() {
+                    const p = new URLSearchParams();
+                    if (this.logKind && this.logKind !== 'All') p.set('kind', this.logKind);
+                    if (this.logQuery.trim()) p.set('q', this.logQuery.trim());
+                    const d = await this.getJson('{{ route('superadmin.sync.log') }}' + (p.toString() ? '?' + p : ''));
+                    if (!d) return false;
+                    this.log = d;
+                    return true;
+                },
+
+                init() {
+                    this.ensure(this.screen);
+                    this.$watch('screen', s => this.ensure(s));
+                },
+
+                go(s) { this.screen = s; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
                     if (!this.collapsed) return;
                     clearTimeout(this.sidebarHoverTimer);
                     this.sidebarHoverTimer = setTimeout(() => { this.sidebarHover = true; }, 150);
                 },
-                sidebarMouseLeave() {
-                    clearTimeout(this.sidebarHoverTimer);
-                    this.sidebarHover = false;
+                sidebarMouseLeave() { clearTimeout(this.sidebarHoverTimer); this.sidebarHover = false; },
+                get pageTitle() { return (this.titles[this.screen] || ['Super Admin'])[0]; },
+                get pageSubtitle() { return (this.titles[this.screen] || ['', ''])[1]; },
+                flash(m) { this.toast = m; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 3600); },
+
+                busy: false, errors: {},
+                err(f) { return (this.errors[f] || [])[0] || ''; },
+                async post(url, body, method = 'POST') {
+                    if (this.busy) return null;
+                    this.busy = true; this.errors = {};
+                    try {
+                        const res = await fetch(url, {
+                            method,
+                            headers: { 'X-CSRF-TOKEN': this.csrfToken, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                            body: JSON.stringify(body || {}),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            this.errors = data.errors || {};
+                            this.flash(Object.values(data.errors || {}).flat()[0] || data.message || 'That could not be done.');
+                            return null;
+                        }
+                        if (data.backups) this.backups = data.backups;
+                        if (data.rollover) this.rollover = data.rollover;
+                        if (data.incidents) this.incidents = data.incidents;
+                        if (data.policy) { this.policy = data.policy; this.loadPolicyDraft(); }
+                        if (data.message) this.flash(data.message);
+                        return data;
+                    } catch (e) { this.flash('Could not reach the server.'); return null; }
+                    finally { this.busy = false; }
                 },
 
-                go(screen) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; },
-                flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
-
-                get pageTitle() {
-                    const map = { overview: 'Super Admin Overview', setup: 'System Setup', users: 'Admin Accounts & Unlocks', backups: 'Database Backups', logs: 'Security Logs' };
-                    return map[this.screen] || map.overview;
+                tone(t) {
+                    return { ok: '#16a34a', warn: '#f29c35', fail: '#ef4444', unknown: '#94a3b8' }[t] || '#94a3b8';
                 },
-                get pageSubtitle() {
-                    const map = {
-                        overview: 'System health and the one thing that needs Super Admin attention',
-                        setup: 'Server, database, and school-wide security policy',
-                        users: 'Create Admin accounts and unlock any locked account',
-                        backups: 'Snapshots, restore points, and manual backups',
-                        logs: 'Raw, append-only server and account events',
-                    };
-                    return map[this.screen] || map.overview;
+                severityColor(s) {
+                    return { warning: '#a16207', critical: '#b91c1c', danger: '#b91c1c', success: '#15803d' }[s] || '#475569';
                 },
 
-                ini(name) { return name.split(' ').filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join(''); },
-                stFg(status) { return status === 'Active' ? '#16a34a' : '#dc2626'; },
-
-                get accounts() {
-                    return ACCOUNTS.map(a => ({ name: a[0], email: a[1], role: a[2], status: this.accountState[a[1]] || a[3], last: a[4] }));
-                },
-                get lockedCount() { return this.accounts.filter(a => a.status === 'Locked').length; },
-
-                get navGroupsCounts() { return { users: this.lockedCount }; },
-
-                get stats() {
-                    return [
-                        { label: 'System uptime (30d)', value: '99.94%', sub: 'no unplanned outages', icon: 'solar:server-square-bold', tileBg: '#eff6ff', tileFg: '#0d4c8f' },
-                        { label: 'Database size', value: '214 MB', sub: '1,842 records', icon: 'solar:database-bold', tileBg: '#f0fdf4', tileFg: '#15803d' },
-                        { label: 'Locked accounts', value: String(this.lockedCount), sub: 'awaiting Super Admin unlock', icon: 'solar:lock-keyhole-bold', tileBg: '#fef2f2', tileFg: '#b91c1c' },
-                        { label: 'Admin accounts', value: String(this.accounts.filter(a => a.role === 'Admin').length), sub: 'granted School Director access', icon: 'solar:shield-user-bold', tileBg: '#f5f3ff', tileFg: '#6d28d9' },
-                    ];
-                },
-                health: [
-                    { label: 'Application server', detail: 'v2.4.1 · Manila DC', dot: '#22c55e', chip: 'HEALTHY', chipBg: '#dcfce7', chipFg: '#15803d' },
-                    { label: 'Database (MySQL 8.0)', detail: '214 MB · 4 connections', dot: '#22c55e', chip: 'HEALTHY', chipBg: '#dcfce7', chipFg: '#15803d' },
-                    { label: 'Document storage', detail: '4.2 GB of 10 GB', dot: '#22c55e', chip: '42%', chipBg: '#dcfce7', chipFg: '#15803d' },
-                    { label: 'Nightly backup job', detail: 'last run 11:00 PM', dot: '#22c55e', chip: 'ON TIME', chipBg: '#dcfce7', chipFg: '#15803d' },
-                    { label: 'Email delivery', detail: '3 bounced yesterday', dot: '#f29c35', chip: 'DEGRADED', chipBg: '#fef3c7', chipFg: '#a16207' },
-                    { label: 'SSL certificate', detail: 'expires 14 Mar 2027', dot: '#22c55e', chip: 'VALID', chipBg: '#dcfce7', chipFg: '#15803d' },
-                ],
-                unlockCashier() {
-                    this.accountState['cashier@mmsc.edu.ph'] = 'Active';
-                    this.flash('cashier@mmsc.edu.ph unlocked and password reset');
+                /* ================= SECURITY POLICY ================= */
+                policyDraft: {},
+                loadPolicyDraft() { this.policyDraft = Object.assign({}, this.policy.values || {}); },
+                async savePolicy() {
+                    await this.post('{{ route('superadmin.policy.update') }}', {
+                        require_2fa_for_privileged: !!this.policyDraft.require_2fa_for_privileged,
+                        failed_login_threshold: this.policyDraft.failed_login_threshold === '' ? null : this.policyDraft.failed_login_threshold,
+                        session_timeout_minutes: this.policyDraft.session_timeout_minutes === '' ? null : this.policyDraft.session_timeout_minutes,
+                        password_min_length: Number(this.policyDraft.password_min_length || 8),
+                        password_requires_upper: !!this.policyDraft.password_requires_upper,
+                        password_requires_number: !!this.policyDraft.password_requires_number,
+                    }, 'PATCH');
                 },
 
-                serverFields: [
-                    ['Environment', 'Production'], ['App version', 'v2.4.1'], ['PHP version', '8.3.6'],
-                    ['Region', 'Manila, PH'], ['Domain', 'portal.mmsc.edu.ph'], ['TLS', 'Valid — expires 14 Mar 2027'],
-                ].map(f => ({ label: f[0], value: f[1] })),
-                dbFields: [
-                    ['Engine', 'MySQL 8.0'], ['Host', 'db-prod-01.internal'], ['Size', '214 MB'],
-                    ['Connections', '4 active / 50 max'], ['Last migration', '18 Jul 2026'],
-                ].map(f => ({ label: f[0], value: f[1] })),
-                testConnection() { this.flash('Database connection OK — 12ms round-trip'); },
-                get sysPolicies() {
-                    return [
-                        { key: 'mfaAdmin', label: 'Require 2FA for Admin & Registrar roles', sub: 'Enforced school-wide' },
-                        { key: 'geoBlock', label: 'Block sign-ins from outside the Philippines', sub: 'Flags and blocks anomalous IPs' },
-                        { key: 'autoLock', label: 'Auto-lock after 10 failed attempts', sub: 'Only Super Admin can unlock' },
-                        { key: 'ipAllowlist', label: 'Restrict Cashier login to office IPs', sub: 'Whitelist: 192.168.1.0/24' },
-                    ].map(p => {
-                        const on = !!this.sysPolicy[p.key];
-                        return { key: p.key, label: p.label, sub: p.sub, track: on ? '#16a34a' : '#cbd5e1', justify: on ? 'flex-end' : 'flex-start' };
-                    });
-                },
-                togglePolicy(key) { this.sysPolicy[key] = !this.sysPolicy[key]; },
+                /* ================= BACKUPS ================= */
+                async takeBackup() { await this.post('{{ route('superadmin.backups.store') }}', {}); },
+                async verifyBackup(b) { await this.post('{{ url('superadmin/backups') }}/' + b.id + '/verify', {}); },
 
+                restoreOf: null, restoreForm: { reason: '', acknowledged: false },
+                openRestore(b) { this.restoreOf = b; this.restoreForm = { reason: '', acknowledged: false }; this.errors = {}; },
+                async confirmRestore() {
+                    if (!this.restoreOf) return;
+                    const data = await this.post('{{ url('superadmin/backups') }}/' + this.restoreOf.id + '/restore', this.restoreForm);
+                    if (data) this.restoreOf = null;
+                },
+
+                /* ================= ROLLOVER RECOVERY ================= */
+                reverseOf: null, reverseReason: '',
+                openReverse(r) { this.reverseOf = r; this.reverseReason = ''; this.errors = {}; },
+                async confirmReverse() {
+                    if (!this.reverseOf) return;
+                    const data = await this.post('{{ url('superadmin/rollover') }}/' + this.reverseOf.id + '/reverse', { reason: this.reverseReason });
+                    if (data) this.reverseOf = null;
+                },
+
+                /* ================= INCIDENTS ================= */
+                incOpen: false,
+                incForm: { type: '', severity: 'warning', discovered_at: '', description: '', affected_scope: '' },
+                openIncident() {
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                    this.incForm = { type: '', severity: 'warning', discovered_at: now.toISOString().slice(0, 16), description: '', affected_scope: '' };
+                    this.errors = {};
+                    this.incOpen = true;
+                },
+                async createIncident() {
+                    const data = await this.post('{{ route('superadmin.incidents.store') }}', this.incForm);
+                    if (data) this.incOpen = false;
+                },
+
+                incDrawerId: null,
+                get incDrawer() { return (this.incidents.rows || []).find(i => i.id === this.incDrawerId) || null; },
+                openDrawer(i) { this.incDrawerId = i.id; this.errors = {}; this.incStatus = i.status; this.incNote = ''; this.notifReason = ''; },
+
+                incStatus: '', incNote: '',
+                async saveIncidentStatus() {
+                    if (!this.incDrawer) return;
+                    await this.post('{{ url('superadmin/incidents') }}/' + this.incDrawer.id + '/status', { status: this.incStatus, note: this.incNote }, 'PATCH');
+                    this.incNote = '';
+                },
+
+                incContainment: '', incResolution: '',
+                async saveIncidentAction() {
+                    if (!this.incDrawer) return;
+                    await this.post('{{ url('superadmin/incidents') }}/' + this.incDrawer.id + '/action', {
+                        containment_action: this.incContainment || null,
+                        resolution: this.incResolution || null,
+                    }, 'PATCH');
+                    this.incContainment = ''; this.incResolution = '';
+                },
+
+                notifReason: '',
+                async decideNotifiability(notifiable) {
+                    if (!this.incDrawer) return;
+                    await this.post('{{ url('superadmin/incidents') }}/' + this.incDrawer.id + '/notifiability', {
+                        notifiable, reason: this.notifReason,
+                    }, 'PATCH');
+                },
+
+                notifStatus: '', notifNote: '',
+                async saveNotification() {
+                    if (!this.incDrawer) return;
+                    await this.post('{{ url('superadmin/incidents') }}/' + this.incDrawer.id + '/notification', {
+                        notification_status: this.notifStatus, notification_note: this.notifNote || null,
+                    }, 'PATCH');
+                },
+
+                /* ================= LOG ================= */
+                logKind: 'All', logQuery: '', logTimer: null,
+                onLogFilter() {
+                    clearTimeout(this.logTimer);
+                    this.logTimer = setTimeout(() => { this.srcLoaded['syncLog'] = false; this.ensure('log', true); }, 300);
+                },
+
+                /* ================= ACCOUNTS ================= */
+                accQuery: '',
                 get accountRows() {
-                    return this.accounts.map(a => {
-                        const c = ROLE_CHIP[a.role] || ['#f1f5f9', '#475569'];
-                        const locked = a.status === 'Locked';
-                        return {
-                            name: a.name, email: a.email, role: a.role, status: a.status, last: a.last,
-                            ini: this.ini(a.name), avBg: c[0], avFg: c[1], roleBg: c[0], roleFg: c[1], stFg: this.stFg(a.status),
-                            toggleLabel: locked ? 'Unlock account' : 'Lock account',
-                            toggleFg: locked ? '#16a34a' : '#dc2626', toggleBorder: locked ? '#bbf7d0' : '#fecaca',
-                        };
-                    });
+                    const q = this.accQuery.trim().toLowerCase();
+                    const all = (this.accounts.staff || []).concat(this.accounts.family || []);
+                    return q ? all.filter(a => (a.name + ' ' + a.email + ' ' + a.role_label).toLowerCase().includes(q)) : all;
                 },
-                toggleAccountLock(email) {
-                    const a = this.accounts.find(x => x.email === email);
-                    const locked = a.status === 'Locked';
-                    this.accountState[email] = locked ? 'Active' : 'Locked';
-                    this.flash(locked ? a.name + ' unlocked' : a.name + ' locked out');
+                async unlock(a) {
+                    const data = await this.post('{{ url('admin/accounts') }}/' + a.id + '/status', { status: 'Active' }, 'PATCH');
+                    if (data) { this.srcLoaded['syncAccounts'] = false; await this.ensure('accounts', true); this.flash(a.name + ' unlocked.'); }
                 },
-                openNewAdmin() { this.newAdminOpen = true; },
-                closeNewAdmin() { this.newAdminOpen = false; },
+                async resetPassword(a) {
+                    const data = await this.post('{{ url('admin/accounts') }}/' + a.id + '/reset-password', {});
+                    if (data) this.credential = { name: a.name, password: data.temporary_password };
+                },
+                credential: null,
 
-                backupStats: [
-                    { label: 'Schedule', value: '11:00 PM', sub: 'nightly, automatic' },
-                    { label: 'Retention', value: '30 days', sub: '30 snapshots kept' },
-                    { label: 'Storage used', value: '4.2 GB', sub: 'of 10 GB allotted' },
-                ],
-                runBackup() { this.flash('Manual backup started — you will be notified when it verifies'); },
-
-                get rolloverBatchActiveSA() { return !this.rolloverBatchRolledBack; },
-                rolloverWindowLabel: 'Reversible by Registrar until 29 Jul 2026, 4:15 PM · zero payments received',
-                openForceRollback() { this.forceRollbackOpen = true; this.forceRollbackText = ''; },
-                closeForceRollback() { this.forceRollbackOpen = false; this.forceRollbackText = ''; },
-                get forceRollbackCan() { return (this.forceRollbackText || '').trim().toUpperCase() === 'CONFIRM'; },
-                confirmForceRollback() {
-                    if (!this.forceRollbackCan) return;
-                    this.forceRollbackOpen = false; this.forceRollbackText = ''; this.rolloverBatchRolledBack = true;
-                    this.flash('Rollback forced — candidate records deleted, S.Y. 2026–2027 reopened');
-                },
-                restorePoints: [
-                    ['28 Jul 2026, 11:00 PM', 'SNP-20260728-2300', 'Automatic', '214 MB', 'Verified'],
-                    ['27 Jul 2026, 11:00 PM', 'SNP-20260727-2300', 'Automatic', '213 MB', 'Verified'],
-                    ['26 Jul 2026, 4:15 PM', 'SNP-20260726-1615', 'Manual — pre-rollover', '212 MB', 'Verified'],
-                    ['25 Jul 2026, 11:00 PM', 'SNP-20260725-2300', 'Automatic', '210 MB', 'Checksum warning'],
-                ].map(r => ({
-                    when: r[0], id: r[1], type: r[2], size: r[3], integrity: r[4],
-                    fg: r[4] === 'Verified' ? '#16a34a' : '#a16207',
-                    icon: r[4] === 'Verified' ? 'solar:check-circle-bold' : 'solar:danger-triangle-bold',
-                })),
-                restoreSnapshot(id) { this.flash(id + ' restore started'); },
-
-                get logFilters() {
-                    return ['All', 'Critical', 'Notice', 'Info'].map(label => {
-                        const on = this.logFilter === label;
-                        return { label, bg: on ? '#0b1224' : '#fff', fg: on ? '#fff' : '#64748b', border: on ? '#0b1224' : '#e2e8f0' };
-                    });
-                },
-                get logCountLabel() { return LOGS.length + ' events in the last 7 days'; },
-                get logRows() {
-                    return LOGS.filter(l => this.logFilter === 'All' || SEV[l[0]][2] === this.logFilter.toUpperCase()).map(l => {
-                        const sv = SEV[l[0]];
-                        return { time: l[1], sev: sv[2], sevBg: sv[0], sevFg: sv[1], event: l[2], actor: l[3], ip: l[4], detail: l[5], rowBg: l[0] === 'high' ? '#fffbfb' : '#fff' };
-                    });
+                async recheckHealth() {
+                    this.srcLoaded['syncHealth'] = false;
+                    await this.ensure('health', true);
+                    this.srcLoaded['syncOverview'] = false;
+                    await this.ensure('overview', true);
+                    this.flash('Checks re-run.');
                 },
             };
         }
     </script>
+    <div x-data="superAdminData()" class="flex h-screen overflow-hidden bg-[#f7f9fc] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
 
-    <div x-data="superadminPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800">
-        <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
-
-        {{-- SIDEBAR BACKDROP (mobile only) --}}
         <div x-show="mobileSidebarOpen" x-cloak x-transition.opacity @click="mobileSidebarOpen = false" class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
 
-        {{-- SIDEBAR --}}
+        {{-- SIDEBAR — permanently dark navy with a yellow accent, the visual
+             signal that this is the role sitting above Admin. Same two-layer
+             hover shell every other portal uses. --}}
         <aside
-            :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
-            @mouseenter="sidebarMouseEnter()"
-            @mouseleave="sidebarMouseLeave()"
-            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
+            :class="[collapsed ? 'lg:w-[76px]' : 'lg:w-[250px]', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
+            @mouseenter="sidebarMouseEnter()" @mouseleave="sidebarMouseLeave()"
+            class="fixed inset-y-0 left-0 z-50 w-[250px] flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
         >
             <div
-                :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-64 lg:shadow-2xl' : 'w-full'"
-                class="relative z-10 flex h-full flex-col bg-[#0b1224] transition-[width] duration-150 ease-out"
+                :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-[250px] lg:shadow-2xl' : 'w-full'"
+                class="relative z-10 flex h-full flex-col border-r border-slate-800 bg-gradient-to-b from-[#0b1224] to-[#111827] transition-[width] duration-150 ease-out"
             >
-                <div :class="!navExpanded ? 'lg:justify-center lg:px-2' : ''" class="flex h-17 flex-none items-center justify-start gap-2.5 bg-gradient-to-br from-[#0b1224] to-[#111827] px-4">
+                <div :class="!navExpanded ? 'lg:justify-center lg:px-0' : ''" class="h-17 flex flex-none items-center gap-2.5 px-4">
                     <x-mmsc-logo class="h-10 w-10 flex-none" />
-                    <div :class="!navExpanded ? 'lg:hidden' : ''" class="flex min-w-0 flex-1 flex-col leading-tight">
-                        <span class="text-[18px] font-bold tracking-tight text-white">MMSC</span>
+                    <div :class="!navExpanded ? 'lg:hidden' : ''" class="flex min-w-0 flex-1 flex-col leading-[1.15]">
+                        <span class="text-lg font-bold tracking-tight text-white">MMSC</span>
                         <span class="text-[11px] font-semibold text-[#fde047]">Super Admin</span>
                     </div>
-                    <button @click="mobileSidebarOpen = false" class="w-8 h-8 flex-none flex items-center justify-center rounded-lg border-none bg-transparent text-slate-400 cursor-pointer lg:hidden" aria-label="Close menu">
+                    <button @click="mobileSidebarOpen = false" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400 lg:hidden">
                         <iconify-icon icon="solar:close-circle-linear" width="20"></iconify-icon>
                     </button>
                 </div>
 
                 <nav class="nsb flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
-                    @foreach ($navGroups as $g)
+                    @foreach ($navGroups as $group)
                         <div class="mb-1.5 flex flex-col gap-0.5">
                             <div x-show="navExpanded" x-cloak class="flex items-center gap-2 px-3 pb-1.5 pt-2.5">
-                                <span class="whitespace-nowrap text-[10px] font-bold uppercase tracking-[.11em] text-slate-500">{{ $g['title'] }}</span>
-                                <span class="h-px flex-1 bg-slate-800"></span>
+                                <span class="whitespace-nowrap text-[10px] font-bold uppercase tracking-[.11em] text-slate-500">{{ $group['title'] }}</span>
+                                <span class="h-px flex-1 bg-slate-700/60"></span>
                             </div>
-                            <div x-show="!navExpanded" x-cloak class="mx-2 mb-1.5 mt-1 h-px bg-slate-800"></div>
-                            @foreach ($g['items'] as $n)
+                            <div x-show="!navExpanded" x-cloak class="mx-2 my-1.5 h-px bg-slate-700/60"></div>
+                            @foreach ($group['items'] as $item)
                                 <button
-                                    @click="go('{{ $n['tab'] }}')"
-                                    :class="[navExpanded ? 'justify-start' : 'justify-center', screen === '{{ $n['tab'] }}' ? 'bg-slate-800 text-white' : 'bg-transparent text-slate-400']"
-                                    class="group relative flex h-10 w-full items-center gap-3 rounded-lg border-none px-3 text-left text-[13.5px] font-medium"
+                                    @click="go('{{ $item['key'] }}')"
+                                    :class="[screen === '{{ $item['key'] }}' ? 'bg-white/10 text-white' : 'bg-transparent text-slate-400', navExpanded ? 'justify-start px-3' : 'justify-center px-0']"
+                                    class="group relative flex h-10 w-full items-center gap-3 rounded-lg border-none text-left text-[13.5px] font-medium"
                                 >
-                                    <iconify-icon icon="{{ $n['icon'] }}" width="18" class="flex-none" :style="screen === '{{ $n['tab'] }}' ? 'color:#fde047' : 'color:#64748b'"></iconify-icon>
-                                    <span x-show="navExpanded" x-cloak class="flex-1">{{ $n['label'] }}</span>
-                                    <template x-if="navExpanded && navGroupsCounts['{{ $n['tab'] }}']">
-                                        <span :class="screen === '{{ $n['tab'] }}' ? 'bg-[#fde047] text-[#0b1224]' : 'bg-slate-700 text-slate-300'" class="flex-none rounded-full px-1.5 py-0.5 text-[10.5px] font-bold" x-text="navGroupsCounts['{{ $n['tab'] }}']"></span>
-                                    </template>
-                                    <span
-                                        x-show="collapsed && !sidebarHover"
-                                        x-cloak
-                                        class="pointer-events-none absolute left-full top-1/2 z-[70] ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2.5 py-1.5 text-[11.5px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
-                                    >{{ $n['label'] }}</span>
+                                    <iconify-icon icon="{{ $item['icon'] }}" width="18" class="flex-none" :style="screen === '{{ $item['key'] }}' ? 'color:#fde047' : 'color:#64748b'"></iconify-icon>
+                                    <span x-show="navExpanded" x-cloak class="flex-1 truncate">{{ $item['label'] }}</span>
+                                    <span x-show="collapsed && !sidebarHover" x-cloak class="pointer-events-none absolute left-full top-1/2 z-[70] ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2.5 py-1.5 text-[11.5px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">{{ $item['label'] }}</span>
                                 </button>
                             @endforeach
                         </div>
                     @endforeach
+
+                    {{-- What this portal is for, and what it hands back to Admin. --}}
+                    <div x-show="navExpanded" x-cloak class="mt-auto rounded-[10px] border border-slate-700/60 bg-white/5 p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wide text-[#fde047]">Scope of this portal</div>
+                        <p class="m-0 mt-1.5 text-[10.5px] leading-relaxed text-slate-400">
+                            Infrastructure — backups, sign-in rules, incidents, recovery.
+                            Accounts, roles and school configuration are managed in the Administrator portal, which you already see in full.
+                        </p>
+                        <a href="{{ route('admin.portal') }}" class="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#fde047] no-underline">
+                            <iconify-icon icon="solar:arrow-right-up-linear" width="13"></iconify-icon>Open the Administrator portal
+                        </a>
+                    </div>
                 </nav>
-                <div class="hidden border-t border-slate-800 p-3 lg:flex" :class="navExpanded ? 'justify-start' : 'justify-center'">
-                    <button @click="collapsed = !collapsed" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" class="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] border border-slate-800 bg-transparent text-slate-500 hover:border-slate-600 hover:text-white">
-                        <iconify-icon :icon="collapsed ? 'solar:alt-arrow-right-linear' : 'solar:alt-arrow-left-linear'" width="16"></iconify-icon>
+
+                <div class="hidden border-t border-slate-700/60 p-3 lg:flex" :class="navExpanded ? 'justify-start' : 'justify-center'">
+                    <button @click="collapsed = !collapsed" class="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] border border-slate-700 bg-white/5 text-slate-400">
+                        <iconify-icon :icon="collapsed ? 'solar:sidebar-minimalistic-linear' : 'solar:sidebar-code-linear'" width="16"></iconify-icon>
                     </button>
                 </div>
             </div>
         </aside>
 
-        {{-- MAIN COLUMN --}}
         <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-            {{-- HEADER --}}
-            <header class="flex min-h-16 flex-none flex-wrap items-center justify-between gap-y-2.5 bg-gradient-to-br from-[#0b1224] to-[#111827] px-3 sm:px-6 py-3">
-                <div class="flex items-center gap-2.5 flex-1 min-w-[150px] sm:min-w-55">
-                    <button @click="mobileSidebarOpen = true" class="w-9 h-9 flex-none flex items-center justify-center rounded-lg border-none bg-white/10 text-white cursor-pointer lg:hidden" aria-label="Open menu">
+            <header class="min-h-16 flex flex-none flex-wrap items-center justify-between gap-y-2.5 border-b border-slate-800 bg-gradient-to-br from-[#0b1224] to-[#111827] px-3 py-3 sm:px-6">
+                <div class="flex min-w-[150px] flex-1 items-center gap-2.5 sm:min-w-[220px]">
+                    <button @click="mobileSidebarOpen = true" class="flex h-9 w-9 flex-none items-center justify-center rounded-lg border-none bg-white/10 text-white lg:hidden">
                         <iconify-icon icon="solar:hamburger-menu-linear" width="20"></iconify-icon>
                     </button>
                     <div class="min-w-0">
-                        <h1 class="whitespace-nowrap text-base font-bold text-white truncate" x-text="pageTitle"></h1>
-                        <p class="mt-0.5 text-xs text-blue-200 truncate" x-text="pageSubtitle"></p>
+                        <h1 class="m-0 truncate text-base font-bold text-white" x-text="pageTitle"></h1>
+                        <p class="mb-0 mt-0.5 truncate text-xs text-slate-400" x-text="pageSubtitle"></p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-3">
-                    <div class="hidden h-9 items-center gap-2 rounded-lg border border-[#dcfce7] bg-[#f0fdf4] px-3 sm:inline-flex">
-                        <span class="h-1.75 w-1.75 flex-none rounded-full bg-emerald-500"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-[#15803d]">All systems normal</span>
-                    </div>
-                    <span class="hidden w-px h-6 bg-white/15 sm:block flex-none"></span>
-                    <div class="relative" @click.outside="userMenuOpen = false">
-                        <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 py-1 pl-1 pr-2 cursor-pointer">
-                            <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-[#0b1224] to-slate-600 text-[11.5px] font-bold text-white" x-text="profile.ini"></div>
-                            <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="flex-none text-slate-400"></iconify-icon>
+                    <a href="{{ route('admin.portal') }}" class="hidden items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.75 text-[11.5px] font-semibold text-white no-underline sm:flex">
+                        <iconify-icon icon="solar:shield-user-bold" width="14" style="color:#fde047"></iconify-icon>Administrator portal
+                    </a>
+                    <div class="relative">
+                        <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-lg border-none bg-white/10 px-2.5 py-1.5">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#fde047] text-[11px] font-bold text-[#0b1224]">{{ collect(explode(' ', auth()->user()->name))->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('') }}</span>
+                            <span class="hidden text-[12.5px] font-semibold text-white sm:inline">{{ auth()->user()->name }}</span>
+                            <iconify-icon icon="solar:alt-arrow-down-linear" width="12" class="text-slate-400"></iconify-icon>
                         </button>
-                        <div x-show="userMenuOpen" x-cloak x-transition class="absolute right-0 top-11.5 z-60 w-58 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)]">
-                            <div class="mb-1.25 border-b border-slate-100 px-2.5 pb-2.25 pt-2.5">
-                                <div class="text-[12.5px] font-semibold text-slate-700" x-text="profile.name"></div>
-                                <div class="text-[11px] text-slate-400" x-text="profile.email + ' · Super Admin (IT Owner)'"></div>
-                            </div>
-                            <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
-                                <iconify-icon icon="solar:logout-3-linear" width="15" class="flex-none"></iconify-icon>Sign out
+                        <div x-show="userMenuOpen" x-cloak @click.outside="userMenuOpen = false" x-transition class="absolute right-0 top-11 z-60 w-52 rounded-[10px] border border-slate-700 bg-slate-800 p-1.5 shadow-lg">
+                            <div class="px-2.5 pb-1.5 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Signed in as Super Administrator</div>
+                            <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#f87171]">
+                                <iconify-icon icon="solar:logout-3-linear" width="15"></iconify-icon>Sign out
                             </button>
                         </div>
                     </div>
                 </div>
             </header>
 
-            <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
+            <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
-                {{-- OVERVIEW --}}
-                <div x-show="screen === 'overview'" class="flex flex-col gap-4">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="s in stats" :key="s.label">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)]">
+            <main class="nsb flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
+                {{-- Shared loader / failed state --}}
+                <template x-for="s in ['overview','system','policy','health','backups','rollover','incidents','log','accounts']" :key="'ld-'+s">
+                    <div x-show="screen === s && loading(s)" x-cloak class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                        <div class="mb-4 flex items-center gap-2.5">
+                            <svg class="h-4 w-4 flex-none animate-spin text-[#0d4c8f]" viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-20"></circle>
+                                <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                            </svg>
+                            <p class="m-0 text-[13px] font-semibold text-slate-700 dark:text-slate-200">Loading…</p>
+                        </div>
+                        <div class="space-y-2.5" aria-hidden="true">
+                            <template x-for="w in [72,58,65,48,68]" :key="w">
+                                <div class="h-3 animate-pulse rounded bg-slate-100 dark:bg-slate-800" :style="'width:'+w+'%'"></div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-for="s in ['overview','system','policy','health','backups','rollover','incidents','log','accounts']" :key="'fl-'+s">
+                    <div x-show="screen === s && failed(s)" x-cloak class="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-5">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <iconify-icon icon="solar:danger-triangle-bold" width="18" class="flex-none text-[#dc2626]"></iconify-icon>
+                            <p class="m-0 min-w-0 flex-1 text-[12.5px] text-[#991b1b]">This did not load — the request to the server did not come back.</p>
+                            <button @click="retry(s)" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-[#dc2626] bg-white px-3 text-[12px] font-semibold text-[#dc2626]">
+                                <iconify-icon icon="solar:refresh-linear" width="14"></iconify-icon>Try again
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- ==================== OVERVIEW ==================== --}}
+                <div x-show="screen === 'overview' && !loading('overview') && !failed('overview')">
+                    {{-- THE BANNER IS DERIVED, never a hardcoded "All systems
+                         normal". The mockup this replaces said exactly that
+                         while the panel below it showed Email as Degraded — a
+                         header lying about a state the same page displays. It
+                         is now the worst of everything monitored, so it cannot
+                         disagree with the tiles beneath it. --}}
+                    <div class="mb-5 flex flex-wrap items-center gap-4 rounded-xl border p-5"
+                         :style="{ borderColor: overview.banner.fg + '33', background: overview.banner.bg }">
+                        <span class="h-3.5 w-3.5 flex-none rounded-full" :style="{ background: overview.banner.dot }"></span>
+                        <div class="min-w-0 flex-1" style="min-width:220px">
+                            <div class="text-[15px] font-bold" :style="{ color: overview.banner.fg }" x-text="overview.banner.label"></div>
+                            <p class="m-0 mt-0.5 text-[12px] leading-relaxed text-slate-600" x-text="overview.banner.detail"></p>
+                        </div>
+                        <div class="flex flex-none items-center gap-2.5">
+                            <span class="text-[11px] text-slate-500" x-text="'Checked ' + overview.banner.checked_at"></span>
+                            <button @click="recheckHealth()" :disabled="busy" class="rounded-lg border border-slate-300 bg-white px-3 py-1.75 text-[11.5px] font-semibold text-slate-600">Re-check</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <template x-for="s in overview.stats" :key="s.key">
+                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
-                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.tileBg">
-                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.tileFg"></iconify-icon>
+                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="{ background: tone(s.tone) + '1a' }">
+                                        <iconify-icon :icon="s.icon" width="21" :style="{ color: tone(s.tone) }"></iconify-icon>
                                     </div>
-                                    <h3 class="m-0 text-[26px] font-bold leading-none tracking-tight text-slate-900" x-text="s.value"></h3>
+                                    <h3 class="m-0 truncate font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100" :class="s.is_text ? 'text-[15px]' : 'text-[30px]'" x-text="s.value"></h3>
                                 </div>
-                                <p class="m-0 text-[13px] font-medium text-slate-700" x-text="s.label"></p>
-                                <p class="m-0 mt-0.75 text-[11.5px] text-slate-400" x-text="s.sub"></p>
+                                <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-300" x-text="s.label"></p>
+                                <p class="m-0 mt-0.5 text-[11.5px] text-slate-400" x-text="s.sub"></p>
+                                <button x-show="s.tab" @click="go(s.tab)" class="mt-2.5 flex items-center gap-1 border-none bg-transparent p-0 text-[11px] font-semibold text-[#0d4c8f]">
+                                    Open<iconify-icon icon="solar:alt-arrow-right-linear" width="12"></iconify-icon>
+                                </button>
                             </div>
                         </template>
                     </div>
 
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                        <div class="mb-3.75 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-2.5">
-                                <iconify-icon icon="solar:server-square-bold" width="18" class="text-slate-700"></iconify-icon>
-                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900">System Health</h3>
+                    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <div class="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">System health</h3>
+                                <button @click="go('health')" class="border-none bg-transparent p-0 text-[11px] font-semibold text-[#0d4c8f]">Details</button>
                             </div>
-                            <span class="text-[11px] text-slate-400">last checked 2 min ago</span>
-                        </div>
-                        <div class="grid grid-cols-1 gap-2.75 sm:grid-cols-2">
-                            <template x-for="h in health" :key="h.label">
-                                <div class="flex items-center gap-3 rounded-[10px] border border-slate-100 px-3.25 py-2.75">
-                                    <span class="h-2 w-2 flex-none rounded-full" :style="'background:' + h.dot"></span>
-                                    <span class="min-w-0 flex-1 truncate text-[12.5px] font-medium text-slate-700" x-text="h.label"></span>
-                                    <span class="flex-none whitespace-nowrap text-[11.5px] text-slate-500" x-text="h.detail"></span>
-                                    <span class="flex-none rounded-full px-2 py-0.75 text-[10px] font-bold tracking-[.04em]" :style="'background:' + h.chipBg + ';color:' + h.chipFg" x-text="h.chip"></span>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-dashed border-[#fde68a] bg-[#fffbeb] p-4.5">
-                        <div class="mb-2.25 flex items-center gap-2.25">
-                            <iconify-icon icon="solar:danger-triangle-bold" width="17" class="text-[#d97706]"></iconify-icon>
-                            <div class="text-[12.5px] font-semibold text-slate-900">Locked account needs review</div>
-                        </div>
-                        <div class="text-[11.5px] leading-relaxed text-[#78350f]">11 failed sign-ins on <strong>cashier@mmsc.edu.ph</strong> auto-locked the account. Unlocking is a Super Admin action.</div>
-                        <div class="mt-3.25 flex gap-2">
-                            <button @click="go('users')" class="h-8 rounded-lg border border-[#d97706] bg-white px-3 text-[11.5px] font-semibold text-[#b45309] cursor-pointer">Review account</button>
-                            <button @click="unlockCashier()" class="h-8 rounded-lg border-none bg-mmsc-blue px-3 text-[11.5px] font-semibold text-white cursor-pointer">Unlock &amp; reset</button>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- SYSTEM SETUP --}}
-                <div x-show="screen === 'setup'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                        <div class="mb-4 flex items-center gap-2.5">
-                            <iconify-icon icon="solar:server-2-bold" width="18" class="text-slate-700"></iconify-icon>
-                            <h3 class="m-0 text-[13.5px] font-semibold text-slate-900">Server &amp; environment</h3>
-                        </div>
-                        <div class="flex flex-col gap-0.5">
-                            <template x-for="f in serverFields" :key="f.label">
-                                <div class="flex items-center justify-between gap-3 border-b border-slate-100 py-2.75 last:border-0">
-                                    <span class="text-xs text-slate-500" x-text="f.label"></span>
-                                    <span class="text-right text-[12.5px] font-semibold text-slate-900" x-text="f.value"></span>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                        <div class="mb-4 flex items-center gap-2.5">
-                            <iconify-icon icon="solar:database-bold" width="18" class="text-slate-700"></iconify-icon>
-                            <h3 class="m-0 text-[13.5px] font-semibold text-slate-900">Database configuration</h3>
-                        </div>
-                        <div class="flex flex-col gap-0.5">
-                            <template x-for="f in dbFields" :key="f.label">
-                                <div class="flex items-center justify-between gap-3 border-b border-slate-100 py-2.75 last:border-0">
-                                    <span class="text-xs text-slate-500" x-text="f.label"></span>
-                                    <span class="text-right text-[12.5px] font-semibold text-slate-900" x-text="f.value"></span>
-                                </div>
-                            </template>
-                        </div>
-                        <button @click="testConnection()" class="mt-3.75 h-8.5 w-full rounded-lg border border-mmsc-blue bg-white text-xs font-semibold text-mmsc-blue cursor-pointer">Test connection</button>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] lg:col-span-2">
-                        <div class="mb-4 flex items-center gap-2.5">
-                            <iconify-icon icon="solar:shield-keyhole-bold" width="18" class="text-slate-700"></iconify-icon>
-                            <h3 class="m-0 text-[13.5px] font-semibold text-slate-900">System-wide security policy</h3>
-                        </div>
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <template x-for="p in sysPolicies" :key="p.key">
-                                <div class="flex items-center gap-3">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[12.5px] font-medium text-slate-700" x-text="p.label"></div>
-                                        <div class="mt-0.5 text-[11px] text-slate-400" x-text="p.sub"></div>
+                            <div class="flex flex-col gap-2 p-4">
+                                <template x-for="c in overview.health.checks" :key="c.label">
+                                    <div class="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-800">
+                                        <span class="h-2 w-2 flex-none rounded-full" :style="{ background: c.dot }"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-[12px] font-semibold text-slate-700 dark:text-slate-300" x-text="c.label"></div>
+                                            <div class="truncate text-[10.5px] text-slate-400" x-text="c.detail"></div>
+                                        </div>
+                                        <span class="flex-none rounded-full px-1.75 py-0.5 text-[9px] font-bold" :style="{ background: c.chip_bg, color: c.chip_fg }" x-text="c.chip"></span>
                                     </div>
-                                    <button @click="togglePolicy(p.key)" :style="'background:' + p.track + ';justify-content:' + p.justify" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition"><span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)]"></span></button>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Discrete named events, not the account-hygiene rollup
+                             the Admin Security panel shows. Two different
+                             questions, two different panels. --}}
+                        <div class="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Open security incidents</h3>
+                                <button @click="go('incidents')" class="border-none bg-transparent p-0 text-[11px] font-semibold text-[#0d4c8f]">All incidents</button>
+                            </div>
+                            <div class="p-4">
+                                <template x-if="!overview.incidents.length">
+                                    <div class="rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-6 text-center">
+                                        <iconify-icon icon="solar:check-circle-bold" width="22" style="color:#16a34a"></iconify-icon>
+                                        <p class="m-0 mt-1.5 text-[12.5px] font-semibold text-[#15803d]">Nothing under investigation</p>
+                                    </div>
+                                </template>
+                                <div class="flex flex-col gap-2.5">
+                                    <template x-for="i in overview.incidents" :key="i.id">
+                                        <button @click="go('incidents')" class="flex w-full items-center gap-3 rounded-lg border border-slate-200 px-3.5 py-3 text-left dark:border-slate-800">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200" x-text="i.type_label"></span>
+                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="{ background: i.status_bg, color: i.status_fg }" x-text="i.status_label.toUpperCase()"></span>
+                                                </div>
+                                                <div class="mt-0.5 text-[11px] text-slate-400">
+                                                    <span x-text="i.reference"></span> · discovered <span x-text="i.discovered_at"></span>
+                                                    · <span x-text="i.notifiability_label"></span>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </template>
                                 </div>
-                            </template>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- ADMIN ACCOUNTS --}}
-                <div x-show="screen === 'users'" x-cloak class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                    <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
-                        <div class="min-w-50 flex-1">
-                            <div class="text-[13.5px] font-semibold text-slate-900">Admin accounts &amp; account unlocks</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Super Admin creates Admin accounts and unlocks any account school-wide</div>
+                {{-- ==================== SYSTEM INFORMATION ==================== --}}
+                <div x-show="screen === 'system' && !loading('system') && !failed('system')">
+                    <p class="mb-4 text-[11.5px] leading-relaxed text-slate-500">
+                        Read-only. The Administrator portal shows the governance summary of these same facts; this is the raw infrastructure grain.
+                    </p>
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                        <template x-for="group in [
+                            { key: 'application', title: 'Application', icon: 'solar:code-square-bold', rows: system.application },
+                            { key: 'database', title: 'Database', icon: 'solar:database-bold', rows: system.database },
+                            { key: 'services', title: 'Services', icon: 'solar:server-square-bold', rows: system.services }
+                        ]" :key="group.key">
+                            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                                    <iconify-icon :icon="group.icon" width="17" class="text-slate-400"></iconify-icon>
+                                    <div class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200" x-text="group.title"></div>
+                                </div>
+                                <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <template x-for="r in group.rows" :key="group.key + r.label">
+                                        <div class="flex items-start gap-3 px-4 py-2.5">
+                                            <div class="w-32 flex-none text-[11px] font-semibold uppercase tracking-wide text-slate-400" x-text="r.label"></div>
+                                            <div class="min-w-0 flex-1 break-all text-[12px] text-slate-700 dark:text-slate-300" x-text="r.value"></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- ==================== SECURITY POLICY ==================== --}}
+                <div x-show="screen === 'policy' && !loading('policy') && !failed('policy')">
+                    <div class="mb-4 flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#eff6ff] p-4">
+                        <iconify-icon icon="solar:info-circle-bold" width="18" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div>
+                            <div class="text-[12.5px] font-semibold text-slate-800">Three of these enforce. One only reports.</div>
+                            <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-slate-600">
+                                Lockout, session timeout and password rules genuinely bite. Two-factor for privileged roles is
+                                <strong>recorded and reported against</strong> — this system has no second-factor challenge to enforce with,
+                                and a control that is trusted and does nothing is worse than no control at all.
+                            </p>
                         </div>
-                        <button @click="openNewAdmin()" class="flex h-8.5 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.25 text-xs font-semibold text-white cursor-pointer">
-                            <iconify-icon icon="solar:user-plus-bold" width="14"></iconify-icon>New Admin account
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr]">
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-4 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Sign-in rules</div>
+
+                            <label class="mb-3.5 flex items-start gap-3 rounded-lg border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <input type="checkbox" x-model="policyDraft.require_2fa_for_privileged" class="mt-0.5 h-4 w-4 flex-none">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">Privileged roles should hold two-factor</span>
+                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-slate-400">Reported, not enforced. The list below is who is currently out of compliance.</span>
+                                </span>
+                            </label>
+
+                            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <label class="min-w-0">
+                                    <span class="mb-1 block text-[11px] font-semibold text-slate-500">Lock after N failed sign-ins <span class="font-normal text-slate-400">· blank = never</span></span>
+                                    <input type="number" min="3" max="20" x-model="policyDraft.failed_login_threshold" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <span x-show="err('failed_login_threshold')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('failed_login_threshold')"></span>
+                                </label>
+                                <label class="min-w-0">
+                                    <span class="mb-1 block text-[11px] font-semibold text-slate-500">Session timeout (minutes) <span class="font-normal text-slate-400">· blank = default</span></span>
+                                    <input type="number" min="5" max="1440" x-model="policyDraft.session_timeout_minutes" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                </label>
+                                <label class="min-w-0">
+                                    <span class="mb-1 block text-[11px] font-semibold text-slate-500">Minimum password length</span>
+                                    <input type="number" min="8" max="64" x-model="policyDraft.password_min_length" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <span x-show="err('password_min_length')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('password_min_length')"></span>
+                                </label>
+                                <div class="flex min-w-0 flex-col justify-end gap-2">
+                                    <label class="flex items-center gap-2 text-[11.5px] text-slate-600 dark:text-slate-300">
+                                        <input type="checkbox" x-model="policyDraft.password_requires_upper" class="h-4 w-4 flex-none">Require a capital letter
+                                    </label>
+                                    <label class="flex items-center gap-2 text-[11.5px] text-slate-600 dark:text-slate-300">
+                                        <input type="checkbox" x-model="policyDraft.password_requires_number" class="h-4 w-4 flex-none">Require a number
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex flex-wrap items-center gap-2.5">
+                                <button @click="savePolicy()" :disabled="busy" :class="busy ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">Save policy</button>
+                                <span class="text-[11px] text-slate-400" x-text="policy.password_hint"></span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="mb-2.5 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">Where each rule bites</div>
+                                <div class="flex flex-col gap-2">
+                                    <template x-for="e in policy.enforcement" :key="e.key">
+                                        <div class="flex items-start gap-2.5 rounded-lg border px-3 py-2.5" :class="e.enforced ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-[#fed7aa] bg-[#fff7ed]'">
+                                            <iconify-icon :icon="e.enforced ? 'solar:shield-check-bold' : 'solar:eye-bold'" width="15" class="mt-0.5 flex-none" :style="{ color: e.enforced ? '#15803d' : '#c2410c' }"></iconify-icon>
+                                            <div class="min-w-0">
+                                                <div class="text-[11.5px] font-semibold" :style="{ color: e.enforced ? '#15803d' : '#9a3412' }">
+                                                    <span x-text="e.label"></span> — <span x-text="e.enforced ? 'enforced' : 'reported only'"></span>
+                                                </div>
+                                                <p class="m-0 mt-0.5 text-[10.5px] leading-relaxed text-slate-500" x-text="e.note"></p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                <div class="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                                    <div class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">Privileged accounts without two-factor</div>
+                                    <div class="mt-0.5 text-[11px] text-slate-400">Reported against the rule on the left</div>
+                                </div>
+                                <div class="nsb max-h-64 overflow-y-auto">
+                                    <template x-if="!policy.privileged_without_2fa.length">
+                                        <p class="m-0 py-6 text-center text-[12px] text-[#15803d]">Every privileged account has it.</p>
+                                    </template>
+                                    <template x-for="u in policy.privileged_without_2fa" :key="u.email">
+                                        <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0 dark:border-slate-800">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate text-[12px] font-medium text-slate-700 dark:text-slate-300" x-text="u.name"></div>
+                                                <div class="truncate text-[10.5px] text-slate-400" x-text="u.email"></div>
+                                            </div>
+                                            <span class="flex-none rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold text-slate-500 dark:bg-slate-700" x-text="u.role"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ==================== SYSTEM HEALTH ==================== --}}
+                <div x-show="screen === 'health' && !loading('health') && !failed('health')">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                        <div class="flex items-center gap-3">
+                            <span class="h-3 w-3 flex-none rounded-full" :style="{ background: { ok: '#22c55e', warn: '#f29c35', fail: '#ef4444', unknown: '#94a3b8' }[health.overall] }"></span>
+                            <div>
+                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100" x-text="health.overall_label"></div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="health.checked_at ? 'Checked ' + health.checked_at : ''"></div>
+                            </div>
+                        </div>
+                        <button @click="recheckHealth()" :disabled="busy" class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-semibold text-[#0d4c8f] dark:bg-slate-800">
+                            <iconify-icon icon="solar:refresh-linear" width="14"></iconify-icon>Run the checks again
                         </button>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full min-w-165 border-collapse text-[12.5px]">
-                            <thead>
-                                <tr class="bg-[#f8fafc]">
-                                    <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">User</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Role</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Status</th>
-                                    <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Last sign-in</th>
-                                    <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="u in accountRows" :key="u.email">
-                                    <tr class="border-t border-slate-100">
-                                        <td class="px-5 py-3">
-                                            <div class="flex items-center gap-2.75">
-                                                <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full text-[11px] font-bold" :style="'background:' + u.avBg + ';color:' + u.avFg" x-text="u.ini"></span>
-                                                <span class="min-w-0">
-                                                    <span class="block font-semibold text-slate-900" x-text="u.name"></span>
-                                                    <span class="block text-[11px] text-slate-400" x-text="u.email"></span>
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td class="px-3 py-3">
-                                            <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="'background:' + u.roleBg + ';color:' + u.roleFg" x-text="u.role"></span>
-                                        </td>
-                                        <td class="px-3 py-3">
-                                            <span class="inline-flex items-center gap-1.5 text-[11.5px] font-semibold" :style="'color:' + u.stFg">
-                                                <span class="h-1.75 w-1.75 rounded-full" :style="'background:' + u.stFg"></span><span x-text="u.status"></span>
-                                            </span>
-                                        </td>
-                                        <td class="px-3 py-3 text-slate-500" x-text="u.last"></td>
-                                        <td class="px-5 py-3 text-right">
-                                            <button @click="toggleAccountLock(u.email)" class="h-7.5 rounded-lg border px-3 text-[11.5px] font-semibold cursor-pointer" :style="'border-color:' + u.toggleBorder + ';color:' + u.toggleFg" x-text="u.toggleLabel"></button>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
+                    <p class="mb-4 text-[11.5px] leading-relaxed text-slate-500">
+                        The same checks the Administrator portal runs — one implementation. Each opens a connection, writes and reads a file, or reads a configuration; nothing here is asserted.
+                        Anything that cannot honestly be verified reads <strong>UNKNOWN</strong> rather than green.
+                    </p>
+                    <div class="flex flex-col gap-2.5">
+                        <template x-for="c in health.checks" :key="c.label">
+                            <div class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="{ background: c.chip_bg }">
+                                    <iconify-icon :icon="c.icon" width="19" :style="{ color: c.chip_fg }"></iconify-icon>
+                                </div>
+                                <div class="min-w-0 flex-1" style="min-width:200px">
+                                    <div class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200" x-text="c.label"></div>
+                                    <div class="mt-0.5 text-[11.5px] leading-relaxed text-slate-500" x-text="c.detail"></div>
+                                </div>
+                                <span class="flex-none rounded-full px-2.25 py-1 text-[9.5px] font-bold" :style="{ background: c.chip_bg, color: c.chip_fg }" x-text="c.chip"></span>
+                            </div>
+                        </template>
                     </div>
                 </div>
-
-                {{-- DATABASE BACKUPS --}}
-                <div x-show="screen === 'backups'" x-cloak class="flex flex-col gap-4">
-                    <div class="rounded-xl border border-[#dbeafe] bg-[#eff6ff] p-5">
-                        <div class="mb-2.5 flex items-center gap-2.5">
-                            <iconify-icon icon="solar:restart-square-bold" width="18" class="text-mmsc-blue"></iconify-icon>
-                            <h3 class="m-0 text-[13.5px] font-semibold text-slate-900">Year-End Rollover — backup authority</h3>
+                {{-- ==================== DATABASE BACKUPS ==================== --}}
+                <div x-show="screen === 'backups' && !loading('backups') && !failed('backups')">
+                    {{-- The host either can take a backup or it cannot, and this
+                         says which. An empty list with no explanation leaves an
+                         owner unable to tell "nobody has run one" from "this
+                         machine can't". --}}
+                    <div x-show="!backups.capability.supported" x-cloak class="mb-4 flex items-start gap-3 rounded-xl border border-[#fed7aa] bg-[#fff7ed] p-4">
+                        <iconify-icon icon="solar:danger-triangle-bold" width="18" class="mt-0.5 flex-none text-[#c2410c]"></iconify-icon>
+                        <div>
+                            <div class="text-[12.5px] font-semibold text-[#9a3412]">This host cannot take a backup</div>
+                            <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-[#c2410c]" x-text="backups.capability.reason"></p>
                         </div>
-                        <div class="mb-3.5 text-[11.5px] leading-relaxed text-slate-600">Registrar cancels an unconfirmed candidate batch directly within the 72-hour, pre-payment window — that's their standard operation, not yours. Superadmin only force-rolls-back if that window has closed, or a hard database rollback is needed for a technical reason.</div>
-                        <div x-show="rolloverBatchActiveSA" x-cloak class="flex items-center gap-3.5 rounded-[10px] border border-[#fed7aa] bg-[#fff7ed] px-4 py-3.5">
-                            <div class="min-w-0 flex-1">
-                                <div class="text-[12.5px] font-semibold text-slate-900">445 candidate records · S.Y. 2027–2028</div>
-                                <div class="mt-0.75 text-[11px] text-[#9a6b3f]" x-text="rolloverWindowLabel"></div>
-                            </div>
-                            <button @click="openForceRollback()" class="h-8.5 flex-none rounded-lg border border-red-600 bg-white px-3.5 text-[11.5px] font-bold text-red-600 cursor-pointer">Force rollback</button>
-                        </div>
-                        <div x-show="!rolloverBatchActiveSA" x-cloak class="text-[11.5px] text-slate-400">No active candidate batch right now.</div>
                     </div>
 
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                        <div class="flex flex-wrap items-center gap-3.5">
-                            <span class="flex h-11.5 w-11.5 flex-none items-center justify-center rounded-xl bg-[#dcfce7]">
-                                <iconify-icon icon="solar:cloud-check-bold" width="24" class="text-[#15803d]"></iconify-icon>
-                            </span>
-                            <div class="min-w-45 flex-1">
-                                <div class="text-sm font-bold text-slate-900">Last backup completed</div>
-                                <div class="mt-0.75 text-xs text-slate-500">28 July 2026, 11:00 PM · 1,842 records · 214 MB · verified</div>
-                            </div>
-                            <button @click="runBackup()" class="flex h-9 flex-none items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">
-                                <iconify-icon icon="solar:refresh-circle-bold" width="15"></iconify-icon>Back up now
+                    <div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
+                        <div class="rounded-xl border p-4.5" :class="backups.last ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'">
+                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Last successful backup</div>
+                            <template x-if="backups.last">
+                                <div>
+                                    <div class="mt-1.75 flex flex-wrap items-center gap-2.25">
+                                        <span class="text-lg font-bold text-slate-900" x-text="backups.last.reference"></span>
+                                        <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold" :style="{ background: backups.last.status_bg, color: backups.last.status_fg }" x-text="backups.last.status_label.toUpperCase()"></span>
+                                    </div>
+                                    <div class="mt-1.5 text-[11.5px] text-slate-600">
+                                        <span x-text="backups.last.taken_at"></span> · <span x-text="backups.last.size"></span> · by <span x-text="backups.last.created_by"></span>
+                                    </div>
+                                    <div class="mt-1 text-[11px]" :class="backups.last.file_present ? 'text-slate-500' : 'text-[#b91c1c]'"
+                                         x-text="backups.last.file_present ? 'The file is present and can be restored from.' : 'The file is MISSING from storage — this cannot be restored from.'"></div>
+                                </div>
+                            </template>
+                            <template x-if="!backups.last">
+                                <div>
+                                    <div class="mt-1.75 text-lg font-bold text-slate-400">Never</div>
+                                    <p class="m-0 mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
+                                        No backup has ever completed. Nothing in this system can confirm the database is being backed up — which is exactly why the health check reads UNKNOWN rather than green.
+                                    </p>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Take one now</div>
+                            <p class="m-0 mt-1.75 text-[11.5px] leading-relaxed text-slate-500">
+                                Writes a dump to the private disk. It contains every learner's record in the school, so it is stored where nothing serves it publicly.
+                            </p>
+                            <button @click="takeBackup()" :disabled="busy || !backups.capability.supported"
+                                    :class="(busy || !backups.capability.supported) ? 'opacity-50' : ''"
+                                    class="mt-3 flex items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">
+                                <iconify-icon icon="solar:cloud-upload-bold" width="14"></iconify-icon>Back up now
                             </button>
                         </div>
-                        <div class="my-4.5 h-px bg-slate-100"></div>
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                            <template x-for="b in backupStats" :key="b.label">
-                                <div class="rounded-[10px] border border-slate-100 p-3.5">
-                                    <div class="text-[10px] font-bold uppercase tracking-[.06em] text-slate-400" x-text="b.label"></div>
-                                    <div class="mt-1.75 text-lg font-bold text-slate-900" x-text="b.value"></div>
-                                    <div class="mt-0.5 text-[11px] text-slate-400" x-text="b.sub"></div>
-                                </div>
-                            </template>
-                        </div>
                     </div>
 
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                            <div>
-                                <div class="text-[13.5px] font-semibold text-slate-900">Restore points</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Nightly snapshots kept for 30 days · restoring is logged</div>
-                            </div>
-                            <span class="text-[11px] text-slate-400">Retention: 30 days</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-150 border-collapse text-[12.5px]">
-                                <thead>
-                                    <tr class="bg-[#f8fafc]">
-                                        <th class="px-5 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Snapshot</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Type</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Size</th>
-                                        <th class="px-3 py-2.75 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Integrity</th>
-                                        <th class="px-5 py-2.75 text-right text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="r in restorePoints" :key="r.id">
-                                        <tr class="border-t border-slate-100">
-                                            <td class="px-5 py-3">
-                                                <div class="font-semibold text-slate-900" x-text="r.when"></div>
-                                                <div class="mt-0.25 text-[11px] text-slate-400" x-text="r.id"></div>
-                                            </td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="r.type"></td>
-                                            <td class="px-3 py-3 text-slate-500" x-text="r.size"></td>
-                                            <td class="px-3 py-3">
-                                                <span class="inline-flex items-center gap-1.5 text-[11.5px] font-semibold" :style="'color:' + r.fg">
-                                                    <iconify-icon :icon="r.icon" width="14"></iconify-icon><span x-text="r.integrity"></span>
-                                                </span>
-                                            </td>
-                                            <td class="px-5 py-3 text-right">
-                                                <button @click="restoreSnapshot(r.id)" class="h-7.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-mmsc-blue cursor-pointer">Restore</button>
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                    <div class="mb-2.5 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Restore points</div>
 
-                {{-- SECURITY LOGS --}}
-                <div x-show="screen === 'logs'" x-cloak class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-                    <div class="flex flex-wrap items-center gap-2.5 border-b border-slate-100 px-5 py-4">
-                        <div class="min-w-50 flex-1">
-                            <div class="text-[13.5px] font-semibold text-slate-900">Raw security &amp; system log</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="'Append-only · ' + logCountLabel + ' · every account and server event'"></div>
+                    <template x-if="!backups.rows.length">
+                        <div class="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
+                            <p class="m-0 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">No backups recorded</p>
+                            <p class="m-0 mt-1 text-[11.5px] text-slate-400">A run is recorded here whether it succeeds or fails — a backup that did not happen is a fact worth keeping.</p>
                         </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <template x-for="f in logFilters" :key="f.label">
-                                <button @click="logFilter = f.label" class="h-8 rounded-lg border px-3 text-[11.5px] font-semibold cursor-pointer" :style="'border-color:' + f.border + ';background:' + f.bg + ';color:' + f.fg" x-text="f.label"></button>
-                            </template>
-                        </div>
-                        <button class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-mmsc-blue cursor-pointer">
-                            <iconify-icon icon="solar:download-minimalistic-linear" width="14"></iconify-icon>Export CSV
-                        </button>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full min-w-225 border-collapse text-xs">
+                    </template>
+
+                    <div class="nsb overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" x-show="backups.rows.length">
+                        <table class="w-full min-w-190 border-collapse text-[12.5px]">
                             <thead>
-                                <tr class="bg-[#f8fafc]">
-                                    <th class="px-5 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Timestamp</th>
-                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Severity</th>
-                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Event</th>
-                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Actor</th>
-                                    <th class="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Source IP</th>
-                                    <th class="px-5 py-2.5 text-left text-[10px] font-bold uppercase tracking-[.07em] text-slate-400">Raw detail</th>
+                                <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                    <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Snapshot</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Taken</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Size</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Integrity</th>
+                                    <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="(l, i) in logRows" :key="i">
-                                    <tr class="border-t border-slate-100" :style="'background:' + l.rowBg">
-                                        <td class="whitespace-nowrap px-5 py-2.5 text-slate-400" x-text="l.time"></td>
-                                        <td class="px-3 py-2.5">
-                                            <span class="rounded-[5px] px-2 py-0.5 text-[9.5px] font-bold tracking-[.05em]" :style="'background:' + l.sevBg + ';color:' + l.sevFg" x-text="l.sev"></span>
+                                <template x-for="b in backups.rows" :key="b.id">
+                                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                                        <td class="px-5 py-3">
+                                            <div class="font-medium text-slate-700 dark:text-slate-300" x-text="b.reference"></div>
+                                            <div class="text-[11px] text-slate-400"><span x-text="b.kind"></span> · <span x-text="b.created_by"></span></div>
+                                            <div x-show="b.error" x-cloak class="mt-0.5 text-[11px] text-[#b91c1c]" x-text="b.error"></div>
                                         </td>
-                                        <td class="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900" x-text="l.event"></td>
-                                        <td class="whitespace-nowrap px-3 py-2.5 text-slate-600" x-text="l.actor"></td>
-                                        <td class="whitespace-nowrap px-3 py-2.5 text-slate-400" x-text="l.ip"></td>
-                                        <td class="px-5 py-2.5 font-mono text-[11px] text-slate-500" x-text="l.detail"></td>
+                                        <td class="px-3 py-3 text-slate-500">
+                                            <div x-text="b.taken_at"></div>
+                                            <div class="text-[11px] text-slate-400" x-text="b.taken_ago"></div>
+                                        </td>
+                                        <td class="px-3 py-3 text-slate-500" x-text="b.size"></td>
+                                        <td class="px-3 py-3">
+                                            <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold" :style="{ background: b.status_bg, color: b.status_fg }" x-text="b.status_label.toUpperCase()"></span>
+                                            <div x-show="!b.file_present && b.status !== 'failed'" x-cloak class="mt-1 text-[10.5px] text-[#b91c1c]">File missing</div>
+                                            <div x-show="b.verified_by" x-cloak class="mt-1 text-[10.5px] text-slate-400">by <span x-text="b.verified_by"></span></div>
+                                        </td>
+                                        <td class="px-5 py-3 text-right">
+                                            <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                                <button x-show="b.file_present && b.status !== 'verified'" @click="verifyBackup(b)" :disabled="busy"
+                                                        class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">Mark verified</button>
+                                                <button x-show="b.restorable" @click="openRestore(b)"
+                                                        class="rounded-md border border-[#dc2626] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#b91c1c] dark:bg-slate-800">Restore</button>
+                                                <span x-show="!b.restorable" class="text-[11px] text-slate-400">Not restorable</span>
+                                            </div>
+                                        </td>
                                     </tr>
                                 </template>
                             </tbody>
                         </table>
-                        <div x-show="!logRows.length" x-cloak class="px-5 py-9 text-center text-[12.5px] text-slate-400">No events match this filter</div>
                     </div>
                 </div>
 
+                {{-- ==================== ROLLOVER RECOVERY ==================== --}}
+                <div x-show="screen === 'rollover' && !loading('rollover') && !failed('rollover')">
+                    {{-- The boundary, stated where somebody about to press the
+                         button will read it. --}}
+                    <div class="mb-4 flex items-start gap-3 rounded-xl border border-[#fed7aa] bg-[#fff7ed] p-4">
+                        <iconify-icon icon="solar:shield-warning-bold" width="18" class="mt-0.5 flex-none text-[#c2410c]"></iconify-icon>
+                        <div>
+                            <div class="text-[12.5px] font-semibold text-[#9a3412]">This undoes data. It never re-decides a promotion.</div>
+                            <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-[#c2410c]">
+                                Reversing removes next-year candidacies a run created <strong>and that nobody has acted on</strong>. A family that has confirmed or declined, and a learner already enrolled, are left exactly where they are — those are decisions, not artefacts of a bad run.
+                                No learner record, report card or promotion result is touched.
+                            </p>
+                            <p class="m-0 mt-1.5 text-[11px] leading-relaxed text-[#c2410c]">
+                                The Registrar cancels an unconfirmed candidacy inside the normal window on their own screen — that is their ordinary operation. This is for the case theirs cannot serve: the window has closed, or a run went wrong technically.
+                            </p>
+                        </div>
+                    </div>
+
+                    <template x-if="!rollover.rows.length">
+                        <div class="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
+                            <p class="m-0 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">No rollover has been run</p>
+                            <p class="m-0 mt-1 text-[11.5px] text-slate-400">Runs appear here once the Registrar has run one from Year-End &amp; Rollover.</p>
+                        </div>
+                    </template>
+
+                    <div class="flex flex-col gap-3">
+                        <template x-for="r in rollover.rows" :key="r.id">
+                            <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="r.reference"></span>
+                                            <span class="text-[12px] text-slate-500"><span x-text="r.from"></span> → <span x-text="r.to"></span></span>
+                                            <span x-show="r.reversed" x-cloak class="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold text-slate-500 dark:bg-slate-700">REVERSED</span>
+                                        </div>
+                                        <div class="mt-1 text-[11.5px] text-slate-400">
+                                            Run <span x-text="r.run_at"></span> by <span x-text="r.run_by"></span> ·
+                                            <span x-text="r.created_count"></span> created, <span x-text="r.skipped_count"></span> skipped
+                                        </div>
+                                    </div>
+                                    <button x-show="!r.reversed && r.reversible_count" @click="openReverse(r)"
+                                            class="flex-none rounded-lg border border-[#dc2626] bg-white px-3 py-2 text-[11.5px] font-semibold text-[#b91c1c] dark:bg-slate-800">
+                                        Reverse this run
+                                    </button>
+                                </div>
+
+                                <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                    <div class="rounded-lg border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Still reversible</div>
+                                        <div class="mt-0.5 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">
+                                            <span x-text="r.reversible_count"></span> untouched candidac<span x-text="r.reversible_count === 1 ? 'y' : 'ies'"></span>
+                                        </div>
+                                    </div>
+                                    <div class="rounded-lg border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Left alone</div>
+                                        <div class="mt-0.5 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">
+                                            <span x-text="r.acted_on_count"></span> already acted on
+                                        </div>
+                                        <div class="mt-0.5 text-[10.5px] text-slate-400">Confirmed, declined or enrolled — decisions, not artefacts</div>
+                                    </div>
+                                </div>
+
+                                <div x-show="r.reversed" x-cloak class="mt-3 rounded-lg border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-800">
+                                    <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                        Reversed <span x-text="r.reversed_at"></span> by <span x-text="r.reversed_by"></span> — <span x-text="r.reversed_count"></span> removed
+                                    </div>
+                                    <p class="m-0 mt-0.5 text-[11px] leading-relaxed text-slate-500" x-text="r.reverse_reason"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- ==================== SECURITY INCIDENTS ==================== --}}
+                <div x-show="screen === 'incidents' && !loading('incidents') && !failed('incidents')">
+                    <div class="mb-4 flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#eff6ff] p-4">
+                        <iconify-icon icon="solar:info-circle-bold" width="18" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[12.5px] font-semibold text-slate-800">A security alert is not automatically a breach</div>
+                            <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-slate-600">
+                                Most of what is logged here — failed sign-ins, a failed backup, an unexpected export — will never meet the threshold for notifying anybody.
+                                Whether an incident is <strong>notifiable</strong> is a reasoned human decision recorded with its reasoning, never a severity firing by itself.
+                                <strong class="text-slate-700">This system documents and supports; it never files a report with anybody.</strong>
+                            </p>
+                        </div>
+                        <button @click="openIncident()" class="flex flex-none items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3.25 py-2 text-xs font-semibold text-white">
+                            <iconify-icon icon="solar:add-circle-bold" width="14"></iconify-icon>Log an incident
+                        </button>
+                    </div>
+
+                    <template x-if="!incidents.rows.length">
+                        <div class="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
+                            <p class="m-0 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">No incidents recorded</p>
+                            <p class="m-0 mt-1 text-[11.5px] text-slate-400">An empty record is a real answer, not a missing feature.</p>
+                        </div>
+                    </template>
+
+                    <div class="flex flex-col gap-3">
+                        <template x-for="i in incidents.rows" :key="i.id">
+                            <button @click="openDrawer(i)" class="w-full rounded-xl border border-slate-200 bg-white p-4.5 text-left dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1" style="min-width:220px">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="i.type_label"></span>
+                                            <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="{ background: i.status_bg, color: i.status_fg }" x-text="i.status_label.toUpperCase()"></span>
+                                            <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="{ background: severityColor(i.severity) + '1a', color: severityColor(i.severity) }" x-text="i.severity_label.toUpperCase()"></span>
+                                        </div>
+                                        <div class="mt-1 text-[11.5px] text-slate-400">
+                                            <span x-text="i.reference"></span> · discovered <span x-text="i.discovered_at"></span>
+                                            · <span x-text="i.hours_since"></span>h ago · reported by <span x-text="i.reporter"></span>
+                                        </div>
+                                        <p class="m-0 mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300" x-text="i.description"></p>
+                                    </div>
+                                    <span class="flex-none rounded-full px-2.25 py-1 text-[10px] font-bold"
+                                          :style="i.notifiable === null
+                                            ? 'background:#f1f5f9;color:#64748b'
+                                            : (i.notifiable ? 'background:#fee2e2;color:#b91c1c' : 'background:#dcfce7;color:#15803d')"
+                                          x-text="i.notifiability_label.toUpperCase()"></span>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- ==================== SECURITY LOG ==================== --}}
+                <div x-show="screen === 'log' && !loading('log') && !failed('log')">
+                    <p class="mb-4 text-[11.5px] leading-relaxed text-slate-500">
+                        A <strong>filter</strong> over the one append-only audit trail — never a second store, and nothing here can delete a row.
+                        Scoped to infrastructure and access events so a restore or a permission change is not buried under two hundred document requests.
+                        The Administrator sees the same trail unfiltered, including your own actions.
+                    </p>
+
+                    <div class="mb-4 flex flex-wrap items-center gap-2.5">
+                        <div class="flex flex-1 items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-1.75 dark:border-slate-700 dark:bg-slate-900" style="min-width:220px">
+                            <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
+                            <input x-model="logQuery" @input="onLogFilter()" placeholder="Search an action, a record, or who did it" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-300">
+                        </div>
+                        <select x-model="logKind" @change="onLogFilter()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                            <template x-for="k in log.kinds" :key="k"><option :value="k" x-text="k"></option></template>
+                        </select>
+                    </div>
+
+                    <div class="nsb overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <table class="w-full min-w-190 border-collapse text-[12.5px]">
+                            <thead>
+                                <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                    <th class="px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">When</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Who</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Action</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Record</th>
+                                    <th class="px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Kind</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-if="!log.rows.length">
+                                    <tr><td colspan="5" class="px-4 py-10 text-center text-[12px] text-slate-400">Nothing matches that.</td></tr>
+                                </template>
+                                <template x-for="(l, i) in log.rows" :key="i">
+                                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                                        <td class="whitespace-nowrap px-4 py-3 text-slate-500" x-text="l.when"></td>
+                                        <td class="px-3 py-3">
+                                            <div class="font-medium text-slate-700 dark:text-slate-300" x-text="l.who"></div>
+                                            <div class="text-[11px] text-slate-400" x-text="l.role"></div>
+                                        </td>
+                                        <td class="px-3 py-3"><span class="font-medium" :style="{ color: severityColor(l.severity) }" x-text="l.action"></span></td>
+                                        <td class="px-3 py-3 text-slate-500" x-text="l.subject"></td>
+                                        <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold uppercase text-slate-500 dark:bg-slate-700" x-text="l.kind"></span></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- ==================== ACCOUNTS & ACCESS ==================== --}}
+                <div x-show="screen === 'accounts' && !loading('accounts') && !failed('accounts')">
+                    <div class="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-700 dark:bg-slate-800">
+                        <iconify-icon icon="solar:users-group-two-rounded-bold" width="18" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">Unlock somebody who is locked out</div>
+                            <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-slate-500">
+                                That is the workflow this screen exists for. <strong>Creating accounts, changing roles and the permission matrix all live in the Administrator portal</strong> — one implementation, and you already see all of it including the Super Administrator column.
+                            </p>
+                        </div>
+                        <a href="{{ route('admin.portal') }}" class="flex-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11.5px] font-semibold text-[#0d4c8f] no-underline dark:bg-slate-900">Manage accounts &amp; roles</a>
+                    </div>
+
+                    <div class="mb-4 flex items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-1.75 dark:border-slate-700 dark:bg-slate-900">
+                        <iconify-icon icon="solar:magnifer-linear" width="15" class="flex-none text-slate-400"></iconify-icon>
+                        <input x-model="accQuery" placeholder="Search a name, email or role" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-300">
+                    </div>
+
+                    <div class="nsb overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <table class="w-full min-w-175 border-collapse text-[12.5px]">
+                            <thead>
+                                <tr class="border-b border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-800">
+                                    <th class="px-5 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Name</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Role</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Status</th>
+                                    <th class="px-3 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Last sign-in</th>
+                                    <th class="px-5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-if="!accountRows.length">
+                                    <tr><td colspan="5" class="px-4 py-10 text-center text-[12px] text-slate-400">No accounts match that.</td></tr>
+                                </template>
+                                <template x-for="a in accountRows" :key="a.id">
+                                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                                        <td class="px-5 py-3">
+                                            <div class="font-medium text-slate-700 dark:text-slate-300" x-text="a.name"></div>
+                                            <div class="text-[11px] text-slate-400" x-text="a.email"></div>
+                                        </td>
+                                        <td class="px-3 py-3 text-slate-500" x-text="a.role_label"></td>
+                                        <td class="px-3 py-3">
+                                            <span class="rounded-full px-2.25 py-0.5 text-[9.5px] font-bold"
+                                                  :style="a.status === 'Active' ? 'background:#dcfce7;color:#15803d' : (a.status === 'Locked' ? 'background:#fee2e2;color:#b91c1c' : 'background:#f1f5f9;color:#64748b')"
+                                                  x-text="a.status.toUpperCase()"></span>
+                                        </td>
+                                        <td class="px-3 py-3 text-slate-500" x-text="a.last_login"></td>
+                                        <td class="px-5 py-3 text-right">
+                                            <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                                <button x-show="a.status === 'Locked' && a.manageable" @click="unlock(a)" :disabled="busy"
+                                                        class="rounded-md border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1.5 text-[11px] font-semibold text-[#15803d]">Unlock</button>
+                                                <button x-show="a.manageable" @click="resetPassword(a)" :disabled="busy"
+                                                        class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">Reset password</button>
+                                                <span x-show="!a.manageable" class="text-[11px] text-slate-400">Your own account</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </main>
         </div>
 
-        {{-- NEW ADMIN MODAL --}}
-        <div x-show="newAdminOpen" x-cloak @click="closeNewAdmin()" class="fixed inset-0 z-80 flex items-center justify-center bg-slate-900/50 p-6">
-            <div @click.stop class="w-full max-w-120 overflow-hidden rounded-[14px] bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.4)]">
-                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        {{-- ==================== MODALS ==================== --}}
+
+        {{-- RESTORE. The most consequential act in the system: it can undo work
+             across every department at once. Reason of real length, the
+             consequence named, and an explicit acknowledgement — the same shape
+             as Force Clear and a School Head escalation, one notch harder. --}}
+        <div x-show="restoreOf" x-cloak @click="restoreOf = null" class="fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/70 p-3 sm:p-10">
+            <div @click.stop class="w-[32rem] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                    <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fee2e2]"><iconify-icon icon="solar:danger-triangle-bold" width="18" style="color:#b91c1c"></iconify-icon></div>
                     <div>
-                        <div class="text-sm font-bold text-slate-900">Create an Admin / School Director account</div>
-                        <div class="mt-0.5 text-[11.5px] text-slate-400">Only the Super Admin can grant this level of access.</div>
-                    </div>
-                    <button @click="closeNewAdmin()" class="flex h-7 w-7 flex-none items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 cursor-pointer">
-                        <iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon>
-                    </button>
-                </div>
-                <div class="flex flex-col gap-3.5 px-5 py-5">
-                    <div>
-                        <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Full name</label>
-                        <input placeholder="Fr. Juan D. Santos" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] outline-none">
-                    </div>
-                    <div>
-                        <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">School email</label>
-                        <input placeholder="name@mmsc.edu.ph" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] outline-none">
-                    </div>
-                    <div class="flex gap-2.75 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-3.5 py-3.25">
-                        <iconify-icon icon="solar:shield-check-bold" width="17" class="flex-none text-mmsc-blue"></iconify-icon>
-                        <div class="text-[11.5px] leading-relaxed text-[#1e3a5f]">Two-factor authentication is mandatory for this role and will be required on first sign-in.</div>
+                        <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Restore the database</div>
+                        <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="restoreOf ? restoreOf.reference + ' · ' + restoreOf.taken_at : ''"></div>
                     </div>
                 </div>
-                <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5 py-3.5">
-                    <button @click="closeNewAdmin()" class="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 cursor-pointer">Cancel</button>
-                    <button @click="closeNewAdmin()" class="flex h-9 items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-[12.5px] font-semibold text-white cursor-pointer">
-                        <iconify-icon icon="solar:user-plus-bold" width="15"></iconify-icon>Create account
-                    </button>
+                <template x-if="restoreOf">
+                    <div class="px-5 py-4">
+                        <div class="mb-3.5 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3">
+                            <p class="m-0 text-[11.5px] leading-relaxed text-[#991b1b]">
+                                This restores the database to <strong x-text="restoreOf.taken_at"></strong>.
+                                <strong>Everything recorded since then will be lost</strong> — grades encoded, receipts issued, clearances signed, learners enrolled.
+                                It affects every department at once, not one account.
+                            </p>
+                        </div>
+
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Why is this being restored?</span>
+                            <textarea x-model="restoreForm.reason" rows="3" placeholder="Recorded in the audit log against your name, before the restore runs."
+                                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            <span x-show="err('reason')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('reason')"></span>
+                        </label>
+
+                        <label class="mt-3 flex items-start gap-2.5">
+                            <input type="checkbox" x-model="restoreForm.acknowledged" class="mt-0.5 h-4 w-4 flex-none">
+                            <span class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">I understand that changes made since this snapshot will be lost, and that this cannot be undone.</span>
+                        </label>
+                        <span x-show="err('acknowledged')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('acknowledged')"></span>
+
+                        <p class="m-0 mt-3 text-[11px] leading-relaxed text-slate-400">
+                            The audit entry is written <em>before</em> the restore runs — a successful restore takes the database back past its own record, so writing it afterwards would erase the evidence of the act.
+                        </p>
+                    </div>
+                </template>
+                <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                    <button @click="restoreOf = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">Cancel</button>
+                    <button @click="confirmRestore()" :disabled="busy || !restoreForm.acknowledged" :class="(busy || !restoreForm.acknowledged) ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#b91c1c] px-3.5 py-2 text-[12px] font-semibold text-white">Restore the database</button>
                 </div>
             </div>
         </div>
 
-        {{-- FORCE ROLLBACK MODAL --}}
-        <div x-show="forceRollbackOpen" x-cloak @click="closeForceRollback()" class="fixed inset-0 z-80 flex items-center justify-center bg-slate-900/55 p-6">
-            <div @click.stop class="w-full max-w-120 overflow-hidden rounded-[14px] bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.45)]">
-                <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
-                    <span class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[10px] bg-red-100">
-                        <iconify-icon icon="solar:danger-triangle-bold" width="19" class="text-red-600"></iconify-icon>
-                    </span>
+        {{-- REVERSE A ROLLOVER RUN --}}
+        <div x-show="reverseOf" x-cloak @click="reverseOf = null" class="fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/70 p-3 sm:p-10">
+            <div @click.stop class="w-[32rem] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                    <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fff7ed]"><iconify-icon icon="solar:restart-square-bold" width="18" style="color:#c2410c"></iconify-icon></div>
                     <div>
-                        <div class="text-sm font-bold text-slate-900">Force rollback — Year-End Rollover</div>
-                        <div class="mt-0.5 text-[11.5px] text-slate-400">Hard database rollback · not the standard cancel</div>
+                        <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Reverse this rollover run</div>
+                        <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="reverseOf ? reverseOf.reference + ' · ' + reverseOf.from + ' → ' + reverseOf.to : ''"></div>
                     </div>
                 </div>
-                <div class="flex flex-col gap-3 px-5 py-4.5">
-                    <div class="text-[12.5px] leading-relaxed text-slate-600">This directly deletes the 445 candidate records for S.Y. 2027–2028 and restores S.Y. 2026–2027 to open status, bypassing the normal Registrar cancel. Use this only because the 72-hour window has closed or a technical rollback is required.</div>
-                    <div>
-                        <label class="mb-1.5 block text-[11px] font-semibold text-slate-500">Type CONFIRM to proceed</label>
-                        <input x-model="forceRollbackText" placeholder="CONFIRM" class="h-9.5 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-3 text-[12.5px] outline-none">
+                <template x-if="reverseOf">
+                    <div class="px-5 py-4">
+                        <div class="mb-3.5 rounded-lg border border-slate-200 bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800">
+                            <p class="m-0 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                                <strong x-text="reverseOf.reversible_count"></strong> untouched candidac<span x-text="reverseOf.reversible_count === 1 ? 'y' : 'ies'"></span> will be removed.
+                                <strong x-text="reverseOf.acted_on_count"></strong> will be <strong>left alone</strong> — somebody has already confirmed, declined or enrolled them, and those are decisions rather than artefacts of the run.
+                            </p>
+                            <p class="m-0 mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                                No learner record, report card or promotion result is touched. This removes rows; it does not re-decide who was promoted.
+                            </p>
+                        </div>
+
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Why is this run being reversed?</span>
+                            <textarea x-model="reverseReason" rows="3" placeholder="A technical reason — a duplicated run, corrupted rows, a run against the wrong year."
+                                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            <span x-show="err('reason')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('reason')"></span>
+                        </label>
                     </div>
-                </div>
-                <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5 py-3.5">
-                    <button @click="closeForceRollback()" class="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 cursor-pointer">Cancel</button>
-                    <button @click="confirmForceRollback()" :disabled="!forceRollbackCan" :style="'opacity:' + (forceRollbackCan ? '1' : '.5') + ';cursor:' + (forceRollbackCan ? 'pointer' : 'not-allowed')" class="h-9 rounded-lg border-none bg-red-600 px-3.5 text-[12.5px] font-bold text-white">Force rollback</button>
+                </template>
+                <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                    <button @click="reverseOf = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">Cancel</button>
+                    <button @click="confirmReverse()" :disabled="busy" :class="busy ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#c2410c] px-3.5 py-2 text-[12px] font-semibold text-white">Reverse the run</button>
                 </div>
             </div>
         </div>
 
-        {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_18px_40px_-12px_rgba(0,0,0,.5)]">
-            <iconify-icon icon="solar:check-circle-bold" width="16" class="text-emerald-400"></iconify-icon><span x-text="toast"></span>
+        {{-- LOG AN INCIDENT --}}
+        <div x-show="incOpen" x-cloak @click="incOpen = false" class="fixed inset-0 z-[240] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+            <div @click.stop class="w-[32rem] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                    <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#fef3c7]"><iconify-icon icon="solar:danger-triangle-bold" width="18" style="color:#a16207"></iconify-icon></div>
+                    <div>
+                        <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Log a security incident</div>
+                        <div class="mt-0.5 text-[11.5px] text-slate-400">Whether it is notifiable is decided separately, later</div>
+                    </div>
+                </div>
+                <div class="px-5 py-4">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="min-w-0">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">What kind</span>
+                            <select x-model="incForm.type" class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                <option value="">Choose…</option>
+                                <template x-for="t in incidents.types" :key="t.key"><option :value="t.key" x-text="t.label"></option></template>
+                            </select>
+                            <span x-show="err('type')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('type')"></span>
+                        </label>
+                        <label class="min-w-0">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Severity</span>
+                            <select x-model="incForm.severity" class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                <template x-for="s in incidents.severities" :key="s.key"><option :value="s.key" x-text="s.label"></option></template>
+                            </select>
+                        </label>
+                        <label class="min-w-0 sm:col-span-2">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">When the school discovered it <span class="font-normal text-slate-400">· not when you are typing this</span></span>
+                            <input type="datetime-local" x-model="incForm.discovered_at" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span x-show="err('discovered_at')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('discovered_at')"></span>
+                        </label>
+                        <label class="min-w-0 sm:col-span-2">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">What happened</span>
+                            <textarea x-model="incForm.description" rows="3" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                            <span x-show="err('description')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('description')"></span>
+                        </label>
+                        <label class="min-w-0 sm:col-span-2">
+                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">What data or whose <span class="font-normal text-slate-400">· optional</span></span>
+                            <textarea x-model="incForm.affected_scope" rows="2" placeholder="e.g. the Grade 7 register, or one staff mailbox" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                        </label>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                    <button @click="incOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">Cancel</button>
+                    <button @click="createIncident()" :disabled="busy" :class="busy ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">Log incident</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- INCIDENT DRAWER — status, containment, the notifiability decision,
+             and the append-only history. --}}
+        <div x-show="incDrawerId" x-cloak class="fixed inset-0 z-[245] flex justify-end bg-slate-900/60" @click="incDrawerId = null">
+            <div @click.stop class="nsb h-full w-[40rem] max-w-full overflow-y-auto bg-white shadow-2xl dark:bg-slate-900">
+                <template x-if="incDrawer">
+                    <div>
+                        <div class="sticky top-0 z-10 flex items-start gap-3 border-b border-slate-100 bg-white px-5 py-4.5 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="incDrawer.type_label"></span>
+                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold" :style="{ background: incDrawer.status_bg, color: incDrawer.status_fg }" x-text="incDrawer.status_label.toUpperCase()"></span>
+                                </div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">
+                                    <span x-text="incDrawer.reference"></span> · discovered <span x-text="incDrawer.discovered_at"></span> (<span x-text="incDrawer.hours_since"></span>h ago)
+                                </div>
+                            </div>
+                            <button @click="incDrawerId = null" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
+                                <iconify-icon icon="solar:close-circle-linear" width="20"></iconify-icon>
+                            </button>
+                        </div>
+
+                        <div class="p-5">
+                            <p class="m-0 mb-4 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300" x-text="incDrawer.description"></p>
+                            <div x-show="incDrawer.affected_scope" x-cloak class="mb-4 rounded-lg border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-800">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Affected</div>
+                                <p class="m-0 mt-0.5 text-[11.5px] text-slate-600 dark:text-slate-300" x-text="incDrawer.affected_scope"></p>
+                            </div>
+
+                            {{-- NOTIFIABILITY. Both answers demand reasoning: "we
+                                 looked and concluded it is not notifiable" is a
+                                 position the school may have to defend. --}}
+                            <div class="mb-4 rounded-xl border p-4"
+                                 :class="incDrawer.notifiable === null ? 'border-[#fed7aa] bg-[#fff7ed]' : (incDrawer.notifiable ? 'border-[#fecaca] bg-[#fef2f2]' : 'border-[#bbf7d0] bg-[#f0fdf4]')">
+                                <div class="text-[12.5px] font-semibold text-slate-800">
+                                    Breach assessment — <span x-text="incDrawer.notifiability_label"></span>
+                                </div>
+
+                                <template x-if="incDrawer.notifiability_reason">
+                                    <div class="mt-1.5">
+                                        <p class="m-0 text-[11.5px] leading-relaxed text-slate-600" x-text="incDrawer.notifiability_reason"></p>
+                                        <p class="m-0 mt-1 text-[10.5px] text-slate-400" x-text="'Decided ' + incDrawer.notifiability_decided_at"></p>
+                                    </div>
+                                </template>
+
+                                <p class="m-0 mt-2 text-[11px] leading-relaxed text-slate-500">
+                                    A security alert is not automatically a personal-data breach. Record the reasoning either way —
+                                    <strong>this system never files a report with anybody</strong>; your Data Protection Officer does that through the regulator's own channel.
+                                </p>
+
+                                <textarea x-model="notifReason" rows="2" placeholder="The reasoning behind this decision."
+                                          class="mt-2.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                                <span x-show="err('reason')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('reason')"></span>
+
+                                <div class="mt-2.5 flex flex-wrap gap-2">
+                                    <button @click="decideNotifiability(false)" :disabled="busy" class="rounded-lg border border-[#bbf7d0] bg-white px-3 py-2 text-[11.5px] font-semibold text-[#15803d]">Not notifiable</button>
+                                    <button @click="decideNotifiability(true)" :disabled="busy" class="rounded-lg border border-[#fecaca] bg-white px-3 py-2 text-[11.5px] font-semibold text-[#b91c1c]">Notifiable</button>
+                                </div>
+
+                                <div x-show="incDrawer.notifiable !== null" x-cloak class="mt-3 border-t border-slate-200 pt-3">
+                                    <div class="text-[11px] font-semibold text-slate-600">Reporting status <span class="font-normal text-slate-400">· recorded by you, never sent by the system</span></div>
+                                    <div class="mt-1.5 flex flex-wrap gap-2">
+                                        <select x-model="notifStatus" class="min-w-40 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800">
+                                            <option value="">Choose…</option>
+                                            <template x-for="n in incidents.notification_states" :key="n.key"><option :value="n.key" x-text="n.label"></option></template>
+                                        </select>
+                                        <button @click="saveNotification()" :disabled="busy || !notifStatus" class="rounded-lg border-none bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Record</button>
+                                    </div>
+                                    <div x-show="incDrawer.notification_status_label" x-cloak class="mt-1.5 text-[11px] text-slate-500" x-text="'Currently: ' + incDrawer.notification_status_label"></div>
+                                </div>
+                            </div>
+
+                            {{-- Status --}}
+                            <div class="mb-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                                <div class="mb-2 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">Move it along</div>
+                                <div class="flex flex-wrap gap-2">
+                                    <select x-model="incStatus" class="min-w-36 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800">
+                                        <template x-for="s in incidents.statuses" :key="s.key"><option :value="s.key" x-text="s.label"></option></template>
+                                    </select>
+                                    <input x-model="incNote" placeholder="What changed" class="min-w-40 flex-[2] rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <button @click="saveIncidentStatus()" :disabled="busy" class="rounded-lg border-none bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Save</button>
+                                </div>
+                                <span x-show="err('note')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="err('note')"></span>
+                            </div>
+
+                            {{-- Containment / resolution --}}
+                            <div class="mb-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                                <div class="mb-2 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">Containment &amp; resolution</div>
+                                <div x-show="incDrawer.containment_action" x-cloak class="mb-2 rounded-lg bg-[#f8fafc] px-3 py-2 text-[11.5px] text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="incDrawer.containment_action"></div>
+                                <div x-show="incDrawer.resolution" x-cloak class="mb-2 rounded-lg bg-[#f0fdf4] px-3 py-2 text-[11.5px] text-[#15803d]" x-text="incDrawer.resolution"></div>
+                                <textarea x-model="incContainment" rows="2" placeholder="What was done to contain it" class="mb-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                                <textarea x-model="incResolution" rows="2" placeholder="How it was resolved" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></textarea>
+                                <button @click="saveIncidentAction()" :disabled="busy" class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-800">Record</button>
+                            </div>
+
+                            {{-- Append-only history --}}
+                            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                                <div class="mb-1 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">History</div>
+                                <p class="m-0 mb-3 text-[11px] text-slate-400">Append-only. Nothing here is overwritten — when each thing was known is the evidence.</p>
+                                <div class="flex flex-col gap-2.5">
+                                    <template x-for="(e, i) in incDrawer.history" :key="i">
+                                        <div class="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
+                                            <div class="text-[11.5px] text-slate-700 dark:text-slate-300" x-text="e.summary"></div>
+                                            <div class="mt-0.5 text-[10.5px] text-slate-400"><span x-text="e.actor"></span> · <span x-text="e.when"></span></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        {{-- Temporary password after a reset --}}
+        <div x-show="credential" x-cloak @click="credential = null" class="fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+            <div @click.stop class="w-[24rem] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                <div class="border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                    <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Temporary password</div>
+                    <div class="mt-0.5 text-[11.5px] text-slate-400" x-text="credential ? credential.name : ''"></div>
+                </div>
+                <template x-if="credential">
+                    <div class="px-5 py-4">
+                        <div class="rounded-lg border border-slate-200 bg-[#f8fafc] px-4 py-3 text-center dark:border-slate-700 dark:bg-slate-800">
+                            <div class="font-mono text-lg font-bold tracking-wide text-slate-900 dark:text-slate-100" x-text="credential.password"></div>
+                        </div>
+                        <p class="m-0 mt-3 text-[11.5px] leading-relaxed text-slate-500">Hand this over directly. They will be asked to set their own on the next sign-in.</p>
+                    </div>
+                </template>
+                <div class="flex justify-end border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                    <button @click="credential = null" class="rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">Done</button>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-5 left-1/2 z-[300] -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-[12.5px] font-medium text-white shadow-xl">
+            <span x-text="toast"></span>
         </div>
     </div>
 </x-layout>

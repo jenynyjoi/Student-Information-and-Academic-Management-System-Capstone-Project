@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\EnrollmentCandidate;
+use App\Models\RolloverRun;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentClearance;
@@ -84,6 +85,25 @@ class YearEndController extends Controller
         $result = DB::transaction(
             fn () => PromotionRollover::run(self::roster($year), $year, $request->user(), commit: true)
         );
+
+        /*
+         * Record what this run created.
+         *
+         * Not for the Registrar — their own screen cancels a candidacy inside
+         * the normal window. This is so a run that goes wrong TECHNICALLY, or
+         * one discovered after the window closed, can be reversed precisely as
+         * data by the Super Administrator: the exact rows this run made, and
+         * nothing else. See App\Http\Controllers\SuperAdmin\RolloverRecoveryController.
+         */
+        RolloverRun::create([
+            'reference' => RolloverRun::generateReference(),
+            'from_academic_year' => $year,
+            'to_academic_year' => $result['to_academic_year'],
+            'created_count' => $result['created_count'],
+            'skipped_count' => $result['skipped_count'],
+            'candidate_ids' => collect($result['created'])->pluck('candidate_id')->filter()->values()->all(),
+            'run_by' => $request->user()->id,
+        ]);
 
         AuditLog::record(
             'Year-end rollover run for '.$year.' → '.$result['to_academic_year']
