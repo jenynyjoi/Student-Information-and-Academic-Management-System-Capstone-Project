@@ -30,6 +30,42 @@ final class LearnerImportPresenter
             ->orderBy('name')
             ->get();
 
+        return array_merge(self::blank($academicYear), [
+            'grade_levels' => $sections->pluck('grade_level')->unique()->values()->all(),
+
+            'sections' => $sections->map(fn (Section $s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'grade_level' => $s->grade_level,
+                'strand' => $s->strand,
+                'label' => $s->displayName(),
+                'finalized' => (bool) $s->is_finalized,
+            ])->values()->all(),
+
+            'recent' => LearnerImport::query()
+                ->with('user')
+                ->where('status', LearnerImport::COMMITTED)
+                ->orderByDesc('committed_at')
+                ->limit(8)
+                ->get()
+                ->map(fn (LearnerImport $b) => self::batch($b))
+                ->values()->all(),
+        ]);
+    }
+
+    /**
+     * Everything the wizard's chrome needs that costs no query, plus empty
+     * stand-ins for the three things that do.
+     *
+     * The Import Batch modal is one most Registrar page loads never open, so
+     * the section list and the recent-batch log are fetched on first open; see
+     * {@see SectioningPresenter::blank()} for the reasoning. The vocabularies
+     * below are config, so they are the real ones either way.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(string $academicYear): array
+    {
         return [
             'academic_year' => $academicYear,
             'max_rows' => (int) config('mmsc.import.max_rows', 5000),
@@ -73,16 +109,8 @@ final class LearnerImportPresenter
                 ->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])
                 ->values()->all(),
 
-            'grade_levels' => $sections->pluck('grade_level')->unique()->values()->all(),
-
-            'sections' => $sections->map(fn (Section $s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'grade_level' => $s->grade_level,
-                'strand' => $s->strand,
-                'label' => $s->displayName(),
-                'finalized' => (bool) $s->is_finalized,
-            ])->values()->all(),
+            'grade_levels' => [],
+            'sections' => [],
 
             // Senior High runs three terms a school year, so an SF1-SHS batch
             // has to say which one it is.
@@ -96,14 +124,7 @@ final class LearnerImportPresenter
             // one shape the register and the record both expect.
             'track_strand_example' => LearnerImportValidator::TRACK_STRAND_EXAMPLE,
 
-            'recent' => LearnerImport::query()
-                ->with('user')
-                ->where('status', LearnerImport::COMMITTED)
-                ->orderByDesc('committed_at')
-                ->limit(8)
-                ->get()
-                ->map(fn (LearnerImport $b) => self::batch($b))
-                ->values()->all(),
+            'recent' => [],
         ];
     }
 

@@ -165,8 +165,8 @@ final class MasterListExporter
         // rather than a hunt through the exporters. Left as the template's own
         // placeholder when the school has not set them — a made-up name on a
         // signature line is worse than a blank one.
-        $registrar = trim((string) config('mmsc.school.registrar_name', ''));
-        $principal = trim((string) config('mmsc.school.principal_name', ''));
+        $registrar = trim(SchoolGovernance::school('registrar_name'));
+        $principal = trim(SchoolGovernance::school('principal_name'));
 
         if ($registrar !== '') {
             $sheet->setCellValue('B'.(self::ROW_SIGNATORIES + $shift), strtoupper($registrar));

@@ -32,6 +32,12 @@ return [
         'division' => env('MMSC_DIVISION', ''),
         'district' => env('MMSC_DISTRICT', ''),
 
+        // SF5 asks for these two where SF1 does not. Blank by default and
+        // exported blank — a Division that receives the wrong region on a
+        // promotion report is a worse outcome than one that receives a gap.
+        'region' => env('MMSC_REGION', ''),
+        'curriculum' => env('MMSC_CURRICULUM', 'K to 12'),
+
         // The footer every outgoing email closes with — who a family actually
         // calls when a login or a credential doesn't work. Kept here rather
         // than hardcoded in the email template so a change of office hours or
@@ -68,7 +74,19 @@ return [
         'parent' => ['tab' => 'parent', 'label' => 'Parent', 'route' => 'parent.portal'],
         'registrar' => ['tab' => 'staff', 'label' => 'Registrar', 'route' => 'registrar.portal'],
         'admin' => ['tab' => 'staff', 'label' => 'Admin', 'route' => 'admin.portal'],
-        'super_admin' => ['tab' => 'staff', 'label' => 'Super Admin', 'route' => 'superadmin.portal'],
+        /*
+         * The Super Administrator lands on the Administrator portal, not on
+         * `superadmin.portal`.
+         *
+         * That is where their actual job lives: managing Administrators,
+         * assigning system-wide permissions, and the school configuration —
+         * all of which the Admin portal does for real and shows them more of
+         * than it shows an Administrator. The `/superadmin` screen is still
+         * reachable, but it is a mockup of backups and integrations, and
+         * landing the highest-privilege account on fixture data would be the
+         * worst place in the system to do it.
+         */
+        'super_admin' => ['tab' => 'staff', 'label' => 'Super Admin', 'route' => 'admin.portal'],
         'adviser' => ['tab' => 'staff', 'label' => 'Class Adviser', 'route' => 'adviser.portal'],
         'accounting' => ['tab' => 'staff', 'label' => 'Accounting', 'route' => 'accounting.portal'],
         'canteen' => ['tab' => 'staff', 'label' => 'Canteen', 'route' => 'canteen.portal'],
@@ -296,6 +314,18 @@ return [
         // DepEd one. Filled by MasterListExporter rather than redrawn, so
         // replacing the file updates the document.
         'master_list_template' => resource_path('report/MasterList.xlsx'),
+
+        /*
+         * DepEd School Form 5 — Report on Promotion and Learning Progress &
+         * Achievement. Generated from approved report cards at the end of the
+         * Registrar's Promotion review; the Registrar never retypes it.
+         *
+         * The form has two fixed learner blocks (male rows 13–32, female 34–59)
+         * rather than one list, so a section larger than either block is
+         * refused outright rather than truncated — Sf5Exporter says so and
+         * names the split.
+         */
+        'sf5_template' => resource_path('deped/SF5-K12.xlsx'),
 
         // The SHS register. A different DepEd form with its own layout — two
         // 40-row blocks (male, then female) rather than one — so it carries its
@@ -831,6 +861,18 @@ return [
                 'note' => 'Conduct and endorsement notes entered for the receiving office',
             ],
         ],
+
+        /*
+         * Whether the year-end sweep holds back a learner whose result the
+         * adviser has not submitted yet.
+         *
+         * On by default, and note which direction this runs: the clearance
+         * depends on the ADVISER having finished their own job, not on the
+         * learner's academic outcome. A Retained learner clears exactly as
+         * readily as a Promoted one — promotion and clearance answer two
+         * different questions and neither gates the other.
+         */
+        'year_end_requires_result' => true,
 
         /*
          * Roles allowed to accept and publish a report card. The Class Adviser

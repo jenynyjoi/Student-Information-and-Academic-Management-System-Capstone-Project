@@ -51,5 +51,10 @@ class DatabaseSeeder extends Seeder
         });
 
         $this->call(AdminPortalSeeder::class, false, ['users' => $users]);
+
+        // Puts the school year the system is already running on into Settings,
+        // so that screen opens on real state. Seeds nothing else — see the
+        // seeder's own note on why windows and requirements stay empty.
+        $this->call(SchoolSettingsSeeder::class);
     }
 }

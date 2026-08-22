@@ -5,8 +5,10 @@ namespace App\Support;
 use App\Mail\AdmissionNotice;
 use App\Models\DataCorrectionRequest;
 use App\Models\DocumentRequest;
+use App\Models\NotificationSetting;
 use App\Models\SectionTransferRequest;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -70,7 +72,7 @@ final class PortalNotifier
             callout: 'Keep these credentials private. If you did not expect this email, contact the Office of the Registrar.',
             action: ['label' => 'Sign in to myMMSC', 'url' => route('portal.login')],
             tone: 'success',
-        ));
+        ), 'account_invitation');
     }
 
     public static function correctionDecided(DataCorrectionRequest $correction, bool $approved): void
@@ -169,7 +171,7 @@ final class PortalNotifier
             ],
             action: ['label' => 'Open myMMSC', 'url' => route('portal.login')],
             tone: 'success',
-        ));
+        ), 'record_request');
     }
 
     /**
@@ -211,7 +213,7 @@ final class PortalNotifier
             ],
             action: ['label' => 'Open myMMSC', 'url' => route('portal.login')],
             tone: $holds !== [] ? 'warning' : 'info',
-        ));
+        ), 'record_request');
     }
 
     /**
@@ -237,8 +239,17 @@ final class PortalNotifier
             ->all();
     }
 
-    private static function send(Student $student, AdmissionNotice $mail): void
+    /**
+     * @param  string|null  $settingKey  the Settings switch governing this
+     *                                   notice, when one does. Null means the
+     *                                   school cannot turn it off.
+     */
+    private static function send(Student $student, AdmissionNotice $mail, ?string $settingKey = null): void
     {
+        if ($settingKey !== null && ! NotificationSetting::enabled($settingKey)) {
+            return;
+        }
+
         $recipients = self::recipients($student);
 
         if ($recipients === []) {
@@ -262,5 +273,76 @@ final class PortalNotifier
         $name = $student->guardian_name ?: $student->first_name;
 
         return 'Dear '.($name ?: 'Parent / Guardian').',';
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * The activation email a new staff member receives.
+     *
+     * Separate from every method above because a staff account has **no learner
+     * behind it** — a Registrar or a Cashier is not somebody's guardian, so
+     * there is no `Student` to resolve recipients from and no child to name.
+     * It addresses the person directly, at the address the account was created
+     * with.
+     *
+     * **Delivery is best-effort, and the administrator keeps the credential
+     * either way.** The account already exists in the database by the time this
+     * runs, so a dead SMTP host must not roll that back — it reports failure so
+     * the screen can say "hand this to them directly" instead of implying an
+     * email is on its way that never left.
+     *
+     * @return array{delivered: bool, error: ?string}
+     */
+    public static function staffAccountCreated(User $user, string $temporaryPassword, ?string $createdBy = null): array
+    {
+        // The same switch that governs a family's invitation. An account
+        // created with nobody told how to reach it is the failure mode either
+        // way, so the school gets one control over both.
+        if (! NotificationSetting::enabled('account_invitation')) {
+            return ['delivered' => false, 'error' => 'Portal account invitations are switched off in Settings.'];
+        }
+
+        if (blank($user->email)) {
+            return ['delivered' => false, 'error' => 'No email address on the account.'];
+        }
+
+        $roleLabel = $user->role
+            ? (string) config('mmsc.roles.'.$user->role.'.label', $user->role)
+            : 'No portal access';
+
+        $notice = new AdmissionNotice(
+            subjectLine: 'Your myMMSC staff account is ready',
+            heading: 'Your staff account is ready',
+            greeting: 'Dear '.($user->name ?: 'Colleague').',',
+            paragraphs: array_values(array_filter([
+                'An account has been created for you on the <strong>myMMSC</strong> portal'
+                    .($createdBy ? ' by '.e($createdBy) : '').'. Sign in with the details below.',
+                'You will be asked to set your own password the first time you sign in — the one below works once and only for that.',
+            ])),
+            details: array_filter([
+                'Portal' => $roleLabel,
+                'Staff title' => $user->staff_title,
+                'Office' => $user->department,
+                'Username' => $user->email,
+                'Temporary password' => $temporaryPassword,
+            ]),
+            callout: 'Keep these details private. If you were not expecting this email, tell the Office of the Registrar — do not sign in.',
+            action: ['label' => 'Sign in to myMMSC', 'url' => route('portal.login')],
+            tone: 'success',
+        );
+
+        try {
+            Mail::to($user->email)->send($notice);
+        } catch (\Throwable $e) {
+            Log::warning('Staff activation email could not be delivered', [
+                'user' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return ['delivered' => false, 'error' => $e->getMessage()];
+        }
+
+        return ['delivered' => true, 'error' => null];
     }
 }

@@ -22,11 +22,39 @@ use Illuminate\Support\Collection;
  */
 final class EnrollmentStatusPresenter
 {
+    /**
+     * {@see payload()}'s shape with no roster behind it — the seed for an
+     * Enrollment Status tab nobody has opened yet; see
+     * {@see SectioningPresenter::blank()} for why the tab is fetched on first
+     * use rather than on every Registrar page load.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(): array
+    {
+        return [
+            'counts' => ['official' => 0, 'temporary' => 0],
+            'rows' => [],
+            'filters' => [],
+            'grades' => [],
+            'due_soon_days' => (int) config('mmsc.admission.document_due_soon_days', 7),
+            'auto_reminder_days' => array_values((array) config('mmsc.admission.document_reminder_days', [])),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function payload(string $academicYear): array
     {
+        /*
+         * `directDocuments` is eager-loaded even though only import-sourced
+         * learners have any: `Student::canBeMadeOfficial()` reads it per
+         * learner, and against a remote database a lazy read there costs one
+         * ~280ms round trip each — twenty-four of them on this roster, six
+         * seconds of the screen's load. Loading an empty relation for the
+         * learners who have none costs a single query.
+         */
         $students = Student::query()
-            ->with(['section', 'application.documents'])
+            ->with(['section', 'application.documents', 'directDocuments'])
             ->where('academic_year', $academicYear)
             ->orderBy('last_name')
             ->orderBy('first_name')

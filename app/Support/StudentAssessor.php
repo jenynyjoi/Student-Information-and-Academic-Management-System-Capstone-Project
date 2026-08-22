@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\FeeSetting;
 use App\Models\Student;
 use App\Models\StudentAssessmentItem;
 
@@ -96,13 +97,25 @@ final class StudentAssessor
      * grade would put a number on a bill that nobody approved. The Cashier sees
      * the line missing and types the real one.
      */
+    /**
+     * The school year these rates belong to.
+     *
+     * An enrolled learner is always being assessed for the year the school is
+     * currently in, which is what Admin's fee table is keyed by.
+     */
+    private static function year(): string
+    {
+        return (string) config('mmsc.academic_year', '');
+    }
+
     public static function tuitionFor(?string $gradeLevel): int
     {
         if (blank($gradeLevel)) {
             return 0;
         }
 
-        return (int) config("mmsc.fees.tuition.{$gradeLevel}", 0);
+        return (int) (SchoolGovernance::fee(self::year(), FeeSetting::TUITION, (string) $gradeLevel)
+            ?? config("mmsc.fees.tuition.{$gradeLevel}", 0));
     }
 
     /**
@@ -113,7 +126,12 @@ final class StudentAssessor
     {
         $band = self::bandFor($gradeLevel);
 
-        return $band === null ? 0 : (int) config("mmsc.fees.other_fees.{$band}", 0);
+        if ($band === null) {
+            return 0;
+        }
+
+        return (int) (SchoolGovernance::fee(self::year(), FeeSetting::OTHER_FEES, $band)
+            ?? config("mmsc.fees.other_fees.{$band}", 0));
     }
 
     /**

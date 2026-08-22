@@ -1,0 +1,645 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdmissionApplication;
+use App\Models\AuditLog;
+use App\Models\DocumentRequirement;
+use App\Models\EnrollmentPeriod;
+use App\Models\NotificationSetting;
+use App\Models\SchoolYear;
+use App\Models\Section;
+use App\Models\Student;
+use App\Models\User;
+use App\Support\SchoolCalendar;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/**
+ * School-wide settings, and the header search.
+ *
+ * Two rules run through the whole file. **Settings defines rules and performs
+ * no operation** — nothing here enrols a learner, assesses a peso or clears an
+ * office. And **an unconfigured setting changes nothing**: every value has a
+ * working default, so a school that never opens this screen behaves exactly as
+ * it did before the screen existed.
+ */
+class SettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        SchoolCalendar::forget();
+    }
+
+    private function registrar(): User
+    {
+        return User::firstOrCreate(
+            ['email' => 'registrar@mmsc.edu.ph'],
+            ['name' => 'Ma. Rosario Cruz', 'password' => 'password', 'role' => 'registrar', 'status' => 'Active'],
+        );
+    }
+
+    private function year(array $attributes = []): SchoolYear
+    {
+        return SchoolYear::create(array_merge([
+            'academic_year' => '2026-2027',
+            'status' => SchoolYear::ACTIVE,
+        ], $attributes));
+    }
+
+    /* ---------------- role gating ---------------- */
+
+    public function test_only_a_registrar_can_reach_settings(): void
+    {
+        $outsider = User::create([
+            'name' => 'S', 'email' => 's@mmsc.edu.ph', 'password' => 'password',
+            'role' => 'student', 'status' => 'Active',
+        ]);
+
+        $this->actingAs($outsider)->getJson('/registrar/settings')->assertStatus(403);
+        $this->actingAs($outsider)->postJson('/registrar/settings/years', ['academic_year' => '2027-2028'])->assertStatus(403);
+        $this->actingAs($outsider)->getJson('/registrar/search?q=cruz')->assertStatus(403);
+    }
+
+    /* ---------------- the boundary ---------------- */
+
+    /**
+     * The line the whole module is drawn around. Settings may write dates,
+     * requirements and notification switches — and nothing that enrols a
+     * learner, moves money, or clears an office.
+     */
+    public function test_no_settings_route_performs_an_operation(): void
+    {
+        $names = collect(Route::getRoutes())
+            ->map(fn ($r) => (string) $r->getName())
+            ->filter(fn (string $n) => str_starts_with($n, 'registrar.settings.'))
+            ->values();
+
+        $this->assertNotEmpty($names, 'the settings routes should exist');
+
+        foreach ($names as $name) {
+            foreach (['enrol', 'enroll', 'assess', 'payment', 'charge', 'clear', 'promote', 'discount', 'surcharge'] as $verb) {
+                $this->assertStringNotContainsString(
+                    $verb,
+                    $name,
+                    "Settings defines rules — {$name} looks like it performs an operation.",
+                );
+            }
+        }
+    }
+
+    /* ---------------- 1. school year and terms ---------------- */
+
+    public function test_with_no_school_year_configured_the_system_falls_back_to_config(): void
+    {
+        $this->assertSame(0, SchoolYear::count());
+
+        $this->assertSame(
+            config('mmsc.academic_year'),
+            SchoolCalendar::activeAcademicYear(),
+            'an unconfigured Settings must leave the system exactly as it was',
+        );
+    }
+
+    public function test_the_active_school_year_is_what_the_system_files_under(): void
+    {
+        $this->year(['academic_year' => '2030-2031']);
+        SchoolCalendar::forget();
+
+        $this->assertSame('2030-2031', SchoolCalendar::activeAcademicYear());
+    }
+
+    public function test_a_school_year_has_to_span_two_consecutive_years(): void
+    {
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/years', ['academic_year' => '2027-2029'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('academic_year');
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/years', ['academic_year' => 'next year'])
+            ->assertStatus(422);
+    }
+
+    public function test_a_new_school_year_starts_in_planning_and_changes_nothing(): void
+    {
+        $this->year(['academic_year' => '2026-2027']);
+        SchoolCalendar::forget();
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/years', ['academic_year' => '2027-2028'])
+            ->assertOk();
+
+        $this->assertSame(SchoolYear::PLANNING, SchoolYear::where('academic_year', '2027-2028')->value('status'));
+
+        SchoolCalendar::forget();
+        $this->assertSame('2026-2027', SchoolCalendar::activeAcademicYear(), 'adding a year must not move the school');
+    }
+
+    /**
+     * Activating moves every screen in the system at once, so it closes the
+     * outgoing year in the same breath — two active years would leave the
+     * application reading whichever the database happened to return first.
+     */
+    public function test_activating_a_year_closes_the_previous_one(): void
+    {
+        $current = $this->year(['academic_year' => '2026-2027']);
+        $next = SchoolYear::create(['academic_year' => '2027-2028', 'status' => SchoolYear::PLANNING]);
+
+        $this->actingAs($this->registrar())
+            ->postJson("/registrar/settings/years/{$next->id}/activate")
+            ->assertOk();
+
+        $this->assertSame(SchoolYear::CLOSED, $current->fresh()->status);
+        $this->assertSame(SchoolYear::ACTIVE, $next->fresh()->status);
+        $this->assertSame(1, SchoolYear::where('status', SchoolYear::ACTIVE)->count());
+
+        SchoolCalendar::forget();
+        $this->assertSame('2027-2028', SchoolCalendar::activeAcademicYear());
+
+        $entry = AuditLog::where('kind', 'settings')->latest('id')->first();
+        $this->assertSame('warning', $entry->severity, 'moving the whole application is not an info-level act');
+        $this->assertStringContainsString('2027-2028', $entry->action);
+    }
+
+    public function test_a_closed_year_cannot_be_reactivated(): void
+    {
+        $closed = $this->year(['academic_year' => '2024-2025', 'status' => SchoolYear::CLOSED]);
+
+        $this->actingAs($this->registrar())
+            ->postJson("/registrar/settings/years/{$closed->id}/activate")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
+    }
+
+    public function test_the_calendar_has_to_describe_a_year_that_runs_forwards(): void
+    {
+        $year = $this->year();
+        $registrar = $this->registrar();
+
+        $this->actingAs($registrar)
+            ->patchJson("/registrar/settings/years/{$year->id}", ['starts_on' => '2026-06-01', 'ends_on' => '2026-03-01'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('ends_on');
+
+        $this->actingAs($registrar)
+            ->patchJson("/registrar/settings/years/{$year->id}", [
+                'starts_on' => '2026-06-01', 'ends_on' => '2027-03-31',
+                'term_1_ends_on' => '2026-12-01', 'term_2_ends_on' => '2026-09-01',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('term_2_ends_on');
+    }
+
+    public function test_a_term_boundary_cannot_fall_outside_the_school_year(): void
+    {
+        $year = $this->year();
+
+        $this->actingAs($this->registrar())
+            ->patchJson("/registrar/settings/years/{$year->id}", [
+                'starts_on' => '2026-06-01', 'ends_on' => '2027-03-31', 'term_1_ends_on' => '2027-06-01',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('term_1_ends_on');
+    }
+
+    /**
+     * Term 3 ends when the school year does. Storing it twice would give the
+     * system two copies of one boundary, and they would eventually disagree.
+     */
+    public function test_term_three_ends_with_the_school_year_and_is_not_stored_twice(): void
+    {
+        $year = $this->year(['ends_on' => '2027-03-31', 'term_1_ends_on' => '2026-09-30', 'term_2_ends_on' => '2026-12-18']);
+
+        $this->assertArrayNotHasKey('term_3_ends_on', $year->getAttributes());
+        $this->assertSame('2027-03-31', $year->termBoundaries()['term3']->toDateString());
+    }
+
+    public function test_the_term_calendar_the_registrar_sets_drives_the_current_term(): void
+    {
+        $this->year([
+            'starts_on' => '2026-06-01', 'ends_on' => '2027-03-31',
+            'term_1_ends_on' => '2026-09-30', 'term_2_ends_on' => '2026-12-18',
+        ]);
+
+        SchoolCalendar::forget();
+
+        $this->assertSame(
+            ['term1' => '2026-09-30', 'term2' => '2026-12-18', 'term3' => '2027-03-31'],
+            SchoolCalendar::termBoundaries(),
+        );
+    }
+
+    public function test_an_unset_term_calendar_is_reported_rather_than_guessed(): void
+    {
+        $year = $this->year();
+
+        $this->assertFalse($year->hasTermCalendar());
+        $this->assertNull(SchoolCalendar::termBoundaries()['term1']);
+    }
+
+    /**
+     * The mockup carried an EOSY_CLOSING school-year status. It is deliberately
+     * not one of the three: end-of-year already has its own workflow, and a
+     * second school-wide mode is one more thing every screen has to understand.
+     */
+    public function test_there_are_three_school_year_statuses_and_no_eosy_mode(): void
+    {
+        $this->assertSame(
+            ['planning', 'active', 'closed'],
+            array_keys(SchoolYear::STATUS_LABELS),
+        );
+    }
+
+    /* ---------------- 2. enrollment periods ---------------- */
+
+    public function test_an_unset_window_is_open_because_nobody_has_closed_it(): void
+    {
+        $this->year();
+        SchoolCalendar::forget();
+
+        $this->assertTrue(SchoolCalendar::periodIsOpen(EnrollmentPeriod::RE_ENROLLMENT));
+        $this->assertNull(SchoolCalendar::periodClosedMessage(EnrollmentPeriod::RE_ENROLLMENT));
+    }
+
+    public function test_a_window_state_is_derived_from_its_dates(): void
+    {
+        $year = $this->year();
+
+        $scheduled = EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::RESERVATION,
+            'opens_on' => now()->addWeek(), 'closes_on' => now()->addWeeks(3),
+        ]);
+        $open = EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::REGULAR,
+            'opens_on' => now()->subDay(), 'closes_on' => now()->addDay(),
+        ]);
+        $closed = EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::LATE,
+            'opens_on' => now()->subWeeks(3), 'closes_on' => now()->subWeek(),
+        ]);
+        $unset = EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::RE_ENROLLMENT,
+        ]);
+
+        $this->assertSame(EnrollmentPeriod::SCHEDULED, $scheduled->state());
+        $this->assertSame(EnrollmentPeriod::OPEN, $open->state());
+        $this->assertSame(EnrollmentPeriod::CLOSED, $closed->state());
+        $this->assertSame(EnrollmentPeriod::UNSET, $unset->state(), 'no dates is not the same as closed');
+    }
+
+    public function test_a_window_needs_both_ends_or_neither(): void
+    {
+        $year = $this->year();
+
+        $this->actingAs($this->registrar())
+            ->postJson("/registrar/settings/years/{$year->id}/periods", [
+                'period_key' => EnrollmentPeriod::REGULAR, 'opens_on' => '2027-05-04',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('closes_on');
+
+        $this->actingAs($this->registrar())
+            ->postJson("/registrar/settings/years/{$year->id}/periods", [
+                'period_key' => EnrollmentPeriod::REGULAR, 'opens_on' => '2027-06-12', 'closes_on' => '2027-05-04',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('closes_on');
+    }
+
+    public function test_clearing_both_dates_removes_the_window_rather_than_storing_a_blank_one(): void
+    {
+        $year = $this->year();
+        EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::REGULAR,
+            'opens_on' => '2027-05-04', 'closes_on' => '2027-06-12',
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->postJson("/registrar/settings/years/{$year->id}/periods", [
+                'period_key' => EnrollmentPeriod::REGULAR, 'opens_on' => null, 'closes_on' => null,
+            ])
+            ->assertOk();
+
+        $this->assertSame(0, $year->periods()->count());
+    }
+
+    /**
+     * The one gate Settings puts on a family action — and the message names the
+     * dates, because "enrollment is closed" with no date is what generates a
+     * phone call.
+     */
+    public function test_a_closed_window_says_which_dates_it_ran_between(): void
+    {
+        $year = $this->year();
+
+        EnrollmentPeriod::create([
+            'school_year_id' => $year->id, 'period_key' => EnrollmentPeriod::RE_ENROLLMENT,
+            'opens_on' => now()->subWeeks(3), 'closes_on' => now()->subWeek(),
+        ]);
+
+        SchoolCalendar::forget();
+
+        $message = SchoolCalendar::periodClosedMessage(EnrollmentPeriod::RE_ENROLLMENT);
+
+        $this->assertNotNull($message);
+        $this->assertStringContainsString(now()->subWeek()->format('F j, Y'), $message);
+        $this->assertStringContainsString('Registrar', $message);
+    }
+
+    /**
+     * Money stays with Accounting. The mockup tied a discount to Early
+     * Registration and a surcharge to Late Enrollment; a fee configured on this
+     * screen would be a figure the office that collects it never agreed.
+     */
+    public function test_a_window_carries_no_money(): void
+    {
+        $columns = Schema::getColumnListing('enrollment_periods');
+
+        foreach (['amount', 'discount', 'surcharge', 'fee', 'percent'] as $forbidden) {
+            foreach ($columns as $column) {
+                $this->assertStringNotContainsString($forbidden, $column, 'Accounting owns money, not Settings');
+            }
+        }
+    }
+
+    /* ---------------- 3. requirements ---------------- */
+
+    public function test_with_no_rules_the_derived_checklist_is_unchanged(): void
+    {
+        $application = AdmissionApplication::create([
+            'google_id' => 'g-1', 'google_email' => 'p@gmail.com', 'guardian_email' => 'p@gmail.com',
+            'first_name' => 'Ana', 'last_name' => 'Lim', 'grade_level' => 'jhs',
+            'applicant_type' => 'new', 'academic_year' => '2026-2027',
+        ]);
+
+        $keys = collect($application->documentChecklist())->pluck('key')->all();
+
+        $this->assertSame(['psa', 'photo', 'sf9'], $keys, 'an empty requirements table must change nothing');
+    }
+
+    public function test_a_configured_rule_adds_a_document_to_the_checklist(): void
+    {
+        DocumentRequirement::create([
+            'doc_key' => 'moral', 'grade_level' => 'Grade 7', 'is_required' => true,
+        ]);
+
+        SchoolCalendar::forget();
+
+        $application = AdmissionApplication::create([
+            'google_id' => 'g-2', 'google_email' => 'p2@gmail.com', 'guardian_email' => 'p2@gmail.com',
+            'first_name' => 'Ben', 'last_name' => 'Cruz', 'grade_level' => 'jhs',
+            'applicant_type' => 'new', 'academic_year' => '2026-2027',
+        ]);
+
+        $keys = collect($application->documentChecklist())->pluck('key')->all();
+
+        $this->assertContains('moral', $keys);
+    }
+
+    public function test_a_rule_can_mark_a_derived_document_optional(): void
+    {
+        DocumentRequirement::create(['doc_key' => 'photo', 'is_required' => false]);
+        SchoolCalendar::forget();
+
+        $application = AdmissionApplication::create([
+            'google_id' => 'g-3', 'google_email' => 'p3@gmail.com', 'guardian_email' => 'p3@gmail.com',
+            'first_name' => 'Cara', 'last_name' => 'Reyes', 'grade_level' => 'elem',
+            'applicant_type' => 'new', 'academic_year' => '2026-2027',
+        ]);
+
+        $photo = collect($application->documentChecklist())->firstWhere('key', 'photo');
+
+        $this->assertNotNull($photo);
+        $this->assertFalse($photo['required']);
+    }
+
+    /**
+     * A rule written against a narrow scope is a deliberate exception to the
+     * broad one. Reading them in any other order would make the exception
+     * unwritable.
+     */
+    public function test_the_most_specific_scope_wins(): void
+    {
+        DocumentRequirement::create(['doc_key' => 'moral', 'is_required' => true]);
+        DocumentRequirement::create(['doc_key' => 'moral', 'grade_level' => 'Grade 7', 'applicant_type' => 'new', 'is_required' => false]);
+
+        SchoolCalendar::forget();
+
+        $this->assertFalse(DocumentRequirement::forContext('Grade 7', 'new')['moral']);
+        $this->assertTrue(DocumentRequirement::forContext('Grade 9', 'transferee')['moral']);
+    }
+
+    /**
+     * SF10 moves registrar-to-registrar on an official request and is never
+     * collected from a family, so a checklist row for it would describe a
+     * submission that cannot happen.
+     */
+    public function test_sf10_cannot_be_configured_as_a_requirement(): void
+    {
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/requirements', ['doc_key' => 'sf10', 'is_required' => true])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('doc_key');
+
+        $this->assertNotContains('sf10', DocumentRequirement::CONFIGURABLE);
+        $this->assertArrayNotHasKey('sf10', DocumentRequirement::catalog());
+    }
+
+    public function test_a_requirement_rule_is_saved_and_removable(): void
+    {
+        $registrar = $this->registrar();
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/requirements', [
+                'doc_key' => 'moral', 'grade_level' => 'Grade 7', 'is_required' => true,
+            ])
+            ->assertOk();
+
+        $rule = DocumentRequirement::first();
+        $this->assertSame('Grade 7', $rule->grade_level);
+        $this->assertNull($rule->applicant_type, 'an omitted scope means every applicant');
+
+        $this->actingAs($registrar)
+            ->deleteJson("/registrar/settings/requirements/{$rule->id}")
+            ->assertOk();
+
+        $this->assertSame(0, DocumentRequirement::count());
+    }
+
+    /* ---------------- 4. notifications ---------------- */
+
+    /**
+     * The opposite of the `student_clearances` rule, and for the opposite
+     * reason: silence on a sign-off is nobody having looked, while silence here
+     * is nobody having changed anything.
+     */
+    public function test_a_notice_with_no_row_is_on(): void
+    {
+        $this->assertSame(0, NotificationSetting::count());
+
+        foreach (array_keys(NotificationSetting::CATALOG) as $key) {
+            $this->assertTrue(NotificationSetting::enabled($key), "{$key} must default to on");
+        }
+    }
+
+    public function test_turning_a_notice_off_is_recorded_at_warning_level(): void
+    {
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/notifications', ['setting_key' => 'document_reminder', 'enabled' => false])
+            ->assertOk();
+
+        SchoolCalendar::forget();
+        $this->assertFalse(NotificationSetting::enabled('document_reminder'));
+
+        $entry = AuditLog::where('kind', 'settings')->latest('id')->first();
+        $this->assertSame('warning', $entry->severity, 'families stop hearing something — that is more than an info line');
+    }
+
+    public function test_an_unknown_notification_key_is_refused(): void
+    {
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/notifications', ['setting_key' => 'send_everything', 'enabled' => false])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('setting_key');
+    }
+
+    /* ---------------- 5. my profile ---------------- */
+
+    public function test_changing_a_password_needs_the_current_one(): void
+    {
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/password', [
+                'current_password' => 'wrong-one',
+                'password' => 'NewPass123', 'password_confirmation' => 'NewPass123',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('current_password');
+    }
+
+    public function test_a_new_password_must_be_different_and_strong(): void
+    {
+        $registrar = $this->registrar();
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/password', [
+                'current_password' => 'password',
+                'password' => 'password', 'password_confirmation' => 'password',
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/password', [
+                'current_password' => 'password',
+                'password' => 'alllowercase1', 'password_confirmation' => 'alllowercase1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('password');
+    }
+
+    public function test_a_password_change_is_applied_and_audited(): void
+    {
+        $registrar = $this->registrar();
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/password', [
+                'current_password' => 'password',
+                'password' => 'BrandNew123', 'password_confirmation' => 'BrandNew123',
+            ])
+            ->assertOk();
+
+        $this->assertTrue(Hash::check('BrandNew123', $registrar->fresh()->password));
+        $this->assertNotNull(AuditLog::where('kind', 'settings')->where('action', 'Password changed')->first());
+    }
+
+    /* ---------------- the global search ---------------- */
+
+    public function test_the_search_refuses_a_query_too_short_to_be_one(): void
+    {
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/search?q=c')
+            ->assertOk()
+            ->json();
+
+        $this->assertTrue($payload['too_short']);
+        $this->assertSame(0, $payload['total']);
+    }
+
+    public function test_the_search_finds_a_learner_by_name_number_and_lrn(): void
+    {
+        Section::create([
+            'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
+            'name' => 'St. Agnes', 'capacity' => 40, 'min_students' => 1,
+        ]);
+
+        Student::create([
+            'student_no' => '2026-00042', 'lrn' => '107922100774',
+            'first_name' => 'Bernadette', 'last_name' => 'Santos', 'gender' => 'Female',
+            'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
+            'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
+        ]);
+
+        foreach (['bernadette', '2026-00042', '107922100774', 'SANTOS'] as $term) {
+            $payload = $this->actingAs($this->registrar())
+                ->getJson('/registrar/search?q='.urlencode($term))
+                ->assertOk()
+                ->json();
+
+            $learners = collect($payload['groups'])->firstWhere('label', 'Learners');
+
+            $this->assertNotNull($learners, "no learner group for '{$term}'");
+            $this->assertSame('Santos, Bernadette', $learners['rows'][0]['title']);
+            $this->assertSame('records', $learners['tab'], 'a learner hit points at Student Records');
+        }
+    }
+
+    public function test_the_search_is_scoped_to_the_active_school_year(): void
+    {
+        Student::create([
+            'student_no' => '2019-00001', 'first_name' => 'Older', 'last_name' => 'Alumnus',
+            'academic_year' => '2019-2020', 'grade_level' => 'Grade 8',
+            'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
+        ]);
+
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/search?q=alumnus')
+            ->assertOk()
+            ->json();
+
+        $this->assertSame(0, $payload['total']);
+    }
+
+    public function test_a_search_wildcard_is_escaped_rather_than_matching_everything(): void
+    {
+        Student::create([
+            'student_no' => '2026-00001', 'first_name' => 'Juan', 'last_name' => 'Cruz',
+            'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
+            'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
+        ]);
+
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/search?q=%25%25')
+            ->assertOk()
+            ->json();
+
+        $this->assertSame(0, $payload['total'], 'a percent sign is a character to search for, not a wildcard');
+    }
+
+    /**
+     * The search returns pointers and never a way to change anything — picking
+     * a result navigates to the screen that owns that record.
+     */
+    public function test_the_search_route_is_read_only(): void
+    {
+        $search = collect(Route::getRoutes())->first(fn ($r) => $r->getName() === 'registrar.search');
+
+        $this->assertNotNull($search);
+        $this->assertSame(['GET', 'HEAD'], $search->methods());
+    }
+}

@@ -1,0 +1,423 @@
+<?php
+
+namespace App\Http\Controllers\Registrar;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\DocumentRequirement;
+use App\Models\EnrollmentPeriod;
+use App\Models\NotificationSetting;
+use App\Models\SchoolYear;
+use App\Support\SchoolCalendar;
+use App\Support\SettingsPresenter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * School-wide settings — the rules every other module reads.
+ *
+ * **This controller writes rules and performs no operation.** Nothing here
+ * enrolls a learner, assesses a peso, or clears an office; it records when the
+ * school year runs, when each window is open, what documents are asked for, and
+ * which notices go out. The modules that do the work read those answers through
+ * {@see SchoolCalendar}.
+ *
+ * Every write is audited under the `settings` kind, because these are decisions
+ * that change behaviour for everybody at once — moving the active school year
+ * re-files the entire application, and an unexplained change to it is the kind
+ * of thing somebody has to be able to trace back.
+ */
+class SettingsController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        return response()->json([
+            'ok' => true,
+            'settings' => SettingsPresenter::payload(request()->user()),
+        ]);
+    }
+
+    /* ---------------- School years and terms ---------------- */
+
+    public function storeYear(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'academic_year' => ['required', 'string', 'regex:/^\d{4}-\d{4}$/', 'unique:school_years,academic_year'],
+        ], [
+            'academic_year.regex' => 'Use the form 2027-2028.',
+            'academic_year.unique' => 'That school year already exists.',
+        ]);
+
+        // A year has to run forwards and be one year long — 2027-2029 is a
+        // typo, and filing a register under it is not something anyone would
+        // notice until the following June.
+        [$from, $to] = array_map('intval', explode('-', $validated['academic_year']));
+
+        if ($to !== $from + 1) {
+            throw ValidationException::withMessages([
+                'academic_year' => 'A school year spans two consecutive years — '.$from.'-'.($from + 1).'.',
+            ]);
+        }
+
+        $year = SchoolYear::create([
+            'academic_year' => $validated['academic_year'],
+            'status' => SchoolYear::PLANNING,
+            'updated_by' => $request->user()->id,
+        ]);
+
+        AuditLog::record(
+            'School year '.$year->academic_year.' created (Planning)',
+            'Settings — School Year',
+            'settings',
+            'info',
+        );
+
+        return $this->fresh('S.Y. '.$year->academic_year.' added. It stays in Planning until you activate it.');
+    }
+
+    public function updateYear(Request $request, SchoolYear $year): JsonResponse
+    {
+        $validated = $request->validate([
+            'starts_on' => ['nullable', 'date'],
+            'ends_on' => ['nullable', 'date'],
+            'term_1_ends_on' => ['nullable', 'date'],
+            'term_2_ends_on' => ['nullable', 'date'],
+            'eosy_starts_on' => ['nullable', 'date'],
+            'eosy_ends_on' => ['nullable', 'date'],
+        ]);
+
+        self::assertChronology($validated);
+
+        $before = $year->only(array_keys($validated));
+        $year->fill($validated);
+        $year->updated_by = $request->user()->id;
+        $year->save();
+
+        $changes = collect($validated)
+            ->filter(fn ($value, $key) => (string) $value !== (string) ($before[$key] instanceof \DateTimeInterface ? $before[$key]->format('Y-m-d') : $before[$key]))
+            ->keys()
+            ->map(fn (string $key) => str_replace('_', ' ', $key))
+            ->implode(', ');
+
+        if ($changes !== '') {
+            AuditLog::record(
+                'School year '.$year->academic_year.' calendar updated — '.$changes,
+                'Settings — School Year',
+                'settings',
+                'info',
+            );
+        }
+
+        return $this->fresh('Calendar saved for S.Y. '.$year->academic_year.'.');
+    }
+
+    /**
+     * Make one school year the active one.
+     *
+     * **This moves the whole application.** `config('mmsc.academic_year')`
+     * resolves to the active year at boot, so every roster, every clearance
+     * matrix and every export re-files itself the moment this is written. It is
+     * therefore a deliberate act with a confirmation on the screen, logged at
+     * warning level, and it demotes whatever was active inside the same
+     * transaction — two active years would leave the system reading whichever
+     * the database happened to return first.
+     */
+    public function activateYear(Request $request, SchoolYear $year): JsonResponse
+    {
+        if ($year->status === SchoolYear::CLOSED) {
+            throw ValidationException::withMessages([
+                'status' => 'A closed school year cannot be reactivated. Create the next year instead.',
+            ]);
+        }
+
+        $previous = SchoolYear::where('status', SchoolYear::ACTIVE)->where('id', '!=', $year->id)->first();
+
+        DB::transaction(function () use ($year, $previous, $request) {
+            $previous?->forceFill(['status' => SchoolYear::CLOSED, 'updated_by' => $request->user()->id])->save();
+            $year->forceFill(['status' => SchoolYear::ACTIVE, 'updated_by' => $request->user()->id])->save();
+        });
+
+        AuditLog::record(
+            'Active school year set to '.$year->academic_year
+                .($previous ? ' — '.$previous->academic_year.' closed' : '')
+                .'. Every module now files under the new year.',
+            'Settings — School Year',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('S.Y. '.$year->academic_year.' is now the active school year.');
+    }
+
+    public function updateYearStatus(Request $request, SchoolYear $year): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in([SchoolYear::PLANNING, SchoolYear::CLOSED])],
+        ], [
+            'status.in' => 'Use Activate to make a year active — it has to close the previous one at the same time.',
+        ]);
+
+        if ($year->status === $validated['status']) {
+            throw ValidationException::withMessages(['status' => 'That is already the status.']);
+        }
+
+        $was = $year->statusLabel();
+        $year->forceFill(['status' => $validated['status'], 'updated_by' => $request->user()->id])->save();
+
+        AuditLog::record(
+            'School year '.$year->academic_year.': '.$was.' → '.$year->statusLabel(),
+            'Settings — School Year',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('S.Y. '.$year->academic_year.' is now '.strtolower($year->statusLabel()).'.');
+    }
+
+    /* ---------------- Enrollment periods ---------------- */
+
+    /**
+     * Set one window's dates.
+     *
+     * Clearing both dates removes the window rather than storing a blank one:
+     * an unset window and a window with no dates are the same fact, and keeping
+     * a row for it would mean two ways to say it.
+     */
+    public function savePeriod(Request $request, SchoolYear $year): JsonResponse
+    {
+        $validated = $request->validate([
+            'period_key' => ['required', Rule::in(array_keys(EnrollmentPeriod::PERIOD_LABELS))],
+            'opens_on' => ['nullable', 'date'],
+            'closes_on' => ['nullable', 'date'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $opens = $validated['opens_on'] ?? null;
+        $closes = $validated['closes_on'] ?? null;
+
+        if ((bool) $opens !== (bool) $closes) {
+            throw ValidationException::withMessages([
+                'closes_on' => 'Give both dates or neither — a window with one end is not a window.',
+            ]);
+        }
+
+        if ($opens && $closes && $closes < $opens) {
+            throw ValidationException::withMessages([
+                'closes_on' => 'The closing date cannot be before the opening date.',
+            ]);
+        }
+
+        $label = EnrollmentPeriod::PERIOD_LABELS[$validated['period_key']];
+
+        if (! $opens) {
+            $year->periods()->where('period_key', $validated['period_key'])->delete();
+
+            AuditLog::record(
+                $label.' window cleared for '.$year->academic_year,
+                'Settings — Enrollment Periods',
+                'settings',
+                'info',
+            );
+
+            return $this->fresh($label.' window cleared.');
+        }
+
+        $year->periods()->updateOrCreate(
+            ['period_key' => $validated['period_key']],
+            ['opens_on' => $opens, 'closes_on' => $closes, 'note' => $validated['note'] ?? null],
+        );
+
+        AuditLog::record(
+            $label.' set to '.$opens.' – '.$closes.' for '.$year->academic_year,
+            'Settings — Enrollment Periods',
+            'settings',
+            'info',
+        );
+
+        return $this->fresh($label.' window saved.');
+    }
+
+    /* ---------------- Document requirements ---------------- */
+
+    public function saveRequirement(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'doc_key' => ['required', Rule::in(DocumentRequirement::CONFIGURABLE)],
+            'grade_level' => ['nullable', 'string', 'max:40'],
+            'applicant_type' => ['nullable', Rule::in(array_keys(DocumentRequirement::APPLICANT_TYPES))],
+            'is_required' => ['required', 'boolean'],
+        ], [
+            'doc_key.in' => 'That document cannot be configured here. SF10 in particular moves registrar-to-registrar '
+                .'and is never collected from a family — it is tracked in Student Records instead.',
+        ]);
+
+        // Both scopes are nullable and the client omits them entirely rather
+        // than sending null, so read them with a default — `?:` on a missing
+        // key is a notice, and a rule silently filed under the wrong scope is
+        // worse than a refusal.
+        $requirement = DocumentRequirement::updateOrCreate(
+            [
+                'doc_key' => $validated['doc_key'],
+                'grade_level' => ($validated['grade_level'] ?? null) ?: null,
+                'applicant_type' => ($validated['applicant_type'] ?? null) ?: null,
+            ],
+            ['is_required' => $validated['is_required']],
+        );
+
+        AuditLog::record(
+            $requirement->documentName().' — '.$requirement->scopeLabel().': '
+                .($requirement->is_required ? 'Required' : 'Optional'),
+            'Settings — Requirements',
+            'settings',
+            'info',
+        );
+
+        return $this->fresh('Requirement saved.');
+    }
+
+    public function deleteRequirement(DocumentRequirement $requirement): JsonResponse
+    {
+        $name = $requirement->documentName();
+        $scope = $requirement->scopeLabel();
+        $requirement->delete();
+
+        AuditLog::record(
+            $name.' — '.$scope.': rule removed, the derived default applies again',
+            'Settings — Requirements',
+            'settings',
+            'info',
+        );
+
+        return $this->fresh('Rule removed. That document falls back to the system default.');
+    }
+
+    /* ---------------- Notifications ---------------- */
+
+    public function saveNotification(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'setting_key' => ['required', Rule::in(array_keys(NotificationSetting::CATALOG))],
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $setting = NotificationSetting::updateOrCreate(
+            ['setting_key' => $validated['setting_key']],
+            ['enabled' => $validated['enabled'], 'updated_by' => $request->user()->id],
+        );
+
+        AuditLog::record(
+            $setting->label().' notifications turned '.($setting->enabled ? 'on' : 'off'),
+            'Settings — Notifications',
+            'settings',
+            // Switching a notice off means families stop hearing something they
+            // used to. That is worth more than an info line in the log.
+            $setting->enabled ? 'info' : 'warning',
+        );
+
+        return $this->fresh($setting->label().' turned '.($setting->enabled ? 'on' : 'off').'.');
+    }
+
+    /* ---------------- My profile ---------------- */
+
+    public function updatePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'regex:/[A-Z]/', 'regex:/\d/'],
+        ], [
+            'password.regex' => 'Use at least one capital letter and one number.',
+            'password.confirmed' => 'The two new passwords do not match.',
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => 'That is not your current password.',
+            ]);
+        }
+
+        if (Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => 'Choose a password you have not been using.',
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => false,
+        ])->save();
+
+        AuditLog::record('Password changed', $user->name, 'settings', 'warning');
+
+        return $this->fresh('Password updated.');
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * The dates have to describe a year that runs forwards, and the terms have
+     * to sit inside it. Checked here rather than field by field because the
+     * rule is about the relationships, and reporting "term 2 ends before term
+     * 1" is more use than six independent date validations.
+     *
+     * @param  array<string, mixed>  $dates
+     */
+    private static function assertChronology(array $dates): void
+    {
+        $at = fn (string $key) => filled($dates[$key] ?? null) ? $dates[$key] : null;
+
+        $start = $at('starts_on');
+        $end = $at('ends_on');
+        $t1 = $at('term_1_ends_on');
+        $t2 = $at('term_2_ends_on');
+        $eosyStart = $at('eosy_starts_on');
+        $eosyEnd = $at('eosy_ends_on');
+
+        if ($start && $end && $end <= $start) {
+            throw ValidationException::withMessages(['ends_on' => 'The school year has to end after it starts.']);
+        }
+
+        if ($t1 && $t2 && $t2 <= $t1) {
+            throw ValidationException::withMessages(['term_2_ends_on' => 'Term 2 has to end after Term 1.']);
+        }
+
+        foreach (['term_1_ends_on' => $t1, 'term_2_ends_on' => $t2] as $field => $value) {
+            if ($value && $start && $value <= $start) {
+                throw ValidationException::withMessages([$field => 'That falls before the school year starts.']);
+            }
+
+            if ($value && $end && $value >= $end) {
+                throw ValidationException::withMessages([$field => 'That falls on or after the school year ends. Term 3 ends with the year.']);
+            }
+        }
+
+        if ($eosyStart && $eosyEnd && $eosyEnd < $eosyStart) {
+            throw ValidationException::withMessages(['eosy_ends_on' => 'The end-of-year window has to close after it opens.']);
+        }
+
+        if ($eosyStart && $start && $eosyStart < $start) {
+            throw ValidationException::withMessages(['eosy_starts_on' => 'End-of-year cannot begin before the school year does.']);
+        }
+    }
+
+    /**
+     * Every mutation answers with the whole re-derived screen, the same shape
+     * `index()` seeds — so the Settings tab can never drift from what a fresh
+     * load would show.
+     */
+    private function fresh(string $message): JsonResponse
+    {
+        SchoolCalendar::forget();
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'settings' => SettingsPresenter::payload(request()->user()),
+        ]);
+    }
+}

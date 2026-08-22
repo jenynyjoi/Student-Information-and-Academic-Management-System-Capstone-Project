@@ -52,6 +52,19 @@ final class FamilyPortalPresenter
             'library' => self::library($student),
             'canteen' => self::canteen($student),
             'portal_choice' => self::portalChoice($student),
+
+            /*
+             * Next school year. Null until the Registrar's year-end rollover
+             * reaches this learner — the screen says re-enrollment is not open
+             * yet rather than inventing a date, the same "an empty list is a
+             * legitimate answer" rule the to-do card follows.
+             *
+             * Deliberately its own presenter: this one answers "what does the
+             * school hold about my child *now*", and that one answers "what
+             * happens next year", which needs a narrower view of clearance than
+             * self::clearance() gives.
+             */
+            'reenrollment' => ReenrollmentPresenter::for($student),
         ];
     }
 

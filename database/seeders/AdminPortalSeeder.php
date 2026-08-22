@@ -2,17 +2,17 @@
 
 namespace Database\Seeders;
 
-use App\Models\AccessRequest;
 use App\Models\AuditLog;
 use App\Models\Capability;
 use App\Models\RolePermission;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
 class AdminPortalSeeder extends Seeder
 {
     /**
-     * @param  Collection<string, \App\Models\User>  $users  Seeded users keyed by email.
+     * @param  Collection<string, User>  $users  Seeded users keyed by email.
      */
     public function run(Collection $users): void
     {
@@ -64,37 +64,12 @@ class AdminPortalSeeder extends Seeder
         $teacherSuspended = $users->get('jalcantara@mmsc.edu.ph');
 
         AccessRequest::query()->delete();
-        AccessRequest::create([
-            'type' => 'new_account',
-            'subject_name' => 'Cheryl A. Domingo',
-            'detail' => 'Teacher account for Grade 7 - Bonifacio, effective 03 Aug 2026',
-            'requested_by' => 'Lorna Villanueva (Principal)',
-            'status' => 'pending',
-        ]);
-        AccessRequest::create([
-            'type' => 'password_reset',
-            'subject_user_id' => $teacherSuspended?->id,
-            'subject_name' => $teacherSuspended?->name ?? 'Annalyn P. Reyes',
-            'detail' => 'Account auto-locked after 10 failed attempts - asks for a reset link',
-            'requested_by' => 'self-service request',
-            'status' => 'pending',
-        ]);
-        $teacher = $users->get('msy@mmsc.edu.ph');
-        AccessRequest::create([
-            'type' => 'role_change',
-            'subject_user_id' => $teacher?->id,
-            'subject_name' => $teacher?->name ?? 'Mark Anthony Sy',
-            'detail' => 'Add Class Adviser sign-off rights for Grade 5 - Mabini',
-            'requested_by' => $registrar?->name.' (Registrar)',
-            'status' => 'pending',
-        ]);
-        AccessRequest::create([
-            'type' => 'deactivation',
-            'subject_name' => 'Ronel T. Aquino',
-            'detail' => 'Resigned 30 Jun 2026 - revoke access, keep records for audit',
-            'requested_by' => 'HR endorsement',
-            'status' => 'pending',
-        ]);
+        /*
+         * The four fixture access requests are gone with the screen they fed.
+         * Nothing in the application ever created one — the queue could only
+         * ever show seeded rows, which is a mockup with a table behind it.
+         * See the note in CLAUDE.md for what a real one would need.
+         */
 
         AuditLog::query()->delete();
         $history = [

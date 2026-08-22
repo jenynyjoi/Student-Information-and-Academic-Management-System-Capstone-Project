@@ -65,6 +65,72 @@ final class RegistrarClearancePresenter
     ];
 
     /** @return array<string, mixed> */
+    /**
+     * The matrix with no learners in it — the seed for a Clearance Sign-Off
+     * tab nobody has opened yet; see {@see SectioningPresenter::blank()}.
+     *
+     * The office lists are real, because they are derived from config and cost
+     * no query, and because the six-plus-one structure is the one thing on this
+     * screen that must never be wrong even momentarily.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(string $academicYear): array
+    {
+        $preceding = SchoolHeadClearance::precedingOffices();
+
+        return [
+            'academic_year' => $academicYear,
+            'preceding' => self::officeChrome($preceding),
+            'final' => self::finalChrome(),
+            'preceding_count' => count($preceding),
+            'total_count' => count($preceding) + 1,
+            'rows' => [],
+            'tally' => [],
+            'stats' => [
+                'learners' => 0,
+                'cleared' => 0,
+                'pending' => 0,
+                'on_hold' => 0,
+                'ready_for_head' => 0,
+            ],
+            'filters' => [
+                'sections' => [],
+                'grade_levels' => [],
+                'strands' => [],
+                'shs_levels' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $preceding
+     * @return array<int, array<string, mixed>>
+     */
+    private static function officeChrome(array $preceding): array
+    {
+        return collect($preceding)
+            ->map(fn (string $label, string $key) => [
+                'key' => $key,
+                'label' => $label,
+                'short' => self::CHROME[$key]['short'] ?? $label,
+                'icon' => self::CHROME[$key]['icon'] ?? 'solar:check-circle-bold',
+            ])
+            ->values()->all();
+    }
+
+    /** @return array<string, mixed> */
+    private static function finalChrome(): array
+    {
+        return [
+            'key' => SchoolHeadClearance::DEPARTMENT,
+            'label' => (string) config('mmsc.clearance.departments.school_head', 'School Head'),
+            'short' => self::CHROME['school_head']['short'],
+            'icon' => self::CHROME['school_head']['icon'],
+            'note' => 'Final Sign-Off',
+        ];
+    }
+
     public static function payload(string $academicYear): array
     {
         $students = self::students($academicYear);
@@ -77,22 +143,8 @@ final class RegistrarClearancePresenter
 
             // The six, then the seventh — kept in separate keys so no view can
             // accidentally render them as one flat list of peers.
-            'preceding' => collect($preceding)
-                ->map(fn (string $label, string $key) => [
-                    'key' => $key,
-                    'label' => $label,
-                    'short' => self::CHROME[$key]['short'] ?? $label,
-                    'icon' => self::CHROME[$key]['icon'] ?? 'solar:check-circle-bold',
-                ])
-                ->values()->all(),
-
-            'final' => [
-                'key' => SchoolHeadClearance::DEPARTMENT,
-                'label' => (string) config('mmsc.clearance.departments.school_head', 'School Head'),
-                'short' => self::CHROME['school_head']['short'],
-                'icon' => self::CHROME['school_head']['icon'],
-                'note' => 'Final Sign-Off',
-            ],
+            'preceding' => self::officeChrome($preceding),
+            'final' => self::finalChrome(),
 
             'preceding_count' => count($preceding),
             'total_count' => count($preceding) + 1,

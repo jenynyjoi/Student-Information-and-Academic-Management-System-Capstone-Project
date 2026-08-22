@@ -31,6 +31,7 @@ class User extends Authenticatable
         'staff_title',
         'status',
         'mfa_enabled',
+        'teaching_grade_levels',
         'last_login_at',
         'must_change_password',
         'password_changed_at',
@@ -51,12 +52,40 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    /**
+     * Whether this teacher is recorded as taking the given grade level.
+     *
+     * **A teacher with nothing recorded is treated as appropriate for any
+     * grade**, not as appropriate for none. The column was added after the
+     * staff were, and an adviser picker that silently dropped every existing
+     * teacher would be worse than one that cannot sort them yet.
+     */
+    public function teachesGrade(?string $gradeLevel): bool
+    {
+        $levels = (array) ($this->teaching_grade_levels ?? []);
+
+        if ($levels === [] || blank($gradeLevel)) {
+            return true;
+        }
+
+        return in_array($gradeLevel, $levels, true);
+    }
+
+    /** `Grade 11, Grade 12`, or null when nothing has been recorded. */
+    public function teachingGradesLabel(): ?string
+    {
+        $levels = (array) ($this->teaching_grade_levels ?? []);
+
+        return $levels === [] ? null : implode(', ', $levels);
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'mfa_enabled' => 'boolean',
+            'teaching_grade_levels' => 'array',
             'last_login_at' => 'datetime',
             'must_change_password' => 'boolean',
             'password_changed_at' => 'datetime',

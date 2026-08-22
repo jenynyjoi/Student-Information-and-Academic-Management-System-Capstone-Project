@@ -21,6 +21,40 @@ final class RecordTransferPresenter
     /**
      * @return array<string, mixed>
      */
+    /**
+     * {@see payload()}'s shape with no requests in it — the seed for a
+     * Document Requests tab nobody has opened yet. The two directions cost
+     * eight round trips together (the learner picker alone walks the roster),
+     * and this tab is not the one the Registrar lands on.
+     *
+     * The config-driven vocabularies are real rather than blanked: they cost
+     * no query, and the "New outbound request" modal is reachable from the
+     * Student Records drawer before this tab has ever been opened.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(): array
+    {
+        return [
+            'outbound' => ['rows' => [], 'count' => 0, 'overdue' => 0],
+            'inbound' => [
+                'rows' => [],
+                'count' => 0,
+                'blocked' => 0,
+                'filters' => [
+                    ['key' => 'All', 'label' => 'All', 'count' => 0],
+                    ['key' => 'Clear', 'label' => 'Clear to Release', 'count' => 0],
+                    ['key' => 'Blocked', 'label' => 'Blocked by Clearance', 'count' => 0],
+                    ['key' => 'Closed', 'label' => 'Closed', 'count' => 0],
+                ],
+            ],
+            'documents' => config('mmsc.documents.transfer_documents', []),
+            'methods' => config('mmsc.documents.transfer_methods', []),
+            'reasons' => config('mmsc.documents.outbound_reasons', []),
+            'learners' => [],
+        ];
+    }
+
     public static function payload(): array
     {
         return [

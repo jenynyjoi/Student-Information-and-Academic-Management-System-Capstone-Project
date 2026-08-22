@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Adviser;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentClearance;
+use App\Support\AdviserClearance;
 use App\Support\AdviserPortalPresenter;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -107,6 +110,112 @@ class AdviserClearanceController extends Controller
             $student,
             $student->fullName().' — Class Adviser clearance signed off.'
         );
+    }
+
+    /**
+     * The year-end sweep: attest the checklist once for the class, clear
+     * everyone eligible, and hold back everyone who needs looking at.
+     *
+     * **"Clear eligible", never "clear all".** The distinction is the whole
+     * safeguard. A learner mid-withdrawal, off the roster, under a deliberate
+     * hold, or with no submitted result stays pending and is named back to the
+     * adviser — see {@see AdviserClearance} for why this office gets a batch at
+     * all when the other five deliberately do not.
+     *
+     * Eligibility is **re-derived here**, per learner, at the moment of
+     * writing. The screen's own count is a courtesy; a result submitted or a
+     * withdrawal filed while the page sat open is caught by this pass rather
+     * than swept over by a stale list the browser sent up.
+     */
+    public function batchClear(Request $request, Section $section): JsonResponse
+    {
+        AdviserPortalController::assertOwnSection($request, $section);
+
+        $data = $request->validate([
+            'checklist' => ['required', 'array'],
+            'checklist.*' => ['boolean'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'checklist.required' => 'Attest the adviser checklist before clearing the class.',
+        ]);
+
+        // The attestation is re-checked against config, exactly as the
+        // individual sign-off does: the client cannot assert its own
+        // completeness by sending a shorter list.
+        $attested = collect($data['checklist'])
+            ->filter(fn ($v) => (bool) $v)
+            ->keys()
+            ->flip()
+            ->map(fn () => true)
+            ->all();
+
+        $missing = AdviserClearance::missingChecklist($attested);
+
+        if ($missing !== []) {
+            throw ValidationException::withMessages([
+                'checklist' => 'Attest every adviser item first — still outstanding: '.implode('; ', $missing).'.',
+            ]);
+        }
+
+        $section->load(['students.clearances', 'students.withdrawals', 'students.reportCards']);
+
+        $signed = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($section, $request, $attested, $data, &$signed, &$skipped) {
+            foreach ($section->students as $student) {
+                // Read, never create, until we know we are going to write. A
+                // row conjured for a learner the sweep then skips would put
+                // "we have not decided" into the database as though it were a
+                // decision — the same reason nothing pre-creates the seven
+                // office rows at enrollment.
+                $existing = $student->clearanceFor(AdviserClearance::DEPARTMENT);
+
+                if ($existing?->status === StudentClearance::CLEARED) {
+                    continue;
+                }
+
+                $held = AdviserClearance::ineligibility($student, $existing);
+
+                if ($held !== null) {
+                    $skipped[] = ['name' => $student->fullName()] + $held;
+
+                    continue;
+                }
+
+                $row = self::row($student);
+
+                $row->forceFill([
+                    'status' => StudentClearance::CLEARED,
+                    'reason' => $data['remarks'] ?? null,
+                    // The evidence is stored per learner, the same shape the
+                    // individual sign-off writes — entered once, not weakened.
+                    'checklist' => $attested,
+                    'updated_by' => $request->user()->id,
+                ])->save();
+
+                $signed[] = $student->fullName();
+
+                // Per learner as well as per batch: a learner's own audit trail
+                // has to show who cleared them and when, and StudentRecords
+                // reads that trail by student number.
+                $this->log($student, 'Class Adviser clearance signed off (year-end sweep)');
+            }
+        });
+
+        AuditLog::record(
+            'Year-end adviser clearance swept '.$section->displayName().' — '
+                .count($signed).' learner(s) cleared, '.count($skipped).' held for review',
+            $section->displayName(),
+            'adviser',
+        );
+
+        $message = $signed === []
+            ? 'Nobody was eligible for sign-off — '.count($skipped).' learner(s) need attention first.'
+            : count($signed).' learner(s) cleared'
+                .($skipped === [] ? '.' : ', '.count($skipped).' held for review.');
+
+        return $this->freshSection($request, $section, $message, $skipped);
     }
 
     /**
@@ -210,6 +319,31 @@ class AdviserClearanceController extends Controller
         return response()->json([
             'ok' => true,
             'message' => $message,
+            'portal' => AdviserPortalPresenter::payload($request->user(), AdviserPortalController::academicYear()),
+        ]);
+    }
+
+    /**
+     * The batch equivalent, plus the learners it held back.
+     *
+     * Deliberately does NOT fan a family broadcast out per learner: with
+     * `SyncBroadcast` being `ShouldBroadcastNow`, a forty-two learner sweep
+     * would fire forty-two synchronous channel calls inside one request — the
+     * same reason Sectioning's bulk actions do not either. Families pick the
+     * change up on their next load or their own next targeted sync.
+     *
+     * @param  array<int, array<string, string>>  $skipped
+     */
+    private function freshSection(Request $request, Section $section, string $message, array $skipped): JsonResponse
+    {
+        RealtimeSync::adviser($request->user(), [RealtimeSync::ADVISER_CLEARANCE]);
+        RealtimeSync::registrar([RealtimeSync::STUDENT_RECORDS, RealtimeSync::DOCUMENT_REQUESTS]);
+        RealtimeSync::schoolHead([RealtimeSync::SCHOOL_HEAD_CLEARANCE]);
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'skipped' => $skipped,
             'portal' => AdviserPortalPresenter::payload($request->user(), AdviserPortalController::academicYear()),
         ]);
     }

@@ -173,6 +173,70 @@ $navGroups = [
                 get hasRecord() { return this.rec !== null; },
                 get hasChildren() { return this.kids.length > 0; },
 
+                /* ---- Re-enrollment ----
+                 | Scoped to the child on screen, and every request carries
+                 | their id — ParentPortalController::childFor() 404s on a
+                 | learner that is not this guardian's.
+                 |
+                 | Clearance is shown here and gates NOTHING on this screen: a
+                 | family confirming they are returning is most useful to the
+                 | school before the account is settled. The design handoff
+                 | disabled the whole screen until "clearance 7 of 7" — see the
+                 | note in the markup for why that is inverted here.
+                 */
+                get reenroll() { return this.rec ? this.rec.reenrollment : null; },
+                reStrand: '',
+                reDeclineOpen: false,
+                reDeclineReason: '',
+                reBusy: false,
+                reError: '',
+
+                get reNeedsStrand() { return !!(this.reenroll && this.reenroll.needs_strand_choice); },
+                get reCanConfirm() {
+                    if (!this.reenroll || !this.reenroll.can_confirm || this.reBusy) return false;
+                    return this.reNeedsStrand ? !!this.reStrand : true;
+                },
+
+                async reSend(path, body) {
+                    if (this.reBusy || !this.activeChild.id) return;
+                    this.reBusy = true;
+                    this.reError = '';
+                    try {
+                        const res = await fetch(path, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ student_id: this.activeChild.id, ...(body || {}) }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            this.reError = Object.values(data.errors || {}).flat()[0]
+                                || data.message || 'That could not be saved.';
+                            this.reBusy = false;
+                            return;
+                        }
+                        window.location.reload();
+                    } catch (e) {
+                        this.reError = 'Could not reach the server. Please try again.';
+                        this.reBusy = false;
+                    }
+                },
+
+                confirmReenroll() {
+                    this.reSend('{{ route('portal.reenrollment.confirm') }}',
+                        this.reNeedsStrand ? { strand: this.reStrand } : {});
+                },
+                declineReenroll() {
+                    if (this.reDeclineReason.trim().length < 5) {
+                        this.reError = 'Please tell us briefly why.';
+                        return;
+                    }
+                    this.reSend('{{ route('portal.reenrollment.decline') }}', { reason: this.reDeclineReason.trim() });
+                },
+
                 // ============ REAL-TIME SYNC ============
                 // Reverb -> Echo -> here. The broadcast carries only a topic
                 // name (App\Support\RealtimeSync); this always re-fetches
@@ -1300,13 +1364,191 @@ $navGroups = [
                 </div>
 
                 {{-- RE-ENROLLMENT — not yet wired to real data; see DOCUMENTS above. --}}
+                {{-- ================= RE-ENROLLMENT =================
+                     Layout follows the design handoff; the LOGIC deliberately does
+                     not, in two places the handoff got backwards:
+
+                     1. It gated the whole screen on "clearance 7 of 7" with the
+                        proceed button dead. Confirming you are returning is the
+                        one thing a family can always do, and it is most useful to
+                        the school *before* the account is settled — refusing the
+                        answer would tell a family their child cannot come back
+                        when the truth is that an invoice is open. Clearance is
+                        shown here and gates the Registrar's finalization instead.
+                     2. Its five-step stepper (Reservation → Clearance →
+                        Requirements → Assessment → Enrolled) hard-coded a
+                        sequence that is not universal. The single "what's next"
+                        line is derived from the candidacy's real state.        --}}
                 <div x-show="screen === 'reenroll'" x-cloak class="flex flex-col gap-5">
-                    <x-coming-soon
-                        icon="solar:restart-square-bold"
-                        title="Re-enrollment — Coming Soon"
-                        note="Online re-enrollment for next school year isn't open in the portal yet. The Registrar's Office will announce when reservation opens."
-                    />
+
+                    {{-- Nothing to show until the year-end rollover reaches them.
+                         An invented "opens April 1" would be a date nobody set. --}}
+                    <template x-if="!reenroll">
+                        <x-coming-soon
+                            icon="solar:restart-square-bold"
+                            title="Re-enrollment isn't open yet"
+                            note="Once this learner's end-of-year result is approved, their place for next school year will appear here for you to confirm."
+                        />
+                    </template>
+
+                    <template x-if="reenroll">
+                        <div class="flex flex-col gap-5">
+                            {{-- Header: the incoming year and where they're going --}}
+                            <div class="flex flex-wrap items-center justify-between gap-5.5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+                                <div class="min-w-70">
+                                    <div class="text-[11px] font-semibold uppercase tracking-[.06em] text-slate-400">Incoming school year</div>
+                                    <h2 class="mt-1.75 text-[26px] font-bold tracking-[-.02em] text-slate-900 dark:text-white" x-text="'S.Y. ' + reenroll.to_academic_year"></h2>
+                                    <p class="mt-1.75 text-[12.5px] text-slate-500" x-text="reenroll.destination + ' · Continuing learner'"></p>
+                                    <p class="mt-2 text-[11px] text-slate-400">
+                                        End-of-year result: <strong class="text-slate-600 dark:text-slate-300" x-text="reenroll.outcome"></strong>
+                                    </p>
+                                </div>
+                                <div class="flex flex-col items-end gap-2.5">
+                                    <span class="rounded-full px-3.25 py-1.25 text-[11px] font-bold uppercase tracking-[.04em]"
+                                          :style="{ background: reenroll.status_bg, color: reenroll.status_fg }"
+                                          x-text="reenroll.status_label"></span>
+                                    <span class="max-w-60 text-right text-[11px] text-slate-400" x-text="reenroll.next_step.label"></span>
+                                </div>
+                            </div>
+
+                            {{-- Step 1 — confirm intent. Available regardless of
+                                 clearance, which is the correction to the handoff. --}}
+                            <template x-if="reenroll.can_confirm">
+                                <div class="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-5.5">
+                                    <div class="mb-3 flex items-center gap-2.5">
+                                        <iconify-icon icon="solar:hand-shake-bold" width="19" class="text-[#1d4ed8]"></iconify-icon>
+                                        <h3 class="m-0 text-sm font-bold text-[#1e40af]">Is your child returning next school year?</h3>
+                                    </div>
+                                    <p class="m-0 max-w-160 text-[12.5px] leading-relaxed text-[#1e40af]">
+                                        Telling us early helps the school plan sections and prepare the assessment. You can confirm now even if something is still outstanding below — settling that comes later, and the Registrar completes the enrollment once it is done.
+                                    </p>
+
+                                    {{-- Senior High streams by strand and only the
+                                         family chooses. Offered only where the
+                                         rollover flagged it. --}}
+                                    <template x-if="reNeedsStrand">
+                                        <div class="mt-4 max-w-110">
+                                            <label class="mb-1.5 block text-[11px] font-semibold text-[#1e40af]">
+                                                Choose a Senior High track and strand <span class="text-[#b91c1c]">*</span>
+                                            </label>
+                                            <select x-model="reStrand" class="h-9.5 w-full rounded-lg border border-[#bfdbfe] bg-white px-2.75 text-[12.5px] text-slate-800 outline-none dark:bg-slate-900 dark:text-slate-200">
+                                                <option value="">Select a strand…</option>
+                                                <template x-for="o in reenroll.strand_options" :key="o.value">
+                                                    <option :value="o.value" x-text="o.label"></option>
+                                                </template>
+                                            </select>
+                                            <p class="mt-1.5 text-[11px] text-[#1d4ed8]">Your child finishes Junior High this year, so this is a new choice — it decides the subjects they take in Grades 11 and 12.</p>
+                                        </div>
+                                    </template>
+
+                                    <div x-show="reError" x-cloak class="mt-3 rounded-lg bg-[#fef2f2] px-3 py-2.5 text-[11.5px] font-medium text-[#b91c1c]" x-text="reError"></div>
+
+                                    <div class="mt-4 flex flex-wrap gap-2.5">
+                                        <button @click="confirmReenroll()" :disabled="!reCanConfirm"
+                                                :class="reCanConfirm ? 'bg-[#0d4c8f] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                                                class="flex h-9.5 items-center gap-2 rounded-lg border-none px-4.5 text-[12.5px] font-bold">
+                                            <iconify-icon icon="solar:check-circle-bold" width="16"></iconify-icon>Yes, we are returning
+                                        </button>
+                                        <button @click="reDeclineOpen = !reDeclineOpen" class="flex h-9.5 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:bg-slate-900">
+                                            Not returning
+                                        </button>
+                                    </div>
+
+                                    <div x-show="reDeclineOpen" x-cloak class="mt-3.5 max-w-140 rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
+                                        <label class="mb-1.5 block text-[11px] font-semibold text-slate-500">Please tell us briefly why, so the Registrar can help if this was a mistake.</label>
+                                        <textarea x-model="reDeclineReason" rows="2" placeholder="e.g. Moving to another city in June"
+                                                  class="w-full resize-y rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                                        <button @click="declineReenroll()" :disabled="reBusy" class="mt-2.5 h-9 rounded-lg border-none bg-[#dc2626] px-3.5 text-[12px] font-bold text-white cursor-pointer">
+                                            Confirm — not returning
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+
+                            {{-- Answered already --}}
+                            <template x-if="reenroll.status === 'intent_confirmed'">
+                                <div class="flex items-start gap-3 rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] p-5">
+                                    <iconify-icon icon="solar:check-circle-bold" width="19" class="mt-0.25 flex-none text-[#16a34a]"></iconify-icon>
+                                    <div>
+                                        <div class="text-[13px] font-bold text-[#15803d]">Thank you — we have your confirmation</div>
+                                        <p class="m-0 mt-1 text-[12px] leading-relaxed text-[#166534]">
+                                            Recorded <span x-text="reenroll.confirmed_at"></span>. The Registrar completes the enrollment for <span x-text="reenroll.to_academic_year"></span> once anything outstanding below is settled.
+                                        </p>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="reenroll.status === 'declined'">
+                                <div class="flex items-start gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-5 dark:border-slate-700 dark:bg-slate-800">
+                                    <iconify-icon icon="solar:info-circle-bold" width="19" class="mt-0.25 flex-none text-slate-400"></iconify-icon>
+                                    <div>
+                                        <div class="text-[13px] font-bold text-slate-700 dark:text-slate-200">You told us this learner is not returning</div>
+                                        <p class="m-0 mt-1 text-[12px] text-slate-500" x-text="reenroll.decline_reason"></p>
+                                        <p class="m-0 mt-1.5 text-[11px] text-slate-400">If this was a mistake, contact the Registrar's Office and they can reopen it.</p>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="reenroll.status === 'enrolled'">
+                                <div class="flex items-start gap-3 rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] p-5">
+                                    <iconify-icon icon="solar:verified-check-bold" width="19" class="mt-0.25 flex-none text-[#16a34a]"></iconify-icon>
+                                    <div class="text-[13px] font-bold text-[#15803d]">
+                                        Enrolled for <span x-text="reenroll.to_academic_year"></span> — <span x-text="reenroll.destination"></span>
+                                    </div>
+                                </div>
+                            </template>
+
+                            {{-- What is outstanding. Shown as a result, never as
+                                 the department's own records — Guidance in
+                                 particular carries no reason here. --}}
+                            <template x-if="reenroll.clearance.has_holds">
+                                <div class="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-5.5 py-5">
+                                    <div class="mb-3.5 flex items-center gap-2.5">
+                                        <iconify-icon icon="solar:shield-cross-bold" width="19" class="text-[#dc2626]"></iconify-icon>
+                                        <h3 class="m-0 text-sm font-bold text-[#991b1b]">Outstanding before enrollment can be completed</h3>
+                                    </div>
+                                    <p class="m-0 mb-3.5 max-w-160 text-[12.5px] leading-relaxed text-[#991b1b]">
+                                        These do not affect the academic result, and they do not stop you confirming above. Settle them and this updates automatically — there is no need to ask the Registrar to lift anything.
+                                    </p>
+                                    <div class="grid max-w-190 grid-cols-1 gap-2.75 sm:grid-cols-2">
+                                        <template x-for="o in reenroll.clearance.held" :key="o.key">
+                                            <div class="flex items-start gap-2.75 rounded-[10px] border border-[#fecaca] bg-white px-3.75 py-3.25">
+                                                <iconify-icon icon="solar:close-circle-bold" width="17" class="mt-0.25 flex-none text-[#dc2626]"></iconify-icon>
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="text-[12.5px] font-semibold text-slate-700" x-text="o.label"></div>
+                                                    <div class="mt-0.5 text-[11.5px] text-slate-500" x-text="o.detail || 'Awaiting this office'"></div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <button @click="screen = 'clearance'" class="mt-3.75 flex h-8.5 items-center gap-1.75 rounded-lg border border-[#fecaca] bg-white px-3.5 text-xs font-semibold text-[#991b1b] cursor-pointer">
+                                        Open clearance monitor <iconify-icon icon="solar:arrow-right-linear" width="12"></iconify-icon>
+                                    </button>
+                                </div>
+                            </template>
+
+                            {{-- All seven offices, at a glance --}}
+                            <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-700 dark:bg-slate-800">
+                                <div class="mb-4 flex items-center justify-between gap-3">
+                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-white">Clearance</h3>
+                                    <span class="text-[11.5px] font-semibold text-slate-400">
+                                        <span x-text="reenroll.clearance.cleared_count"></span> of <span x-text="reenroll.clearance.total"></span> cleared
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <template x-for="o in reenroll.clearance.offices" :key="o.key">
+                                        <div class="flex items-center gap-2.75 rounded-[10px] border border-slate-100 px-3.25 py-2.75 dark:border-slate-700">
+                                            <span class="h-2 w-2 flex-none rounded-full" :style="{ background: o.fg }"></span>
+                                            <span class="min-w-0 flex-1 text-[12.5px] text-slate-600 dark:text-slate-300" x-text="o.label"></span>
+                                            <span class="flex-none rounded-full px-2.25 py-0.5 text-[10px] font-bold" :style="{ background: o.bg, color: o.fg }" x-text="o.status_label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
                 </div>
+
 
                 {{-- ANNOUNCEMENTS --}}
                 <div x-show="screen === 'announcements'" x-cloak class="flex flex-col gap-4">

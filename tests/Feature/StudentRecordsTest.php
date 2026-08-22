@@ -15,6 +15,7 @@ use App\Support\MasterListExporter;
 use App\Support\Sf1Exporter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
@@ -720,10 +721,12 @@ class StudentRecordsTest extends TestCase
             'sf10_status' => Student::SF10_ON_FILE,
         ]);
 
+        // The roster is fetched just after the page paints rather than seeded
+        // into it, so this reads the endpoint the page itself calls.
         $payload = $this->actingAs($this->registrar())
-            ->get('/registrar')
+            ->getJson('/registrar/sync/student-records')
             ->assertOk()
-            ->viewData('recordsRaw');
+            ->json();
 
         $row = collect($payload['rows'])->firstWhere('name', 'Santos, Kyla');
 
@@ -733,6 +736,75 @@ class StudentRecordsTest extends TestCase
         $this->assertNull($row['eosy_status'], 'EOSY only appears once it has been recorded');
         $this->assertSame('SF10 Available', $row['sf10']);
         $this->assertTrue($row['section_draft']);
+    }
+
+    /**
+     * The page seeds only what the Dashboard's first screen renders; every
+     * other payload is a `blank()` skeleton the browser fills in.
+     *
+     * Pinned as a test because the failure mode is silent and specific: an
+     * absent key is a runtime error in Alpine and takes the whole portal down
+     * with it, while a *present* key holding real data is a payload that
+     * crept back onto the page load and put its round trips back in front of
+     * the Registrar. Both need catching here rather than by eye.
+     */
+    public function test_the_page_seeds_only_the_dashboard_and_leaves_the_rest_to_be_fetched(): void
+    {
+        $this->section();
+        $this->student(['first_name' => 'Kyla', 'last_name' => 'Santos']);
+
+        $page = $this->actingAs($this->registrar())->get('/registrar')->assertOk();
+
+        // Deferred: seeded empty, and each has an endpoint that fills it.
+        foreach ([
+            'recordsRaw' => '/registrar/sync/student-records',
+            'sectioningRaw' => '/registrar/sync/sectioning',
+            'enrollmentRaw' => '/registrar/sync/enrollment-status',
+            'clearanceRaw' => '/registrar/sync/clearance',
+        ] as $key => $endpoint) {
+            $this->assertSame([], $page->viewData($key)['rows'] ?? [], "{$key} must not be seeded into the page");
+            $this->actingAs($this->registrar())->getJson($endpoint)->assertOk();
+        }
+
+        // Seeded: the admission queue is the Registrar's first useful view, so
+        // it is the one thing worth waiting for.
+        $this->assertIsArray($page->viewData('applicationsRaw'));
+        $this->assertNotEmpty($page->viewData('statsRaw'));
+
+        // The roster reaches the Dashboard's donuts through one combined call
+        // rather than three, so this is the endpoint that must keep working.
+        $this->actingAs($this->registrar())
+            ->getJson('/registrar/sync/dashboard')
+            ->assertOk()
+            ->assertJsonStructure(['records' => ['rows'], 'corrections' => ['rows'], 'report_cards' => ['rows']]);
+    }
+
+    /**
+     * The master list asks one question per learner that used to be one query
+     * per learner, and against a remote database that was fourteen seconds.
+     * The number here is deliberately generous — it is a guard against an N+1
+     * creeping back, not a budget to tune.
+     */
+    public function test_the_master_list_does_not_query_per_learner(): void
+    {
+        $this->section();
+
+        foreach (range(1, 12) as $i) {
+            $this->student(['first_name' => 'L'.$i, 'last_name' => 'Cruz'.$i, 'lrn' => '1079221007'.str_pad((string) $i, 2, '0', STR_PAD_LEFT)]);
+        }
+
+        $queries = 0;
+        DB::listen(function () use (&$queries) {
+            $queries++;
+        });
+
+        StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027'));
+
+        $this->assertLessThanOrEqual(
+            8,
+            $queries,
+            "The master list ran {$queries} queries for 12 learners — something is querying per learner again.",
+        );
     }
 
     public function test_a_document_checklist_tracks_scan_and_hard_copy_apart(): void

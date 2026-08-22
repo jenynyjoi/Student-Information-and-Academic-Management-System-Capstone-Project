@@ -139,10 +139,15 @@ class SectioningTest extends TestCase
     {
         $this->student(['first_name' => 'Bernadette']);
 
-        $this->actingAs($this->registrar())
-            ->get('/registrar')
+        // The board is fetched when the Sectioning tab is first opened rather
+        // than seeded into the page, so this reads the endpoint the screen
+        // itself calls.
+        $pool = $this->actingAs($this->registrar())
+            ->getJson('/registrar/sync/sectioning')
             ->assertOk()
-            ->assertSee('Bernadette');
+            ->json('unassigned');
+
+        $this->assertStringContainsString('Bernadette', implode(' | ', array_column($pool, 'name')));
     }
 
     public function test_a_learner_can_only_join_a_section_of_their_own_grade_and_strand(): void

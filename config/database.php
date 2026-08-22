@@ -97,6 +97,30 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+
+            /*
+             * Reuse the connection between requests.
+             *
+             * The database is remote (Supabase, ap-southeast-1) and opening a
+             * connection to it — TCP plus a TLS handshake plus authentication —
+             * costs roughly 870ms, measurably more than any query the app
+             * actually runs. Paying that on every page load is most of the
+             * time-to-first-byte on a screen that then spends ~270ms per query.
+             *
+             * Safe here specifically because `.env` points at Supabase's
+             * SESSION pooler, which holds one backend per client connection for
+             * the life of that connection — the semantics PDO's persistent
+             * handles assume. It would NOT be safe against the transaction-mode
+             * pooler (port 6543), where a reused handle can land on a different
+             * backend between statements and prepared statements go missing.
+             * If the host or port in `.env` changes, revisit this.
+             *
+             * Off by default so CI and any local Postgres keep the plain
+             * behaviour; set DB_PERSISTENT=true where the round trip is real.
+             */
+            'options' => array_filter([
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false),
+            ]),
         ],
 
         'sqlsrv' => [

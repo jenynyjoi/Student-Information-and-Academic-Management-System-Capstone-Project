@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionAssessment;
+use App\Models\FeeSetting;
 
 /**
  * Turns an application into the numbers the Cashier quotes at the counter.
@@ -30,8 +31,18 @@ final class AdmissionAssessor
         $grade = $overrides['grade_label'] ?? self::entryGrade($application);
         $plan = $overrides['payment_plan'] ?? config('mmsc.fees.default_plan', 'quarterly');
 
-        $tuition = (int) config("mmsc.fees.tuition.{$grade}", 0);
-        $otherFees = (int) config("mmsc.fees.other_fees.{$application->grade_level}", 0);
+        /*
+         * The rate the school configured for the year this application belongs
+         * to, falling back to the config table when Admin has set none. The
+         * application's own year rather than today's: an application filed for
+         * next year is assessed at next year's rates.
+         */
+        $year = (string) ($application->academic_year ?: config('mmsc.academic_year', ''));
+
+        $tuition = (int) (SchoolGovernance::fee($year, FeeSetting::TUITION, $grade)
+            ?? config("mmsc.fees.tuition.{$grade}", 0));
+        $otherFees = (int) (SchoolGovernance::fee($year, FeeSetting::OTHER_FEES, (string) $application->grade_level)
+            ?? config("mmsc.fees.other_fees.{$application->grade_level}", 0));
 
         [$subsidyType, $subsidyAmount, $category] = self::subsidy($application, $tuition, $overrides);
 
@@ -116,7 +127,13 @@ final class AdmissionAssessor
         $kind = AdmissionApplication::VOUCHER_TYPES[$application->voucher_type] ?? null;
 
         if ($kind === 'esc') {
-            return [AdmissionAssessment::SUBSIDY_ESC, (int) config('mmsc.fees.subsidies.esc', 0), null];
+            $year = (string) config('mmsc.academic_year', '');
+
+            return [
+                AdmissionAssessment::SUBSIDY_ESC,
+                (int) (SchoolGovernance::fee($year, FeeSetting::SUBSIDY, 'esc') ?? config('mmsc.fees.subsidies.esc', 0)),
+                null,
+            ];
         }
 
         if ($kind === 'voucher') {

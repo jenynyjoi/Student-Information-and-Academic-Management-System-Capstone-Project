@@ -52,6 +52,7 @@ $navGroups = [
                 sync: '{{ route('adviser.sync') }}',
                 sf1: (id) => '{{ url('adviser/sections') }}/' + id + '/roster/sf1',
                 masterList: (id) => '{{ url('adviser/sections') }}/' + id + '/roster/master-list',
+                sectionClearanceBatch: (id) => '{{ url('adviser/sections') }}/' + id + '/clearance/batch',
                 learner: (id) => '{{ url('adviser/learners') }}/' + id,
                 gradeTemplate: (id) => '{{ url('adviser/sections') }}/' + id + '/grades/template',
                 gradePreview: (id) => '{{ url('adviser/sections') }}/' + id + '/grades/preview',
@@ -127,7 +128,14 @@ $navGroups = [
                 revertId: null,
                 revertReason: '',
                 revertError: '',
-                clearanceTab: 'exit',
+                clearanceTab: 'year_end',
+
+                // The adviser's class-wide attestation, and what the last sweep
+                // held back. Form state, kept apart from `_data` so a refetch
+                // cannot wipe a half-ticked checklist.
+                sweepTicks: {},
+                sweepRemarks: '',
+                sweepSkipped: null,
 
                 /* ---------------- sidebar shell ---------------- */
 
@@ -210,6 +218,30 @@ $navGroups = [
                     });
                 },
                 get checklistItems() { return this._data.clearance.checklist; },
+
+                /* --- the year-end sweep ---
+                 | Scoped to the section on screen, so the count on the button
+                 | and the rows beneath it are the same learners. `sweepTicks`
+                 | is the adviser's attestation for the whole class, held apart
+                 | from server data so a background refetch never clears what
+                 | they are part-way through ticking.
+                 */
+                get sweep() {
+                    const s = this._data.clearance.sweep;
+                    const inSection = (r) => {
+                        const x = this._data.roster.find(y => y.id === r.student_id);
+                        return x && x.section_id === this.secId;
+                    };
+                    return {
+                        eligible: s.eligible.filter(inSection),
+                        exceptions: s.exceptions.filter(inSection),
+                        cleared: s.cleared.filter(inSection),
+                        requires_result: s.requires_result,
+                    };
+                },
+                get sweepComplete() {
+                    return this.checklistItems.every(i => this.sweepTicks[i.key]);
+                },
 
                 find(id) { return this._data.roster.find(r => r.id === id) || null; },
                 get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
@@ -368,6 +400,26 @@ $navGroups = [
                     if (!res) return;
                     res.error ? this.flash(res.error, true) : this.flash(res.message);
                 },
+                /*
+                 * "Clear eligible", never "clear all". The server re-derives
+                 * eligibility per learner as it writes, so the count this
+                 * button shows is a courtesy — anything that changed while the
+                 * page sat open is caught there and comes back in `skipped`.
+                 */
+                async runSweep() {
+                    if (!this.sweepComplete || !this.secId || this.busy) return;
+                    const res = await this.post(ROUTES.sectionClearanceBatch(this.secId), {
+                        checklist: this.sweepTicks,
+                        remarks: this.sweepRemarks || null,
+                    });
+                    if (!res) return;
+                    if (res.error) { this.flash(res.error, true); return; }
+                    this.sweepSkipped = res.skipped || [];
+                    this.sweepTicks = {};
+                    this.sweepRemarks = '';
+                    this.flash(res.message);
+                },
+
                 openRevert(studentId) {
                     this.revertId = studentId; this.revertReason = ''; this.revertError = ''; this.revertOpen = true;
                 },
@@ -1212,22 +1264,141 @@ $navGroups = [
                     <div class="flex items-start gap-3 rounded-[10px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3.5">
                         <iconify-icon icon="solar:info-circle-bold" width="17" class="mt-0.25 flex-none text-[#1d4ed8]"></iconify-icon>
                         <p class="min-w-50 flex-1 text-[12px] leading-relaxed text-[#1e40af]">
-                            Tick every adviser item, then <strong>Clear learner</strong>. Your office is
-                            <strong>one of <span x-text="_data.clearance.offices.length"></span></strong>
-                            (<span x-text="_data.clearance.offices.map(o => o.label).join(', ')"></span>) — clearing your part does not clear the learner overall.
+                            <strong>Year-end</strong> is a class-wide sweep: attest the checklist once, then clear everyone eligible — anything needing individual attention is held back and named. <strong>Exit</strong> is one learner at a time, because a withdrawal is its own case.
+                            Your office is <strong>one of <span x-text="_data.clearance.offices.length"></span></strong>
+                            (<span x-text="_data.clearance.offices.map(o => o.label).join(', ')"></span>) — clearing your part does not clear the learner overall, and it is unrelated to whether they were promoted.
                         </p>
                     </div>
 
                     <div class="flex gap-1.5">
+                        <button @click="clearanceTab = 'year_end'" :class="clearanceTab === 'year_end' ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-500 dark:bg-slate-900'" class="rounded-full border px-3.5 py-1.75 text-[11.5px] font-semibold cursor-pointer">
+                            Year-end (<span x-text="sweep.eligible.length"></span> eligible)
+                        </button>
                         <button @click="clearanceTab = 'exit'" :class="clearanceTab === 'exit' ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-500 dark:bg-slate-900'" class="rounded-full border px-3.5 py-1.75 text-[11.5px] font-semibold cursor-pointer">
                             Exit clearance (<span x-text="exitTasks.length"></span>)
                         </button>
-                        <button @click="clearanceTab = 'year_end'" :class="clearanceTab === 'year_end' ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-500 dark:bg-slate-900'" class="rounded-full border px-3.5 py-1.75 text-[11.5px] font-semibold cursor-pointer">
-                            Year-end clearance (<span x-text="yearEndTasks.length"></span>)
-                        </button>
                     </div>
 
-                    <template x-for="t in (clearanceTab === 'exit' ? exitTasks : yearEndTasks)" :key="t.student_id">
+                    {{-- ---------- YEAR-END: one attestation, many learners ----------
+                         The adviser's clearance rests on a checklist of their own
+                         class-wide responsibilities, which they genuinely perform
+                         once. Re-ticking the same three boxes forty-two times
+                         produces forty-two clicks and one act of judgement, and
+                         teaches them to stop reading. So the attestation is entered
+                         once and stored on every learner's row — and it clears
+                         ELIGIBLE learners only, never all of them. --}}
+                    <template x-if="clearanceTab === 'year_end'">
+                        <div class="flex flex-col gap-3.5">
+                            <div class="grid grid-cols-3 gap-2.5">
+                                <div class="rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3">
+                                    <div class="text-[19px] font-bold text-[#15803d]" x-text="sweep.eligible.length"></div>
+                                    <div class="mt-0.25 text-[11px] font-medium text-[#166534]">Ready to sign off</div>
+                                </div>
+                                <div class="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3">
+                                    <div class="text-[19px] font-bold text-[#a16207]" x-text="sweep.exceptions.length"></div>
+                                    <div class="mt-0.25 text-[11px] font-medium text-[#92400e]">Need your attention</div>
+                                </div>
+                                <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                                    <div class="text-[19px] font-bold text-slate-500" x-text="sweep.cleared.length"></div>
+                                    <div class="mt-0.25 text-[11px] font-medium text-slate-400">Already cleared</div>
+                                </div>
+                            </div>
+
+                            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Adviser attestation for this class</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Ticked once for the whole section, and recorded against every learner you clear.</div>
+                                </div>
+
+                                <div class="flex flex-col gap-2 px-5 py-4">
+                                    <template x-for="item in checklistItems" :key="item.key">
+                                        <button @click="sweepTicks[item.key] = !sweepTicks[item.key]"
+                                                class="flex cursor-pointer items-start gap-3 rounded-[9px] border px-3.5 py-3 text-left"
+                                                :class="sweepTicks[item.key] ? 'border-[#bbf7d0] bg-[#f0fdf4]' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'">
+                                            <iconify-icon :icon="sweepTicks[item.key] ? 'solar:check-circle-bold' : 'solar:record-linear'" width="17" class="mt-0.25 flex-none" :style="'color:' + (sweepTicks[item.key] ? '#16a34a' : '#cbd5e1')"></iconify-icon>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="item.label"></span>
+                                                <span class="mt-0.25 block text-[11px] text-slate-400" x-text="item.note"></span>
+                                            </span>
+                                        </button>
+                                    </template>
+
+                                    <input x-model="sweepRemarks" placeholder="Remarks for the receiving offices (optional)"
+                                           class="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                                    <span class="text-[11.5px] text-slate-400"
+                                          x-text="!sweepComplete
+                                            ? 'Tick every item to enable the sweep.'
+                                            : (sweep.eligible.length
+                                                ? sweep.eligible.length + ' learner(s) will be signed off. The ' + sweep.exceptions.length + ' below stay pending.'
+                                                : 'Nobody is currently eligible — resolve the exceptions below first.')"></span>
+                                    <button @click="runSweep()" :disabled="!sweepComplete || !sweep.eligible.length || busy"
+                                            :class="sweepComplete && sweep.eligible.length ? 'bg-[#0d4c8f] text-white cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed dark:bg-slate-800'"
+                                            class="flex h-9.5 items-center gap-1.75 rounded-lg border-none px-4 text-[12px] font-bold">
+                                        <iconify-icon icon="solar:check-read-bold" width="15"></iconify-icon>
+                                        Clear Eligible Learners (<span x-text="sweep.eligible.length"></span>)
+                                    </button>
+                                </div>
+                            </div>
+
+                            {{-- What the last sweep held back, straight from the
+                                 server's own re-derivation rather than the count
+                                 the screen was showing. --}}
+                            <template x-if="sweepSkipped && sweepSkipped.length">
+                                <div class="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-5 py-4">
+                                    <div class="text-[12.5px] font-semibold text-[#92400e]"><span x-text="sweepSkipped.length"></span> learner(s) were held back</div>
+                                    <div class="mt-2 flex flex-col gap-1.25">
+                                        <template x-for="s in sweepSkipped" :key="s.name">
+                                            <div class="text-[11.5px] text-[#a16207]"><strong x-text="s.name"></strong> — <span x-text="s.reason"></span></div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
+                            {{-- The exceptions are the point of the screen: these
+                                 few are what the adviser actually handles by hand. --}}
+                            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Needs your attention</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">Held back from the sweep. Each one names why.</div>
+                                </div>
+                                <template x-for="e in sweep.exceptions" :key="e.student_id">
+                                    <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3 last:border-b-0 dark:border-slate-800">
+                                        <div class="min-w-40 flex-1">
+                                            <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="e.name"></div>
+                                            <div class="mt-0.25 text-[11px] text-[#a16207]" x-text="e.reason"></div>
+                                        </div>
+                                        <button x-show="e.held === 'no_result'" @click="go('grades')" class="flex-none rounded-[7px] border border-slate-200 bg-white px-2.75 py-1.5 text-[11px] font-semibold text-[#0d4c8f] cursor-pointer dark:bg-slate-800">Go to Academic Results</button>
+                                        <button x-show="e.held === 'exit_case'" @click="clearanceTab = 'exit'" class="flex-none rounded-[7px] border border-slate-200 bg-white px-2.75 py-1.5 text-[11px] font-semibold text-[#0d4c8f] cursor-pointer dark:bg-slate-800">Open Exit tab</button>
+                                    </div>
+                                </template>
+                                <template x-if="!sweep.exceptions.length">
+                                    <div class="py-8 text-center text-[12px] text-slate-400">Nothing held back — every learner in this section is either cleared or ready.</div>
+                                </template>
+                            </div>
+
+                            {{-- Already signed off, collapsed to a line each. --}}
+                            <template x-if="sweep.cleared.length">
+                                <div class="rounded-xl border border-slate-200 bg-[#fafbfc] px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                                    <div class="text-[11.5px] font-semibold text-slate-500"><span x-text="sweep.cleared.length"></span> already signed off</div>
+                                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                        <template x-for="c in sweep.cleared" :key="c.student_id">
+                                            <span class="inline-flex items-center gap-1.25 rounded-full border border-[#bbf7d0] bg-[#f0fdf4] px-2.25 py-0.75 text-[10.5px] text-[#15803d]">
+                                                <iconify-icon icon="solar:check-circle-bold" width="12"></iconify-icon><span x-text="c.name"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    {{-- ---------- EXIT: one learner at a time ----------
+                         A withdrawal is an individual case with its own reason and
+                         effective date in front of the adviser. It is never swept. --}}
+                    <template x-for="t in (clearanceTab === 'exit' ? exitTasks : [])" :key="t.student_id">
                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                             <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                                 <div class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[#eff6ff] text-[11.5px] font-bold text-[#0d4c8f]" x-text="t.initials"></div>
@@ -1284,10 +1455,10 @@ $navGroups = [
                         </div>
                     </template>
 
-                    <template x-if="!(clearanceTab === 'exit' ? exitTasks : yearEndTasks).length">
+                    <template x-if="clearanceTab === 'exit' && !exitTasks.length">
                         <div class="rounded-xl border border-slate-200 bg-white py-12 text-center dark:border-slate-800 dark:bg-slate-900">
                             <iconify-icon icon="solar:clipboard-check-linear" width="32" class="text-slate-300"></iconify-icon>
-                            <p class="mt-2 text-[12.5px] text-slate-400" x-text="clearanceTab === 'exit' ? 'No exit clearance tasks routed to you right now.' : 'No learners awaiting year-end sign-off.'"></p>
+                            <p class="mt-2 text-[12.5px] text-slate-400">No exit clearance tasks routed to you right now.</p>
                         </div>
                     </template>
                 </div>

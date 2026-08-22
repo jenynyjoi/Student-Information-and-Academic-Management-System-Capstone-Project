@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
+use App\Models\DocumentRequirement;
 use App\Models\LearnerImport;
 use App\Models\Section;
 use App\Models\Student;
@@ -276,7 +277,25 @@ final class LearnerImporter
             return;
         }
 
-        foreach ((array) config('mmsc.import.new_intake_documents', []) as $key) {
+        /*
+         * What Settings says this grade owes, falling back to the import
+         * default when the school has configured nothing.
+         *
+         * The same requirement list Admission reads, so a learner arriving on
+         * an SF1 register and one arriving through the online form are asked
+         * for the same paperwork — which is the whole point of the requirement
+         * configuration being one table rather than two lists.
+         */
+        $configured = DocumentRequirement::forContext($student->grade_level, $student->enrollment_type);
+
+        $keys = array_keys(array_filter($configured));
+        $keys = DocumentRequirement::scopedKeys($keys);
+
+        if ($keys === []) {
+            $keys = (array) config('mmsc.import.new_intake_documents', []);
+        }
+
+        foreach ($keys as $key) {
             AdmissionDocument::firstOrCreate(
                 ['student_id' => $student->id, 'doc_key' => $key],
                 ['status' => AdmissionDocument::PENDING, 'to_follow' => false, 'source' => AdmissionDocument::SOURCE_IMPORT],

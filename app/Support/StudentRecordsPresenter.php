@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\Registrar\RegistrarPortalController;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
@@ -24,24 +25,67 @@ final class StudentRecordsPresenter
     /** @return array<string, mixed> */
     public static function payload(string $academicYear): array
     {
+        /*
+         * Every relation the row builder touches is loaded here, and the list
+         * is deliberately short. Against a remote database each round trip
+         * costs roughly 280ms, so the cost of this screen is the NUMBER of
+         * queries rather than their complexity — `correctionRequests` in
+         * particular was being asked per learner by
+         * `Student::hasOpenCorrectionRequest()`, which is 49 round trips and
+         * fourteen seconds on a roster this size.
+         *
+         * Only the columns the master list actually renders are selected on the
+         * correction side: the row needs to know whether an open ticket exists,
+         * never what it says.
+         */
         $students = Student::query()
-            ->with(['section', 'clearances', 'withdrawals'])
+            ->with([
+                'section',
+                'clearances',
+                'withdrawals',
+                'correctionRequests:id,student_id,status',
+            ])
             ->where('academic_year', $academicYear)
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
-        return [
+        return array_merge(self::blank(), [
             'rows' => $students->map(fn (Student $s) => self::row($s))->all(),
             'grades' => self::grades($students),
             'sections' => self::sections($students),
+            'total' => $students->count(),
+        ]);
+    }
+
+    /**
+     * The master list's shape with no learners in it.
+     *
+     * The roster is five round trips against a remote database, so it is
+     * fetched immediately after the page paints rather than before — the
+     * Registrar sees the admission queue and the statistic cards first, and
+     * the Student Records tab and the Dashboard's two status donuts fill in a
+     * moment later behind their own loaders. See the note on
+     * {@see RegistrarPortalController}.
+     *
+     * The status vocabularies are the real ones: they are class constants and
+     * cost nothing, and every filter dropdown on the screen is built from them.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(): array
+    {
+        return [
+            'rows' => [],
+            'grades' => [],
+            'sections' => [],
             'enrollment_statuses' => Student::STATUS_LABELS,
             'student_statuses' => Student::STUDENT_STATUS_LABELS,
             'enrollment_types' => Student::ENROLLMENT_TYPE_LABELS,
             'eosy_statuses' => Student::EOSY_LABELS,
             'post_school_statuses' => Student::POST_SCHOOL_LABELS,
             'sf10_statuses' => Student::SF10_LABELS,
-            'total' => $students->count(),
+            'total' => 0,
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Mail\AdmissionNotice;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\AdmissionPayment;
+use App\Models\NotificationSetting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -45,7 +46,7 @@ final class AdmissionNotifier
             action: ['label' => 'Open my application', 'url' => route('apply.now')],
             referenceCode: $application->reference_code,
             tone: 'warning',
-        ));
+        ), 'document_resubmission');
     }
 
     public static function onsiteScheduled(AdmissionApplication $application): void
@@ -258,7 +259,7 @@ final class AdmissionNotifier
             action: $credentials !== [] ? ['label' => 'Sign in to myMMSC', 'url' => route('portal.login')] : null,
             referenceCode: $application->reference_code,
             tone: 'warning',
-        ));
+        ), $credentials === [] ? 'enrollment_confirmation' : null);
     }
 
     /**
@@ -283,7 +284,7 @@ final class AdmissionNotifier
             action: $credentials !== [] ? ['label' => 'Sign in to myMMSC', 'url' => route('portal.login')] : null,
             referenceCode: $application->reference_code,
             tone: 'success',
-        ));
+        ), $credentials === [] ? 'enrollment_confirmation' : null);
     }
 
     /**
@@ -430,7 +431,7 @@ final class AdmissionNotifier
             action: ['label' => 'Track my application', 'url' => route('admission.track')],
             referenceCode: $application->reference_code,
             tone: $days !== null && $days < 0 ? 'danger' : 'warning',
-        ));
+        ), 'document_reminder');
     }
 
     public static function expired(AdmissionApplication $application): void
@@ -461,8 +462,19 @@ final class AdmissionNotifier
      *                                                                    Every other caller ignores it: the decision is already in the
      *                                                                    database by then, so a dead SMTP host must not roll it back.
      */
-    private static function send(AdmissionApplication $application, AdmissionNotice $notice): array
+    /**
+     * @param  string|null  $settingKey  the Settings switch that governs this
+     *                                   notice, when one does. Null means the
+     *                                   school cannot turn it off — a decision
+     *                                   the family has to be told about is not
+     *                                   an optional courtesy.
+     */
+    private static function send(AdmissionApplication $application, AdmissionNotice $notice, ?string $settingKey = null): array
     {
+        if ($settingKey !== null && ! NotificationSetting::enabled($settingKey)) {
+            return ['delivered' => false, 'recipient' => null, 'error' => 'Turned off in Settings.'];
+        }
+
         $recipient = $application->guardian_email ?: $application->google_email;
 
         if (blank($recipient)) {

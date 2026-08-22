@@ -178,6 +178,30 @@ final class DocumentRequestPresenter
      *
      * @return array<string, mixed>
      */
+    /**
+     * {@see registrarQueue()}'s shape with nothing in it — the seed for a
+     * Document Requests tab nobody has opened yet. The queue is fetched on
+     * first use instead of on every Registrar page load; see
+     * {@see SectioningPresenter::blank()} for the reasoning.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blank(): array
+    {
+        return [
+            'rows' => [],
+            'filters' => [
+                ['key' => 'All', 'label' => 'All Requests', 'count' => 0],
+                ['key' => 'Ready', 'label' => 'Ready to Process', 'count' => 0],
+                ['key' => 'OnHold', 'label' => 'On Hold / Flagged', 'count' => 0],
+                ['key' => 'Waiting', 'label' => 'Awaiting Clearance', 'count' => 0],
+                ['key' => 'Issued', 'label' => 'Issued', 'count' => 0],
+            ],
+            'release_targets' => DocumentRequest::RELEASE_TARGETS,
+            'count' => 0,
+        ];
+    }
+
     public static function registrarQueue(): array
     {
         $requests = DocumentRequest::query()

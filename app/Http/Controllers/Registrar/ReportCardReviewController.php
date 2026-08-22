@@ -190,6 +190,22 @@ class ReportCardReviewController extends Controller
      *
      * @return array<string, mixed>
      */
+    /**
+     * The review queue's shape with nothing in it — what the Promotion & SF9
+     * Review card on the Dashboard is seeded with before its own fetch lands.
+     * See the note on {@see RegistrarPortalController}.
+     *
+     * @return array<string, mixed>
+     */
+    public static function blankPayload(): array
+    {
+        return [
+            'rows' => [],
+            'counts' => ['for_review' => 0, 'finalized' => 0],
+            'honors' => StudentReportCard::honorsBands(),
+        ];
+    }
+
     public static function queuePayload(): array
     {
         $cards = StudentReportCard::query()

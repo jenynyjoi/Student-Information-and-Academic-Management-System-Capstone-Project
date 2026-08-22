@@ -13,6 +13,7 @@ use App\Support\OnsiteScheduler;
 use App\Support\RecordTransferPresenter;
 use App\Support\RegistrarClearancePresenter;
 use App\Support\SectioningPresenter;
+use App\Support\SettingsPresenter;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -26,49 +27,78 @@ use Illuminate\Support\Collection;
  * queues, all three Document Request workflows, and the report cards Class
  * Advisers submit for approval.
  *
- * Still the static mockups they were: Clearance Sign-Off (it needs the other
- * six offices writing sign-offs — only the Class Adviser does today) and
- * Year-End & Rollover.
+ * **ONLY THE DASHBOARD IS SEEDED INTO THE PAGE; EVERY OTHER TAB IS FETCHED
+ * WHEN IT IS FIRST OPENED.** This is the one thing to understand before adding
+ * anything to `index()`.
+ *
+ * The database is remote, and the cost of a page is almost entirely the number
+ * of round trips it makes: roughly 870ms to open the connection, then ~270ms
+ * for each query regardless of how little it returns. Seeding all eleven
+ * payloads was 47 queries — around thirty seconds before the Registrar saw
+ * anything — to render one tab out of ten. Six of them are now `blank()`
+ * skeletons at page load and are filled by {@see RegistrarSyncController} on
+ * first open, which is the same treatment Year-End & Rollover already had.
+ *
+ * So: a payload belongs in `index()` only if the **Dashboard** renders it. If
+ * a tab needs it, give that tab a `blank()` skeleton of the identical shape
+ * (an absent key is a runtime error in Alpine, an empty one is an empty
+ * screen), a sync endpoint, and an entry in the view's `tabSources` map.
  */
 class RegistrarPortalController extends Controller
 {
     public function index(): View
     {
-        return view('portal.registrar', array_merge(self::queuePayload(), [
-            'sectioningRaw' => SectioningPresenter::payload(config('mmsc.academic_year', '2026-2027')),
-            'enrollmentRaw' => EnrollmentStatusPresenter::payload(config('mmsc.academic_year', '2026-2027')),
-            'recordsRaw' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+        $year = config('mmsc.academic_year', '2026-2027');
 
-            // Raised by families from their own portals. Both are queues of
-            // requests, never of changes already made — nothing here has
-            // touched a learner record until the Registrar decides it.
-            'correctionsRaw' => CorrectionReviewController::queuePayload(),
-            'transfersRaw' => TransferReviewController::queuePayload(),
+        /*
+         * The admission queue and everything computed from it — the five
+         * statistic cards, the review list, "Needs Attention" and the filter
+         * chips. This is the Registrar's first useful view, so it is the one
+         * thing worth waiting for.
+         */
+        return view('portal.registrar', array_merge(self::queuePayload(), [
+
+            /* -------- The Dashboard's second wave --------
+             *
+             * Fetched by the page as soon as it has painted, not before it.
+             * These three fill the two status donuts, the Data Correction
+             * Queue and Promotion & SF9 Review — cards below the fold that
+             * cost ten round trips between them. Seeding them meant the
+             * Registrar waited on data they had not scrolled to yet.
+             *
+             * Student Records is among them rather than in its own tab's
+             * lazy set because the Dashboard's donuts read exactly that
+             * dataset, which is what stops the two screens disagreeing.
+             */
+            'recordsRaw' => StudentRecordsPresenter::blank(),
+            'correctionsRaw' => ['rows' => [], 'count' => 0],
+            'reportCardsRaw' => ReportCardReviewController::blankPayload(),
+
+            /* -------- Fetched on first open. See the class note above. -------- */
+
+            'sectioningRaw' => SectioningPresenter::blank($year),
+            'transfersRaw' => ['rows' => [], 'count' => 0],
+            'enrollmentRaw' => EnrollmentStatusPresenter::blank(),
 
             // The three document workflows. Learner Requests comes from the
             // family portals; the other two are school-to-school, named from
             // MMSC's own position (Outbound = we are the ones asking).
-            'docRequestsRaw' => DocumentRequestPresenter::registrarQueue(),
-            'recordTransfersRaw' => RecordTransferPresenter::payload(),
-
-            // End-of-year results submitted by Class Advisers, awaiting an
-            // approver. Accepting one writes the permanent record; publishing
-            // it is a separate act.
-            'reportCardsRaw' => ReportCardReviewController::queuePayload(),
+            'docRequestsRaw' => DocumentRequestPresenter::blank(),
+            'recordTransfersRaw' => RecordTransferPresenter::blank(),
 
             // The seven-office clearance, consolidated. Monitoring only — the
             // Registrar signs its own row like any other office and reads the
             // rest; nothing on that screen can move another department.
-            'clearanceRaw' => RegistrarClearancePresenter::payload(
-                config('mmsc.academic_year', '2026-2027')
-            ),
+            'clearanceRaw' => RegistrarClearancePresenter::blank($year),
 
-            // The batch-import wizard's chrome. Small on purpose: the modal is
-            // one most page loads never open, so the heavy work (parsing,
-            // validating) happens only once a file is actually uploaded.
-            'importOptionsRaw' => LearnerImportPresenter::options(
-                config('mmsc.academic_year', '2026-2027')
-            ),
+            // The batch-import wizard's chrome, minus its section list and
+            // recent-batch log. The modal is one most page loads never open.
+            'importOptionsRaw' => LearnerImportPresenter::blank($year),
+
+            // School-wide rules. Fetched on first open like any other tab —
+            // Settings is somewhere a Registrar goes deliberately, not the
+            // screen they land on.
+            'settingsRaw' => SettingsPresenter::blank(),
         ]));
     }
 
@@ -83,8 +113,12 @@ class RegistrarPortalController extends Controller
      */
     public static function queuePayload(): array
     {
+        // `student` is loaded for `AdmissionEnroller::accountTypesFor()`, which
+        // asks whether the family declined the parent portal. Left lazy it is
+        // one keyed query per enrolled application — four round trips on this
+        // queue, and one per row as the school's intake grows.
         $applications = AdmissionApplication::query()
-            ->with('documents')
+            ->with(['documents', 'student'])
             ->whereNotNull('submitted_at')
             ->orderByDesc('submitted_at')
             ->get();

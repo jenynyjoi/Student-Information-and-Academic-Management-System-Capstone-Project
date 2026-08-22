@@ -21,6 +21,38 @@ use Illuminate\Validation\ValidationException;
  */
 final class OnsiteScheduler
 {
+    /**
+     * The school's blackout dates, held for the life of the request.
+     *
+     * `isOperationalDay()` is called once per candidate day while walking to
+     * the earliest open slot, and asking the database each time is one ~280ms
+     * round trip per day walked — six of them on an ordinary Registrar page
+     * load. A school's holiday list is a few dozen rows, so it is cheaper to
+     * hold the whole set than to ask about days one at a time.
+     *
+     * Invalidated by the model itself (see {@see SchoolCalendarDate::booted()}),
+     * so a Registrar adding a closure inside the same request — and a test
+     * seeding one mid-process — both see it immediately.
+     *
+     * @var array<string, true>|null
+     */
+    private static ?array $blackouts = null;
+
+    /** @return array<string, true> */
+    private static function blackouts(): array
+    {
+        return self::$blackouts ??= SchoolCalendarDate::query()
+            ->pluck('date')
+            ->mapWithKeys(fn ($date) => [CarbonImmutable::parse($date)->toDateString() => true])
+            ->all();
+    }
+
+    /** Drop the cached blackout set — the school calendar has changed. */
+    public static function forgetCalendar(): void
+    {
+        self::$blackouts = null;
+    }
+
     public static function isOperationalDay(CarbonInterface $date): bool
     {
         $operatingDays = (array) config('mmsc.admission.onsite_scheduling.operating_days', []);
@@ -29,7 +61,7 @@ final class OnsiteScheduler
             return false;
         }
 
-        return ! SchoolCalendarDate::whereDate('date', $date->toDateString())->exists();
+        return ! isset(self::blackouts()[$date->toDateString()]);
     }
 
     /**
@@ -45,6 +77,45 @@ final class OnsiteScheduler
             'max' => $max,
             'remaining' => max(0, $max - $scheduled),
         ];
+    }
+
+    /**
+     * Every scheduled day's occupancy in one query, keyed by date.
+     *
+     * The alternative — {@see capacityFor()} once per candidate day while
+     * walking to the first open slot — is a COUNT per day, and against a remote
+     * database each is a ~270ms round trip. The table is small (one row per
+     * scheduled applicant), so reading the whole occupancy map costs the same
+     * as asking about a single day.
+     *
+     * Never used for the confirm-time check: {@see AdmissionReviewController}
+     * re-counts the one day it is about to book inside a locked transaction,
+     * because that is a decision about the last slot rather than a display.
+     *
+     * @var array<string, int>|null
+     */
+    private static ?array $occupancy = null;
+
+    /** Drop the cached occupancy map — an application's schedule has moved. */
+    public static function forgetOccupancy(): void
+    {
+        self::$occupancy = null;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private static function occupancyMap(): array
+    {
+        return self::$occupancy ??= AdmissionApplication::query()
+            ->whereNotNull('onsite_scheduled_at')
+            ->whereNotIn('review_status', [
+                AdmissionApplication::REVIEW_REJECTED,
+                AdmissionApplication::REVIEW_EXPIRED,
+            ])
+            ->pluck('onsite_scheduled_at')
+            ->countBy(fn ($at) => CarbonImmutable::parse($at)->toDateString())
+            ->all();
     }
 
     /**
@@ -149,10 +220,14 @@ final class OnsiteScheduler
     {
         $date = self::bufferFloor($from);
 
+        // Read once and walk in memory, rather than a COUNT per candidate day.
+        $occupancy = self::occupancyMap();
+        $max = (int) config('mmsc.admission.onsite_scheduling.max_per_day', 0);
+
         // A year-long blackout stretch plus a saturated calendar is a config
         // problem to surface, not something to spin on forever.
         for ($i = 0; $i < 366; $i++) {
-            if (self::isOperationalDay($date) && self::capacityFor($date)['remaining'] > 0) {
+            if (self::isOperationalDay($date) && ($occupancy[$date->toDateString()] ?? 0) < $max) {
                 return $date;
             }
 
@@ -225,10 +300,21 @@ final class OnsiteScheduler
             return null;
         }
 
+        // Derived from the same one-query occupancy read the walk above used,
+        // rather than a COUNT of its own. This figure is a display: the
+        // authoritative check is `lockedOccupancyCount()` inside the booking
+        // transaction, which is untouched by anything here.
+        $max = (int) config('mmsc.admission.onsite_scheduling.max_per_day', 0);
+        $scheduled = self::occupancyMap()[$earliest->toDateString()] ?? 0;
+
         return [
             'earliest_date' => $earliest->toDateString(),
             'earliest_date_label' => $earliest->format('l, F j, Y'),
-            'capacity' => self::capacityFor($earliest),
+            'capacity' => [
+                'scheduled' => $scheduled,
+                'max' => $max,
+                'remaining' => max(0, $max - $scheduled),
+            ],
             'window_start' => $windowStart->toDateString(),
             'window_start_label' => $windowStart->format('l, F j, Y'),
             'window_end' => end($windowDates)->toDateString(),

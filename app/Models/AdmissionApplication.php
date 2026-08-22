@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\AdmissionAssessor;
+use App\Support\OnsiteScheduler;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -310,6 +312,40 @@ class AdmissionApplication extends Model
             $keys[] = 'voucher';
         }
 
+        /*
+         * What Settings says, layered over what the form derived.
+         *
+         * The derivation above is still the default and still owns
+         * applicability — it knows this applicant declared a voucher, or is a
+         * transferee, in a way a static rule cannot. Settings can then add a
+         * document the school also wants at this grade, or mark a derived one
+         * optional. With no rows configured this loop does nothing, which is
+         * what keeps a school that has never opened Settings behaving exactly
+         * as it did.
+         */
+        // The same entry grade the Cashier's assessment derives — the form only
+        // captures a band, and two derivations of "which grade is this" would
+        // eventually disagree about which requirements a learner owes.
+        $configured = DocumentRequirement::forContext(
+            AdmissionAssessor::entryGrade($this),
+            $this->applicant_type,
+        );
+        $optional = [];
+
+        foreach ($configured as $key => $required) {
+            if (! in_array($key, DocumentRequirement::CONFIGURABLE, true)) {
+                continue;
+            }
+
+            if ($required && ! in_array($key, $keys, true)) {
+                $keys[] = $key;
+            }
+
+            if (! $required) {
+                $optional[$key] = true;
+            }
+        }
+
         [$reportCardName, $reportCardNote] = $this->reportCardLabel();
 
         // Every key above is already conditional on genuinely applying to this
@@ -322,7 +358,7 @@ class AdmissionApplication extends Model
             'key' => $key,
             'name' => $key === 'sf9' ? $reportCardName : self::DOCUMENT_DEFS[$key]['name'],
             'note' => $key === 'sf9' ? $reportCardNote : self::DOCUMENT_DEFS[$key]['note'],
-            'required' => true,
+            'required' => ! isset($optional[$key]),
             'allow_to_follow' => self::DOCUMENT_DEFS[$key]['allow_to_follow'] ?? false,
         ], $keys);
     }
@@ -448,9 +484,34 @@ class AdmissionApplication extends Model
             ->isNotEmpty();
     }
 
+    /**
+     * The onsite scheduler holds this table's day occupancy for the life of a
+     * request, so any write has to say so. The booking path itself does not
+     * rely on the cache — it re-counts under a row lock — but a screen redrawn
+     * after a mutation in the same request must not quote a stale figure.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => OnsiteScheduler::forgetOccupancy());
+        static::deleted(fn () => OnsiteScheduler::forgetOccupancy());
+    }
+
     public function assessment(): HasOne
     {
         return $this->hasOne(AdmissionAssessment::class, 'admission_application_id');
+    }
+
+    /**
+     * The learner record this application became, once the Registrar enrolled
+     * them — null for everything still in the pipeline.
+     *
+     * Exists so a queue screen can eager-load it. Without the relation the only
+     * way to ask was a keyed query per application, which is one round trip
+     * each on the review queue.
+     */
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class, 'admission_application_id');
     }
 
     public function payments(): HasMany

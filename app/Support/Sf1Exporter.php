@@ -105,10 +105,10 @@ final class Sf1Exporter
     private static function writeHeader(Worksheet $sheet, Section $section, array $roster): void
     {
         $values = [
-            'school_id' => config('mmsc.school.deped_id'),
-            'division' => config('mmsc.school.division'),
-            'district' => config('mmsc.school.district'),
-            'school_name' => config('mmsc.school.name'),
+            'school_id' => SchoolGovernance::school('deped_school_id'),
+            'division' => SchoolGovernance::school('division'),
+            'district' => SchoolGovernance::school('district'),
+            'school_name' => SchoolGovernance::school('name'),
             'school_year' => $section->academic_year,
             'grade_level' => $section->grade_level,
             'section' => $section->name,

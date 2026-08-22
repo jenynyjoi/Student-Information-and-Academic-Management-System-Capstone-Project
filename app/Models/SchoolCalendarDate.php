@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OnsiteScheduler;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -28,5 +29,17 @@ class SchoolCalendarDate extends Model
         return [
             'date' => 'date',
         ];
+    }
+
+    /**
+     * The scheduler holds this table for the life of a request, so any change
+     * to it has to say so — otherwise a Registrar who adds a closure and then
+     * schedules against it in the same request is answered from a set taken
+     * before their own edit.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => OnsiteScheduler::forgetCalendar());
+        static::deleted(fn () => OnsiteScheduler::forgetCalendar());
     }
 }

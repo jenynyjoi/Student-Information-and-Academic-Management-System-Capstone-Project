@@ -588,6 +588,19 @@ final class AdviserPortalPresenter
         return [
             'exit' => $exit,
             'year_end' => $yearEnd,
+
+            /*
+             * The year-end sweep: who can be signed off in one act, and who
+             * the adviser has to look at individually. Derived from the same
+             * roster the per-learner list above is built from, so the count on
+             * the button and the rows beneath it cannot disagree — the same
+             * "one payload, one source" rule the Canteen and School Head
+             * dashboards follow.
+             */
+            'sweep' => AdviserClearance::sweep(
+                $students->reject(fn (Student $s) => $s->hasLeft() && $s->pendingWithdrawal() === null)
+            ),
+
             'checklist' => array_values((array) config('mmsc.adviser.clearance_checklist', [])),
 
             // Named so the adviser understands their tick is one of several and

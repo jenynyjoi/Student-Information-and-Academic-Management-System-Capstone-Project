@@ -442,8 +442,24 @@ class Student extends Model
      * request is only useful if the person who can act on it can see it without
      * opening the queue first.
      */
+    /**
+     * Whether this family has a correction the Registrar has not decided.
+     *
+     * Uses the loaded relation when the caller eager-loaded it, and only falls
+     * back to a query when they did not. That distinction is not a
+     * micro-optimisation here: the Student Records master list calls this once
+     * per learner, and against a remote database each round trip costs ~280ms —
+     * so an unqualified `->exists()` turned a 49-learner roster into fourteen
+     * seconds of page load. Any per-learner predicate on a list screen needs
+     * the same treatment.
+     */
     public function hasOpenCorrectionRequest(): bool
     {
+        if ($this->relationLoaded('correctionRequests')) {
+            return $this->correctionRequests
+                ->contains(fn (DataCorrectionRequest $r) => $r->status === DataCorrectionRequest::PENDING);
+        }
+
         return $this->correctionRequests()
             ->where('status', DataCorrectionRequest::PENDING)
             ->exists();

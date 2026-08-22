@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Support\DocumentRequestPresenter;
 use App\Support\EnrollmentStatusPresenter;
+use App\Support\LearnerImportPresenter;
 use App\Support\RecordTransferPresenter;
 use App\Support\RegistrarClearancePresenter;
 use App\Support\SectioningPresenter;
@@ -41,6 +42,29 @@ class RegistrarSyncController extends Controller
     public function studentRecords(): JsonResponse
     {
         return response()->json(StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')));
+    }
+
+    /**
+     * The Dashboard's second wave — the roster, the correction queue and the
+     * report cards awaiting review — in one response.
+     *
+     * Three separate fetches would be the tidier shape, and it is deliberately
+     * not what this is. Each carries its own framework boot and its own
+     * authentication query, and the built-in dev server on Windows answers
+     * requests strictly one at a time, so the browser's three parallel calls
+     * queue up behind each other there. One call is one boot, one auth query,
+     * and one queue slot.
+     *
+     * Each half is still the same static payload builder the page and the
+     * topic-scoped endpoints use, so nothing here can disagree with them.
+     */
+    public function dashboard(): JsonResponse
+    {
+        return response()->json([
+            'records' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
+            'corrections' => CorrectionReviewController::queuePayload(),
+            'report_cards' => ReportCardReviewController::queuePayload(),
+        ]);
     }
 
     public function corrections(): JsonResponse
@@ -87,6 +111,20 @@ class RegistrarSyncController extends Controller
     {
         return response()->json(
             RegistrarClearancePresenter::payload(config('mmsc.academic_year', '2026-2027'))
+        );
+    }
+
+    /**
+     * The Import Batch wizard's section list and recent-batch log.
+     *
+     * Fetched when the modal is first opened rather than on every page load —
+     * see the note on {@see RegistrarPortalController}. Not a real-time topic:
+     * nothing broadcasts at it, and it is only ever pulled on demand.
+     */
+    public function importOptions(): JsonResponse
+    {
+        return response()->json(
+            LearnerImportPresenter::options(config('mmsc.academic_year', '2026-2027'))
         );
     }
 }

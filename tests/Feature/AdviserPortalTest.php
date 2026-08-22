@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Models\AuditLog;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
@@ -968,5 +969,320 @@ class AdviserPortalTest extends TestCase
         $this->assertArrayHasKey(AcademicTerm::TERM_1, $row['report_cards']);
         $this->assertArrayHasKey(AcademicTerm::TERM_2, $row['report_cards']);
         $this->assertArrayHasKey(AcademicTerm::TERM_3, $row['report_cards']);
+    }
+
+    /* ==================================================================
+     | The year-end sweep — "clear eligible", never "clear all"
+     |================================================================== */
+
+    /** A submitted result for the learner's live cycle, which the sweep wants. */
+    private function submittedResult(Student $student): StudentReportCard
+    {
+        return StudentReportCard::create([
+            'student_id' => $student->id,
+            'academic_year' => $student->academic_year,
+            'term' => AcademicTerm::currentFor($student->grade_level),
+            'general_average' => 88,
+            'eosy_result' => Student::EOSY_PROMOTED,
+            'status' => StudentReportCard::FOR_REVIEW,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function attestAll(): array
+    {
+        return collect(config('mmsc.adviser.clearance_checklist'))
+            ->mapWithKeys(fn (array $i) => [$i['key'] => true])
+            ->all();
+    }
+
+    private function sweep(User $adviser, Section $section, array $body = [])
+    {
+        return $this->actingAs($adviser)
+            ->postJson("/adviser/sections/{$section->id}/clearance/batch", array_merge([
+                'checklist' => $this->attestAll(),
+            ], $body));
+    }
+
+    public function test_the_sweep_clears_every_eligible_learner_in_one_act(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+
+        $learners = collect(range(1, 3))->map(function () use ($section) {
+            $s = $this->learner($section);
+            $this->submittedResult($s);
+
+            return $s;
+        });
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        foreach ($learners as $learner) {
+            $this->assertSame(
+                StudentClearance::CLEARED,
+                $learner->fresh()->clearanceFor('adviser')?->status,
+            );
+        }
+    }
+
+    /** The attestation is stored per learner, exactly as the individual sign-off stores it. */
+    public function test_the_attestation_is_recorded_against_every_learner_cleared(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+        $this->submittedResult($learner);
+
+        $this->sweep($adviser, $section, ['remarks' => 'Class 11-A cleared at year end'])->assertOk();
+
+        $row = $learner->fresh()->clearanceFor('adviser');
+
+        $this->assertSame('Class 11-A cleared at year end', $row->reason);
+        foreach (config('mmsc.adviser.clearance_checklist') as $item) {
+            $this->assertTrue($row->checklist[$item['key']] ?? false);
+        }
+    }
+
+    /** The client cannot assert its own completeness by sending a shorter list. */
+    public function test_the_sweep_is_refused_until_every_checklist_item_is_attested(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+        $this->submittedResult($learner);
+
+        $partial = $this->attestAll();
+        array_pop($partial);
+
+        $this->sweep($adviser, $section, ['checklist' => $partial])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('checklist');
+
+        $this->assertNull($learner->fresh()->clearanceFor('adviser'));
+    }
+
+    public function test_a_learner_with_no_submitted_result_is_held_back_and_named(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+
+        $ready = $this->learner($section);
+        $this->submittedResult($ready);
+
+        $notReady = $this->learner($section);
+
+        $response = $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertSame(StudentClearance::CLEARED, $ready->fresh()->clearanceFor('adviser')?->status);
+        $this->assertNull($notReady->fresh()->clearanceFor('adviser'));
+
+        $skipped = collect($response->json('skipped'));
+        $this->assertCount(1, $skipped);
+        $this->assertSame('no_result', $skipped->first()['held']);
+        $this->assertStringContainsString('No submitted result', $skipped->first()['reason']);
+    }
+
+    /** A draft is the adviser still working — not a submission. */
+    public function test_a_draft_result_does_not_count_as_submitted(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+
+        StudentReportCard::create([
+            'student_id' => $learner->id,
+            'academic_year' => $learner->academic_year,
+            'term' => AcademicTerm::currentFor($learner->grade_level),
+            'general_average' => 88,
+            'status' => StudentReportCard::DRAFT,
+        ]);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertNull($learner->fresh()->clearanceFor('adviser'));
+    }
+
+    public function test_a_learner_mid_withdrawal_is_left_to_the_exit_tab(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $leaver = $this->learner($section);
+        $this->submittedResult($leaver);
+
+        StudentWithdrawal::create([
+            'student_id' => $leaver->id,
+            'effective_date' => now()->addWeek(),
+            'reason' => 'Family relocation',
+            'status' => StudentWithdrawal::PENDING,
+            'outcome_status' => Student::WITHDRAWN,
+            'previous_student_status' => Student::ACTIVE,
+            'submitted_at' => now(),
+        ]);
+
+        $response = $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertNull($leaver->fresh()->clearanceFor('adviser'));
+        $this->assertSame('exit_case', collect($response->json('skipped'))->first()['held']);
+    }
+
+    /** A hold somebody placed deliberately is not lifted by a sweep. */
+    public function test_a_deliberate_hold_survives_the_sweep(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $held = $this->learner($section);
+        $this->submittedResult($held);
+
+        StudentClearance::create([
+            'student_id' => $held->id,
+            'academic_year' => $held->academic_year,
+            'department' => 'adviser',
+            'status' => StudentClearance::UNCLEARED,
+            'reason' => 'Library book still with this learner',
+        ]);
+
+        $response = $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertSame(StudentClearance::UNCLEARED, $held->fresh()->clearanceFor('adviser')?->status);
+
+        $skipped = collect($response->json('skipped'))->first();
+        $this->assertSame('on_hold', $skipped['held']);
+        $this->assertStringContainsString('Library book', $skipped['reason']);
+    }
+
+    /**
+     * Promotion and clearance answer different questions, and neither gates the
+     * other. A Retained learner clears exactly as readily as a Promoted one.
+     */
+    public function test_a_retained_learner_is_as_clearable_as_a_promoted_one(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+
+        $retained = $this->learner($section);
+        StudentReportCard::create([
+            'student_id' => $retained->id,
+            'academic_year' => $retained->academic_year,
+            'term' => AcademicTerm::currentFor($retained->grade_level),
+            'general_average' => 68,
+            'eosy_result' => Student::EOSY_RETAINED,
+            'status' => StudentReportCard::FOR_REVIEW,
+        ]);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertSame(StudentClearance::CLEARED, $retained->fresh()->clearanceFor('adviser')?->status);
+    }
+
+    /** The sweep writes one office's row, never the whole clearance. */
+    public function test_the_sweep_writes_only_the_adviser_department(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+        $this->submittedResult($learner);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $rows = StudentClearance::where('student_id', $learner->id)->get();
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('adviser', $rows->first()->department);
+        $this->assertFalse($learner->fresh()->clearanceComplete(), 'one office of seven is not the whole clearance');
+    }
+
+    /** Eligibility is re-derived as it writes, not trusted from the screen. */
+    public function test_eligibility_is_re_derived_at_the_moment_of_writing(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+        $this->submittedResult($learner);
+
+        // The screen was rendered while they were eligible...
+        $payload = $this->actingAs($adviser)->get('/adviser')->viewData('portal');
+        $this->assertSame(1, collect($payload['clearance']['sweep']['eligible'])->count());
+
+        // ...and a withdrawal is filed before the adviser presses the button.
+        StudentWithdrawal::create([
+            'student_id' => $learner->id,
+            'effective_date' => now()->addWeek(),
+            'reason' => 'Family relocation',
+            'status' => StudentWithdrawal::PENDING,
+            'outcome_status' => Student::WITHDRAWN,
+            'previous_student_status' => Student::ACTIVE,
+            'submitted_at' => now(),
+        ]);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertNull($learner->fresh()->clearanceFor('adviser'), 'the stale eligibility was not trusted');
+    }
+
+    public function test_another_advisers_section_cannot_be_swept(): void
+    {
+        $mine = $this->adviser();
+        $theirs = $this->adviser('other@mmsc.edu.ph');
+        $theirSection = $this->section($theirs);
+        $learner = $this->learner($theirSection);
+        $this->submittedResult($learner);
+
+        $this->actingAs($mine)
+            ->postJson("/adviser/sections/{$theirSection->id}/clearance/batch", [
+                'checklist' => $this->attestAll(),
+            ])
+            ->assertNotFound();
+
+        $this->assertNull($learner->fresh()->clearanceFor('adviser'));
+    }
+
+    public function test_the_sweep_reports_when_nobody_was_eligible(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $this->learner($section); // no result submitted
+
+        $response = $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertStringContainsString('Nobody was eligible', $response->json('message'));
+    }
+
+    /** The requirement is a school policy switch, not a hard rule. */
+    public function test_the_result_requirement_can_be_switched_off(): void
+    {
+        config(['mmsc.adviser.year_end_requires_result' => false]);
+
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertSame(StudentClearance::CLEARED, $learner->fresh()->clearanceFor('adviser')?->status);
+    }
+
+    /** Each learner keeps their own audit line — the sweep is not one anonymous act. */
+    public function test_every_learner_swept_keeps_their_own_audit_entry(): void
+    {
+        $adviser = $this->adviser();
+        $section = $this->section($adviser);
+        $learner = $this->learner($section);
+        $this->submittedResult($learner);
+
+        $this->sweep($adviser, $section)->assertOk();
+
+        $this->assertTrue(
+            AuditLog::query()
+                ->where('subject', 'like', $learner->student_no.'%')
+                ->where('action', 'like', '%year-end sweep%')
+                ->exists(),
+        );
+
+        $this->assertTrue(
+            AuditLog::query()
+                ->where('action', 'like', 'Year-end adviser clearance swept%')
+                ->exists(),
+        );
     }
 }

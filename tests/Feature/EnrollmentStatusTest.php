@@ -95,10 +95,12 @@ class EnrollmentStatusTest extends TestCase
             'enrollment_status' => Student::OFFICIALLY_ENROLLED,
         ]);
 
+        // Fetched when the tab is first opened rather than seeded into the
+        // page, so this reads the endpoint the screen itself calls.
         $payload = $this->actingAs($this->registrar())
-            ->get('/registrar')
+            ->getJson('/registrar/sync/enrollment-status')
             ->assertOk()
-            ->viewData('enrollmentRaw');
+            ->json();
 
         $this->assertSame(1, $payload['counts']['official']);
         $this->assertSame(1, $payload['counts']['temporary']);

@@ -9,9 +9,10 @@ use App\Http\Controllers\Accounting\CashierDrawerController;
 use App\Http\Controllers\Accounting\ChargeController;
 use App\Http\Controllers\Accounting\StudentAssessmentController;
 use App\Http\Controllers\Accounting\StudentPaymentController;
-use App\Http\Controllers\Admin\AccessRequestController;
 use App\Http\Controllers\Admin\AdminPortalController;
+use App\Http\Controllers\Admin\AdminSyncController;
 use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\SchoolConfigController;
 use App\Http\Controllers\Admin\UserAccountController;
 use App\Http\Controllers\Admission\AdmissionApplicationController;
 use App\Http\Controllers\Admission\AdmissionPageController;
@@ -51,6 +52,7 @@ use App\Http\Controllers\Portal\DocumentRequestController;
 use App\Http\Controllers\Portal\FamilySyncController;
 use App\Http\Controllers\Portal\ParentPortalController;
 use App\Http\Controllers\Portal\PortalPreferenceController;
+use App\Http\Controllers\Portal\ReenrollmentController;
 use App\Http\Controllers\Portal\StudentPortalController;
 use App\Http\Controllers\Portal\TransferRequestController;
 use App\Http\Controllers\Registrar\AdmissionReviewController;
@@ -58,6 +60,7 @@ use App\Http\Controllers\Registrar\ApplicationFormController;
 use App\Http\Controllers\Registrar\CorrectionReviewController;
 use App\Http\Controllers\Registrar\DocumentRequestReviewController;
 use App\Http\Controllers\Registrar\EnrollmentStatusController;
+use App\Http\Controllers\Registrar\GlobalSearchController;
 use App\Http\Controllers\Registrar\LearnerImportController;
 use App\Http\Controllers\Registrar\RecordTransferController;
 use App\Http\Controllers\Registrar\RegistrarPortalController;
@@ -65,9 +68,11 @@ use App\Http\Controllers\Registrar\RegistrarSyncController;
 use App\Http\Controllers\Registrar\ReportCardReviewController;
 use App\Http\Controllers\Registrar\SchoolCalendarController;
 use App\Http\Controllers\Registrar\SectioningController;
+use App\Http\Controllers\Registrar\SettingsController;
 use App\Http\Controllers\Registrar\StudentRecordController;
 use App\Http\Controllers\Registrar\TransferReviewController;
 use App\Http\Controllers\Registrar\WalkInApplicationController;
+use App\Http\Controllers\Registrar\YearEndController;
 use App\Http\Controllers\SchoolHead\SchoolHeadClearanceController;
 use App\Http\Controllers\SchoolHead\SchoolHeadEscalationController;
 use App\Http\Controllers\SchoolHead\SchoolHeadPortalController;
@@ -137,21 +142,86 @@ Route::middleware('auth')->group(function () {
     Route::post('/set-password', [ChangePasswordController::class, 'store'])->name('password.change.store');
 });
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+/*
+ * ADMIN — system governance.
+ *
+ * Accounts, roles, school configuration, security and the audit trail. There is
+ * deliberately no route here that enrols a learner, posts a grade, takes a
+ * payment, signs a clearance or runs the year-end rollover: those belong to the
+ * Registrar, Adviser, Accounting and School Head portals, and Admin monitors
+ * them rather than doing their work. See App\Support\AdminPortalPresenter.
+ */
+Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminPortalController::class, 'index'])->name('portal');
 
+    // Tabs, fetched on first open — the page seeds only the Dashboard.
+    Route::prefix('sync')->name('sync.')->group(function () {
+        Route::get('/dashboard', [AdminSyncController::class, 'dashboard'])->name('dashboard');
+        Route::get('/accounts', [AdminSyncController::class, 'accounts'])->name('accounts');
+        Route::get('/permissions', [AdminSyncController::class, 'permissions'])->name('permissions');
+        Route::get('/configuration', [AdminSyncController::class, 'configuration'])->name('configuration');
+        Route::get('/audit', [AdminSyncController::class, 'audit'])->name('audit');
+        Route::get('/security', [AdminSyncController::class, 'security'])->name('security');
+        Route::get('/health', [AdminSyncController::class, 'health'])->name('health');
+    });
+
+    /*
+     * Accounts. Note what is absent: nothing creates a student or parent
+     * account. A family account follows a learner record — the Registrar enrols
+     * or imports the child and provisioning issues the invitation — so Admin's
+     * job on one of those is the exception: re-invite, unlock, suspend.
+     */
     Route::post('/accounts', [UserAccountController::class, 'store'])->name('accounts.store');
+
+    /*
+     * Creating a Super Administrator is its own act, deliberately not a role in
+     * the staff form — the highest privilege in the system is never one more
+     * option in a dropdown. Super Administrator only; an Administrator probing
+     * for it gets a 404.
+     */
+    Route::post('/accounts/super', [UserAccountController::class, 'storeSuperAdministrator'])->name('accounts.super');
     Route::patch('/accounts/{user}/status', [UserAccountController::class, 'updateStatus'])->name('accounts.status');
     Route::post('/accounts/{user}/reset-password', [UserAccountController::class, 'resetPassword'])->name('accounts.reset-password');
+    Route::post('/accounts/{user}/invite', [UserAccountController::class, 'resendInvitation'])->name('accounts.invite');
 
     Route::patch('/permissions', [RolePermissionController::class, 'update'])->name('permissions.update');
 
-    Route::post('/access-requests/{accessRequest}/approve', [AccessRequestController::class, 'approve'])->name('access-requests.approve');
-    Route::post('/access-requests/{accessRequest}/deny', [AccessRequestController::class, 'deny'])->name('access-requests.deny');
+    // School configuration — rules other modules read. Admin sets how large a
+    // section may be; the Registrar creates sections and places learners.
+    Route::patch('/configuration/profile', [SchoolConfigController::class, 'updateProfile'])->name('configuration.profile');
+    Route::patch('/configuration/grade-levels', [SchoolConfigController::class, 'updateGradeLevel'])->name('configuration.grade-levels');
+    Route::patch('/configuration/fees', [SchoolConfigController::class, 'updateFee'])->name('configuration.fees');
 });
 
 Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('registrar.')->group(function () {
     Route::get('/', [RegistrarPortalController::class, 'index'])->name('portal');
+
+    // The header search box. Read-only across every record the portal holds —
+    // it returns pointers and the portal navigates to the real screen.
+    Route::get('/search', GlobalSearchController::class)->name('search');
+
+    /*
+     * Settings — school-wide rules the rest of the system reads.
+     *
+     * Everything here writes a RULE (dates, windows, requirements, notices) and
+     * performs no operation: no enrollment, no assessment, no clearance. See
+     * App\Support\SettingsPresenter for the three things deliberately left out.
+     */
+    Route::prefix('settings')->name('settings.')->group(function () {
+        Route::get('/', [SettingsController::class, 'index'])->name('index');
+
+        Route::post('/years', [SettingsController::class, 'storeYear'])->name('years.store');
+        Route::patch('/years/{year}', [SettingsController::class, 'updateYear'])->name('years.update');
+        Route::post('/years/{year}/activate', [SettingsController::class, 'activateYear'])->name('years.activate');
+        Route::patch('/years/{year}/status', [SettingsController::class, 'updateYearStatus'])->name('years.status');
+        Route::post('/years/{year}/periods', [SettingsController::class, 'savePeriod'])->name('periods.save');
+
+        Route::post('/requirements', [SettingsController::class, 'saveRequirement'])->name('requirements.save');
+        Route::delete('/requirements/{requirement}', [SettingsController::class, 'deleteRequirement'])->name('requirements.delete');
+
+        Route::post('/notifications', [SettingsController::class, 'saveNotification'])->name('notifications.save');
+        Route::post('/password', [SettingsController::class, 'updatePassword'])->name('password');
+    });
 
     // Real-time sync background refetches — one GET per topic, see
     // App\Support\RealtimeSync and resources/js/realtime.js.
@@ -165,6 +235,8 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::get('/document-requests', [RegistrarSyncController::class, 'documentRequests'])->name('document-requests');
         Route::get('/record-transfers', [RegistrarSyncController::class, 'recordTransfers'])->name('record-transfers');
         Route::get('/report-cards', [RegistrarSyncController::class, 'reportCards'])->name('report-cards');
+        Route::get('/import-options', [RegistrarSyncController::class, 'importOptions'])->name('import-options');
+        Route::get('/dashboard', [RegistrarSyncController::class, 'dashboard'])->name('dashboard');
 
         // The consolidated clearance matrix. Read-only — there is deliberately
         // no Registrar endpoint that writes another office's clearance row.
@@ -301,6 +373,33 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::post('/students/{student}/withdrawal/cancel', [StudentRecordController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
     });
 
+    /*
+     | Year-End & Rollover.
+     |
+     | The rollover decides progression from ACADEMIC RESULTS ALONE and creates
+     | *candidacies*, not enrollments — a promotion says what a learner
+     | achieved, not that they are coming back. Clearance is read at `finalize`
+     | and nowhere earlier, which is what lets a learner be Promoted and told so
+     | while a balance is still outstanding.
+     */
+    Route::prefix('year-end')->name('year-end.')->group(function () {
+        // Fetched when the tab is first opened, not seeded into the page load:
+        // the payload walks the roster and runs a full rollover preview, which
+        // is several seconds against a remote database for a tab most loads
+        // never open. Same reasoning as the batch-import wizard.
+        Route::get('/', [YearEndController::class, 'index'])->name('index');
+        Route::get('/preview', [YearEndController::class, 'preview'])->name('preview');
+        Route::post('/rollover', [YearEndController::class, 'rollover'])->name('rollover');
+        // SF5 is the OUTPUT of the promotion review, generated from the report
+        // cards already approved — the Registrar never retypes a general
+        // average. It lives here rather than in an "SF5 module" so it cannot be
+        // produced from results nobody approved.
+        Route::get('/sections/{section}/sf5', [YearEndController::class, 'sf5'])->name('sections.sf5');
+
+        Route::post('/candidates/{candidate}/finalize', [YearEndController::class, 'finalize'])->name('candidates.finalize');
+        Route::post('/candidates/{candidate}/cancel', [YearEndController::class, 'cancel'])->name('candidates.cancel');
+    });
+
     // Enrollment Status. A learner never becomes Officially Enrolled because a
     // document was uploaded — receiving, verifying and converting are three
     // separate acts, and each endpoint re-checks the state it is leaving.
@@ -392,6 +491,16 @@ Route::middleware(['auth', 'role:student,parent'])->prefix('my')->name('portal.'
     Route::post('/document-requests/school-to-school', [DocumentRequestController::class, 'storeSchoolToSchool'])->name('document-requests.school-to-school');
     Route::post('/document-requests/{documentRequest}/cancel', [DocumentRequestController::class, 'cancel'])->name('document-requests.cancel');
     Route::patch('/parent-access', [PortalPreferenceController::class, 'updateParentAccess'])->name('parent-access');
+
+    /*
+     | Re-enrollment. The family answers two things — are they returning, and
+     | (entering Senior High only) which strand. Deliberately NOT gated on
+     | clearance: telling the school you are coming back is most useful to them
+     | *before* the account is settled, and refusing the answer would tell a
+     | family their child cannot return when the truth is an invoice is open.
+     */
+    Route::post('/reenrollment/confirm', [ReenrollmentController::class, 'confirm'])->name('reenrollment.confirm');
+    Route::post('/reenrollment/decline', [ReenrollmentController::class, 'decline'])->name('reenrollment.decline');
     Route::get('/sync/record', [FamilySyncController::class, 'record'])->name('sync.record');
 });
 
@@ -526,6 +635,18 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
         Route::get('/roster', [AdviserPortalController::class, 'roster'])->name('roster');
         Route::get('/roster/master-list', [AdviserPortalController::class, 'exportRoster'])->name('roster.master-list');
         Route::get('/roster/sf1', [AdviserPortalController::class, 'exportSf1'])->name('roster.sf1');
+
+        /*
+         | The year-end clearance sweep — "clear eligible", never "clear all".
+         |
+         | The one batch sign-off in the system. The other five clearance
+         | offices deliberately have none, because their clearance rests on
+         | per-learner obligations that differ; the adviser's rests on a
+         | checklist of their own class-wide responsibilities, which they
+         | attest once. Anything needing individual attention is held back and
+         | named — see App\Support\AdviserClearance.
+         */
+        Route::post('/clearance/batch', [AdviserClearanceController::class, 'batchClear'])->name('clearance.batch');
 
         /*
          | Term results for a whole class — one general average per learner.

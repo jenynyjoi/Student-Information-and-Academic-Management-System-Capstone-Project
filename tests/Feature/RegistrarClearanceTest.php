@@ -407,11 +407,22 @@ class RegistrarClearanceTest extends TestCase
         $student = $this->learner();
         $this->sign($student, 'accounting', StudentClearance::UNCLEARED, 'Outstanding balance');
 
-        $response = $this->actingAs($this->registrar())->get('/registrar');
+        // The page seeds the six-plus-one structure — it costs no query and
+        // must never be momentarily wrong — and fetches the learners when the
+        // tab is first opened.
+        $seeded = $this->actingAs($this->registrar())
+            ->get('/registrar')
+            ->assertOk()
+            ->viewData('clearanceRaw');
 
-        $response->assertOk();
+        $this->assertSame(6, $seeded['preceding_count']);
+        $this->assertSame(7, $seeded['total_count']);
+        $this->assertSame([], $seeded['rows']);
 
-        $payload = $response->viewData('clearanceRaw');
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/sync/clearance')
+            ->assertOk()
+            ->json();
 
         $this->assertSame(6, $payload['preceding_count']);
         $this->assertSame(7, $payload['total_count']);

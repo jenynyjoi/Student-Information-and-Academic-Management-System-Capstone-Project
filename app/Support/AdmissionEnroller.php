@@ -231,7 +231,12 @@ final class AdmissionEnroller
                 : array_values(array_diff($types, ['student']));
         }
 
-        $student ??= Student::where('admission_application_id', $application->id)->first();
+        // The queue screens eager-load `student` precisely so this does not
+        // become one round trip per application; only fall back to a query
+        // when the caller handed us neither.
+        $student ??= $application->relationLoaded('student')
+            ? $application->student
+            : Student::where('admission_application_id', $application->id)->first();
 
         if ($student && ! $student->parentPortalEnabled()) {
             $types = array_values(array_diff($types, ['parent']));

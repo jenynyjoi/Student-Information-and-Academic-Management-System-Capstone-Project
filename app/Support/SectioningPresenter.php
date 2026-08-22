@@ -18,6 +18,36 @@ use Illuminate\Support\Collection;
  */
 final class SectioningPresenter
 {
+    /**
+     * The same shape as {@see payload()} with nothing in it — what the page is
+     * seeded with before the Sectioning tab has ever been opened.
+     *
+     * The board costs five round trips against a remote database and most
+     * Registrar page loads never open the tab, so it is fetched on first use
+     * instead. A skeleton rather than an absent key: every binding in the view
+     * reads these paths, and one missing sub-key is a runtime error in Alpine
+     * rather than an empty screen.
+     */
+    public static function blank(string $academicYear): array
+    {
+        return [
+            'sections' => [],
+            'unassigned' => [],
+            'advisers' => [],
+            'levels' => [],
+            'finalized' => false,
+            'status_label' => 'Draft',
+            'blockers' => [
+                'undersized' => [],
+                'unassigned_count' => 0,
+                'no_sections' => false,
+                'blocked' => false,
+            ],
+            'min_students' => (int) config('mmsc.sectioning.min_students', 20),
+            'form' => self::formOptions($academicYear),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function payload(string $academicYear): array
     {
@@ -62,26 +92,41 @@ final class SectioningPresenter
              * capacity bounds are the same ones the server validates against —
              * a form offering a choice the endpoint refuses is a bad form.
              */
-            'form' => [
-                'academic_year' => $academicYear,
-                'grade_levels' => collect(range(1, 12))->map(fn (int $n) => 'Grade '.$n)->all(),
+            'form' => self::formOptions($academicYear),
+        ];
+    }
 
-                // Grades that stream by strand. Everything else must not be
-                // asked for one.
-                'strand_grades' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
-                'strands' => Strand::options(),
+    /**
+     * What the Create Section form binds to. Config only — no query — which is
+     * why {@see blank()} can serve the real thing rather than a placeholder.
+     *
+     * @return array<string, mixed>
+     */
+    private static function formOptions(string $academicYear): array
+    {
+        $minStudents = (int) config('mmsc.sectioning.min_students', 20);
+        $capacityMin = max((int) config('mmsc.sectioning.capacity_min', 1), $minStudents);
+        $capacityMax = max($capacityMin, (int) config('mmsc.sectioning.capacity_max', 30));
 
-                /*
-                 * Derived exactly as SectioningController::store() derives them,
-                 * including the floor being pinned to the finalize minimum — the
-                 * form must not offer a capacity that would make the section
-                 * impossible to finalize later.
-                 */
-                'capacity_min' => $capacityMin,
-                'capacity_max' => $capacityMax,
-                'capacity_default' => min($capacityMax, max($capacityMin, (int) config('mmsc.sectioning.capacity_default', 30))),
-                'min_students' => $minStudents,
-            ],
+        return [
+            'academic_year' => $academicYear,
+            'grade_levels' => collect(range(1, 12))->map(fn (int $n) => 'Grade '.$n)->all(),
+
+            // Grades that stream by strand. Everything else must not be
+            // asked for one.
+            'strand_grades' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
+            'strands' => Strand::options(),
+
+            /*
+             * Derived exactly as SectioningController::store() derives them,
+             * including the floor being pinned to the finalize minimum — the
+             * form must not offer a capacity that would make the section
+             * impossible to finalize later.
+             */
+            'capacity_min' => $capacityMin,
+            'capacity_max' => $capacityMax,
+            'capacity_default' => min($capacityMax, max($capacityMin, (int) config('mmsc.sectioning.capacity_default', 30))),
+            'min_students' => $minStudents,
         ];
     }
 
@@ -229,7 +274,7 @@ final class SectioningPresenter
         return User::query()
             ->where(fn ($q) => $q->where('role', 'adviser')->orWhere('staff_title', 'Teacher'))
             ->orderBy('name')
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'teaching_grade_levels'])
             ->map(function (User $user) use ($load) {
                 $count = $load[$user->id] ?? 0;
 
@@ -237,6 +282,22 @@ final class SectioningPresenter
                     'id' => $user->id,
                     'name' => $user->name,
                     'label' => $user->name.' — '.($count ? $count.' advisory section'.($count > 1 ? 's' : '') : 'available'),
+
+                    /*
+                     * Which grades this teacher is recorded as taking, so the
+                     * picker can put the appropriate people first. Before this,
+                     * choosing an adviser meant reading twelve names in
+                     * alphabetical order with nothing to tell a Grade 1 teacher
+                     * from a Senior High one.
+                     *
+                     * Empty means "not recorded", and the view treats that as
+                     * eligible for any grade rather than for none — the column
+                     * was added after the staff were, and dropping every
+                     * existing teacher out of the picker would be worse than
+                     * not being able to sort them yet.
+                     */
+                    'teaches' => array_values((array) ($user->teaching_grade_levels ?? [])),
+                    'teaches_label' => $user->teachingGradesLabel(),
                 ];
             })
             ->values()
