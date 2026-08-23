@@ -115,7 +115,6 @@ class UserAccountController extends Controller
                 ? array_values($data['teaching_grade_levels'])
                 : null,
             'status' => 'Pending Activation',
-            'mfa_enabled' => false,
             'password' => Hash::make($temporary),
             'must_change_password' => true,
         ]);
@@ -187,7 +186,6 @@ class UserAccountController extends Controller
             'role' => 'super_admin',
             'staff_title' => 'Super Administrator',
             'status' => 'Pending Activation',
-            'mfa_enabled' => false,
             'password' => Hash::make($temporary),
             'must_change_password' => true,
         ]);

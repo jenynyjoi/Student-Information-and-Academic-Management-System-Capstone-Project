@@ -868,7 +868,7 @@ $navGroups = [
                         </button>
                         <button @click="go('drawer')" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
+                            <span x-show="drawer && drawer.session && drawer.session.is_open" x-cloak class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
                         </button>
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
@@ -889,6 +889,7 @@ $navGroups = [
                                 <iconify-icon icon="solar:settings-linear" width="15" class="flex-none"></iconify-icon>Settings
                             </button>
                             <div class="my-1.25 h-px bg-slate-100 dark:bg-slate-700"></div>
+                            <x-two-factor-menu-item />
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
                                 <iconify-icon icon="solar:logout-3-linear" width="15" class="flex-none"></iconify-icon>Sign out
                             </button>
@@ -901,6 +902,12 @@ $navGroups = [
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
+                    {{-- Recent staff-visible notices and this office's own
+                         scoped slice of the school calendar — one shared
+                         component, fetched on its own rather than blocking
+                         this dashboard's own load. --}}
+                    <x-staff-announcements-widget />
+
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
                             <div class="mb-3 flex items-center justify-between gap-2.5">
@@ -2040,17 +2047,12 @@ $navGroups = [
                             </div>
                         </div>
 
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Security</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Account recovery and lockouts are handled by the Admin Portal</div>
-                            </div>
-                            <div class="flex flex-wrap gap-2.5 px-5 py-4.5">
-                                <button @click="flash('Password change link sent to ' + profile.email)" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Change password</button>
-                                <button @click="flash('Two-factor re-enrolment requested — Admin will approve')" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Re-enrol two-factor device</button>
-                                <button type="submit" form="logout-form" class="inline-flex h-9 items-center rounded-lg border border-[#fecaca] bg-white px-3.75 text-xs font-semibold text-[#b91c1c] cursor-pointer">Sign out of all devices</button>
-                            </div>
-                        </div>
+                        {{-- This replaced a Security card whose three buttons were all
+                             mockups — see the component for what each of them claimed
+                             and did. Account recovery and lockouts stay with the
+                             Administrator; what a person can do about their OWN
+                             credentials is here, and now actually happens. --}}
+                        <x-account-security heading="My Account" />
                     </div>
                 </div>
 

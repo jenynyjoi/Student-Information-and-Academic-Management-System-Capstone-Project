@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Http\Controllers\Account\AccountSecurityController;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DocumentRequirement;
@@ -323,36 +324,35 @@ class SettingsController extends Controller
 
     /* ---------------- My profile ---------------- */
 
+    /**
+     * Change the signed-in Registrar's password.
+     *
+     * The rules and the checks live in {@see AccountSecurityController}, which
+     * every other portal's account section posts to directly. This route stays
+     * because the Registrar's Settings screen already pointed at it and its
+     * response shape feeds that screen's `fresh()` payload — but the *rules* are
+     * no longer a second copy.
+     *
+     * They used to be, and the copy had drifted: it hardcoded `min:8` plus two
+     * regexes, so a school that raised its minimum to twelve on the Super
+     * Administrator's Security Policy screen would have had that quietly
+     * ignored here.
+     */
     public function updatePassword(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed', 'regex:/[A-Z]/', 'regex:/\d/'],
-        ], [
-            'password.regex' => 'Use at least one capital letter and one number.',
-            'password.confirmed' => 'The two new passwords do not match.',
-        ]);
-
         $user = $request->user();
 
-        if (! Hash::check($validated['current_password'], $user->password)) {
-            throw ValidationException::withMessages([
-                'current_password' => 'That is not your current password.',
-            ]);
-        }
-
-        if (Hash::check($validated['password'], $user->password)) {
-            throw ValidationException::withMessages([
-                'password' => 'Choose a password you have not been using.',
-            ]);
-        }
+        AccountSecurityController::validatePassword($request, $user);
 
         $user->forceFill([
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($request->string('password')),
             'must_change_password' => false,
+            'password_changed_at' => now(),
         ])->save();
 
-        AuditLog::record('Password changed', $user->name, 'settings', 'warning');
+        $request->session()->regenerate();
+
+        AuditLog::record('Password changed', $user->name.' · '.$user->email, 'settings', 'warning');
 
         return $this->fresh('Password updated.');
     }

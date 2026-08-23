@@ -44,10 +44,17 @@ $notifItems = [
     ['icon' => 'solar:import-bold', 'tint' => '#f1f5f9', 'fg' => '#475569', 'title' => 'Batch import completed', 'detail' => '8 learners imported via SF1_Grade7_Batch_2026.xlsx.', 'time' => '2 days ago', 'unread' => false],
 ];
 
+/*
+ | The account menu. `go` is the Alpine expression each item runs — the first
+ | two used to carry none at all and rendered as buttons that did nothing when
+ | clicked, which is worse than not offering them: a menu item is a promise
+ | that something is there. Settings tab 4 is Notifications and tab 5 is My
+ | Profile, which is where each of these actually lives.
+*/
 $userMenu = [
-    ['icon' => 'solar:user-circle-linear', 'label' => 'My Account', 'fg' => '#334155'],
-    ['icon' => 'solar:bell-linear', 'label' => 'Notification Settings', 'fg' => '#334155'],
-    ['icon' => 'solar:logout-2-linear', 'label' => 'Logout', 'fg' => '#dc2626'],
+    ['icon' => 'solar:user-circle-linear', 'label' => 'My Account', 'fg' => '#334155', 'go' => "activeTab = 'settings'; setTab = 5; userMenuOpen = false"],
+    ['icon' => 'solar:bell-linear', 'label' => 'Notification Settings', 'fg' => '#334155', 'go' => "activeTab = 'settings'; setTab = 4; userMenuOpen = false"],
+    ['icon' => 'solar:logout-2-linear', 'label' => 'Logout', 'fg' => '#dc2626', 'go' => null],
 ];
 
 // DASHBOARD — live, from RegistrarPortalController. The statistic cards, the
@@ -90,15 +97,9 @@ $genderByLevel = [
 ];
 
 $weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-$calLegend = [
-    ['color' => '#3b82f6', 'label' => 'Enrollment'],
-    ['color' => '#ef4444', 'label' => 'Deadline'],
-    ['color' => '#22c55e', 'label' => 'School Event'],
-    ['color' => '#a855f7', 'label' => 'Holiday'],
-];
-$dayEvents = [
-    ['color' => '#3b82f6', 'title' => 'Hard copy verification — walk-in day', 'type' => 'Enrollment'],
-];
+// The Registrar's own full month-grid calendar widget on the Dashboard reads
+// its legend from the real six-category taxonomy (App\Models\SchoolCalendarDate::TYPE_FILLS)
+// rather than a fixture — see "syncCalendar" and the dashCal* getters below.
 
 // ADMISSION REVIEW — live queue from RegistrarPortalController.
 $reviewFilters = $queueFiltersRaw;
@@ -169,42 +170,14 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
 // coming back: the Close-Out subject-clearance gate measured something MMSC
 // has no Subject Teacher role to produce.
 
-// ANNOUNCEMENTS
-$annCats = [
-    ['label' => 'Enrollment', 'dot' => '#0d4c8f'],
-    ['label' => 'Deadline', 'dot' => '#dc2626'],
-    ['label' => 'School Event', 'dot' => '#16a34a'],
-    ['label' => 'Holiday', 'dot' => '#a855f7'],
-    ['label' => 'General', 'dot' => '#64748b'],
-];
-$annChannels = [
-    ['key' => 'web', 'label' => 'School website', 'sub' => 'Public announcements section', 'icon' => 'solar:global-linear'],
-    ['key' => 'parent', 'label' => 'Parent and student portal', 'sub' => 'Signed-in guardians and learners', 'icon' => 'solar:users-group-rounded-linear'],
-    ['key' => 'staff', 'label' => 'Staff bulletin', 'sub' => 'Teachers and office personnel', 'icon' => 'solar:case-round-linear'],
-];
-$annFilters = ['All', 'Published', 'Scheduled', 'Draft'];
-$annRows = [
-    ['title' => 'Enrollment for S.Y. 2027–2028 opens April 1', 'body' => 'Reservation slips may be filed at the Registrar’s Office starting January 15. Continuing learners keep their slots until March 31.', 'cat' => 'Enrollment', 'catBg' => '#dbeafe', 'catFg' => '#1d4ed8', 'stateKey' => 'Published', 'state' => 'PUBLISHED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d', 'when' => 'Posted Jul 20, 2026', 'channels' => 'Website · Parent portal', 'pinned' => true, 'live' => true, 'actLabel' => 'Unpublish', 'actFg' => '#dc2626', 'actBorder' => '#fecaca'],
-    ['title' => 'Deadline: PEAC voucher list submission', 'body' => 'Grade 10 completers intending to apply for the SHS voucher must submit their forms on or before July 30, 2026.', 'cat' => 'Deadline', 'catBg' => '#fee2e2', 'catFg' => '#b91c1c', 'stateKey' => 'Published', 'state' => 'PUBLISHED', 'stateBg' => '#dcfce7', 'stateFg' => '#15803d', 'when' => 'Posted Jul 18, 2026', 'channels' => 'Website · Parent portal', 'pinned' => false, 'live' => true, 'actLabel' => 'Unpublish', 'actFg' => '#dc2626', 'actBorder' => '#fecaca'],
-    ['title' => 'Family Day and Recognition Rites', 'body' => 'Recognition rites for all levels will be held at the school grounds. One guardian per learner may attend.', 'cat' => 'School Event', 'catBg' => '#dcfce7', 'catFg' => '#15803d', 'stateKey' => 'Scheduled', 'state' => 'SCHEDULED', 'stateBg' => '#fef3c7', 'stateFg' => '#a16207', 'when' => 'Goes live Aug 05, 2026', 'channels' => 'Website', 'pinned' => false, 'live' => false, 'actLabel' => 'Publish now', 'actFg' => '#0d4c8f', 'actBorder' => '#bfdbfe'],
-    ['title' => 'Reminder on incomplete records', 'body' => 'Temporarily enrolled learners must submit the pending permanent record before the end of the first quarter.', 'cat' => 'General', 'catBg' => '#f1f5f9', 'catFg' => '#475569', 'stateKey' => 'Draft', 'state' => 'DRAFT', 'stateBg' => '#f1f5f9', 'stateFg' => '#475569', 'when' => 'Not yet posted', 'channels' => 'Parent portal', 'pinned' => false, 'live' => false, 'actLabel' => 'Publish now', 'actFg' => '#0d4c8f', 'actBorder' => '#bfdbfe'],
-];
-$calMonths = [
-    ['label' => 'July 2026', 'count' => '3 entries', 'items' => [
-        ['title' => 'Hard copy verification — walk-in day', 'color' => '#3b82f6', 'day' => 'Jul 28', 'type' => 'Enrollment'],
-        ['title' => 'PEAC voucher list submission', 'color' => '#ef4444', 'day' => 'Jul 30', 'type' => 'Deadline'],
-        ['title' => 'General Assembly & Orientation', 'color' => '#22c55e', 'day' => 'Jul 31', 'type' => 'School Event'],
-    ]],
-    ['label' => 'August 2026', 'count' => '4 entries', 'items' => [
-        ['title' => 'Affidavit deadline — R. Aguilar (PSA)', 'color' => '#ef4444', 'day' => 'Aug 8', 'type' => 'Deadline'],
-        ['title' => 'Affidavit deadline — K. Santos (SF10)', 'color' => '#ef4444', 'day' => 'Aug 15', 'type' => 'Deadline'],
-        ['title' => 'First day of classes', 'color' => '#22c55e', 'day' => 'Aug 17', 'type' => 'School Event'],
-        ['title' => 'Ninoy Aquino Day — no classes', 'color' => '#a855f7', 'day' => 'Aug 21', 'type' => 'Holiday'],
-    ]],
-];
-$calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->map(fn ($e, $ei) => [
-    'id' => 'ce-' . $mi . '-' . $ei, 'month' => $m['label'], 'title' => $e['title'], 'type' => $e['type'], 'color' => $e['color'], 'day' => $e['day'],
-]))->values();
+// ANNOUNCEMENTS & SCHOOL CALENDAR are real now — Registrar\{AnnouncementController,
+// SchoolCalendarController} via the lazily-fetched 'announcements' tab source.
+// The fixtures that used to live here ($annCats, $annChannels, $annFilters,
+// $annRows, $calMonths, $calEvents) are gone with the mockup they fed; the
+// category, audience and calendar-type option lists now come from the server
+// payload itself (Announcement::categories()/AUDIENCES,
+// SchoolCalendarDate::TYPE_LABELS/BANDS), the same "the config-shaped parts of
+// a blank() skeleton cost no query" rule every other lazily-fetched tab follows.
 @endphp
 
 <x-layout title="Registrar Portal — myMMSC" body-class="font-poppins">
@@ -393,6 +366,22 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 this.applyRecords(data);
                 return true;
             },
+            async syncAnnouncements() {
+                const data = await this.syncGet('{{ route('registrar.announcements.index') }}');
+                if (!data) return false;
+                this.annRows = data.announcements;
+                this.annCatOptions = data.categories;
+                this.annAudienceOptions = data.audiences;
+                return true;
+            },
+            async syncCalendar() {
+                const data = await this.syncGet('{{ route('registrar.school-calendar.index') }}');
+                if (!data) return false;
+                this.calRows = data.dates;
+                this.calTypeOptions = data.types;
+                this.calBandOptions = data.bands;
+                return true;
+            },
             applyRecords(data) {
                 this.recordsRows = data.rows;
                 this.recordsGrades = data.grades;
@@ -477,13 +466,18 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 // and ten round trips between them -- so the statistic cards
                 // and the review queue paint first and these arrive behind
                 // their own loaders a moment later.
-                dashboard: ['syncDashboard'],
+                // syncCalendar also appears under 'announcements' below --
+                // tracked per SOURCE rather than per tab, so whichever screen
+                // is opened first loads it and the other one does not refetch
+                // what is already there.
+                dashboard: ['syncDashboard', 'syncCalendar'],
                 records: ['syncRecords'],
                 sectioning: ['syncSectioning', 'syncTransfers'],
                 enrollment: ['syncEnrollment'],
                 requests: ['syncDocRequests', 'syncRecordTransfers'],
                 clearance: ['syncClearance'],
                 settings: ['syncSettings'],
+                announcements: ['syncAnnouncements', 'syncCalendar'],
             },
 
             // Tracked per SOURCE rather than per tab: syncRecords feeds both
@@ -558,17 +552,35 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 }
             },
 
-            // dashboard registrar calendar
-            dashCalMonth: 6, dashCalYear: 2026, dashSelDay: 28,
+            /*
+             | The Registrar's own full month-grid calendar widget, on the
+             | Dashboard -- deliberately kept richer than the compact
+             | shared staff announcements widget the other six staff portals
+             | carry, since the Registrar is the office that composes into
+             | these entries. Reads `calRows` (real `school_calendar_dates`
+             | rows, via syncCalendar) rather than fixture $calEvents.
+            */
+            dashCalMonth: new Date().getMonth(), dashCalYear: new Date().getFullYear(), dashSelDay: new Date().getDate(),
             get dashCalLabel() { return new Date(this.dashCalYear, this.dashCalMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); },
             dashCalPrev() { this.dashCalMonth--; if (this.dashCalMonth < 0) { this.dashCalMonth = 11; this.dashCalYear--; } this.dashSelDay = 1; },
             dashCalNext() { this.dashCalMonth++; if (this.dashCalMonth > 11) { this.dashCalMonth = 0; this.dashCalYear++; } this.dashSelDay = 1; },
-            get dashCalEventsForMonth() { return (this.calEvents || []).filter(e => e.month === this.dashCalLabel); },
             get dashCalDaysInMonth() { return new Date(this.dashCalYear, this.dashCalMonth + 1, 0).getDate(); },
             get dashCalFirstWeekday() { return new Date(this.dashCalYear, this.dashCalMonth, 1).getDay(); },
-            dashDayEvents(d) { return this.dashCalEventsForMonth.filter(e => parseInt((e.day.match(/\d+/) || [])[0]) === d); },
+            /* One row per DAY a multi-day entry covers, not just its start --
+               a five-day enrollment period shows a dot on all five days. */
+            dashDayEvents(d) {
+                const iso = this.dashCalYear + '-' + String(this.dashCalMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+                return (this.calRows || []).filter(e => iso >= e.date && iso <= (e.ends_on || e.date));
+            },
             get dashSelDayEvents() { return this.dashDayEvents(this.dashSelDay); },
             get dashSelDayLabel() { return this.dashCalLabel.split(' ')[0] + ' ' + this.dashSelDay + ', ' + this.dashCalYear; },
+            get dashCalLegend() {
+                // Only the categories that actually appear this month, so the
+                // legend does not list six colours for one entry.
+                const seen = new Set();
+                for (let d = 1; d <= this.dashCalDaysInMonth; d++) this.dashDayEvents(d).forEach(e => seen.add(e.type));
+                return (this.calTypeOptions || []).filter(t => seen.has(t.key));
+            },
 
             // ============ ADMISSION REVIEW ============
             // Backed by the real admission pipeline. Every mutation posts to a
@@ -2208,6 +2220,55 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 });
             },
 
+            /*
+             | Pagination for the master list.
+             |
+             | The controls were drawn and wired to nothing: a per-page select
+             | that changed no state, and Prev / 1 / 2 / Next as decoration over
+             | a table that rendered every filtered row. On a roster of forty
+             | that reads as a short list; on a real one it reads as a Registrar
+             | pressing Next and watching nothing happen.
+             |
+             | The page is CLAMPED rather than stored blindly — a filter that
+             | narrows the list while the Registrar sits on page 4 must not
+             | leave them staring at an empty table with no way back.
+            */
+            recordsPage: 1,
+            recordsPerPage: 25,
+
+            get recordsPageCount() {
+                return Math.max(1, Math.ceil(this.recordsFiltered.length / this.recordsPerPage));
+            },
+            get recordsPageSafe() {
+                return Math.min(Math.max(1, this.recordsPage), this.recordsPageCount);
+            },
+            get recordsPaged() {
+                const start = (this.recordsPageSafe - 1) * this.recordsPerPage;
+                return this.recordsFiltered.slice(start, start + this.recordsPerPage);
+            },
+            get recordsShowingFrom() {
+                return this.recordsFiltered.length ? (this.recordsPageSafe - 1) * this.recordsPerPage + 1 : 0;
+            },
+            get recordsShowingTo() {
+                return Math.min(this.recordsPageSafe * this.recordsPerPage, this.recordsFiltered.length);
+            },
+            /* At most five numbered buttons, centred on where you are. */
+            get recordsPageWindow() {
+                const total = this.recordsPageCount, cur = this.recordsPageSafe;
+                let from = Math.max(1, cur - 2), to = Math.min(total, from + 4);
+                from = Math.max(1, to - 4);
+                const out = [];
+                for (let p = from; p <= to; p++) out.push(p);
+                return out;
+            },
+            recordsGoPage(p) {
+                this.recordsPage = Math.min(Math.max(1, p), this.recordsPageCount);
+            },
+            setRecordsPerPage(n) {
+                this.recordsPerPage = Number(n) || 25;
+                this.recordsPage = 1;
+            },
+
             // ---- One learner's record
             recData: null,
             async openRecord(studentId) {
@@ -2966,84 +3027,165 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 if (done) this.reminderConfirmOpen = false;
             },
 
-            // announcements
-            annTitle: '',
-            annBody: '',
-            annCat: 'Enrollment',
-            annChannelsPicked: ['web', 'parent'],
-            annPin: false,
-            annFlash: '',
+            /*
+             | ANNOUNCEMENTS & SCHOOL CALENDAR — real, from `announcements` and
+             | the expanded `school_calendar_dates`. See
+             | Registrar\{AnnouncementController,SchoolCalendarController} and
+             | the school calendar and announcements section of CLAUDE.md.
+             |
+             | Server data (`annRows`, `calRows`, and the option lists) is
+             | reassigned wholesale on every fetch or mutation; the compose
+             | form's own fields are kept apart from it in `annForm`/`calForm`
+             | so a background refresh never overwrites what the Registrar is
+             | mid-way through typing.
+            */
+            annRows: [], annCatOptions: [], annAudienceOptions: [],
             annFilter: 'All',
-            annPublished: {},
-            annDate: '2026-07-29',
-            annUntil: '2026-08-31',
-            annFiles: [],
-            toggleAnnChannel(key) { this.annChannelsPicked = this.annChannelsPicked.includes(key) ? this.annChannelsPicked.filter(x => x !== key) : [...this.annChannelsPicked, key]; },
-            onAnnFiles(e) { Array.from(e.target.files || []).forEach(f => this.annFiles.push({ name: f.name })); e.target.value = ''; },
-            removeAnnFile(i) { this.annFiles.splice(i, 1); },
-            publishAnn() {
-                if (!this.annTitle.trim() || !this.annBody.trim() || !this.annChannelsPicked.length) return;
-                this.annFlash = 'Published to ' + this.annChannelsPicked.length + ' destination(s)';
-                this.annTitle = ''; this.annBody = ''; this.annPin = false; this.annFiles = [];
-                setTimeout(() => { this.annFlash = ''; }, 3000);
+            annBusy: false, annFlash: '',
+            annEditingId: null,
+            annForm: { headline: '', message: '', category: 'general', visibility: [], publish_on: '', show_until: '', pinned: false },
+
+            resetAnnForm() {
+                this.annEditingId = null;
+                this.annForm = { headline: '', message: '', category: 'general', visibility: [], publish_on: '', show_until: '', pinned: false };
             },
-            saveAnnDraft() {
-                if (!this.annTitle.trim() || !this.annBody.trim()) return;
-                this.annFlash = 'Saved as a draft';
-                this.annTitle = ''; this.annBody = '';
-                setTimeout(() => { this.annFlash = ''; }, 3000);
+            editAnnouncement(a) {
+                this.annEditingId = a.id;
+                this.annForm = {
+                    headline: a.headline, message: a.message, category: a.category,
+                    visibility: [...a.visibility], publish_on: a.publish_on || '',
+                    show_until: a.show_until || '', pinned: a.pinned,
+                };
+            },
+            toggleAnnVisibility(key) {
+                this.annForm.visibility = this.annForm.visibility.includes(key)
+                    ? this.annForm.visibility.filter(x => x !== key)
+                    : [...this.annForm.visibility, key];
+            },
+            insertAnnMarkup(before, after) {
+                const el = this.$refs.annMessage;
+                if (!el) return;
+                const [start, end] = [el.selectionStart, el.selectionEnd];
+                const selected = this.annForm.message.slice(start, end) || 'text';
+                this.annForm.message = this.annForm.message.slice(0, start) + before + selected + after + this.annForm.message.slice(end);
+                this.$nextTick(() => { el.focus(); el.setSelectionRange(start + before.length, start + before.length + selected.length); });
+            },
+            get annFiltered() {
+                return this.annFilter === 'All' ? this.annRows : this.annRows.filter(a => a.status_label === this.annFilter);
+            },
+            get annCounts() {
+                const c = { Published: 0, Scheduled: 0, Draft: 0, Expired: 0 };
+                this.annRows.forEach(a => { c[a.status_label] = (c[a.status_label] || 0) + 1; });
+                return c;
+            },
+            annChannelLabels(row) {
+                return (row.visibility || [])
+                    .map(key => (this.annAudienceOptions.find(a => a.key === key) || {}).label || key)
+                    .join(' · ');
+            },
+            async saveAnnouncement(publishNow) {
+                if (!this.annForm.headline.trim() || !this.annForm.message.trim() || !this.annForm.visibility.length) return;
+                this.annBusy = true;
+                const body = { ...this.annForm };
+                if (publishNow && !body.publish_on) body.publish_on = new Date().toISOString().slice(0, 10);
+                try {
+                    const url = this.annEditingId
+                        ? '{{ url('registrar/announcements') }}/' + this.annEditingId
+                        : '{{ route('registrar.announcements.store') }}';
+                    const res = await fetch(url, {
+                        method: this.annEditingId ? 'PATCH' : 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').content,
+                            'Content-Type': 'application/json', 'Accept': 'application/json',
+                        },
+                        body: JSON.stringify(body),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) { this.flash(Object.values(data.errors || {}).flat()[0] || 'Could not be saved.'); return; }
+                    this.annRows = data.announcements;
+                    this.annFlash = data.message;
+                    setTimeout(() => { this.annFlash = ''; }, 2500);
+                    this.resetAnnForm();
+                } finally { this.annBusy = false; }
+            },
+            async setAnnPublished(row, publish) {
+                const res = await fetch('{{ url('registrar/announcements') }}/' + row.id + '/' + (publish ? 'publish' : 'unpublish'), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').content, 'Accept': 'application/json' },
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) this.annRows = data.announcements;
+            },
+            async deleteAnnouncement(row) {
+                const res = await fetch('{{ url('registrar/announcements') }}/' + row.id, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').content, 'Accept': 'application/json' },
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) { this.annRows = data.announcements; if (this.annEditingId === row.id) this.resetAnnForm(); }
             },
 
-            calEvents: {{ Illuminate\Support\Js::from($calEvents) }},
-            get allCalMonths() {
-                const groups = {};
-                this.calEvents.forEach(e => { (groups[e.month] = groups[e.month] || []).push(e); });
-                return Object.keys(groups).map(label => ({ label, count: groups[label].length + (groups[label].length === 1 ? ' entry' : ' entries'), items: groups[label] }));
-            },
-            calEntryOpen: false,
-            calEntryTitle: '', calEntryType: 'Enrollment', calEntryMonth: 'July 2026', calEntryDay: '',
+            /* ---------------- school calendar ---------------- */
+            calRows: [], calTypeOptions: [], calBandOptions: [],
+            calEntryOpen: false, calBusy: false, calErrors: {},
+            calForm: { date: '', ends_on: '', type: 'holiday', label: '', note: '', grade_band: '', is_public: true },
             openCalEntry() {
-                this.calEntryOpen = true; this.calEntryTitle = ''; this.calEntryType = 'Enrollment';
-                this.calEntryMonth = (this.calEvents[this.calEvents.length - 1] || {}).month || 'July 2026'; this.calEntryDay = '';
+                this.calEntryOpen = true; this.calErrors = {};
+                this.calForm = { date: '', ends_on: '', type: 'holiday', label: '', note: '', grade_band: '', is_public: true };
             },
             closeCalEntry() { this.calEntryOpen = false; },
-            get calEntryValid() { return !!(this.calEntryTitle.trim() && this.calEntryDay.trim() && this.calEntryMonth.trim()); },
-            addCalEntry() {
-                if (!this.calEntryValid) return;
-                const colorMap = { Enrollment: '#3b82f6', Deadline: '#ef4444', 'School Event': '#22c55e', Holiday: '#a855f7' };
-                this.calEvents.push({ id: 'ce-new-' + Date.now(), month: this.calEntryMonth.trim(), title: this.calEntryTitle.trim(), type: this.calEntryType, color: colorMap[this.calEntryType], day: this.calEntryDay.trim() });
-                this.calEntryOpen = false;
-                this.flash('Added to the ' + this.calEntryMonth.trim() + ' calendar');
+            calErr(f) { return (this.calErrors[f] || [])[0] || ''; },
+            get calEntryValid() { return !!(this.calForm.date && this.calForm.type && this.calForm.label.trim()); },
+            get calTypeBlocksOnsite() {
+                const t = (this.calTypeOptions || []).find(t => t.key === this.calForm.type);
+                return !!(t && t.blocks_onsite);
+            },
+            async addCalEntry() {
+                if (!this.calEntryValid || this.calBusy) return;
+                this.calBusy = true; this.calErrors = {};
+                try {
+                    const res = await fetch('{{ route('registrar.school-calendar.store') }}', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').content,
+                            'Content-Type': 'application/json', 'Accept': 'application/json',
+                        },
+                        body: JSON.stringify({ ...this.calForm, ends_on: this.calForm.ends_on || null, grade_band: this.calForm.grade_band || null }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) { this.calErrors = data.errors || {}; return; }
+                    this.calRows = data.dates;
+                    this.calEntryOpen = false;
+                } finally { this.calBusy = false; }
+            },
+            async removeCalEntry(id) {
+                const res = await fetch('{{ url('registrar/school-calendar') }}/' + id, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').content, 'Accept': 'application/json' },
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) this.calRows = data.dates;
+            },
+            get calGroupedByMonth() {
+                const groups = {};
+                this.calRows.forEach(d => {
+                    const key = new Date(d.date + 'T00:00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' });
+                    (groups[key] = groups[key] || []).push(d);
+                });
+                return Object.keys(groups).map(label => ({
+                    label, items: groups[label],
+                    count: groups[label].length + (groups[label].length === 1 ? ' entry' : ' entries'),
+                }));
             },
 
+            /* ---------------- download the official calendar ---------------- */
             genCalOpen: false,
-            genOff: {},
-            get genTypeChips() {
-                const colorMap = { Enrollment: '#3b82f6', Deadline: '#ef4444', 'School Event': '#22c55e', Holiday: '#a855f7' };
-                return ['Enrollment', 'Deadline', 'School Event', 'Holiday'].map(label => {
-                    const all = this.calEvents.filter(e => e.type === label);
-                    const shown = all.filter(e => !this.genOff[e.id]).length;
-                    const off = shown === 0;
-                    return {
-                        label, count: shown + '/' + all.length, dot: colorMap[label], off,
-                        toggle: () => { all.forEach(e => { this.genOff[e.id] = !off; }); },
-                    };
-                });
+            genBand: '',
+            get genDownloadUrl() {
+                const params = new URLSearchParams({ academic_year: '{{ config('mmsc.academic_year') }}' });
+                if (this.genBand) params.set('band', this.genBand);
+                return '{{ route('registrar.calendar.download') }}?' + params.toString();
             },
-            get genPickList() { return this.calEvents.map(e => ({ ...e, on: !this.genOff[e.id] })); },
-            toggleGenPick(id) { this.genOff[id] = !this.genOff[id]; },
-            genSelectAll() { this.genOff = {}; },
-            genSelectNone() { this.calEvents.forEach(e => { this.genOff[e.id] = true; }); },
-            get genCountLabel() {
-                const n = this.calEvents.filter(e => !this.genOff[e.id]).length;
-                return n + (n === 1 ? ' entry' : ' entries') + ' included';
-            },
-            get genMonths() {
-                const groups = {};
-                this.calEvents.filter(e => !this.genOff[e.id]).forEach(e => { (groups[e.month] = groups[e.month] || []).push(e); });
-                return Object.keys(groups).map(label => ({ label, items: groups[label] }));
-            },
-            publishCalendar() { this.genCalOpen = false; this.flash('Calendar published to the school website and parent portal'); },
 
             /* ---- Year-End & Rollover ----
              | Four steps in the order the year resolves. There is deliberately
@@ -3460,10 +3602,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                 <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">{{ auth()->user()->name }}</div>
                                 <div class="text-[11px] text-slate-400">{{ auth()->user()->email }}</div>
                             </div>
+                            <x-two-factor-menu-item />
+
                             @foreach ($userMenu as $m)
                                 <button
                                     type="{{ $m['label'] === 'Logout' ? 'submit' : 'button' }}"
                                     @if ($m['label'] === 'Logout') form="logout-form" @endif
+                                    @if ($m['go']) @click="{{ $m['go'] }}" @endif
                                     class="flex w-full items-center gap-2.25 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] font-medium" style="color:{{ $m['fg'] }}"
                                 >
                                     <iconify-icon icon="{{ $m['icon'] }}" width="15" class="flex-none" style="color:{{ $m['fg'] }}"></iconify-icon>{{ $m['label'] }}
@@ -3978,7 +4123,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                     <span class="text-xs font-medium text-slate-700 dark:text-slate-300" x-text="d"></span>
                                     <span class="flex gap-0.75">
                                         <template x-for="ev in dashDayEvents(d)" :key="ev.id">
-                                            <span class="h-1.25 w-1.25 rounded-full" :style="{ background: ev.color }"></span>
+                                            <span class="h-1.25 w-1.25 rounded-full" :style="'background:#' + ev.fill"></span>
                                         </template>
                                     </span>
                                 </button>
@@ -3986,12 +4131,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         </div>
                         <div class="mt-3.5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-slate-800">
                             <div class="flex flex-wrap gap-4">
-                                @foreach ($calLegend as $l)
+                                <template x-for="l in dashCalLegend" :key="l.key">
                                     <div class="flex items-center gap-1.5">
-                                        <span class="h-1.75 w-1.75 rounded-full" style="background:{{ $l['color'] }}"></span>
-                                        <span class="text-[11px] text-slate-500">{{ $l['label'] }}</span>
+                                        <span class="h-1.75 w-1.75 rounded-full" :style="'background:#' + l.fill"></span>
+                                        <span class="text-[11px] text-slate-500" x-text="l.label"></span>
                                     </div>
-                                @endforeach
+                                </template>
+                                <span x-show="!dashCalLegend.length" class="text-[11px] text-slate-400">Nothing scheduled this month.</span>
                             </div>
                             <button @click="activeTab = 'announcements'" class="flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900">
                                 <iconify-icon icon="solar:settings-linear" width="14"></iconify-icon>Manage announcements &amp; calendar
@@ -4005,9 +4151,9 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             <div class="flex flex-col gap-1.75">
                                 <template x-for="e in dashSelDayEvents" :key="e.id">
                                     <div class="flex items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-2.25 dark:border-slate-700 dark:bg-slate-900">
-                                        <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: e.color }"></span>
-                                        <span class="min-w-0 flex-1 text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="e.title"></span>
-                                        <span class="flex-none text-[10.5px] text-slate-400" x-text="e.type"></span>
+                                        <span class="h-1.75 w-1.75 flex-none rounded-full" :style="'background:#' + e.fill"></span>
+                                        <span class="min-w-0 flex-1 text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="e.label"></span>
+                                        <span class="flex-none text-[10.5px] text-slate-400" x-text="e.type_label"></span>
                                     </div>
                                 </template>
                                 <div x-show="!dashSelDayEvents.length" class="py-3 text-center text-[11.5px] text-slate-400">Nothing scheduled on this day.</div>
@@ -8463,30 +8609,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
 
                                 <p class="mb-4 text-[11px] leading-relaxed text-slate-400">Your name, email and role are managed by the Administrator — ask them to change those. Every action you take in the portal is already written to the audit log automatically; there is nothing to switch on here.</p>
 
-                                <div class="pb-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Security</div>
-                                <div class="rounded-[10px] border border-slate-200 p-4 dark:border-slate-800">
-                                    <div class="mb-3 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">Change password</div>
-                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                        <label class="min-w-0">
-                                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Current password</span>
-                                            <input type="password" x-model="setPwd.current_password" autocomplete="current-password" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                            <span x-show="setErr('current_password')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="setErr('current_password')"></span>
-                                        </label>
-                                        <label class="min-w-0">
-                                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">New password</span>
-                                            <input type="password" x-model="setPwd.password" autocomplete="new-password" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                            <span x-show="setErr('password')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="setErr('password')"></span>
-                                        </label>
-                                        <label class="min-w-0">
-                                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Confirm new password</span>
-                                            <input type="password" x-model="setPwd.password_confirmation" autocomplete="new-password" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                        </label>
-                                    </div>
-                                    <div class="mt-3 flex flex-wrap items-center gap-2.5">
-                                        <button @click="setChangePassword()" :disabled="setBusy" :class="setBusy ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">Update password</button>
-                                        <span class="text-[11px] text-slate-400">At least 8 characters, with one capital letter and one number.</span>
-                                    </div>
-                                </div>
+                                {{-- The shared account section, same as every other
+                                     portal. It replaced a password form that lived only
+                                     here and stated its own rules in a literal — "at
+                                     least 8 characters, one capital and one number" —
+                                     which would have gone on saying that after a school
+                                     raised its minimum on the Security Policy screen. --}}
+                                <x-account-security heading="" />
 
                                 <div class="mt-2.5 flex items-center gap-3.5 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3">
                                     <div class="min-w-0 flex-1">
@@ -8666,7 +8795,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             </tr>
                         </thead>
                         <tbody>
-                            <template x-for="s in recordsFiltered" :key="s.id">
+                            <template x-for="s in recordsPaged" :key="s.id">
                                 <tr class="border-b border-slate-100 dark:border-slate-800">
                                     <td class="px-5 py-3">
                                         <div class="font-semibold tabular-nums text-slate-700 dark:text-slate-300" x-text="s.student_no"></div>
@@ -8753,16 +8882,32 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                     <div class="flex flex-wrap items-center justify-between gap-2.5 p-3.5">
                         <div class="flex items-center gap-2.25">
                             <span class="text-[11.5px] text-slate-400">Show</span>
-                            <select class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                                <option>10</option><option selected>25</option><option>50</option><option>100</option>
+                            <select @change="setRecordsPerPage($event.target.value)" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                <option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
                             </select>
-                            <span class="text-[11.5px] text-slate-400">per page &middot; showing <span x-text="recordsFiltered.length"></span> of <span x-text="recordsRows.length"></span> records</span>
+                            <span class="text-[11.5px] text-slate-400">
+                                per page &middot; showing <span x-text="recordsShowingFrom"></span>&ndash;<span x-text="recordsShowingTo"></span>
+                                of <span x-text="recordsFiltered.length"></span>
+                                <span x-show="recordsFiltered.length !== recordsRows.length" x-cloak>filtered from <span x-text="recordsRows.length"></span></span>
+                                records
+                            </span>
                         </div>
                         <div class="flex gap-1.25">
-                            <button class="rounded-md border border-slate-200 bg-white px-2.75 py-1.5 text-[11.5px] font-medium text-slate-300 dark:bg-slate-900">Prev</button>
-                            <button class="rounded-md border border-[#0d4c8f] bg-[#0d4c8f] px-2.75 py-1.5 text-[11.5px] font-semibold text-white">1</button>
-                            <button class="rounded-md border border-slate-200 bg-white px-2.75 py-1.5 text-[11.5px] font-medium text-slate-500 dark:bg-slate-900">2</button>
-                            <button class="rounded-md border border-slate-200 bg-white px-2.75 py-1.5 text-[11.5px] font-medium text-slate-500 dark:bg-slate-900">Next</button>
+                            <button @click="recordsGoPage(recordsPageSafe - 1)" :disabled="recordsPageSafe <= 1"
+                                    :class="recordsPageSafe <= 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500'"
+                                    class="rounded-md border border-slate-200 bg-white px-2.75 py-1.5 text-[11.5px] font-medium dark:bg-slate-900">Prev</button>
+
+                            <template x-for="p in recordsPageWindow" :key="p">
+                                <button @click="recordsGoPage(p)"
+                                        :class="p === recordsPageSafe
+                                            ? 'border-[#0d4c8f] bg-[#0d4c8f] font-semibold text-white'
+                                            : 'border-slate-200 bg-white font-medium text-slate-500 dark:bg-slate-900'"
+                                        class="rounded-md border px-2.75 py-1.5 text-[11.5px]" x-text="p"></button>
+                            </template>
+
+                            <button @click="recordsGoPage(recordsPageSafe + 1)" :disabled="recordsPageSafe >= recordsPageCount"
+                                    :class="recordsPageSafe >= recordsPageCount ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500'"
+                                    class="rounded-md border border-slate-200 bg-white px-2.75 py-1.5 text-[11.5px] font-medium dark:bg-slate-900">Next</button>
                         </div>
                     </div>
                 </div>
@@ -9412,84 +9557,74 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                 </div>
 
                 {{-- ================= ANNOUNCEMENTS ================= --}}
-                <div x-show="activeTab === 'announcements'" class="grid grid-cols-1 items-start gap-4.5 xl:grid-cols-[420px_1fr]">
+                <x-panel-loader
+                    when="activeTab === 'announcements' && loadingTab('announcements')"
+                    failed="activeTab === 'announcements' && failedTab('announcements')"
+                    retry="retryTab('announcements')"
+                    label="Loading announcements and the school calendar…"
+                    note="Notices, publish state, and the year's calendar entries."
+                    :rows="6"
+                />
+
+                <div x-show="activeTab === 'announcements' && !loadingTab('announcements') && !failedTab('announcements')" class="grid grid-cols-1 items-start gap-4.5 xl:grid-cols-[420px_1fr]">
                     {{-- Compose --}}
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-                            <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Compose an announcement</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Published notices appear on the school website and the parent portal</div>
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                            <div class="min-w-0">
+                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100" x-text="annEditingId ? 'Edit announcement' : 'Compose an announcement'"></div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">Published notices reach whichever surfaces you tick below</div>
+                            </div>
+                            <button x-show="annEditingId" x-cloak @click="resetAnnForm()" class="flex-none rounded-lg border border-slate-200 bg-white px-2.5 py-1.25 text-[11px] font-semibold text-slate-500 dark:bg-slate-900">Cancel edit</button>
                         </div>
                         <div class="flex flex-col gap-3.5 px-5 py-4.5">
                             <div>
                                 <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Headline</label>
-                                <input x-model="annTitle" placeholder="e.g. Enrollment for S.Y. 2027–2028 opens April 1" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                <input x-model="annForm.headline" placeholder="e.g. Enrollment for S.Y. 2027–2028 opens April 1" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                             </div>
                             <div>
                                 <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Message</label>
                                 <div class="flex gap-1 rounded-t-lg border border-b-0 border-slate-200 bg-slate-100 p-1.5 dark:border-slate-700 dark:bg-slate-800">
-                                    <button type="button" title="Bold" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-xs font-bold text-slate-700 dark:text-slate-300">B</button>
-                                    <button type="button" title="Italic" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-xs italic text-slate-700 dark:text-slate-300">I</button>
-                                    <button type="button" title="Bullet list" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-sm text-slate-700 dark:text-slate-300">&bull;</button>
+                                    <button type="button" title="Bold" @click="insertAnnMarkup('**', '**')" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-xs font-bold text-slate-700 hover:bg-white dark:text-slate-300">B</button>
+                                    <button type="button" title="Italic" @click="insertAnnMarkup('*', '*')" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-xs italic text-slate-700 hover:bg-white dark:text-slate-300">I</button>
+                                    <button type="button" title="Bullet list" @click="insertAnnMarkup('\n- ', '')" class="flex h-6.5 w-6.5 items-center justify-center rounded-md text-sm text-slate-700 hover:bg-white dark:text-slate-300">&bull;</button>
                                 </div>
-                                <textarea x-model="annBody" rows="4" placeholder="Write in plain language a parent can act on — what, when, where, and what to bring." class="w-full resize-y rounded-b-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2.25 text-[12.5px] leading-relaxed text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
+                                <textarea x-ref="annMessage" x-model="annForm.message" rows="4" placeholder="Write in plain language a parent can act on — what, when, where, and what to bring." class="w-full resize-y rounded-b-lg border border-slate-200 bg-[#f8fafc] px-2.75 py-2.25 text-[12.5px] leading-relaxed text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
                                 <div class="mt-1 text-[10.5px] text-slate-400">Supports **bold**, *italic*, and - bullet markdown — rendered on the website and portal.</div>
                             </div>
                             <div>
                                 <label class="mb-1.5 block text-[11px] font-semibold text-slate-500">Category</label>
                                 <div class="flex flex-wrap gap-1.5">
-                                    @foreach ($annCats as $c)
-                                        <button @click="annCat = '{{ $c['label'] }}'" :class="annCat === '{{ $c['label'] }}' ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="flex items-center gap-1.5 rounded-full border px-3 py-1.75 text-[11px] font-semibold">
-                                            <span class="h-1.75 w-1.75 rounded-full" style="background:{{ $c['dot'] }}"></span>{{ $c['label'] }}
+                                    <template x-for="c in annCatOptions" :key="c.key">
+                                        <button @click="annForm.category = c.key" :class="annForm.category === c.key ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="flex items-center gap-1.5 rounded-full border px-3 py-1.75 text-[11px] font-semibold">
+                                            <span class="h-1.75 w-1.75 rounded-full" :style="'background:' + c.color"></span><span x-text="c.label"></span>
                                         </button>
-                                    @endforeach
+                                    </template>
                                 </div>
                             </div>
                             <div>
                                 <label class="mb-1.5 block text-[11px] font-semibold text-slate-500">Where it appears</label>
                                 <div class="flex flex-col gap-2">
-                                    @foreach ($annChannels as $ch)
+                                    <template x-for="ch in annAudienceOptions" :key="ch.key">
                                         <button
-                                            @click="toggleAnnChannel('{{ $ch['key'] }}')"
-                                            :class="annChannelsPicked.includes('{{ $ch['key'] }}') ? 'bg-[#eff6ff] border-[#bfdbfe]' : 'bg-white border-slate-200 dark:bg-slate-900'"
+                                            @click="toggleAnnVisibility(ch.key)"
+                                            :class="annForm.visibility.includes(ch.key) ? 'bg-[#eff6ff] border-[#bfdbfe]' : 'bg-white border-slate-200 dark:bg-slate-900'"
                                             class="flex w-full items-center gap-2.75 rounded-[10px] border px-3 py-2.5 text-left dark:border-slate-700"
                                         >
-                                            <iconify-icon icon="{{ $ch['icon'] }}" width="16" :style="annChannelsPicked.includes('{{ $ch['key'] }}') ? 'color:#0d4c8f' : 'color:#94a3b8'" class="flex-none"></iconify-icon>
-                                            <span class="min-w-0 flex-1">
-                                                <span class="block text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">{{ $ch['label'] }}</span>
-                                                <span class="mt-0.25 block text-[11px] text-slate-400">{{ $ch['sub'] }}</span>
-                                            </span>
-                                            <iconify-icon :icon="annChannelsPicked.includes('{{ $ch['key'] }}') ? 'solar:check-circle-bold' : 'solar:circle-linear'" width="16" :style="annChannelsPicked.includes('{{ $ch['key'] }}') ? 'color:#0d4c8f' : 'color:#cbd5e1'" class="flex-none"></iconify-icon>
+                                            <iconify-icon icon="solar:global-linear" width="16" :style="annForm.visibility.includes(ch.key) ? 'color:#0d4c8f' : 'color:#94a3b8'" class="flex-none"></iconify-icon>
+                                            <span class="min-w-0 flex-1 text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="ch.label"></span>
+                                            <iconify-icon :icon="annForm.visibility.includes(ch.key) ? 'solar:check-circle-bold' : 'solar:circle-linear'" width="16" :style="annForm.visibility.includes(ch.key) ? 'color:#0d4c8f' : 'color:#cbd5e1'" class="flex-none"></iconify-icon>
                                         </button>
-                                    @endforeach
+                                    </template>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
                                     <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Publish on</label>
-                                    <input type="date" x-model="annDate" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                    <input type="date" x-model="annForm.publish_on" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                 </div>
                                 <div>
-                                    <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Show until</label>
-                                    <input type="date" x-model="annUntil" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                                </div>
-                            </div>
-                            <div>
-                                <label class="mb-1.5 block text-[11px] font-semibold text-slate-500">Attachments</label>
-                                <label class="flex cursor-pointer items-center gap-2.75 rounded-[10px] border-[1.5px] border-dashed border-slate-300 bg-[#f8fafc] px-3.5 py-3.25 dark:border-slate-600 dark:bg-slate-800">
-                                    <iconify-icon icon="solar:cloud-upload-linear" width="19" class="flex-none text-[#0d4c8f]"></iconify-icon>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">Upload a file</span>
-                                        <span class="mt-0.5 block text-[11px] text-slate-400">Drag and drop, or click to browse &middot; PDF, JPG, PNG, DOCX up to 10 MB</span>
-                                    </span>
-                                    <input type="file" multiple @change="onAnnFiles($event)" class="hidden">
-                                </label>
-                                <div class="mt-1.75 flex flex-wrap gap-1.5">
-                                    <template x-for="(f, fi) in annFiles" :key="fi">
-                                        <span class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800">
-                                            <iconify-icon icon="solar:file-linear" width="12" class="text-slate-400"></iconify-icon><span x-text="f.name"></span>
-                                            <button type="button" @click="removeAnnFile(fi)" class="text-slate-400 hover:text-[#dc2626]"><iconify-icon icon="solar:close-circle-linear" width="12"></iconify-icon></button>
-                                        </span>
-                                    </template>
+                                    <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Show until <span class="font-normal text-slate-400">(optional)</span></label>
+                                    <input type="date" x-model="annForm.show_until" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                 </div>
                             </div>
                             <div class="flex items-center gap-3 rounded-[10px] border border-slate-100 p-2.75 dark:border-slate-800">
@@ -9497,7 +9632,7 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                     <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-300">Pin to the top</div>
                                     <div class="mt-0.5 text-[11px] text-slate-400">Keeps it above other notices on both portals</div>
                                 </div>
-                                <button @click="annPin = !annPin" :class="annPin ? 'bg-[#16a34a] justify-end' : 'bg-slate-300 justify-start'" class="flex h-6 w-10.5 flex-none rounded-full p-0.75">
+                                <button @click="annForm.pinned = !annForm.pinned" :class="annForm.pinned ? 'bg-[#16a34a] justify-end' : 'bg-slate-300 justify-start'" class="flex h-6 w-10.5 flex-none rounded-full p-0.75">
                                     <span class="block h-4.5 w-4.5 rounded-full bg-white"></span>
                                 </button>
                             </div>
@@ -9509,12 +9644,13 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             </div>
                         </template>
                         <div class="flex justify-end gap-2.25 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
-                            <button @click="saveAnnDraft()" class="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Save draft</button>
+                            <button @click="saveAnnouncement(false)" :disabled="annBusy" class="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Save draft</button>
                             <button
-                                @click="publishAnn()"
-                                :class="(annTitle.trim() && annBody.trim() && annChannelsPicked.length) ? 'bg-[#0d4c8f] border-[#0d4c8f] text-white cursor-pointer' : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed dark:bg-slate-800'"
+                                @click="saveAnnouncement(true)"
+                                :disabled="annBusy || !(annForm.headline.trim() && annForm.message.trim() && annForm.visibility.length)"
+                                :class="(annForm.headline.trim() && annForm.message.trim() && annForm.visibility.length && !annBusy) ? 'bg-[#0d4c8f] border-[#0d4c8f] text-white cursor-pointer' : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed dark:bg-slate-800'"
                                 class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border px-3.5 text-[12.5px] font-semibold"
-                            ><iconify-icon icon="solar:paper-plane-bold" width="15"></iconify-icon>Publish</button>
+                            ><iconify-icon icon="solar:paper-plane-bold" width="15"></iconify-icon><span x-text="annEditingId ? 'Save & Publish' : 'Publish'"></span></button>
                         </div>
                     </div>
 
@@ -9524,47 +9660,60 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                                 <div class="min-w-50">
                                     <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Posted &amp; scheduled notices</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">2 live &middot; 1 scheduled &middot; 1 draft</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400">
+                                        <span x-text="annCounts.Published"></span> live &middot;
+                                        <span x-text="annCounts.Scheduled"></span> scheduled &middot;
+                                        <span x-text="annCounts.Draft"></span> draft
+                                    </div>
                                 </div>
                                 <div class="flex gap-1.5">
-                                    @foreach ($annFilters as $f)
-                                        <button @click="annFilter = '{{ $f }}'" :class="annFilter === '{{ $f }}' ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="h-8 rounded-lg border px-3 text-[11.5px] font-semibold">{{ $f }}</button>
-                                    @endforeach
+                                    <template x-for="f in ['All', 'Published', 'Scheduled', 'Draft']" :key="f">
+                                        <button @click="annFilter = f" :class="annFilter === f ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="h-8 rounded-lg border px-3 text-[11.5px] font-semibold" x-text="f"></button>
+                                    </template>
                                 </div>
                             </div>
                             <div class="flex flex-col gap-2.75 px-5 py-4">
-                                @foreach ($annRows as $a)
-                                    <template x-if="annFilter === 'All' || annFilter === '{{ $a['stateKey'] }}'">
-                                        <div class="rounded-[11px] border p-4" :class="'{{ $a['live'] ? 'bg-white' : 'bg-[#fcfdfe]' }}'" style="border-color:{{ $a['live'] ? '#e2e8f0' : '#f1f5f9' }}">
-                                            <div class="flex items-start gap-3">
-                                                <div class="min-w-0 flex-1">
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        @if ($a['pinned'])
-                                                            <span title="Pinned to the top of both portals" class="flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[#fed7aa] bg-[#fff7ed] text-[#c2620c]">
-                                                                <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>
-                                                            </span>
-                                                        @endif
-                                                        <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">{{ $a['title'] }}</span>
-                                                        <span class="rounded-md border px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide" style="border-color:{{ $a['catFg'] }};color:{{ $a['catFg'] }}">{{ $a['cat'] }}</span>
-                                                        <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wide" style="background:{{ $a['stateBg'] }};color:{{ $a['stateFg'] }}">{{ $a['state'] }}</span>
-                                                    </div>
-                                                    <div class="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">{{ $a['body'] }}</div>
-                                                    <div class="mt-2 flex flex-wrap items-center gap-2.5">
-                                                        <span class="text-[11px] text-slate-400">{{ $a['when'] }}</span>
-                                                        <span class="h-1 w-1 rounded-full bg-slate-200"></span>
-                                                        <span class="text-[11px] text-slate-400">{{ $a['channels'] }}</span>
-                                                    </div>
+                                <template x-for="a in annFiltered" :key="a.id">
+                                    <div class="rounded-[11px] border p-4" :class="a.status === 'published' ? 'bg-white' : 'bg-[#fcfdfe]'" style="border-color:#e2e8f0">
+                                        <div class="flex items-start gap-3">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span x-show="a.pinned" x-cloak title="Pinned to the top of both portals" class="flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[#fed7aa] bg-[#fff7ed] text-[#c2620c]">
+                                                        <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>
+                                                    </span>
+                                                    <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="a.headline"></span>
+                                                    <span class="rounded-md border px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide" :style="'border-color:' + a.category_color + ';color:' + a.category_color" x-text="a.category_label"></span>
+                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wide" :style="'background:' + a.status_color.bg + ';color:' + a.status_color.fg" x-text="a.status_label.toUpperCase()"></span>
                                                 </div>
-                                                <div class="flex flex-none gap-1.5">
-                                                    <button class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" style="border-color:{{ $a['actBorder'] }};color:{{ $a['actFg'] }}">{{ $a['actLabel'] }}</button>
-                                                    <button class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-800">
+                                                <div class="mt-1.5 text-[11.5px] leading-relaxed text-slate-500" x-text="a.excerpt || a.message"></div>
+                                                <div class="mt-2 flex flex-wrap items-center gap-2.5">
+                                                    <span class="text-[11px] text-slate-400" x-text="a.posted_label"></span>
+                                                    <span class="h-1 w-1 rounded-full bg-slate-200"></span>
+                                                    <span class="text-[11px] text-slate-400" x-text="annChannelLabels(a)"></span>
+                                                    <template x-if="a.author"><span class="text-[11px] text-slate-400" x-text="'· ' + a.author"></span></template>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-none flex-col items-end gap-1.5">
+                                                <div class="flex gap-1.5">
+                                                    <button x-show="a.status === 'published'" @click="setAnnPublished(a, false)" class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" style="border-color:#fecaca;color:#dc2626">Unpublish</button>
+                                                    <button x-show="a.status !== 'published'" @click="setAnnPublished(a, true)" class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" style="border-color:#bfdbfe;color:#0d4c8f">Publish now</button>
+                                                    <button @click="editAnnouncement(a)" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-800">
                                                         <iconify-icon icon="solar:pen-linear" width="14"></iconify-icon>
+                                                    </button>
+                                                    <button @click="deleteAnnouncement(a)" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-[#dc2626] dark:bg-slate-800">
+                                                        <iconify-icon icon="solar:trash-bin-trash-linear" width="14"></iconify-icon>
                                                     </button>
                                                 </div>
                                             </div>
                                         </div>
-                                    </template>
-                                @endforeach
+                                    </div>
+                                </template>
+                                <template x-if="!annFiltered.length">
+                                    <div class="rounded-[11px] border border-dashed border-slate-200 px-4 py-8 text-center dark:border-slate-700">
+                                        <iconify-icon icon="solar:notification-unread-lines-linear" width="24" class="text-slate-300"></iconify-icon>
+                                        <p class="m-0 mt-2 text-[12px] text-slate-400">Nothing in this filter yet.</p>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 
@@ -9572,20 +9721,20 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                                 <div class="min-w-55">
-                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">School calendar — S.Y. 2026–2027</div>
-                                    <div class="mt-0.5 text-[11.5px] text-slate-400">7 entries &middot; same entries the dashboard calendar uses</div>
+                                    <div class="text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">School calendar — S.Y. {{ config('mmsc.academic_year') }}</div>
+                                    <div class="mt-0.5 text-[11.5px] text-slate-400"><span x-text="calRows.length"></span> entries &middot; the same entries every dashboard's calendar strip reads from</div>
                                 </div>
                                 <div class="flex gap-2">
                                     <button @click="openCalEntry()" class="flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.25 text-xs font-semibold text-[#0d4c8f] dark:bg-slate-900">
-                                        <iconify-icon icon="solar:calendar-add-bold" width="14"></iconify-icon>Add entries
+                                        <iconify-icon icon="solar:calendar-add-bold" width="14"></iconify-icon>Add entry
                                     </button>
-                                    <button @click="genCalOpen = true" class="flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg border-none bg-[#0d4c8f] px-3.25 text-xs font-semibold text-white">
-                                        <iconify-icon icon="solar:printer-bold" width="14"></iconify-icon>Generate calendar
+                                    <button @click="genBand = ''; genCalOpen = true" class="flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg border-none bg-[#0d4c8f] px-3.25 text-xs font-semibold text-white">
+                                        <iconify-icon icon="solar:download-minimalistic-bold" width="14"></iconify-icon>Download official calendar
                                     </button>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 gap-2.75 px-5 py-4 sm:grid-cols-2">
-                                <template x-for="m in allCalMonths" :key="m.label">
+                                <template x-for="m in calGroupedByMonth" :key="m.label">
                                     <div class="rounded-[10px] border border-slate-100 p-3.5 dark:border-slate-800">
                                         <div class="mb-2.5 flex items-center justify-between gap-2.5">
                                             <span class="text-[11px] font-bold uppercase tracking-wide text-[#0d4c8f]" x-text="m.label"></span>
@@ -9593,25 +9742,32 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                                         </div>
                                         <div class="flex flex-col gap-1.75">
                                             <template x-for="e in m.items" :key="e.id">
-                                                <div class="flex items-center gap-2.25">
-                                                    <span class="h-1.75 w-1.75 flex-none rounded-full" :style="{ background: e.color }"></span>
-                                                    <span class="min-w-0 flex-1 truncate text-[11.5px] text-slate-700 dark:text-slate-300" x-text="e.title"></span>
-                                                    <span class="flex-none tabular-nums text-[10.5px] text-slate-400" x-text="e.day"></span>
+                                                <div class="group flex items-center gap-2.25">
+                                                    <span class="h-1.75 w-1.75 flex-none rounded-full" :style="'background:#' + e.fill"></span>
+                                                    <span class="min-w-0 flex-1 truncate text-[11.5px] text-slate-700 dark:text-slate-300" x-text="e.label"></span>
+                                                    <span class="flex-none tabular-nums text-[10.5px] text-slate-400" x-text="e.range_label"></span>
+                                                    <button @click="removeCalEntry(e.id)" class="flex-none text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#dc2626]">
+                                                        <iconify-icon icon="solar:close-circle-linear" width="13"></iconify-icon>
+                                                    </button>
                                                 </div>
                                             </template>
                                         </div>
                                     </div>
+                                </template>
+                                <template x-if="!calGroupedByMonth.length">
+                                    <p class="m-0 text-[12px] text-slate-400 sm:col-span-2">Nothing on the calendar for this school year yet.</p>
                                 </template>
                             </div>
                         </div>
                     </div>
                 </div>
 
+
                 <p class="mt-8 text-center text-[11.5px] text-slate-400">&copy; 2026 My Messiah School of Cavite. All rights reserved.</p>
 
                 {{-- Add calendar entry modal --}}
                 <div x-show="calEntryOpen" x-cloak @click="closeCalEntry()" class="fixed inset-0 z-[220] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
-                    <div @click.stop class="w-105 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
                         <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
                             <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]"><iconify-icon icon="solar:calendar-add-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
                             <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Add calendar entry</div>
@@ -9619,111 +9775,95 @@ $calEvents = collect($calMonths)->flatMap(fn ($m, $mi) => collect($m['items'])->
                         <div class="flex flex-col gap-3.25 px-5 py-4">
                             <div>
                                 <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Title</label>
-                                <input x-model="calEntryTitle" placeholder="e.g. Enrollment closes for late applicants" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                <input x-model="calForm.label" placeholder="e.g. Enrollment Week" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                <span x-show="calErr('label')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="calErr('label')"></span>
                             </div>
                             <div class="grid grid-cols-1 gap-2.75 sm:grid-cols-2">
                                 <div>
-                                    <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Month</label>
-                                    <input x-model="calEntryMonth" placeholder="e.g. September 2026" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date</label>
+                                    <input type="date" x-model="calForm.date" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <span x-show="calErr('date')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="calErr('date')"></span>
                                 </div>
                                 <div>
-                                    <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Day</label>
-                                    <input x-model="calEntryDay" placeholder="e.g. Sep 5" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Through <span class="font-normal normal-case text-slate-400">(optional)</span></label>
+                                    <input type="date" x-model="calForm.ends_on" class="w-full rounded-lg border border-slate-200 px-2.75 py-2.25 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <span x-show="calErr('ends_on')" x-cloak class="mt-1 block text-[11px] text-[#dc2626]" x-text="calErr('ends_on')"></span>
                                 </div>
                             </div>
                             <div>
                                 <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Type</label>
                                 <div class="flex flex-wrap gap-1.5">
-                                    @foreach (['Enrollment', 'Deadline', 'School Event', 'Holiday'] as $t)
-                                        <button type="button" @click="calEntryType = '{{ $t }}'" :class="calEntryType === '{{ $t }}' ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold">{{ $t }}</button>
-                                    @endforeach
+                                    <template x-for="t in calTypeOptions" :key="t.key">
+                                        <button type="button" @click="calForm.type = t.key" :class="calForm.type === t.key ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold">
+                                            <span class="h-1.75 w-1.75 rounded-full" :style="'background:#' + t.fill"></span><span x-text="t.label"></span>
+                                        </button>
+                                    </template>
                                 </div>
+                                <p class="m-0 mt-1.5 text-[10.5px] text-slate-400" x-text="calTypeBlocksOnsite ? 'The Registrar window is closed on this kind of day, so no onsite admission appointment will be offered for it.' : 'The office stays open on this kind of day; onsite admission appointments are unaffected.'"></p>
                             </div>
+                            <div>
+                                <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Grade level</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" @click="calForm.grade_band = ''" :class="!calForm.grade_band ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold">All grade levels</button>
+                                    <template x-for="b in calBandOptions" :key="b.key">
+                                        <button type="button" @click="calForm.grade_band = b.key" :class="calForm.grade_band === b.key ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold" x-text="b.label"></button>
+                                    </template>
+                                </div>
+                                <p class="m-0 mt-1.5 text-[10.5px] text-slate-400">Scoping this to one band is what keeps, for example, an Elementary teacher's dashboard from showing a Senior High exam date.</p>
+                            </div>
+                            <label class="flex items-start gap-2.5">
+                                <input type="checkbox" x-model="calForm.is_public" :disabled="calForm.type === 'registrar_closure'" class="mt-0.5 h-4 w-4 flex-none">
+                                <span class="text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                                    Show on the public website's calendar
+                                    <span x-show="calForm.type === 'registrar_closure'" x-cloak class="block text-[10.5px] text-slate-400">A Registrar closure is an internal scheduling fact and is never shown publicly.</span>
+                                </span>
+                            </label>
                         </div>
                         <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
                             <button @click="closeCalEntry()" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
-                            <button @click="addCalEntry()" :disabled="!calEntryValid" :class="calEntryValid ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Add entry</button>
+                            <button @click="addCalEntry()" :disabled="!calEntryValid || calBusy" :class="(calEntryValid && !calBusy) ? 'opacity-100' : 'opacity-50'" class="rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white">Add entry</button>
                         </div>
                     </div>
                 </div>
 
-                {{-- Generate calendar modal --}}
-                <div x-show="genCalOpen" x-cloak @click="genCalOpen = false" class="fixed inset-0 z-[246] flex items-center justify-center bg-slate-900/60 p-3 sm:p-8">
-                    <div @click.stop class="flex max-h-full w-260 max-w-full flex-col overflow-hidden rounded-[14px] bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-start justify-between gap-3.5 border-b border-slate-100 px-6 py-4.5 dark:border-slate-800">
+                {{-- Download official calendar modal.
+                     Deliberately NOT a "choose what goes in" selective sync —
+                     visibility is a property of each row (an announcement's own
+                     visibility set, a calendar entry's own Public flag), checked
+                     live by whoever reads it, the same way visibility works
+                     everywhere else in this system. A year's official calendar
+                     is comprehensive by nature; there is nothing to select here,
+                     only a band and the school year to confirm. --}}
+                <div x-show="genCalOpen" x-cloak @click="genCalOpen = false" class="fixed inset-0 z-[246] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                    <div @click.stop class="w-105 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
+                            <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#eff6ff]"><iconify-icon icon="solar:download-minimalistic-bold" width="18" class="text-[#0d4c8f]"></iconify-icon></div>
                             <div class="min-w-0">
-                                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Generated school calendar</div>
-                                <div class="mt-0.75 text-[11.5px] text-slate-400">S.Y. 2026–2027 &middot; <span x-text="genCountLabel"></span> &middot; this is what parents will see</div>
+                                <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Download official calendar</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">S.Y. {{ config('mmsc.academic_year') }} &middot; the full year, matching the school's own template</div>
                             </div>
-                            <button @click="genCalOpen = false" class="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-800"><iconify-icon icon="solar:close-circle-linear" width="14"></iconify-icon></button>
                         </div>
-                        <div class="grid flex-1 grid-cols-1 overflow-auto lg:grid-cols-[340px_1fr] lg:overflow-hidden">
-                            <div class="nsb overflow-y-auto border-b border-slate-100 p-5 dark:border-slate-800 lg:border-b-0 lg:border-r">
-                                <div class="mb-2.75 flex flex-wrap items-center justify-between gap-3">
-                                    <div class="text-[12px] font-bold uppercase tracking-wide text-slate-400">Choose what goes in</div>
-                                    <div class="flex gap-1.75">
-                                        <button @click="genSelectAll()" class="rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.25 text-[11px] font-semibold text-[#0d4c8f]">Select all</button>
-                                        <button @click="genSelectNone()" class="rounded-[7px] border border-slate-200 bg-white px-2.5 py-1.25 text-[11px] font-semibold text-slate-500">Clear</button>
-                                    </div>
-                                </div>
-                                <div class="mb-3 flex flex-wrap gap-1.75">
-                                    <template x-for="t in genTypeChips" :key="t.label">
-                                        <button @click="t.toggle()" :class="t.off ? 'bg-white text-slate-400 border-slate-200' : 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]'" class="flex items-center gap-1.75 rounded-full border px-2.75 py-1.5 text-[11.5px] font-semibold">
-                                            <span class="h-1.75 w-1.75 rounded-full" :style="{ background: t.dot }"></span><span x-text="t.label"></span><span class="opacity-65" x-text="t.count"></span>
-                                        </button>
-                                    </template>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <template x-for="p in genPickList" :key="p.id">
-                                        <button @click="toggleGenPick(p.id)" :class="p.on ? 'bg-[#f8fafc] border-[#dbeafe]' : 'bg-white border-slate-100'" class="flex items-center gap-2.25 rounded-lg border px-2.5 py-2 text-left">
-                                            <span :class="p.on ? 'bg-[#0d4c8f] border-[#0d4c8f]' : 'bg-white border-slate-300'" class="flex h-4 w-4 flex-none items-center justify-center rounded-[5px] border-[1.5px]">
-                                                <iconify-icon x-show="p.on" icon="solar:check-read-linear" width="10" class="text-white"></iconify-icon>
-                                            </span>
-                                            <span class="min-w-0 flex-1">
-                                                <span class="block truncate text-[11.5px] font-medium" :class="p.on ? 'text-slate-700' : 'text-slate-400'" x-text="p.title"></span>
-                                                <span class="mt-0.25 block text-[10px] text-slate-400" x-text="p.month + ' ' + p.day + ' · ' + p.type"></span>
-                                            </span>
-                                        </button>
+                        <div class="flex flex-col gap-3.25 px-5 py-4">
+                            <div>
+                                <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Grade level</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" @click="genBand = ''" :class="!genBand ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold">All grade levels</button>
+                                    <template x-for="b in calBandOptions" :key="b.key">
+                                        <button type="button" @click="genBand = b.key" :class="genBand === b.key ? 'bg-[#eff6ff] text-[#0d4c8f] border-[#bfdbfe]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold" x-text="b.label"></button>
                                     </template>
                                 </div>
                             </div>
-                            <div class="nsb overflow-y-auto bg-[#f8fafc] p-5.5">
-                                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                                    <div class="bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-6 py-5 text-center">
-                                        <div class="text-[11px] font-bold uppercase tracking-[.14em] text-[#fde047]">My Messiah School of Cavite</div>
-                                        <div class="mt-1.5 text-[19px] font-bold text-white">School Calendar 2026–2027</div>
-                                        <div class="mt-1 text-[11.5px] text-[#8fb3d9]">Dasmariñas, Cavite &middot; DepEd School ID 408921</div>
-                                    </div>
-                                    <div class="flex flex-col gap-4.5 px-6 py-5.5">
-                                        <template x-for="m in genMonths" :key="m.label">
-                                            <div>
-                                                <div class="mb-2.5 border-b-[1.5px] border-[#dbeafe] pb-1.75 text-[12px] font-bold uppercase tracking-wide text-[#0d4c8f]" x-text="m.label"></div>
-                                                <div class="flex flex-col gap-2">
-                                                    <template x-for="e in m.items" :key="e.id">
-                                                        <div class="flex items-baseline gap-3">
-                                                            <span class="w-13 flex-none text-[12px] font-bold tabular-nums text-slate-900 dark:text-slate-100" x-text="e.day"></span>
-                                                            <span class="min-w-0 flex-1 text-[12.5px] text-slate-700 dark:text-slate-300" x-text="e.title"></span>
-                                                            <span class="flex-none rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wide" :style="{ background: e.color + '1a', color: e.color }" x-text="e.type"></span>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        </template>
-                                        <div class="border-t border-slate-100 pt-3.5 text-[10.5px] leading-relaxed text-slate-400">Dates may change with prior notice from the Registrar's Office. Issued Jul 30, 2026.</div>
-                                    </div>
-                                </div>
-                            </div>
+                            <p class="m-0 rounded-[10px] bg-[#f8fafc] px-3.5 py-3 text-[11.5px] leading-relaxed text-slate-500 dark:bg-slate-800">
+                                A comprehensive .docx for the whole school year — month grids, shaded day-cells, and the colour
+                                key, filled from the same entries listed above. Registrar closures are never included; they are
+                                an internal scheduling fact, not something a family reads a calendar for.
+                            </p>
                         </div>
-                        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 dark:border-slate-800">
-                            <span class="text-[11px] text-slate-400">Published calendars sync to the Student &amp; Parent Portal automatically.</span>
-                            <div class="flex gap-2.25">
-                                <button class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">
-                                    <iconify-icon icon="solar:download-minimalistic-linear" width="15"></iconify-icon>Export PDF
-                                </button>
-                                <button @click="publishCalendar()" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-[#0d4c8f] bg-[#0d4c8f] px-3.5 text-[12.5px] font-semibold text-white">
-                                    <iconify-icon icon="solar:paper-plane-bold" width="15"></iconify-icon>Publish to portals
-                                </button>
-                            </div>
+                        <div class="flex justify-end gap-2.25 bg-[#f8fafc] px-5 py-3.5 dark:bg-slate-800/40">
+                            <button @click="genCalOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.75 py-2.5 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
+                            <a :href="genDownloadUrl" @click="genCalOpen = false" class="flex items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-4 py-2.5 text-[12.5px] font-semibold text-white no-underline">
+                                <iconify-icon icon="solar:download-minimalistic-bold" width="15"></iconify-icon>Download
+                            </a>
                         </div>
                     </div>
                 </div>

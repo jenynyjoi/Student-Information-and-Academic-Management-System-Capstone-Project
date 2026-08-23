@@ -23,14 +23,15 @@ use Illuminate\Support\Facades\Schema;
  * | Failed-login lockout | {@see AuthController} — the account locks, for real |
  * | Session timeout | folded into `config('session.lifetime')` at boot |
  * | Password rules | every place a password is set or changed |
- * | Two-factor for privileged roles | **reported, not enforced** |
+ * | Two-factor for privileged roles | {@see TwoFactor} — confines the session until enrolled, then challenges |
  *
- * That last row is the honest one. This system has no second-factor challenge
- * to enforce with — `users.mfa_enabled` is a flag somebody sets, not a
- * mechanism. So the policy records the school's intent and the Security panel
- * counts who is out of compliance with it; it cannot stop a sign-in, and
- * claiming otherwise would be the worst kind of security theatre: a control
- * that is trusted and does nothing.
+ * That last row read **reported, not enforced** until a real TOTP challenge
+ * was built behind it, and the screen said so in as many words rather than
+ * implying a protection the system did not have — a control that is trusted
+ * and does nothing is worse than no control at all. It now enforces, and the
+ * honesty note came off with the gap it described. The switch here still
+ * decides WHETHER the school enforces it; `mmsc.security.privileged_roles`
+ * decides who it applies to.
  *
  * Cached and invalidated on write, the same shape {@see SchoolCalendar} and
  * {@see SchoolGovernance} use — these are read on the login path, which runs
@@ -153,7 +154,25 @@ final class SecurityPolicy
     private static function build(): array
     {
         $defaults = [
-            'require_2fa_for_privileged' => true,
+            /*
+             * OFF until the school switches it on, and this default is
+             * load-bearing rather than timid.
+             *
+             * It was `true` for as long as the setting only reported, where it
+             * cost nothing. Now that a real challenge stands behind it, the
+             * same default would mean a school that has never opened the
+             * Security Policy screen is locked out of its own portal by a
+             * deploy — every privileged account confined to an enrollment
+             * screen nobody warned them about, on the morning of enrollment
+             * week. That is the failure the "config is the default, a row is an
+             * override" rule exists to prevent everywhere else in this system:
+             * a school that has configured nothing behaves exactly as it did
+             * before the table existed.
+             *
+             * Turning it on is one switch, made deliberately, by somebody who
+             * can then tell the staff it is coming.
+             */
+            'require_2fa_for_privileged' => false,
             'failed_login_threshold' => null,
             'session_timeout_minutes' => null,
             'password_min_length' => 8,

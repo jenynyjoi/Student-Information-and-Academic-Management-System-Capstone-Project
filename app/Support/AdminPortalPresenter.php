@@ -142,10 +142,15 @@ final class AdminPortalPresenter
         $pending = $users->where('status', 'Pending Activation');
         $neverSignedIn = $users->where('status', 'Active')->filter(fn (User $u) => $u->last_login_at === null);
 
-        // Roles that hold something worth protecting — the offices that can
-        // move a record, take money, or change what everybody else may do.
-        $sensitive = ['admin', 'super_admin', 'registrar', 'accounting'];
-        $noMfa = $users->filter(fn (User $u) => in_array($u->role, $sensitive, true) && ! $u->mfa_enabled);
+        /*
+         * Roles that hold something worth protecting — the offices that can
+         * move a record, take money, or change what everybody else may do.
+         *
+         * Read from `mmsc.security.privileged_roles` rather than a second list
+         * written here: this panel and the middleware that actually enforces
+         * the second factor must not be able to disagree about who is covered.
+         */
+        $noMfa = $users->filter(fn (User $u) => TwoFactor::isRequiredRole($u) && ! TwoFactor::enrolled($u));
 
         $items = [];
 
@@ -287,7 +292,9 @@ final class AdminPortalPresenter
                 : 'No portal access',
             'department' => $user->department ?: '—',
             'status' => $user->status,
-            'mfa' => (bool) $user->mfa_enabled,
+            // Derived, never stored — a boolean alongside the timestamp would be
+            // two answers to one question with no rule for which wins.
+            'mfa' => TwoFactor::enrolled($user),
             'last_login' => self::formatWhen($user->last_login_at),
             'never_signed_in' => $user->last_login_at === null,
             // A family account is the exception path: it exists because a

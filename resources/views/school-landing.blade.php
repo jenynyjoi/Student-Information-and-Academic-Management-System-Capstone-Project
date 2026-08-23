@@ -32,13 +32,14 @@
         ['n' => '06', 'title' => 'Pay & Complete Enrollment', 'desc' => 'Choose your payment scheme, pay the reservation/down payment, and receive your official Student ID.'],
     ];
 
-    $keyDates = [
-        ['event' => 'Early Bird Registration', 'date' => 'Jan 15, 2026', 'desc' => 'Discounted tuition fees for early registrants.'],
-        ['event' => 'Entrance Exams', 'date' => 'Feb 1–28, 2026', 'desc' => 'Scheduled assessments for new applicants.'],
-        ['event' => 'Confirmation Deadline', 'date' => 'Mar 31, 2026', 'desc' => 'Last day to secure slots for accepted students.'],
-        ['event' => 'Orientation Day', 'date' => 'May 15, 2026', 'desc' => 'Mandatory orientation for parents and students.'],
-        ['event' => 'First Day of Classes', 'date' => 'Jun 1, 2026', 'desc' => 'Start of the school year for SY 2026–2027.'],
-    ];
+    /*
+     * $announcements and $keyDates arrive from SchoolLandingController, read
+     * live from the one real Announcement table — the hardcoded five rows that
+     * used to live here (and the hero card's own invented headline) were the
+     * reason this page could tell a family two different first days of school
+     * in two different sections. See the controller for how the two surfaces
+     * are told apart from one source.
+     */
 
     $achievements = [
         ['title' => 'Academic Awards', 'desc' => 'Regional and division honors across multiple grade levels.', 'icon' => 'M8 4h8v3a4 4 0 01-8 0V4z M6 4H4v2a4 4 0 004 4 M18 4h2v2a4 4 0 01-4 4 M12 11v5 M9 19h6 M10 16h4v3h-4z'],
@@ -184,34 +185,59 @@
             </div>
 
             <!-- Right Side: Announcement Card Overlap -->
-            <div class="relative z-10 bg-[#0D6FA5] p-6 lg:col-span-5 lg:p-8">
+            <div class="relative z-10 bg-[#0D6FA5] p-6 lg:col-span-5 lg:p-8"
+                 x-data="{ notices: @js($announcements) }">
                 <div class="rounded-xl bg-white p-6 shadow-2xl lg:-ml-16 lg:-mt-32 dark:bg-[#123A63]">
-                    <div class="text-xs font-bold uppercase tracking-widest text-[#F29C35]">
-                        ANNOUNCEMENT
-                    </div>
+                    <template x-if="notices.length">
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-widest text-[#F29C35]"
+                                 x-text="notices[announcementSlide % notices.length].category_label">
+                            </div>
 
-                    <h3 class="mt-3 font-serif text-xl font-bold text-[#0D4C8F] dark:text-white sm:text-2xl">
-                        First Day of School Monday, August 29th!
-                    </h3>
+                            <h3 class="mt-3 font-serif text-xl font-bold text-[#0D4C8F] dark:text-white sm:text-2xl"
+                                x-text="notices[announcementSlide % notices.length].headline">
+                            </h3>
 
-                    <p class="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
-                        Ready to take the next step in your academic journey? Enrollment is your gateway to becoming part of our community. It's quick, simple, and designed to get you started without the stress.
-                    </p>
+                            <p class="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm"
+                               x-text="notices[announcementSlide % notices.length].excerpt">
+                            </p>
 
-                    <a href="#news" class="mt-4 inline-block text-xs font-bold text-slate-500 hover:text-mmsc-blue dark:text-slate-400">
-                        View Details →
-                    </a>
+                            <a href="#key-dates" class="mt-4 inline-block text-xs font-bold text-slate-500 hover:text-mmsc-blue dark:text-slate-400">
+                                View Details →
+                            </a>
 
-                    <!-- Announcement Carousel Navigation -->
-                    <div class="mt-6 flex items-center gap-3 text-xs font-bold text-slate-400">
-                        <button @click="announcementSlide = (announcementSlide - 1 + 5) % 5" class="hover:text-slate-700 dark:hover:text-white">←</button>
-                        <template x-for="i in [0, 1, 3, 4]">
-                            <span :class="announcementSlide === i ? 'text-[#0D4C8F] font-bold dark:text-white' : 'text-slate-400'">
-                                <span x-text="i + 1"></span>
-                            </span>
-                        </template>
-                        <button @click="announcementSlide = (announcementSlide + 1) % 5" class="hover:text-slate-700 dark:hover:text-white">→</button>
-                    </div>
+                            {{-- The carousel used to always show five positions
+                                 regardless of how much real content existed. It
+                                 now has exactly as many stops as there are
+                                 published notices, and hides itself entirely
+                                 rather than cycling through nothing when there
+                                 is only one. --}}
+                            <div x-show="notices.length > 1" class="mt-6 flex items-center gap-3 text-xs font-bold text-slate-400">
+                                <button @click="announcementSlide = (announcementSlide - 1 + notices.length) % notices.length" class="hover:text-slate-700 dark:hover:text-white">←</button>
+                                <template x-for="(n, i) in notices" :key="i">
+                                    <span :class="(announcementSlide % notices.length) === i ? 'text-[#0D4C8F] font-bold dark:text-white' : 'text-slate-400'">
+                                        <span x-text="i + 1"></span>
+                                    </span>
+                                </template>
+                                <button @click="announcementSlide = (announcementSlide + 1) % notices.length" class="hover:text-slate-700 dark:hover:text-white">→</button>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- An empty list is a real and common answer — the school
+                         has not published a notice yet — and saying so beats an
+                         invented headline that never changes. --}}
+                    <template x-if="!notices.length">
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-widest text-[#F29C35]">ANNOUNCEMENT</div>
+                            <h3 class="mt-3 font-serif text-xl font-bold text-[#0D4C8F] dark:text-white sm:text-2xl">
+                                Enrollment for S.Y. {{ config('mmsc.academic_year') }} is open
+                            </h3>
+                            <p class="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+                                Check back here for the latest news from the school. Ready to apply now? Click Apply Now to get started.
+                            </p>
+                        </div>
+                    </template>
                 </div>
             </div>
         </section>
@@ -336,18 +362,28 @@
                     <p class="mt-4 max-w-3xl text-sm leading-relaxed text-[#697585] dark:text-slate-300">Our admission timeline ensures applicants stay on track. Applications open at the start of the enrollment season, with deadlines clearly announced for submissions, document requirements, and assessments. Admission results are released promptly, followed by a confirmation period for accepted students. Orientation activities then prepare new enrollees before classes officially begin.</p>
 
                     <div class="mt-8 overflow-hidden rounded-xl border border-[#dde3ea] bg-white shadow-sm dark:border-white/10 dark:bg-white/5">
-                        <div class="grid grid-cols-3 gap-4 border-b border-[#eef1f4] bg-[#F4F6F7] px-6 py-3 text-xs font-bold uppercase tracking-wide text-[#697585] dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
-                            <div>Event</div>
-                            <div>Date</div>
-                            <div>Description</div>
-                        </div>
-                        @foreach ($keyDates as $i => $d)
-                            <div class="grid grid-cols-3 gap-4 px-6 py-4 {{ $i > 0 ? 'border-t border-[#eef1f4] dark:border-white/10' : '' }}">
-                                <div class="text-sm font-bold text-mmsc-blue dark:text-mmsc-sky">{{ $d['event'] }}</div>
-                                <div class="text-sm text-[#697585] dark:text-slate-400">{{ $d['date'] }}</div>
-                                <div class="text-sm text-[#697585] dark:text-slate-400">{{ $d['desc'] }}</div>
+                        @if ($keyDates->isNotEmpty())
+                            <div class="grid grid-cols-3 gap-4 border-b border-[#eef1f4] bg-[#F4F6F7] px-6 py-3 text-xs font-bold uppercase tracking-wide text-[#697585] dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+                                <div>Event</div>
+                                <div>Date</div>
+                                <div>Description</div>
                             </div>
-                        @endforeach
+                            @foreach ($keyDates as $i => $d)
+                                <div class="grid grid-cols-3 gap-4 px-6 py-4 {{ $i > 0 ? 'border-t border-[#eef1f4] dark:border-white/10' : '' }}">
+                                    <div class="text-sm font-bold text-mmsc-blue dark:text-mmsc-sky">{{ $d['event'] }}</div>
+                                    <div class="text-sm text-[#697585] dark:text-slate-400">{{ $d['date'] }}</div>
+                                    <div class="text-sm text-[#697585] dark:text-slate-400">{{ $d['desc'] }}</div>
+                                </div>
+                            @endforeach
+                        @else
+                            {{-- The Registrar has not yet linked an announcement to a
+                                 calendar date. An empty list is a real and common
+                                 answer this early in a school year, and saying so
+                                 beats five invented milestones. --}}
+                            <div class="px-6 py-8 text-center text-sm text-[#697585] dark:text-slate-400">
+                                Key dates for this school year have not been published yet — check back soon.
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>

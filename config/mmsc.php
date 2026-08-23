@@ -1430,6 +1430,147 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Security
+    |--------------------------------------------------------------------------
+    |
+    | The parts of the school's security posture that are POLICY rather than
+    | mechanism. The Super Administrator's Security Policy screen overrides the
+    | numbers it owns (lockout threshold, session timeout, password rules) in
+    | `security_policies`; what lives here is the shape those rules apply to —
+    | which roles count as privileged, and how hard the login route is throttled.
+    |
+    | Rate limiting and account lockout answer two different questions and are
+    | configured apart on purpose. Lockout protects ONE account against repeated
+    | guesses. It does nothing against one password tried across two hundred
+    | accounts — every account sees a single failure and none of them ever
+    | reaches its threshold. `login_rate_limit.per_ip` is the one that catches
+    | that, and it is why relaxing one must never quietly relax the other.
+    |
+    */
+
+    'security' => [
+        /*
+        | THREE TIERS, AND THE THIRD IS A RULE RATHER THAN A DEFAULT.
+        |
+        | The Super Administrator's policy switch decides whether a second
+        | factor is ENFORCED at all; these lists decide who it applies to when
+        | it is. Enrolling is open to every account regardless of tier —
+        | /setup-2fa is reachable by anybody signed in, and every portal offers
+        | it from the account menu. What differs is who is *made* to.
+        |
+        |   required       — confined to the enrollment screen once enforcement
+        |                    is on. Every office that can move a learner's
+        |                    record, take money, decide a clearance, or write a
+        |                    grade.
+        |
+        |   optional       — may enrol, never compelled. The Canteen and the
+        |                    Library run counters: a lost phone at the lunch
+        |                    queue stops the queue, and neither holds academic
+        |                    or financial records that the offices above do not
+        |                    already hold. A school that decides otherwise moves
+        |                    the role up a list; nothing in code assumes it.
+        |
+        |   never_required — CANNOT be compelled, whatever any list says. See
+        |                    below.
+        |
+        | A second factor imposed on somebody with nothing sensitive to protect
+        | is the control everybody learns to work around, which is why this is
+        | three lists and not one flag.
+        */
+        'two_factor_roles' => [
+            'required' => [
+                'super_admin',
+                'admin',
+                'registrar',
+                'accounting',
+                'school_head',
+                'guidance',
+                'adviser',
+            ],
+
+            'optional' => ['canteen', 'library'],
+
+            /*
+            | FAMILY ACCOUNTS ARE NEVER COMPELLED, AND THIS IS ENFORCED IN CODE
+            | RATHER THAN LEFT TO THIS LIST BEING CORRECT.
+            |
+            | A learner is a child, and a guardian is a parent who may share one
+            | phone between them, may not own a smartphone at all, and has no
+            | office to walk into when they are locked out at 9pm the night a
+            | report card is published. Compelling a second factor there does not
+            | protect the school's records — those live behind staff accounts —
+            | it just locks families out of their own child's information.
+            |
+            | `TwoFactor::required()` refuses these roles whatever the required
+            | list holds, so widening that list by accident cannot lock a family
+            | out. Same shape as the rule that the Administrator can never be
+            | granted grades, promotion or rollover: a statement about the nature
+            | of the thing, not a default somebody can edit their way past.
+            |
+            | They may still enrol voluntarily, and the family portals offer it.
+            */
+            'never_required' => ['student', 'parent'],
+        ],
+
+        'two_factor' => [
+            // What an authenticator app shows above the code.
+            'issuer' => env('MMSC_2FA_ISSUER', 'MMSC Portal'),
+
+            /*
+            | How many 30-second steps either side of now are accepted. One
+            | covers an ordinary clock drift between a phone and the server;
+            | widening it widens the window a stolen code stays usable in.
+            */
+            'window' => 1,
+
+            // Single-use codes issued at enrollment, for a lost phone.
+            'recovery_code_count' => 8,
+        ],
+
+        /*
+        | Login throttling. Both limits count FAILURES only — a computer lab of
+        | forty learners signing in at once is not an attack, and a limiter that
+        | counted successful sign-ins would lock out the whole room every
+        | morning. A success clears the per-account counter.
+        */
+        'login_rate_limit' => [
+            // One account from one address.
+            'per_account_attempts' => 5,
+            'per_account_decay_minutes' => 1,
+
+            /*
+            | One address across ALL accounts — the password-spraying case.
+            | Set high enough that a shared school NAT does not trip on ordinary
+            | use, low enough that walking a password down a staff list does.
+            | Null switches this limiter off entirely.
+            */
+            'per_ip_attempts' => 30,
+            'per_ip_decay_minutes' => 5,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Database backups
+    |--------------------------------------------------------------------------
+    |
+    | A backup file is the single largest concentration of personal data this
+    | school holds — every learner's birth record, every guardian's number,
+    | every peso. Encrypting it is on by default for that reason, and the cost
+    | is stated rather than hidden: the key is derived from APP_KEY, so a
+    | school that loses APP_KEY loses its backups with it.
+    |
+    | Turn `encrypt` off only where the destination itself is encrypted (an
+    | encrypted volume or bucket) and the school has decided that is enough.
+    |
+    */
+
+    'backup' => [
+        'encrypt' => env('MMSC_BACKUP_ENCRYPT', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Fees and assessment
     |--------------------------------------------------------------------------
     |

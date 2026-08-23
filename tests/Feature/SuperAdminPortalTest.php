@@ -196,9 +196,13 @@ class SuperAdminPortalTest extends TestCase
 
     public function test_saving_the_policy_is_what_makes_it_bite(): void
     {
+        // Two-factor left off here on purpose: switching it ON is gated on a
+        // rollout order of its own (nobody is enrolled in this fixture), and
+        // that gate has its own tests in SecurityTest. This one is about the
+        // three settings that take effect the moment they are saved.
         $this->actingAs($this->superAdmin())
             ->patchJson('/superadmin/policy', [
-                'require_2fa_for_privileged' => true,
+                'require_2fa_for_privileged' => false,
                 'failed_login_threshold' => 5,
                 'session_timeout_minutes' => 45,
                 'password_min_length' => 12,
@@ -296,24 +300,56 @@ class SuperAdminPortalTest extends TestCase
         $this->assertSame('Active', $user->fresh()->status);
     }
 
-    public function test_two_factor_is_reported_against_and_never_claimed_as_enforced(): void
+    public function test_every_setting_reports_truthfully_whether_it_is_enforced(): void
     {
-        // A control the system cannot actually challenge for must not be shown
-        // as though it stops anybody.
+        /*
+         * This test used to assert the two-factor row read `enforced => false`,
+         * and that was correct: the portal shipped with no second-factor
+         * challenge behind the setting, and a control that is trusted and does
+         * nothing is worse than no control at all — so the screen said so.
+         *
+         * A real TOTP challenge now stands behind it ({@see \App\Support\TwoFactor},
+         * covered in SecurityTest), so the row reads enforced and the honesty
+         * note came off with the gap it described. What is pinned here is the
+         * rule rather than either answer: every row states what is actually
+         * true of it, and none of them is left claiming a protection that is
+         * not there.
+         */
         $payload = $this->actingAs($this->superAdmin())
             ->getJson('/superadmin/sync/policy')->assertOk()->json();
 
         $twoFactor = collect($payload['enforcement'])->firstWhere('key', 'require_2fa_for_privileged');
 
         $this->assertNotNull($twoFactor);
-        $this->assertFalse($twoFactor['enforced']);
+        $this->assertTrue($twoFactor['enforced']);
+        $this->assertStringNotContainsString('nothing here can stop a sign-in', $twoFactor['note']);
+
+        foreach ($payload['enforcement'] as $row) {
+            $this->assertIsBool($row['enforced']);
+            $this->assertNotEmpty($row['note']);
+        }
+    }
+
+    public function test_an_unconfigured_school_is_not_locked_out_of_its_own_portal(): void
+    {
+        /*
+         * The second factor is real now, so its default matters in a way it did
+         * not when the setting only reported. Left on, a school that has never
+         * opened this screen would find every privileged account confined to an
+         * enrollment screen nobody warned them about — the exact failure the
+         * "config is the default, a row is an override" rule exists to prevent.
+         */
+        $this->assertSame(0, SecurityPolicySetting::count());
+        $this->assertFalse(SecurityPolicy::requiresTwoFactorForPrivileged());
     }
 
     public function test_the_policy_uses_the_existing_severity_scale(): void
     {
+        // As above — two-factor enforcement carries its own rollout gate, tested
+        // in SecurityTest. This is about the severity the change is logged at.
         $this->actingAs($this->superAdmin())
             ->patchJson('/superadmin/policy', [
-                'require_2fa_for_privileged' => true,
+                'require_2fa_for_privileged' => false,
                 'failed_login_threshold' => 4,
                 'session_timeout_minutes' => 60,
                 'password_min_length' => 10,

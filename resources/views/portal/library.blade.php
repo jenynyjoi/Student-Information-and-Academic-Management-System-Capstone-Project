@@ -481,6 +481,7 @@ $navGroups = [
                                 <iconify-icon icon="solar:user-linear" width="15" class="flex-none"></iconify-icon>My profile
                             </button>
                             <div class="my-1.25 h-px bg-slate-100 dark:bg-slate-700"></div>
+                            <x-two-factor-menu-item />
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
                                 <iconify-icon icon="solar:logout-3-linear" width="15" class="flex-none"></iconify-icon>Sign out
                             </button>
@@ -493,6 +494,12 @@ $navGroups = [
 
                 {{-- ============ DASHBOARD ============ --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
+                    {{-- Recent staff-visible notices and this office's own
+                         scoped slice of the school calendar — one shared
+                         component, fetched on its own rather than blocking
+                         this dashboard's own load. --}}
+                    <x-staff-announcements-widget />
+
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         <template x-for="s in statCards" :key="s.label">
                             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
@@ -851,6 +858,13 @@ $navGroups = [
                 </div>
 
                 {{-- ============ SETTINGS ============ --}}
+                {{-- Every portal carries the same account section: the two things a
+                     person can do about their own credentials. One component, so no
+                     portal can drift into offering a button that does nothing. --}}
+                <div x-show="screen === 'settings'" x-cloak class="mb-5 max-w-260">
+                    <x-account-security heading="My Account" />
+                </div>
+
                 <div x-show="screen === 'settings'" x-cloak class="max-w-2xl">
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">

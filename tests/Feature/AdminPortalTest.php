@@ -540,7 +540,7 @@ class AdminPortalTest extends TestCase
      */
     public function test_security_items_are_derived_from_real_account_state(): void
     {
-        $this->admin()->update(['mfa_enabled' => true, 'last_login_at' => now()]);
+        $this->admin()->update(['two_factor_confirmed_at' => now(), 'last_login_at' => now()]);
 
         $this->assertEmpty(AdminPortalPresenter::security()['items'], 'a clean system has nothing to report');
 
@@ -557,7 +557,7 @@ class AdminPortalTest extends TestCase
 
     public function test_a_sensitive_role_without_two_factor_is_reported(): void
     {
-        $this->admin()->update(['mfa_enabled' => false]);
+        $this->admin()->update(['two_factor_confirmed_at' => null]);
 
         $counts = AdminPortalPresenter::security()['counts'];
 

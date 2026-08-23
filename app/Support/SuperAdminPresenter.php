@@ -153,6 +153,23 @@ final class SuperAdminPresenter
         ];
     }
 
+    /**
+     * Role keys as the labels a person reading the screen recognises.
+     *
+     * @param  array<int, string>  $roles
+     */
+    private static function roleLabels(array $roles): string
+    {
+        if ($roles === []) {
+            return 'nobody';
+        }
+
+        return implode(', ', array_map(
+            fn (string $r) => (string) config('mmsc.roles.'.$r.'.label', $r),
+            $roles,
+        ));
+    }
+
     /** @param  array<string, mixed>  $health */
     private static function bannerDetail(string $overall, array $health, int $openIncidents): string
     {
@@ -222,9 +239,12 @@ final class SuperAdminPresenter
             'password_hint' => SecurityPolicy::passwordHint(),
 
             /*
-             * Which settings actually bite, said on the screen. A control that
-             * is trusted and does nothing is worse than no control, so the one
-             * that only reports says so in as many words.
+             * Which settings actually bite, said on the screen. All four do
+             * now; two-factor was the one that did not, and it carried a note
+             * saying so in as many words for as long as that was true, because
+             * a control that is trusted and does nothing is worse than no
+             * control at all. Keep this honest in both directions — a row is
+             * `enforced` only while something really stands behind it.
              */
             'enforcement' => [
                 [
@@ -248,22 +268,106 @@ final class SuperAdminPresenter
                 [
                     'key' => 'require_2fa_for_privileged',
                     'label' => 'Two-factor for privileged roles',
-                    'enforced' => false,
-                    'note' => 'Recorded and reported against — this system has no second-factor challenge to enforce with. '
-                        .'The Administrator portal counts who is out of compliance; nothing here can stop a sign-in.',
+                    'enforced' => true,
+                    'note' => 'Enforced at sign-in for '.self::roleLabels(TwoFactor::requiredRoles())
+                        .' — an account without one is confined to the enrollment screen until it has one. '
+                        .self::roleLabels(TwoFactor::optionalRoles()).' may enrol and are never compelled, and '
+                        .self::roleLabels(TwoFactor::neverRequiredRoles()).' can never be required at all.',
                 ],
             ],
 
             // Who is currently out of compliance with the 2FA intent, so the
             // policy and the reporting sit on one screen.
             'privileged_without_2fa' => User::query()
-                ->whereIn('role', ['admin', 'super_admin', 'registrar', 'accounting'])
-                ->where(fn ($q) => $q->whereNull('mfa_enabled')->orWhere('mfa_enabled', false))
+                ->whereIn('role', TwoFactor::requiredRoles())
+                ->whereNull('two_factor_confirmed_at')
                 ->orderBy('name')
                 ->get(['id', 'name', 'email', 'role'])
                 ->map(fn (User $u) => [
                     'name' => $u->name,
                     'email' => $u->email,
+                    'role' => (string) config('mmsc.roles.'.$u->role.'.label', $u->role),
+                ])
+                ->values()->all(),
+
+            'two_factor_rollout' => self::twoFactorRollout(),
+        ];
+    }
+
+    /**
+     * What has to be true before two-factor enforcement is switched on.
+     *
+     * **THE ORDER MATTERS MORE THAN THE SWITCH DOES.** Flipping it with nobody
+     * enrolled pushes every privileged account into a setup flow it has had no
+     * warning about, mid-whatever-else-they-were-doing — the Cashier at the
+     * window with a parent in front of them, the Registrar part-way through an
+     * enrollment batch. The control is right; the rollout is what makes it
+     * survive contact with a working school rather than being switched back off
+     * by lunchtime.
+     *
+     * This lives beside the toggle rather than only in a runbook because a
+     * runbook is read by whoever wrote it. The readiness is **derived live**
+     * from who is actually enrolled, so it cannot go stale the way a written
+     * checklist does, and the first step is checked rather than trusted.
+     *
+     * @return array<string, mixed>
+     */
+    private static function twoFactorRollout(): array
+    {
+        $privileged = User::query()
+            ->whereIn('role', TwoFactor::requiredRoles())
+            ->whereNotNull('role')
+            ->get(['id', 'name', 'role', 'two_factor_confirmed_at']);
+
+        $enrolled = $privileged->whereNotNull('two_factor_confirmed_at');
+
+        /*
+         * The people who would have to fix a botched rollout are the ones who
+         * should have walked the flow first — they are also the only ones who
+         * can turn it back off. An Admin locked out of the Admin portal by a
+         * control they have not tested has nobody left to ask.
+         */
+        $owners = $privileged->whereIn('role', ['super_admin', 'admin']);
+        $ownersEnrolled = $owners->whereNotNull('two_factor_confirmed_at');
+
+        return [
+            'enforced' => SecurityPolicy::requiresTwoFactorForPrivileged(),
+            'privileged_total' => $privileged->count(),
+            'enrolled_count' => $enrolled->count(),
+            'unenrolled_count' => $privileged->count() - $enrolled->count(),
+            'owners_ready' => $owners->isNotEmpty() && $ownersEnrolled->count() === $owners->count(),
+
+            'steps' => [
+                [
+                    'key' => 'owners',
+                    'label' => 'Super Administrator and Administrator enroll first, while this is still off',
+                    'detail' => $owners->isEmpty()
+                        ? 'No Super Administrator or Administrator account exists to enroll.'
+                        : $ownersEnrolled->count().' of '.$owners->count().' enrolled. '
+                            .'They walk the setup flow — including seeing and saving their recovery codes — before anybody is required to.',
+                    'done' => $owners->isNotEmpty() && $ownersEnrolled->count() === $owners->count(),
+                ],
+                [
+                    'key' => 'notice',
+                    'label' => 'Tell the staff before their next sign-in forces them through it',
+                    'detail' => 'Nobody should meet this for the first time at the counter. '
+                        .'Say what the app is, that a phone is needed, and that recovery codes are shown once.',
+                    // Not something this system can observe. Said plainly rather
+                    // than rendered as a tick nobody earned.
+                    'done' => null,
+                ],
+                [
+                    'key' => 'timing',
+                    'label' => 'Switch it on during a quiet period — never enrollment week',
+                    'detail' => 'Every privileged account is confined to the enrollment screen from the moment this is on.',
+                    'done' => null,
+                ],
+            ],
+
+            'not_enrolled' => $privileged
+                ->whereNull('two_factor_confirmed_at')
+                ->map(fn (User $u) => [
+                    'name' => $u->name,
                     'role' => (string) config('mmsc.roles.'.$u->role.'.label', $u->role),
                 ])
                 ->values()->all(),

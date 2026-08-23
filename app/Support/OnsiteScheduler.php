@@ -41,9 +41,26 @@ final class OnsiteScheduler
     /** @return array<string, true> */
     private static function blackouts(): array
     {
+        /*
+         * ONLY THE TYPES THAT ACTUALLY CLOSE THE OFFICE.
+         *
+         * This used to read every row in the table, which was correct while the
+         * table held nothing but holidays and Registrar closures. It now holds
+         * the school's whole calendar — examination days, graduation, the first
+         * day of a term, enrollment periods — and reading it unfiltered would
+         * have made an onsite appointment unschedulable on every one of them.
+         * The office is open on an exam day; enrollment periods are when it is
+         * busiest.
+         *
+         * A multi-day entry blocks every day it covers, not just the first —
+         * a week-long closure is one row and seven unavailable days.
+         */
         return self::$blackouts ??= SchoolCalendarDate::query()
-            ->pluck('date')
-            ->mapWithKeys(fn ($date) => [CarbonImmutable::parse($date)->toDateString() => true])
+            ->whereIn('type', SchoolCalendarDate::BLOCKING_TYPES)
+            ->get(['date', 'ends_on'])
+            ->flatMap(fn (SchoolCalendarDate $entry) => collect(iterator_to_array($entry->eachDate()))
+                ->map(fn (CarbonImmutable $day) => $day->toDateString()))
+            ->mapWithKeys(fn (string $date) => [$date => true])
             ->all();
     }
 

@@ -95,23 +95,13 @@ $navGroups = [
                     ] },
             ];
 
-            const NOTICES = [
-                { tag: 'Enrollment', title: 'Re-enrollment for S.Y. 2027–2028 opens April 1', body: "Reservation slips may be filed at the Registrar's Office starting January 15. Continuing learners keep their slots until March 31 — after that, slots are released to new applicants.", date: '28 Jul 2026', author: "Registrar's Office", pin: true },
-                { tag: 'Clearance', title: 'End-of-quarter clearance runs 03–07 August', body: 'Seven offices sign off: Accounting, Registrar, Canteen, Guidance, Librarian, School Head and your Class Adviser. Watch your Clearance page — statuses update the moment an office signs.', date: '27 Jul 2026', author: "Registrar's Office", pin: false },
-                { tag: 'Registrar', title: 'Reminder on incomplete permanent records', body: 'Learners temporarily enrolled pending an SF10 must have the record on file before the end of the first quarter. The Registrar is following up directly with your previous school.', date: '24 Jul 2026', author: 'Ma. Rosario Cruz', pin: false },
-                { tag: 'Deadline', title: 'Document requests for August release close 07 August', body: 'Requests filed after this date are processed in the next release batch. Clearance-gated documents are only counted once your clearance is complete.', date: '22 Jul 2026', author: "Registrar's Office", pin: false },
-                { tag: 'Graduation', title: 'Grade 10 completers: SF10 endorsement schedule', body: 'Completers moving to Senior High School may claim their endorsed permanent record starting 10 August, provided all six clearance offices have signed.', date: '18 Jul 2026', author: "Registrar's Office", pin: false },
-                { tag: 'Registrar', title: 'Office hours during the enrollment period', body: "The Registrar's Office is open 7:30 AM to 5:00 PM on weekdays and 8:00 AM to 12:00 NN on Saturdays until 31 August 2026.", date: '15 Jul 2026', author: "Registrar's Office", pin: false },
-            ];
-
-            const TAG_TONE = {
-                Enrollment: { tagBg: '#eff6ff', tagFg: '#2563eb' },
-                Clearance: { tagBg: '#fffbeb', tagFg: '#d97706' },
-                Registrar: { tagBg: '#f0fdf4', tagFg: '#16a34a' },
-                Deadline: { tagBg: '#fef2f2', tagFg: '#dc2626' },
-                Graduation: { tagBg: '#faf5ff', tagFg: '#9333ea' },
-            };
-
+            /*
+             * Announcements and the school calendar strip are real now — six
+             * hardcoded notices with fabricated authors and dates used to sit
+             * here. Both arrive on `_rec.announcements` / `_rec.calendar`,
+             * built by App\Support\AnnouncementFeed from the same two tables
+             * the Registrar composes into and every other portal reads from.
+             */
             const TONE = {
                 ok: { status: 'CLEARED', chipBg: '#dcfce7', chipFg: '#16a34a', tileBg: '#f0fdf4', tileFg: '#16a34a', bar: '#16a34a', detailBg: '#f8fafc', detailBorder: '#f1f5f9' },
                 pend: { status: 'WAITING', chipBg: '#fef9c3', chipFg: '#a16207', tileBg: '#fffbeb', tileFg: '#d97706', bar: '#f59e0b', detailBg: '#fffbeb', detailBorder: '#fde68a' },
@@ -121,14 +111,6 @@ $navGroups = [
             // UI-only catalog for the Document Requests screen — matches the
             // design handoff. Filing/tracking is not wired to a real backend
             // yet, so the request queue below is a client-side fixture.
-            const CATALOG = [
-                { label: 'Certificate of Enrollment', note: 'Proof that you are currently enrolled this school year', days: '2–3 days', gated: false },
-                { label: 'Certificate of Good Moral Character', note: 'Signed by Guidance and the Principal', days: '3–5 days', gated: true },
-                { label: 'Certified Copy of SF9 (Report Card)', note: 'Certified true copy of your latest report card', days: '3–5 days', gated: true },
-                { label: 'Certified Copy of SF10 / Form 137', note: 'Permanent record — DepEd Order No. 54 s. 2016 & No. 11 s. 2018 require this to transmit school-to-school only. Ask your receiving school to send an official request.', days: '—', gated: false, restricted: true },
-                { label: 'Certificate of Good Standing', note: 'States you have no outstanding obligation', days: '3–5 days', gated: true },
-                { label: 'Certification of Grade Level Completion', note: 'For learners who finished the previous grade level', days: '3–5 days', gated: false },
-            ];
 
             const TITLES = {
                 dashboard: ['My Dashboard', 'Enrollment, clearance and request status at a glance'],
@@ -143,7 +125,6 @@ $navGroups = [
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
                 userMenuOpen: false, searchQuery: '', openDept: 'cashier', annFilter: 'All',
-                prefs: { release: true, clearance: true, enroll: true, sms: false },
 
                 // Set true (e.g. per-student, once a real backend feeds this) to show the read-only
                 // archive banner and disable active features for alumni/withdrawn/transferred learners.
@@ -553,15 +534,27 @@ $navGroups = [
                     } finally { this.docBusy = false; }
                 },
 
+                get announcements() { return (this._rec && this._rec.announcements) || []; },
+                get calendarStrip() { return (this._rec && this._rec.calendar) || []; },
                 get filteredNotices() {
-                    return NOTICES.filter(n => this.annFilter === 'All' || n.tag === this.annFilter).map(n => ({
-                        tag: n.tag, title: n.title, body: n.body, date: n.date, author: n.author,
-                        pin: !!n.pin, cardBorder: n.pin ? '#fde68a' : '#e2e8f0',
-                        ...TAG_TONE[n.tag],
+                    return this.announcements
+                        .filter(n => this.annFilter === 'All' || n.category === this.annFilter)
+                        .map(n => ({
+                            tag: n.category_label, title: n.headline, body: n.excerpt, date: n.posted_label,
+                            pin: !!n.pinned, cardBorder: n.pinned ? '#fde68a' : '#e2e8f0',
+                            tagBg: n.category_color + '1a', tagFg: n.category_color,
+                        }));
+                },
+                get latestNotices() {
+                    return this.announcements.slice(0, 3).map(n => ({
+                        tag: n.category_label, date: n.posted_label, title: n.headline,
+                        tagBg: n.category_color + '1a', tagFg: n.category_color,
                     }));
                 },
-                get latestNotices() { return NOTICES.slice(0, 3).map(n => ({ tag: n.tag, date: n.date, title: n.title, ...TAG_TONE[n.tag] })); },
-                annFilters: ['All', 'Registrar', 'Enrollment', 'Clearance', 'Deadline', 'Graduation'],
+                annFilters: ['All', 'enrollment', 'deadline', 'school_event', 'holiday', 'general'],
+                annFilterLabel(key) {
+                    return { All: 'All', enrollment: 'Enrollment', deadline: 'Deadline', school_event: 'School Event', holiday: 'Holiday', general: 'General' }[key] || key;
+                },
 
                 // Counted off the record at request time, the same rule the
                 // Registrar's own screens follow.
@@ -597,21 +590,8 @@ $navGroups = [
                     { office: 'Library', text: '1 unreturned book — Science Encyclopedia, Vol. 3', icon: 'solar:book-bold' },
                 ],
 
-                confirmItems: [
-                    { label: 'Grade level for next year', value: STUDENT.nextGrade, icon: 'solar:notebook-bold', fg: '#2563eb', status: 'Set by registrar', chipBg: '#eff6ff', chipFg: '#2563eb' },
-                    { label: 'Home address', value: 'Blk 7 Lot 12, Sampaguita St., Cabuyao', icon: 'solar:home-2-bold', fg: '#64748b', status: 'Confirm', chipBg: '#fef9c3', chipFg: '#a16207' },
-                    { label: 'Guardian and contact number', value: 'Aileen A. Orquiola · 0917 845 2210', icon: 'solar:users-group-rounded-bold', fg: '#64748b', status: 'Confirm', chipBg: '#fef9c3', chipFg: '#a16207' },
-                    { label: 'Permanent record (SF10)', value: 'Awaiting copy from previous school', icon: 'solar:folder-bold', fg: '#d97706', status: 'Pending', chipBg: '#fee2e2', chipFg: '#dc2626' },
-                ],
 
-                keyDates: [
-                    { mon: 'Aug', day: '15', title: 'Deadline to settle 2nd quarter balance', meta: 'Accounting · until 4:00 PM', bg: '#fef2f2', fg: '#dc2626' },
-                    { mon: 'Jan', day: '15', title: 'Reservation filing opens', meta: "Registrar's Office", bg: '#eff6ff', fg: '#2563eb' },
-                    { mon: 'Mar', day: '31', title: 'Last day to keep your slot', meta: 'Unreserved slots are released', bg: '#fffbeb', fg: '#d97706' },
-                    { mon: 'Apr', day: '01', title: 'Re-enrollment for S.Y. 2027–2028 opens', meta: 'Online through this portal', bg: '#f0fdf4', fg: '#16a34a' },
-                ],
 
-                togglePref(key) { this.prefs[key] = !this.prefs[key]; },
             };
         }
     </script>
@@ -713,7 +693,7 @@ $navGroups = [
                         </button>
                         <button @click="go('announcements')" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
+                            <span x-show="todo.length" x-cloak class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
                         </button>
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
@@ -733,6 +713,7 @@ $navGroups = [
                             <button @click="go('settings'); userMenuOpen = false" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
                                 <iconify-icon icon="solar:settings-linear" width="15" class="flex-none"></iconify-icon>Settings
                             </button>
+                            <x-two-factor-menu-item />
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
                                 <iconify-icon icon="solar:logout-2-linear" width="15" class="flex-none"></iconify-icon>Logout
                             </button>
@@ -797,26 +778,27 @@ $navGroups = [
                             </div>
 
                             <div class="flex flex-col gap-1.75">
-                                <button @click="go('clearance', { openDept: 'cashier' })" class="flex items-center gap-2.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3 py-2.75 text-left cursor-pointer hover:border-[#bfdbfe] dark:border-slate-700 dark:bg-slate-900">
-                                    <span class="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-[#fef2f2]">
-                                        <iconify-icon icon="solar:wallet-bold" width="15" class="text-red-600"></iconify-icon>
-                                    </span>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block text-xs font-semibold text-slate-900 dark:text-white">Accounting</span>
-                                        <span class="block text-[11px] text-slate-500 dark:text-slate-400">₱2,400 balance · due 15 Aug</span>
-                                    </span>
-                                    <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-mmsc-blue"></iconify-icon>
-                                </button>
-                                <button @click="go('clearance', { openDept: 'library' })" class="flex items-center gap-2.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3 py-2.75 text-left cursor-pointer hover:border-[#bfdbfe] dark:border-slate-700 dark:bg-slate-900">
-                                    <span class="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-[#fef2f2]">
-                                        <iconify-icon icon="solar:book-bold" width="15" class="text-red-600"></iconify-icon>
-                                    </span>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block text-xs font-semibold text-slate-900 dark:text-white">Library</span>
-                                        <span class="block text-[11px] text-slate-500 dark:text-slate-400">1 unreturned book · 15 days overdue</span>
-                                    </span>
-                                    <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-mmsc-blue"></iconify-icon>
-                                </button>
+                                <template x-for="d in clearanceDepts.filter(x => x.status !== 'cleared')" :key="d.key">
+                                    <button @click="go('clearance', { openDept: d.key })" class="flex items-center gap-2.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3 py-2.75 text-left cursor-pointer hover:border-[#bfdbfe] dark:border-slate-700 dark:bg-slate-900">
+                                        <span class="flex h-7 w-7 flex-none items-center justify-center rounded-lg" :style="'background:' + d.tileBg">
+                                            <iconify-icon :icon="d.icon" width="15" :style="'color:' + d.tileFg"></iconify-icon>
+                                        </span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-xs font-semibold text-slate-900 dark:text-white" x-text="d.label"></span>
+                                            <span class="block truncate text-[11px] text-slate-500 dark:text-slate-400" x-text="d.status"></span>
+                                        </span>
+                                        <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-mmsc-blue"></iconify-icon>
+                                    </button>
+                                </template>
+
+                                {{-- An empty list is a real and common answer here, and
+                                     saying so beats inventing an obligation. --}}
+                                <template x-if="!clearanceDepts.filter(x => x.status !== 'cleared').length">
+                                    <div class="flex items-center gap-2.75 rounded-[9px] border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2.75">
+                                        <iconify-icon icon="solar:check-circle-bold" width="15" class="flex-none text-[#16a34a]"></iconify-icon>
+                                        <span class="text-[11.5px] font-medium text-[#15803d]">No office is holding you.</span>
+                                    </div>
+                                </template>
                             </div>
 
                             <button @click="go('clearance')" class="mt-auto flex h-9 items-center justify-center gap-1.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] text-xs font-semibold text-mmsc-blue cursor-pointer hover:bg-[#eff6ff] dark:border-slate-700 dark:bg-slate-900">
@@ -1497,111 +1479,122 @@ $navGroups = [
                 </div>
 
                 {{-- ANNOUNCEMENTS --}}
-                <div x-show="screen === 'announcements'" x-cloak class="flex flex-col gap-4">
-                    <div class="flex flex-wrap gap-2">
-                        <template x-for="f in annFilters" :key="f">
-                            <button @click="annFilter = f" :class="annFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="rounded-full border px-3.75 py-2 text-xs font-semibold cursor-pointer" x-text="f"></button>
-                        </template>
-                    </div>
-                    <div class="flex flex-col gap-3">
-                        <template x-for="a in filteredNotices" :key="a.title">
-                            <div class="rounded-xl border bg-white px-5 py-4.5 dark:border-slate-700 dark:bg-slate-800" :style="'border-color:' + a.cardBorder">
-                                <div class="flex flex-wrap items-center justify-between gap-2.5">
-                                    <div class="flex items-center gap-2.25">
-                                        <span class="rounded-full px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-[.05em]" :style="'background:' + a.tagBg + ';color:' + a.tagFg" x-text="a.tag"></span>
-                                        <span x-show="a.pin" class="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[.05em] text-[#a16207]">
-                                            <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>Pinned
-                                        </span>
-                                        <span class="text-[11px] text-slate-400" x-text="a.date"></span>
+                <div x-show="screen === 'announcements'" x-cloak class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_280px]">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex flex-wrap gap-2">
+                            <template x-for="f in annFilters" :key="f">
+                                <button @click="annFilter = f" :class="annFilter === f ? 'bg-mmsc-blue text-white border-mmsc-blue' : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'" class="rounded-full border px-3.75 py-2 text-xs font-semibold cursor-pointer" x-text="annFilterLabel(f)"></button>
+                            </template>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                            <template x-for="a in filteredNotices" :key="a.title">
+                                <div class="rounded-xl border bg-white px-5 py-4.5 dark:border-slate-700 dark:bg-slate-800" :style="'border-color:' + a.cardBorder">
+                                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                                        <div class="flex items-center gap-2.25">
+                                            <span class="rounded-full px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-[.05em]" :style="'background:' + a.tagBg + ';color:' + a.tagFg" x-text="a.tag"></span>
+                                            <span x-show="a.pin" class="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[.05em] text-[#a16207]">
+                                                <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>Pinned
+                                            </span>
+                                            <span class="text-[11px] text-slate-400" x-text="a.date"></span>
+                                        </div>
                                     </div>
-                                    <span class="text-[11px] text-slate-400" x-text="a.author"></span>
+                                    <h3 class="m-0 mb-1.25 mt-2.75 text-[14.5px] font-semibold text-slate-900 dark:text-white" x-text="a.title"></h3>
+                                    <p class="m-0 text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400" x-text="a.body"></p>
                                 </div>
-                                <h3 class="m-0 mb-1.25 mt-2.75 text-[14.5px] font-semibold text-slate-900 dark:text-white" x-text="a.title"></h3>
-                                <p class="m-0 text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400" x-text="a.body"></p>
-                            </div>
-                        </template>
+                            </template>
+                            {{-- An empty list is a real and common answer, and says
+                                 so rather than leaving a blank screen. --}}
+                            <template x-if="!filteredNotices.length">
+                                <div class="rounded-xl border border-dashed border-slate-200 bg-white px-5 py-8 text-center dark:border-slate-700 dark:bg-slate-800">
+                                    <iconify-icon icon="solar:notification-unread-lines-linear" width="26" class="text-slate-300"></iconify-icon>
+                                    <p class="m-0 mt-2 text-[12.5px] text-slate-400">No notices in this category right now.</p>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-700 dark:bg-slate-800">
+                        <h3 class="m-0 mb-3 text-[12.5px] font-semibold text-slate-900 dark:text-white">Upcoming on the school calendar</h3>
+                        <div class="flex flex-col gap-2.5">
+                            <template x-for="d in calendarStrip" :key="d.id">
+                                <div class="flex items-start gap-2.25">
+                                    <span class="mt-0.5 h-2 w-2 flex-none rounded-full" :style="'background:#' + d.fill"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-[11.5px] font-medium text-slate-700 dark:text-slate-200" x-text="d.label"></div>
+                                        <div class="text-[10.5px] text-slate-400" x-text="d.range_label"></div>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="!calendarStrip.length">
+                                <p class="m-0 text-[11.5px] text-slate-400">Nothing coming up.</p>
+                            </template>
+                        </div>
                     </div>
                 </div>
 
                 {{-- SETTINGS --}}
+                {{-- Every portal carries the same account section: the two things a
+                     person can do about their own credentials. One component, so no
+                     portal can drift into offering a button that does nothing. --}}
+                <div x-show="screen === 'settings'" x-cloak class="mb-5 max-w-260">
+                    <x-account-security heading="My Account" />
+                </div>
+
                 <div x-show="screen === 'settings'" x-cloak class="grid max-w-260 grid-cols-1 items-start gap-5 lg:grid-cols-2">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                         <h3 class="m-0 mb-1 text-[13.5px] font-semibold text-slate-900 dark:text-white">Contact details</h3>
-                        <p class="m-0 mb-4 text-[11.5px] text-slate-400">Used for release notices and enrollment reminders. Changes take effect immediately.</p>
-                        <div class="flex flex-col gap-3.5">
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Email address</label>
-                                <input value="kyla.santos2023@mmsc.edu.ph" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                        <p class="m-0 mb-4 text-[11.5px] text-slate-400">Where the school sends release notices and reminders.</p>
+
+                        <div class="flex flex-col gap-2.5">
+                            <div class="rounded-[10px] border border-slate-100 px-3.75 py-3 dark:border-slate-700">
+                                <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Email address</div>
+                                <div class="mt-0.5 break-all text-[12.5px] text-slate-700 dark:text-slate-200">{{ auth()->user()->email }}</div>
                             </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Mobile number</label>
-                                <input value="0917 845 2210" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+                            <div class="rounded-[10px] border border-slate-100 px-3.75 py-3 dark:border-slate-700">
+                                <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Guardian contact</div>
+                                <div class="mt-0.5 text-[12.5px] text-slate-700 dark:text-slate-200" x-text="(_rec && _rec.guardian_mobile) ? _rec.guardian_mobile : 'Not on file'"></div>
                             </div>
-                            <button class="flex h-9.5 items-center gap-1.75 self-start rounded-[9px] border-none bg-mmsc-blue px-4 text-[12.5px] font-semibold text-white cursor-pointer">
-                                <iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Save contact details
-                            </button>
                         </div>
+
+                        {{-- Read-only on purpose. A learner's record is what DepEd
+                             matches them on, so a change goes through the Registrar
+                             with evidence attached — the same correction flow already
+                             on the My Information screen. --}}
+                        <p class="m-0 mt-3.5 rounded-[9px] bg-[#f8fafc] px-3.5 py-3 text-[11.5px] leading-relaxed text-slate-500 dark:bg-slate-900">
+                            These are part of the school's record of you. To change one, open
+                            <strong>My Information</strong> and request a correction — the Registrar reviews it with the
+                            document you attach, and the change is recorded against who approved it.
+                        </p>
+
+                        <button @click="go('profile')" class="mt-3 flex h-9.5 items-center gap-1.75 self-start rounded-[9px] border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-[#0d4c8f] cursor-pointer dark:border-slate-600 dark:bg-slate-900">
+                            <iconify-icon icon="solar:pen-new-square-linear" width="15"></iconify-icon>Go to My Information
+                        </button>
                     </div>
 
                     <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                        <h3 class="m-0 mb-4 text-[13.5px] font-semibold text-slate-900 dark:text-white">Change password</h3>
-                        <div class="flex flex-col gap-3.5">
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Current password</label>
-                                <input type="password" value="........" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">New password</label>
-                                <input type="password" placeholder="At least 8 characters" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Confirm new password</label>
-                                <input type="password" class="h-10 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                            </div>
-                            <button class="flex h-9.5 items-center gap-1.75 self-start rounded-[9px] border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-                                <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" width="15"></iconify-icon>Update password
-                            </button>
-                        </div>
-                    </div>
+                        <h3 class="m-0 mb-1 text-[13.5px] font-semibold text-slate-900 dark:text-white">Notices from the school</h3>
+                        <p class="m-0 mb-4 text-[11.5px] text-slate-400">Which emails the school sends, and who decides</p>
 
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 lg:col-span-2">
-                        <h3 class="m-0 mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-white">Notification preferences</h3>
-                        <div class="flex flex-col gap-2.25">
-                            <div class="flex items-center gap-3.5 rounded-[10px] border border-slate-100 px-3.75 py-3.25 dark:border-slate-700">
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200">Document ready for release</div>
-                                    <div class="text-[11px] text-slate-400">Email me the moment a requested document can be claimed</div>
+                        {{-- The toggles that used to sit here persisted nothing and
+                             reset on reload, and one of them offered SMS, which this
+                             system cannot send at all. Which notices go out is a
+                             school-wide setting the Registrar controls; saying so is
+                             more use than four switches that forget. --}}
+                        <div class="flex flex-col gap-2.5">
+                            <div class="flex items-start gap-2.5 rounded-[10px] border border-slate-100 px-3.75 py-3 dark:border-slate-700">
+                                <iconify-icon icon="solar:letter-linear" width="15" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
+                                <div class="min-w-0 flex-1 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                                    The school emails you about document requests, clearance decisions, enrollment and
+                                    reminders for anything you still owe. These go to <strong>{{ auth()->user()->email }}</strong>.
                                 </div>
-                                <button @click="togglePref('release')" :class="prefs.release ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition">
-                                    <span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,.25)]"></span>
-                                </button>
                             </div>
-                            <div class="flex items-center gap-3.5 rounded-[10px] border border-slate-100 px-3.75 py-3.25 dark:border-slate-700">
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200">Clearance status changes</div>
-                                    <div class="text-[11px] text-slate-400">Notify me when an office clears or places a hold</div>
+                            <div class="flex items-start gap-2.5 rounded-[10px] border border-slate-100 px-3.75 py-3 dark:border-slate-700">
+                                <iconify-icon icon="solar:info-circle-linear" width="15" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
+                                <div class="min-w-0 flex-1 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                                    Which notices are switched on is set by the school for everybody, not per family — the
+                                    Registrar's Office can tell you what is currently sending. One never switches off: the
+                                    email carrying your portal credentials.
                                 </div>
-                                <button @click="togglePref('clearance')" :class="prefs.clearance ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition">
-                                    <span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,.25)]"></span>
-                                </button>
-                            </div>
-                            <div class="flex items-center gap-3.5 rounded-[10px] border border-slate-100 px-3.75 py-3.25 dark:border-slate-700">
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200">Enrollment and deadline reminders</div>
-                                    <div class="text-[11px] text-slate-400">Reservation windows, payment deadlines and re-enrollment opening</div>
-                                </div>
-                                <button @click="togglePref('enroll')" :class="prefs.enroll ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition">
-                                    <span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,.25)]"></span>
-                                </button>
-                            </div>
-                            <div class="flex items-center gap-3.5 rounded-[10px] border border-slate-100 px-3.75 py-3.25 dark:border-slate-700">
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200">Send to my mobile number as SMS</div>
-                                    <div class="text-[11px] text-slate-400">Standard carrier rates apply · 0917 845 2210</div>
-                                </div>
-                                <button @click="togglePref('sms')" :class="prefs.sms ? 'bg-mmsc-blue justify-end' : 'bg-slate-200 justify-start'" class="flex h-6 w-10.5 flex-none items-center rounded-full border-none p-0.75 cursor-pointer transition">
-                                    <span class="h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,.25)]"></span>
-                                </button>
                             </div>
                         </div>
                     </div>

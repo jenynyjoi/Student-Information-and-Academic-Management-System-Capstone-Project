@@ -1,0 +1,54 @@
+name: CI
+
+# Runs the checks that were previously only ever run by hand. `composer audit`
+# is the one worth naming: it caught six advisories in a transitive dependency
+# the day somebody happened to run it, which is not a schedule.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A dependency does not have to change for a new advisory to be published
+  # against it. Without this, a vulnerability disclosed the week after the last
+  # commit would go unnoticed until somebody next pushed.
+  schedule:
+    - cron: '0 1 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          # sqlite3/pdo_sqlite for the test database, openssl for BackupCipher.
+          extensions: mbstring, pdo_sqlite, sqlite3, openssl, gd
+          coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Known vulnerabilities in the dependency tree
+        # No `continue-on-error`. An advisory that only warns is an advisory
+        # nobody reads — the same reasoning that keeps a health check able to go
+        # red rather than always green.
+        run: composer audit
+
+      - name: Formatting
+        run: vendor/bin/pint --test
+
+      - name: Prepare the environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Tests
+        # phpunit.xml pins an in-memory SQLite database, so this never reaches
+        # the school's Supabase instance.
+        run: php artisan test

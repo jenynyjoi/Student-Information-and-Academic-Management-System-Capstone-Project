@@ -43,6 +43,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Force HTTPS
+    |--------------------------------------------------------------------------
+    |
+    | Production forces it regardless. This switch is for a staging deployment
+    | that sits behind a TLS-terminating proxy but does not report itself as
+    | production — the case where the application would otherwise generate
+    | plain http:// links while the browser is on https.
+    |
+    */
+
+    'force_https' => (bool) env('APP_FORCE_HTTPS', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
     |

@@ -212,10 +212,12 @@ $titles = [
 
                 /* ================= SECURITY POLICY ================= */
                 policyDraft: {},
-                loadPolicyDraft() { this.policyDraft = Object.assign({}, this.policy.values || {}); },
+                acknowledgeRollout: false,
+                loadPolicyDraft() { this.policyDraft = Object.assign({}, this.policy.values || {}); this.acknowledgeRollout = false; },
                 async savePolicy() {
                     await this.post('{{ route('superadmin.policy.update') }}', {
                         require_2fa_for_privileged: !!this.policyDraft.require_2fa_for_privileged,
+                        acknowledge_rollout: !!this.acknowledgeRollout,
                         failed_login_threshold: this.policyDraft.failed_login_threshold === '' ? null : this.policyDraft.failed_login_threshold,
                         session_timeout_minutes: this.policyDraft.session_timeout_minutes === '' ? null : this.policyDraft.session_timeout_minutes,
                         password_min_length: Number(this.policyDraft.password_min_length || 8),
@@ -424,6 +426,10 @@ $titles = [
                         </button>
                         <div x-show="userMenuOpen" x-cloak @click.outside="userMenuOpen = false" x-transition class="absolute right-0 top-11 z-60 w-52 rounded-[10px] border border-slate-700 bg-slate-800 p-1.5 shadow-lg">
                             <div class="px-2.5 pb-1.5 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Signed in as Super Administrator</div>
+                            
+
+                            <x-two-factor-menu-item :dark="true" />
+
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#f87171]">
                                 <iconify-icon icon="solar:logout-3-linear" width="15"></iconify-icon>Sign out
                             </button>
@@ -594,11 +600,18 @@ $titles = [
                     <div class="mb-4 flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#eff6ff] p-4">
                         <iconify-icon icon="solar:info-circle-bold" width="18" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
                         <div>
-                            <div class="text-[12.5px] font-semibold text-slate-800">Three of these enforce. One only reports.</div>
+                            {{-- This banner read "Three of these enforce. One only reports."
+                                 for as long as that was true, and said in as many words that
+                                 there was no second-factor challenge behind the toggle. There
+                                 is one now, so the banner changed with it — a screen still
+                                 describing a control as doing nothing, once it does something,
+                                 is the same class of lie the honesty note existed to prevent. --}}
+                            <div class="text-[12.5px] font-semibold text-slate-800">All four of these enforce.</div>
                             <p class="m-0 mt-0.5 text-[11.5px] leading-relaxed text-slate-600">
-                                Lockout, session timeout and password rules genuinely bite. Two-factor for privileged roles is
-                                <strong>recorded and reported against</strong> — this system has no second-factor challenge to enforce with,
-                                and a control that is trusted and does nothing is worse than no control at all.
+                                Lockout bites at sign-in, session timeout at boot, password rules wherever a password is set, and
+                                two-factor is a <strong>real challenge</strong> for privileged roles. Two-factor ships <strong>off</strong>:
+                                switching it on confines every privileged account without one until they enrol, so it follows a rollout
+                                rather than a bare flip.
                             </p>
                         </div>
                     </div>
@@ -607,13 +620,62 @@ $titles = [
                         <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                             <div class="mb-4 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Sign-in rules</div>
 
-                            <label class="mb-3.5 flex items-start gap-3 rounded-lg border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                            <label class="mb-2 flex items-start gap-3 rounded-lg border border-slate-200 px-3.5 py-3 dark:border-slate-700">
                                 <input type="checkbox" x-model="policyDraft.require_2fa_for_privileged" class="mt-0.5 h-4 w-4 flex-none">
                                 <span class="min-w-0 flex-1">
-                                    <span class="block text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">Privileged roles should hold two-factor</span>
-                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-slate-400">Reported, not enforced. The list below is who is currently out of compliance.</span>
+                                    <span class="block text-[12.5px] font-semibold text-slate-700 dark:text-slate-300">Require two-factor for privileged roles</span>
+                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-slate-400">
+                                        Enforced at sign-in. From the moment this is on, a privileged account without a second factor
+                                        is confined to the enrollment screen — including one in the middle of something else.
+                                    </span>
                                 </span>
                             </label>
+
+                            {{-- The rollout order, beside the switch rather than only in a
+                                 runbook. A runbook is read by whoever wrote it, and the
+                                 readiness here is derived live so it cannot go stale. --}}
+                            <div x-show="policyDraft.require_2fa_for_privileged && !policy.two_factor_rollout.enforced" x-cloak
+                                 class="mb-3.5 rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-3.5 py-3">
+                                <div class="text-[11.5px] font-semibold text-[#9a3412]">Before you switch this on</div>
+
+                                <div class="mt-2 flex flex-col gap-2">
+                                    <template x-for="s in policy.two_factor_rollout.steps" :key="s.key">
+                                        <div class="flex items-start gap-2">
+                                            <iconify-icon class="mt-0.5 flex-none"
+                                                :icon="s.done === true ? 'solar:check-circle-bold' : (s.done === false ? 'solar:close-circle-bold' : 'solar:info-circle-linear')"
+                                                :style="s.done === true ? 'color:#15803d' : (s.done === false ? 'color:#b91c1c' : 'color:#c2410c')"
+                                                width="15"></iconify-icon>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-[11.5px] font-semibold text-slate-700" x-text="s.label"></div>
+                                                <div class="text-[11px] leading-relaxed text-slate-500" x-text="s.detail"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#fed7aa] pt-2.5">
+                                    <span class="text-[11px] text-slate-600">
+                                        <strong x-text="policy.two_factor_rollout.enrolled_count"></strong> of
+                                        <strong x-text="policy.two_factor_rollout.privileged_total"></strong> privileged accounts enrolled
+                                    </span>
+                                    <a href="{{ route('two-factor.setup') }}"
+                                       class="ml-auto rounded-lg border border-[#fdba74] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#9a3412] no-underline">
+                                        Set up two-factor on my account
+                                    </a>
+                                </div>
+
+                                <label x-show="policy.two_factor_rollout.unenrolled_count > 0" x-cloak
+                                       class="mt-2.5 flex items-start gap-2 border-t border-[#fed7aa] pt-2.5">
+                                    <input type="checkbox" x-model="acknowledgeRollout" class="mt-0.5 h-3.5 w-3.5 flex-none">
+                                    <span class="text-[11px] leading-relaxed text-slate-600">
+                                        The staff have been told, and this is not enrollment week.
+                                    </span>
+                                </label>
+
+                                <span x-show="err('require_2fa_for_privileged')" x-cloak
+                                      class="mt-2 block text-[11px] leading-relaxed text-[#b91c1c]"
+                                      x-text="err('require_2fa_for_privileged')"></span>
+                            </div>
 
                             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                 <label class="min-w-0">
@@ -1003,6 +1065,11 @@ $titles = [
                 </div>
 
                 {{-- ==================== ACCOUNTS & ACCESS ==================== --}}
+                {{-- The reader own credentials, before the roster of everybody else. --}}
+                <div x-show="screen === 'accounts'" x-cloak class="mb-5 max-w-260">
+                    <x-account-security heading="My Account" />
+                </div>
+
                 <div x-show="screen === 'accounts' && !loading('accounts') && !failed('accounts')">
                     <div class="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-700 dark:bg-slate-800">
                         <iconify-icon icon="solar:users-group-two-rounded-bold" width="18" class="mt-0.5 flex-none text-slate-400"></iconify-icon>

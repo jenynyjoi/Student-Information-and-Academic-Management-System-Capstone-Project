@@ -10,6 +10,8 @@ use App\Support\SecurityPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -26,6 +28,27 @@ class AuthController extends Controller
         ]);
 
         $login = trim((string) $request->input('email'));
+
+        /*
+         * Throttling and account lockout answer two different questions, which
+         * is why both exist and why neither replaces the other.
+         *
+         * LOCKOUT protects ONE account against repeated guesses. It does
+         * nothing whatever against one password tried across two hundred
+         * accounts: every account sees a single failure, none of them ever
+         * reaches its threshold, and the attempt is invisible to it. That is
+         * the case the per-address limiter below catches.
+         *
+         * Both count FAILURES ONLY. A limiter that counted successful sign-ins
+         * would lock out a computer lab of forty learners every morning — and
+         * a security control that punishes ordinary use is one a school turns
+         * off within a week.
+         */
+        if ($wait = $this->throttled($request, $login)) {
+            throw ValidationException::withMessages([
+                'email' => 'Too many sign-in attempts. Try again in '.$wait.' second'.($wait === 1 ? '' : 's').'.',
+            ]);
+        }
 
         $credentials = [
             'email' => str_contains($login, '@') ? $login : $this->emailForStudentNumber($login),
@@ -45,6 +68,7 @@ class AuthController extends Controller
              * generic message already exists to prevent.
              */
             self::recordFailedAttempt($credentials['email']);
+            $this->recordThrottleHit($request, $login);
 
             return back()
                 ->withErrors(['email' => 'Those credentials don\'t match our records.'])
@@ -73,7 +97,23 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
+        /*
+         * A fresh session id the moment authentication succeeds, so the
+         * identifier that existed before the account was authenticated cannot
+         * be the one that carries the authenticated session. Laravel does not
+         * do this for you inside Auth::attempt — it is on the application, and
+         * a hand-rolled login flow is exactly where the default gets skipped.
+         */
         $request->session()->regenerate();
+
+        /*
+         * Clear the per-account limiter, never the per-address one. A single
+         * success is not evidence that the address it came from is not also
+         * walking a password down a staff list — and an attacker who happens to
+         * hold one valid account would otherwise be able to reset the spray
+         * limiter at will.
+         */
+        RateLimiter::clear($this->accountThrottleKey($request, $login));
 
         // A successful sign-in clears the count — the threshold is about
         // CONSECUTIVE failures, not a tally that never resets.
@@ -114,6 +154,60 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('portal.login');
+    }
+
+    /**
+     * Seconds to wait, or null when the attempt may proceed.
+     *
+     * Checked before the credentials are even read: the point of a limiter is
+     * that it costs an attacker time regardless of what they sent.
+     */
+    private function throttled(Request $request, string $login): ?int
+    {
+        $config = (array) config('mmsc.security.login_rate_limit', []);
+
+        $checks = [
+            [$this->accountThrottleKey($request, $login), $config['per_account_attempts'] ?? null],
+            [$this->addressThrottleKey($request), $config['per_ip_attempts'] ?? null],
+        ];
+
+        foreach ($checks as [$key, $limit]) {
+            // A null limit switches that limiter off entirely — the same
+            // "blank means no rule" convention the lockout threshold follows,
+            // rather than a zero that would refuse everybody.
+            if ($limit !== null && RateLimiter::tooManyAttempts($key, (int) $limit)) {
+                return max(1, RateLimiter::availableIn($key));
+            }
+        }
+
+        return null;
+    }
+
+    private function recordThrottleHit(Request $request, string $login): void
+    {
+        $config = (array) config('mmsc.security.login_rate_limit', []);
+
+        RateLimiter::hit(
+            $this->accountThrottleKey($request, $login),
+            ((int) ($config['per_account_decay_minutes'] ?? 1)) * 60,
+        );
+
+        RateLimiter::hit(
+            $this->addressThrottleKey($request),
+            ((int) ($config['per_ip_decay_minutes'] ?? 5)) * 60,
+        );
+    }
+
+    /** One account from one address. */
+    private function accountThrottleKey(Request $request, string $login): string
+    {
+        return 'login:'.mb_strtolower($login).'|'.$request->ip();
+    }
+
+    /** One address across every account — the password-spraying case. */
+    private function addressThrottleKey(Request $request): string
+    {
+        return 'login-source:'.$request->ip();
     }
 
     /**

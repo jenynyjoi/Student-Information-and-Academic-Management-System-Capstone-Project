@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAdmissionApplicant;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureTwoFactorSatisfied;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\PreventBackForwardCache;
 use Illuminate\Foundation\Application;
@@ -27,9 +28,22 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global rather than per-portal: "restrict navigation until the
         // password is changed" has to cover the JSON endpoints the portals call
         // as well as the pages, and a new portal must not be able to forget it.
+        //
+        // The order is the order the account was created in. A staff member
+        // still holding an emailed temporary password has not chosen their
+        // FIRST factor yet, so asking for a second one on top of it gets the
+        // sequence backwards — EnsurePasswordChanged therefore runs first and
+        // EnsureTwoFactorSatisfied stands down while its flag is set.
+        //
+        // Being on the group rather than on the portals also means both gates
+        // run ahead of the `role:` middleware, and therefore ahead of every
+        // AdminScope check inside a controller. A privileged action must not
+        // be reachable mid-enrollment: a second factor that was checked after
+        // the authorization it protects would be decoration.
         $middleware->web(append: [
             PreventBackForwardCache::class,
             EnsurePasswordChanged::class,
+            EnsureTwoFactorSatisfied::class,
         ]);
 
         $middleware->redirectGuestsTo('/portal-login');

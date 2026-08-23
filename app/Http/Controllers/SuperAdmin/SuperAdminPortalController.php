@@ -32,7 +32,24 @@ class SuperAdminPortalController extends Controller
 
             /* -------- Fetched on first open. -------- */
             'systemRaw' => ['application' => [], 'database' => [], 'services' => []],
-            'policyRaw' => ['values' => [], 'password_hint' => '', 'enforcement' => [], 'privileged_without_2fa' => []],
+            // The blank skeleton carries the identical key set with the data
+            // emptied — an absent key is a runtime error in Alpine and takes the
+            // whole portal down with it, where an empty one is an empty panel.
+            'policyRaw' => [
+                'values' => [],
+                'password_hint' => '',
+                'enforcement' => [],
+                'privileged_without_2fa' => [],
+                'two_factor_rollout' => [
+                    'enforced' => false,
+                    'privileged_total' => 0,
+                    'enrolled_count' => 0,
+                    'unenrolled_count' => 0,
+                    'owners_ready' => false,
+                    'steps' => [],
+                    'not_enrolled' => [],
+                ],
+            ],
             'backupsRaw' => ['capability' => ['supported' => false, 'driver' => '', 'reason' => null], 'last' => null, 'rows' => [], 'statuses' => []],
             'rolloverRaw' => ['rows' => []],
             'accountsRaw' => ['staff' => [], 'family' => [], 'statuses' => [], 'staff_roles' => [], 'role_filters' => [], 'is_super' => true, 'scope_note' => ''],

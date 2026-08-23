@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Announcement;
 use App\Models\CanteenAccount;
 use App\Models\DataCorrectionRequest;
 use App\Models\SectionTransferRequest;
@@ -51,6 +52,16 @@ final class FamilyPortalPresenter
             'report_card' => self::reportCard($student),
             'library' => self::library($student),
             'canteen' => self::canteen($student),
+            /*
+             * Real notices and calendar dates, replacing what was six
+             * hardcoded entries with fabricated authors and dates. Scoped to
+             * this learner's own grade — the Parent portal calls this once per
+             * selected child rather than merging every child's calendar into
+             * one list, the same per-child independence the child switcher
+             * already follows for everything else on that portal.
+             */
+            'announcements' => AnnouncementFeed::announcementRows(Announcement::AUDIENCE_FAMILY, 8),
+            'calendar' => AnnouncementFeed::calendarRows(AnnouncementFeed::calendarForStudent($student, 6)),
             'portal_choice' => self::portalChoice($student),
 
             /*

@@ -25,8 +25,10 @@ use Symfony\Component\Process\Process;
  * file the row points at is not actually on disk. It is never a bare confirm
  * dialog.
  *
- * The dump is written to the **private** disk. It contains every learner's
- * record in the school.
+ * The dump is written to the **private** disk and, unless a deployment has
+ * turned it off, **encrypted** before it lands — see {@see BackupCipher} for
+ * why one file holding every learner's record is the one artifact where the
+ * storage location alone is not a good enough answer.
  */
 final class BackupService
 {
@@ -50,11 +52,12 @@ final class BackupService
         $driver = DB::connection()->getDriverName();
 
         if ($driver === 'sqlite') {
-            return ['supported' => true, 'driver' => $driver, 'reason' => null];
+            return ['supported' => true, 'driver' => $driver, 'reason' => null, 'encrypted' => BackupCipher::enabled()];
         }
 
         if ($driver !== 'pgsql') {
             return [
+                'encrypted' => BackupCipher::enabled(),
                 'supported' => false,
                 'driver' => $driver,
                 'reason' => 'Backups are implemented for PostgreSQL and SQLite. This connection is "'.$driver.'".',
@@ -63,6 +66,7 @@ final class BackupService
 
         if (! self::binaryExists('pg_dump')) {
             return [
+                'encrypted' => BackupCipher::enabled(),
                 'supported' => false,
                 'driver' => $driver,
                 'reason' => 'pg_dump is not on this host\'s PATH. Install the PostgreSQL client tools, '
@@ -70,7 +74,7 @@ final class BackupService
             ];
         }
 
-        return ['supported' => true, 'driver' => $driver, 'reason' => null];
+        return ['supported' => true, 'driver' => $driver, 'reason' => null, 'encrypted' => BackupCipher::enabled()];
     }
 
     /**
@@ -110,10 +114,27 @@ final class BackupService
         try {
             Storage::disk('local')->makeDirectory(self::DIRECTORY);
             $absolute = Storage::disk('local')->path($relative);
+            $plain = BackupCipher::enabled() ? $absolute.'.plain' : $absolute;
 
+            /*
+             * Dump plain, then encrypt in place. The two steps are separate
+             * because pg_dump writes the file itself — there is no point in the
+             * pipeline where this application holds the whole dump to encrypt
+             * on the way past, and buffering one in memory to create that point
+             * is exactly what BackupCipher streams to avoid.
+             *
+             * The plaintext therefore exists on the private disk for the length
+             * of the encryption pass, and is deleted the moment the ciphertext
+             * lands — including on failure, in the catch below.
+             */
             $driver === 'sqlite'
-                ? self::dumpSqlite($absolute)
-                : self::dumpPostgres($absolute);
+                ? self::dumpSqlite($plain)
+                : self::dumpPostgres($plain);
+
+            if (BackupCipher::enabled()) {
+                BackupCipher::encryptFile($plain, $absolute);
+                @unlink($plain);
+            }
 
             $size = @filesize($absolute) ?: 0;
 
@@ -131,6 +152,13 @@ final class BackupService
             ])->save();
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($relative);
+
+            // Never leave an unencrypted dump behind because the encryption
+            // pass is what failed — that is the one outcome worse than no
+            // backup at all.
+            if (isset($plain) && $plain !== $absolute) {
+                @unlink($plain);
+            }
 
             return tap($backup)->forceFill([
                 'status' => SystemBackup::FAILED,
@@ -162,15 +190,34 @@ final class BackupService
         }
 
         $absolute = Storage::disk($backup->disk ?: 'local')->path($backup->path);
+        $working = $absolute;
 
         try {
+            /*
+             * Read the header rather than the row. A snapshot taken while
+             * encryption was on and restored after somebody switched it off has
+             * to still decrypt, and the file itself is the only thing that
+             * actually knows which it is.
+             */
+            if (BackupCipher::isEncrypted($absolute)) {
+                $working = $absolute.'.restore';
+                BackupCipher::decryptFile($absolute, $working);
+            }
+
             $backup->driver === 'sqlite'
-                ? self::restoreSqlite($absolute)
-                : self::restorePostgres($absolute);
+                ? self::restoreSqlite($working)
+                : self::restorePostgres($working);
 
             return ['ok' => true, 'error' => null];
         } catch (\Throwable $e) {
             return ['ok' => false, 'error' => Str::limit($e->getMessage(), 400)];
+        } finally {
+            // The decrypted copy is the whole school in the clear. It exists
+            // for the length of one restore and never outlives it, whether the
+            // restore succeeded or threw.
+            if ($working !== $absolute) {
+                @unlink($working);
+            }
         }
     }
 
@@ -196,18 +243,57 @@ final class BackupService
 
     private static function restorePostgres(string $absolute): void
     {
-        $config = config('database.connections.pgsql');
+        $config = (array) config('database.connections.pgsql');
 
-        $process = new Process([
+        $process = new Process(
+            self::restoreCommand($config, $absolute),
+            null,
+            ['PGPASSWORD' => $config['password']],
+            null,
+            self::TIMEOUT_SECONDS,
+        );
+
+        $process->mustRun();
+    }
+
+    /**
+     * The psql invocation a restore runs.
+     *
+     * **ATOMIC, OR NOT AT ALL.** Without these two flags psql runs the dump
+     * statement by statement, continues past anything that errors, and exits
+     * reporting success — leaving the school with a database that is neither
+     * what it was before nor what the snapshot held, and nothing to say which
+     * tables are which.
+     *
+     * `--single-transaction` wraps the whole restore so a failure rolls back to
+     * exactly the state the school was in. `ON_ERROR_STOP=1` is the half people
+     * leave off, and is what makes the first one work at all: without it psql
+     * never aborts, so the transaction always reaches a successful COMMIT no
+     * matter what failed inside it.
+     *
+     * This is the other half of the discipline that writes the restore's audit
+     * entry *before* the restore runs — the record survives a bad outcome, and
+     * there is no ambiguous middle state left for it to describe.
+     *
+     * Public and pure so the flags can be asserted on directly. A test that
+     * grepped this file for a string would pass just as happily against a
+     * comment mentioning one.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<int, string>
+     */
+    public static function restoreCommand(array $config, string $absolute): array
+    {
+        return [
             self::binary('psql'),
             '--host='.$config['host'],
             '--port='.$config['port'],
             '--username='.$config['username'],
             '--dbname='.$config['database'],
+            '--single-transaction',
+            '--variable=ON_ERROR_STOP=1',
             '--file='.$absolute,
-        ], null, ['PGPASSWORD' => $config['password']], null, self::TIMEOUT_SECONDS);
-
-        $process->mustRun();
+        ];
     }
 
     /** A SQLite database is one file, so the dump is a copy of it. */

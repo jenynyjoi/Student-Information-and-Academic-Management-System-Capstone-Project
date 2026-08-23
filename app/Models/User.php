@@ -30,7 +30,7 @@ class User extends Authenticatable
         'department',
         'staff_title',
         'status',
-        'mfa_enabled',
+        'two_factor_confirmed_at',
         'teaching_grade_levels',
         'last_login_at',
         'must_change_password',
@@ -45,6 +45,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -84,7 +86,11 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'mfa_enabled' => 'boolean',
+            // Encrypted at rest: a dump carrying second-factor secrets in
+            // the clear hands over the second factor along with the first.
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'teaching_grade_levels' => 'array',
             'last_login_at' => 'datetime',
             'must_change_password' => 'boolean',

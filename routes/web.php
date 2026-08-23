@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\AccountSecurityController;
 use App\Http\Controllers\Accounting\AccountingClearanceController;
 use App\Http\Controllers\Accounting\AccountingPortalController;
 use App\Http\Controllers\Accounting\AccountingSyncController;
@@ -29,6 +30,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\Canteen\CanteenAccountController;
 use App\Http\Controllers\Canteen\CanteenClearanceController;
 use App\Http\Controllers\Canteen\CanteenPortalController;
@@ -53,10 +55,13 @@ use App\Http\Controllers\Portal\FamilySyncController;
 use App\Http\Controllers\Portal\ParentPortalController;
 use App\Http\Controllers\Portal\PortalPreferenceController;
 use App\Http\Controllers\Portal\ReenrollmentController;
+use App\Http\Controllers\Portal\StaffAnnouncementsController;
 use App\Http\Controllers\Portal\StudentPortalController;
 use App\Http\Controllers\Portal\TransferRequestController;
 use App\Http\Controllers\Registrar\AdmissionReviewController;
+use App\Http\Controllers\Registrar\AnnouncementController;
 use App\Http\Controllers\Registrar\ApplicationFormController;
+use App\Http\Controllers\Registrar\CalendarDownloadController;
 use App\Http\Controllers\Registrar\CorrectionReviewController;
 use App\Http\Controllers\Registrar\DocumentRequestReviewController;
 use App\Http\Controllers\Registrar\EnrollmentStatusController;
@@ -78,6 +83,7 @@ use App\Http\Controllers\SchoolHead\SchoolHeadEscalationController;
 use App\Http\Controllers\SchoolHead\SchoolHeadPortalController;
 use App\Http\Controllers\SchoolHead\SchoolHeadReportController;
 use App\Http\Controllers\SchoolHead\SchoolHeadSyncController;
+use App\Http\Controllers\SchoolLandingController;
 use App\Http\Controllers\SuperAdmin\BackupController;
 use App\Http\Controllers\SuperAdmin\RolloverRecoveryController;
 use App\Http\Controllers\SuperAdmin\SecurityIncidentController;
@@ -86,9 +92,7 @@ use App\Http\Controllers\SuperAdmin\SuperAdminPortalController;
 use App\Http\Controllers\SuperAdmin\SuperAdminSyncController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('school-landing');
-})->name('school.landing');
+Route::get('/', [SchoolLandingController::class, 'index'])->name('school.landing');
 
 Route::get('/apply-now', [AdmissionPageController::class, 'index'])->name('apply.now');
 
@@ -146,6 +150,35 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware('auth')->group(function () {
     Route::get('/set-password', [ChangePasswordController::class, 'show'])->name('password.change');
     Route::post('/set-password', [ChangePasswordController::class, 'store'])->name('password.change.store');
+});
+
+/*
+ * The second-factor gate, for the roles that hold the school's data.
+ *
+ * Outside every portal's role middleware for exactly the reason the
+ * first-login gate is: `EnsureTwoFactorSatisfied` redirects every other
+ * authenticated route here, so these have to be reachable before anything
+ * else is. Turning somebody ELSE's second factor off is an account action
+ * and lives in the Administrator portal — putting it here would be a
+ * self-service path around the control.
+ */
+/*
+ * The signed-in account's own credentials.
+ *
+ * Outside every portal's role middleware because every portal links to it —
+ * one implementation of "change my password" with eleven entrances, rather than
+ * eleven screens each doing their own thing (which is what produced a portal
+ * whose Change Password button flashed a message and changed nothing).
+ */
+Route::middleware('auth')->group(function () {
+    Route::post('/account/password', [AccountSecurityController::class, 'updatePassword'])->name('account.password');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/setup-2fa', [TwoFactorController::class, 'setup'])->name('two-factor.setup');
+    Route::post('/setup-2fa', [TwoFactorController::class, 'confirm'])->name('two-factor.setup.store');
+    Route::get('/verify-2fa', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
+    Route::post('/verify-2fa', [TwoFactorController::class, 'verify'])->name('two-factor.challenge.store');
 });
 
 /*
@@ -301,13 +334,31 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::post('/reactivate', [AdmissionReviewController::class, 'reactivate'])->name('reactivate');
     });
 
-    // Blackout dates (holidays, Registrar closures) for onsite verification
-    // scheduling — see App\Support\OnsiteScheduler.
+    /*
+     | The school calendar. Two entrances, one table: the onsite-scheduling
+     | modal's blackout panel (unchanged) and the Registrar's own Announcements
+     | & School Calendar screen — see SchoolCalendarController.
+     */
     Route::prefix('school-calendar')->name('school-calendar.')->group(function () {
         Route::get('/', [SchoolCalendarController::class, 'index'])->name('index');
         Route::post('/', [SchoolCalendarController::class, 'store'])->name('store');
+        Route::patch('/{schoolCalendarDate}', [SchoolCalendarController::class, 'update'])->name('update');
         Route::delete('/{schoolCalendarDate}', [SchoolCalendarController::class, 'destroy'])->name('destroy');
     });
+
+    // Publishing to the website, the family portals and the staff bulletin —
+    // see App\Models\Announcement.
+    Route::prefix('announcements')->name('announcements.')->group(function () {
+        Route::get('/', [AnnouncementController::class, 'index'])->name('index');
+        Route::post('/', [AnnouncementController::class, 'store'])->name('store');
+        Route::patch('/{announcement}', [AnnouncementController::class, 'update'])->name('update');
+        Route::post('/{announcement}/publish', [AnnouncementController::class, 'publish'])->name('publish');
+        Route::post('/{announcement}/unpublish', [AnnouncementController::class, 'unpublish'])->name('unpublish');
+        Route::delete('/{announcement}', [AnnouncementController::class, 'destroy'])->name('destroy');
+    });
+
+    // The official calendar document — see App\Support\SchoolCalendarExporter.
+    Route::get('/calendar/download', [CalendarDownloadController::class, 'download'])->name('calendar.download');
 
     // Class sectioning. A learner may only join a section of their own grade
     // and strand, and a published section is closed to further drags.
@@ -949,3 +1000,16 @@ Route::middleware(['auth', 'role:library,accounting,canteen,guidance'])
         Route::post('/{escalation}/applied', [EscalationRequestController::class, 'markActed'])->name('applied');
         Route::get('/{escalation}/attachment', [EscalationRequestController::class, 'attachment'])->name('attachment');
     });
+
+/*
+ | The shared staff dashboard widget's one endpoint — see
+ | Portal\StaffAnnouncementsController and <x-staff-announcements-widget>.
+ |
+ | The Registrar and the Admin/Super Admin portals are deliberately not in this
+ | list: the Registrar composes into these two tables and already has its own
+ | richer calendar screen, and Admin/Super Admin stay governance-only per the
+ | existing "not a twelfth department" boundary.
+ */
+Route::middleware(['auth', 'role:accounting,adviser,guidance,library,canteen,school_head'])
+    ->get('/staff/announcements-widget', StaffAnnouncementsController::class)
+    ->name('staff.announcements-widget');

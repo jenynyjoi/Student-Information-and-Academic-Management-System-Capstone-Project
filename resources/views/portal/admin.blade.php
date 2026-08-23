@@ -503,6 +503,9 @@ $statusChip = [
                         </button>
                         <div x-show="userMenuOpen" x-cloak @click.outside="userMenuOpen = false" x-transition class="absolute right-0 top-11 z-60 w-52 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                             <div class="px-2.5 pb-1.5 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Signed in as Administrator</div>
+
+                            <x-two-factor-menu-item />
+
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dc2626]">
                                 <iconify-icon icon="solar:logout-3-linear" width="15"></iconify-icon>Sign out
                             </button>
@@ -884,6 +887,12 @@ $statusChip = [
 
                 {{-- ==================== SECURITY ==================== --}}
                 <div x-show="screen === 'security' && !loading('security') && !failed('security')">
+                    {{-- The shared account section, same as every other portal. It replaced
+                         a compact 2FA banner written before the component existed. This
+                         screen counts who is out of compliance with the school rule; this
+                         block is the reader own line in that count. --}}
+                    <div class="mb-5 max-w-260"><x-account-security heading="My Account" /></div>
+
                     <div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
                         <template x-for="c in [
                             { label: 'Locked', value: security.counts.locked, fg: '#b91c1c', bg: '#fef2f2' },
