@@ -205,7 +205,15 @@ final class OnsiteScheduler
 
     /**
      * A human-readable list of the window's operational days for the
-     * applicant — "Friday, Aug 21, Monday, Aug 24, and Tuesday, Aug 25, 2026".
+     * applicant — "September 1 (Tue), 2 (Wed), and 3 (Thu), 2026".
+     *
+     * The month name is spelled out once, on the first date, and repeated
+     * only if a later date in the window crosses into a new month — the
+     * common case (a window inside one month) reads as a single flowing
+     * sentence instead of repeating "September" on every entry. Each day
+     * carries its abbreviated weekday in parentheses (`Tue`, `Wed`, ...),
+     * and the year appears once, at the end, since every date in a window
+     * falls in the same year in practice.
      *
      * @param  array<int, CarbonInterface>  $dates
      */
@@ -216,7 +224,17 @@ final class OnsiteScheduler
         }
 
         $year = end($dates)->format('Y');
-        $labels = array_map(fn (CarbonInterface $d) => $d->format('l, M j'), $dates);
+
+        $currentMonth = null;
+        $labels = array_map(function (CarbonInterface $d) use (&$currentMonth) {
+            $month = $d->format('n');
+            $label = $month === $currentMonth
+                ? $d->format('j (D)')
+                : $d->format('F j (D)');
+            $currentMonth = $month;
+
+            return $label;
+        }, $dates);
 
         if (count($labels) === 1) {
             return "{$labels[0]}, {$year}";
@@ -326,16 +344,16 @@ final class OnsiteScheduler
 
         return [
             'earliest_date' => $earliest->toDateString(),
-            'earliest_date_label' => $earliest->format('l, F j, Y'),
+            'earliest_date_label' => $earliest->format('M j (l), Y'),
             'capacity' => [
                 'scheduled' => $scheduled,
                 'max' => $max,
                 'remaining' => max(0, $max - $scheduled),
             ],
             'window_start' => $windowStart->toDateString(),
-            'window_start_label' => $windowStart->format('l, F j, Y'),
+            'window_start_label' => $windowStart->format('M j (l), Y'),
             'window_end' => end($windowDates)->toDateString(),
-            'window_end_label' => end($windowDates)->format('l, F j, Y'),
+            'window_end_label' => end($windowDates)->format('M j (l), Y'),
             'window_dates' => array_map(fn (CarbonImmutable $d) => $d->toDateString(), $windowDates),
             'window_dates_label' => self::formatWindowDates($windowDates),
             'window_operational_days' => (int) config('mmsc.admission.onsite_scheduling.window_operational_days'),

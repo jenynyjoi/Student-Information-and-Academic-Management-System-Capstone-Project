@@ -813,8 +813,7 @@
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]">IP / Ethnic group <span class="font-normal text-[#7c8896]">(if applicable)</span></label>
-                                    <input type="text" placeholder="e.g. Aeta, Mangyan — leave blank if not applicable" x-model="f.ip_ethnic_group" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
-                                    <span class="text-[11px] leading-relaxed text-[#7c8896]">Asked by DepEd on the School Register (SF1). Answering is optional.</span>
+                                    <input type="text" placeholder="e.g. Aeta, Mangyan" x-model="f.ip_ethnic_group" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                 </div>
                             </div>
 
@@ -1153,67 +1152,101 @@
                             </div>
                         </div>
 
-                        {{-- Submitted confirmation --}}
-                        <div x-show="submitted" x-cloak class="mx-auto flex max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-white p-6 text-center shadow-[0_8px_24px_rgba(13,47,82,.07)] sm:p-11">
+                    {{-- Submitted confirmation --}}
+                        <div x-show="submitted" x-cloak
+                            class="mx-auto flex max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-white p-6 text-center shadow-[0_8px_24px_rgba(13,47,82,.07)] sm:p-11">
+
+                            {{-- Success icon + heading --}}
                             <div class="flex h-16 w-16 items-center justify-center rounded-full bg-[#e6f5ea]">
-                                <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M5 13l4 4L19 7" stroke="#2f9e58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
                             </div>
                             <h2 class="font-serif text-2xl font-extrabold text-[#0D2530]">Application Submitted!</h2>
-                            <p class="text-sm text-[#697585]">Your Application Reference Code:</p>
-                            <div class="flex items-center gap-2.5 rounded-[10px] bg-[#eaf3fb] py-3 pl-6 pr-5">
-                                <div class="font-serif text-[22px] font-extrabold tracking-[.03em] text-mmsc-blue" x-text="referenceCode"></div>
-                                <button type="button" @click="copyRefCode()" aria-label="Copy reference code" class="flex h-8 w-8 items-center justify-center rounded-md text-mmsc-blue">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8" /><path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="1.8" /></svg>
-                                </button>
-                            </div>
-                            <div x-show="refCodeCopied" x-cloak class="-mt-2 text-xs font-semibold text-[#2f9e58]">Code copied!</div>
-                            <div class="-mt-1.5 text-[12.5px] text-[#8a95a3]">A copy of your submission details and reference code has been sent to <strong class="text-[#697585]" x-text="f.guardian_email"></strong>.</div>
-                            <div class="flex flex-wrap justify-center gap-3">
-                                <a href="{{ route('admission.e-application.download') }}" class="mt-1.5 inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white" style="background:#0D4C8F">Download E-Application Form (PDF)</a>
-                                <a href="{{ route('admission.track') }}" class="mt-1.5 inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">Track My Application →</a>
+
+                            {{-- Reference code --}}
+                            <div class="flex flex-col items-center gap-2">
+                                <p class="text-sm text-[#697585]">Your Application Reference Code:</p>
+                                <div class="flex items-center gap-2.5 rounded-[10px] bg-[#eaf3fb] py-3 pl-6 pr-5">
+                                    <div class="font-serif text-[22px] font-extrabold tracking-[.03em] text-mmsc-blue" x-text="referenceCode"></div>
+                                    <button type="button" @click="copyRefCode()" aria-label="Copy reference code"
+                                            class="flex h-8 w-8 items-center justify-center rounded-md text-mmsc-blue">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8" />
+                                            <path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="1.8" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div x-show="refCodeCopied" x-cloak role="status" aria-live="polite"
+                                    class="text-xs font-semibold text-[#2f9e58]">Code copied!</div>
+                                <p class="text-[12.5px] text-[#8a95a3]">
+                                    A copy of your submission details and reference code has been sent to
+                                    <strong class="text-[#697585]" x-text="f.guardian_email"></strong>.
+                                </p>
                             </div>
 
-                            {{-- A short status line only. The full picture — progress,
-                                 schedule, and anything the Registrar is waiting on — lives
-                                 on the Admission Tracking Portal, so there is one place to
-                                 answer a flag rather than two that can drift apart. --}}
-                            <div x-show="review.label" x-cloak class="mt-5 flex w-full flex-col gap-3 border-t border-[#eef1f4] pt-5 text-left">
+                            {{-- Primary actions --}}
+                            <div class="flex flex-wrap justify-center gap-3">
+                                <a href="{{ route('admission.e-application.download') }}"
+                                class="inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white"
+                                style="background:#0D4C8F">
+                                    Download E-Application Form (PDF)
+                                </a>
+                                <a href="{{ route('admission.track') }}"
+                                class="inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">
+                                    Track My Application →
+                                </a>
+                            </div>
+
+                            {{-- Application status (only when a review label exists).
+                                Full detail — progress, schedule, outstanding items — stays on
+                                the Admission Tracking Portal, so status lives in one place. --}}
+                            <section x-show="review.label" x-cloak aria-labelledby="app-status-heading"
+                                    class="mt-5 flex w-full flex-col gap-3 border-t border-[#eef1f4] pt-5 text-left">
                                 <div class="flex flex-wrap items-center justify-between gap-2.5">
-                                    <div class="text-[15px] font-bold text-[#0D2530]">Application Status</div>
+                                    <h3 id="app-status-heading" class="text-[15px] font-bold text-[#0D2530]">Application Status</h3>
                                     <span class="rounded-full px-3 py-1 text-[12px] font-extrabold"
                                         :style="review.color ? { background: review.color.bg, color: review.color.fg } : {}"
                                         x-text="review.label"></span>
                                 </div>
 
-                                <div x-show="actionItems.length" x-cloak class="flex items-start gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fff4e2] px-4.5 py-4">
-                                    <span class="flex-none font-bold text-[#b7791f]">!</span>
-                                    <div class="text-[13px] leading-relaxed text-[#7a5417]">
+                                <div x-show="actionItems.length" x-cloak role="alert"
+                                    class="flex items-start gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fff4e2] px-4.5 py-4">
+                                    <span class="flex-none font-bold text-[#b7791f]" aria-hidden="true">!</span>
+                                    <p class="text-[13px] leading-relaxed text-[#7a5417]">
                                         <strong>The Registrar is waiting on you.</strong>
                                         Open your tracking portal to upload
                                         <span class="font-semibold" x-text="actionItems.map(d => d.name).join(', ')"></span>.
-                                    </div>
+                                    </p>
                                 </div>
 
-                                <div x-show="review.onsite" x-cloak class="rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#2f6b47]">
+                                <div x-show="review.onsite" x-cloak
+                                    class="rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#2f6b47]">
                                     <strong class="text-[#1e6b3c]">Onsite verification:</strong> <span x-text="review.onsite"></span>
                                 </div>
+                            </section>
 
-                                <a href="{{ route('admission.track') }}" class="inline-flex items-center justify-center gap-2 rounded-[9px] bg-[#eaf3fb] px-5 py-3 text-[13.5px] font-bold text-mmsc-blue">
-                                    Open my Application Tracking Portal →
-                                </a>
-                            </div>
+                            {{-- What happens next --}}
+                            <section aria-labelledby="whats-next-heading"
+                                    class="mt-5 flex w-full flex-col gap-3.5 border-t border-[#eef1f4] pt-5 text-left">
+                                <h3 id="whats-next-heading" class="text-[15px] font-bold text-[#0D2530]">What Happens Next</h3>
 
-                            <div class="mt-5 flex w-full flex-col gap-3.5 border-t border-[#eef1f4] pt-5 text-left">
-                                <div class="text-[15px] font-bold text-[#0D2530]">What Happens Next</div>
-                                <div class="flex gap-3">
-                                    <div class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-blue text-xs font-bold text-white">A</div>
-                                    <div class="text-[13.5px] leading-relaxed text-[#5b6675]"><strong>Online:</strong> We email your registered address at every step. You can also check your <a href="{{ route('admission.track') }}" class="font-semibold text-mmsc-blue underline">Application Tracking Portal</a> at any time.</div>
-                                </div>
-                                <div class="flex gap-3">
-                                    <div class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-orange text-xs font-bold text-white">B</div>
-                                    <div class="text-[13.5px] leading-relaxed text-[#5b6675]"><strong>Onsite:</strong> Print your downloaded E-Application Form and present it with your original physical documents (PSA, Form 138, Voucher Certificates) to the MMSC Registrar's Office for official verification.</div>
-                                </div>
-                            </div>
+                                <ol class="flex flex-col gap-3">
+                                    <li class="flex gap-3">
+                                        <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-blue text-xs font-bold text-white" aria-hidden="true">A</span>
+                                        <p class="text-[13.5px] leading-relaxed text-[#5b6675]">
+                                            <strong>Online:</strong> We email your registered address at every step. You can also check your
+                                            <a href="{{ route('admission.track') }}" class="font-semibold text-mmsc-blue underline">Application Tracking Portal</a> at any time.
+                                        </p>
+                                    </li>
+                                    <li class="flex gap-3">
+                                        <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-orange text-xs font-bold text-white" aria-hidden="true">B</span>
+                                        <p class="text-[13.5px] leading-relaxed text-[#5b6675]">
+                                            <strong>Onsite:</strong> Print your downloaded E-Application Form and present it with your original physical documents (PSA, Form 138, Voucher Certificates) to the MMSC Registrar's Office for official verification.
+                                        </p>
+                                    </li>
+                                </ol>
+                            </section>
                         </div>
                     </div>
 

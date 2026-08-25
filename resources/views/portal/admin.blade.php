@@ -555,7 +555,8 @@ $statusChip = [
                      helps Admin — how many learners are enrolled — it is a
                      read-only count that names whose number it is. --}}
                 <div x-show="screen === 'dashboard' && !loading('dashboard') && !failed('dashboard')">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                         :class="dash.stats.length >= 4 ? 'lg:grid-cols-4' : (dash.stats.length === 3 ? 'lg:grid-cols-3' : (dash.stats.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-1'))">
                         <template x-for="s in dash.stats" :key="s.key">
                             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
