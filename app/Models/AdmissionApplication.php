@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\AdmissionAssessor;
 use App\Support\OnsiteScheduler;
+use App\Support\Lrn;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -215,6 +216,11 @@ class AdmissionApplication extends Model
     public const PROVISIONAL_DOCUMENTS = ['sf9'];
 
     protected $guarded = [];
+
+    public function setLrnAttribute(mixed $value): void
+    {
+        $this->attributes['lrn'] = Lrn::normalize($value);
+    }
 
     protected function casts(): array
     {

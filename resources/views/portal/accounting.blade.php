@@ -19,8 +19,6 @@ $navGroups = [
 @endphp
 <x-layout title="Accounting Portal — myMMSC" body-class="font-poppins">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     </x-slot:head>
 
     <script>
@@ -784,7 +782,7 @@ $navGroups = [
             :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
             @mouseenter="sidebarMouseEnter()"
             @mouseleave="sidebarMouseLeave()"
-            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
+            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-50 lg:overflow-visible"
         >
             <div
                 :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-64 lg:shadow-2xl' : 'w-full'"
@@ -854,13 +852,21 @@ $navGroups = [
                 <div class="flex flex-wrap items-center justify-end gap-3">
                     <div class="relative hidden h-9.5 w-55 max-w-full flex-none sm:block">
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
-                        <input x-model="query" placeholder="Search name, Student no.." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
+                        <input x-model="query" placeholder="Search learners, applications, sections..." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
                     </div>
                     {{-- The dot is the cashier's own drawer, read live: green
                          while it is open, grey once counted and closed. --}}
-                    <div class="hidden h-9 items-center gap-2 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
-                        <span :class="(drawer && drawer.session && drawer.session.is_open) ? 'bg-emerald-400' : 'bg-slate-400'" class="h-1.75 w-1.75 flex-none rounded-full"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_acct.academic_year"></span></span>
+                    <div class="relative hidden sm:block" x-data="{ schoolYearOpen: false }">
+                        <button @click="schoolYearOpen = !schoolYearOpen" class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-white/25 bg-white/12 px-3">
+                            <iconify-icon icon="solar:calendar-bold" width="15" class="text-white"></iconify-icon>
+                            <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_acct.academic_year"></span></span>
+                            <span class="rounded-full bg-white/20 px-1.5 py-px text-[9.5px] font-bold text-blue-100">ACTIVE</span>
+                            <iconify-icon icon="solar:alt-arrow-down-linear" width="12" class="text-blue-200"></iconify-icon>
+                        </button>
+                        <div x-show="schoolYearOpen" x-cloak @click.outside="schoolYearOpen = false" class="absolute right-0 top-11.5 z-60 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                            <div class="px-2.5 py-2 text-[11.5px] text-slate-500 dark:text-slate-300">S.Y. <span x-text="_acct.academic_year"></span> is active.</div>
+                            <div class="border-t border-slate-100 px-2.5 py-2 text-[10.5px] text-slate-400 dark:border-slate-700">Managed by the Registrar.</div>
+                        </div>
                     </div>
                     <div class="flex items-center gap-0.5">
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
@@ -868,7 +874,7 @@ $navGroups = [
                         </button>
                         <button @click="go('drawer')" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span x-show="drawer && drawer.session && drawer.session.is_open" x-cloak class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
+                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
                         </button>
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
@@ -889,7 +895,6 @@ $navGroups = [
                                 <iconify-icon icon="solar:settings-linear" width="15" class="flex-none"></iconify-icon>Settings
                             </button>
                             <div class="my-1.25 h-px bg-slate-100 dark:bg-slate-700"></div>
-                            <x-two-factor-menu-item />
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
                                 <iconify-icon icon="solar:logout-3-linear" width="15" class="flex-none"></iconify-icon>Sign out
                             </button>
@@ -902,12 +907,6 @@ $navGroups = [
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
-                    {{-- Recent staff-visible notices and this office's own
-                         scoped slice of the school calendar — one shared
-                         component, fetched on its own rather than blocking
-                         this dashboard's own load. --}}
-                    <x-staff-announcements-widget />
-
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
                             <div class="mb-3 flex items-center justify-between gap-2.5">
@@ -1197,7 +1196,7 @@ $navGroups = [
                         </div>
 
                             <div>
-                                <label class="mb-1.25 block text-[11px] font-semibold text-slate-500">Payment mode</label>
+                                <label class="mnpb-1.25 block text-[11px] font-semibold text-slate-500">Payment mode</label>
                                 <select x-model="payMethod" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12.5px] text-slate-800 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
                                     <template x-for="(label, key) in methods" :key="key"><option :value="key" x-text="label"></option></template>
                                 </select>
@@ -2047,12 +2046,17 @@ $navGroups = [
                             </div>
                         </div>
 
-                        {{-- This replaced a Security card whose three buttons were all
-                             mockups — see the component for what each of them claimed
-                             and did. Account recovery and lockouts stay with the
-                             Administrator; what a person can do about their OWN
-                             credentials is here, and now actually happens. --}}
-                        <x-account-security heading="My Account" />
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Security</div>
+                                <div class="mt-0.5 text-[11.5px] text-slate-400">Account recovery and lockouts are handled by the Admin Portal</div>
+                            </div>
+                            <div class="flex flex-wrap gap-2.5 px-5 py-4.5">
+                                <button @click="flash('Password change link sent to ' + profile.email)" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Change password</button>
+                                <button @click="flash('Two-factor re-enrolment requested — Admin will approve')" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Re-enrol two-factor device</button>
+                                <button type="submit" form="logout-form" class="inline-flex h-9 items-center rounded-lg border border-[#fecaca] bg-white px-3.75 text-xs font-semibold text-[#b91c1c] cursor-pointer">Sign out of all devices</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

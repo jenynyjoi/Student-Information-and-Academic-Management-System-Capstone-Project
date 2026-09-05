@@ -76,7 +76,7 @@ class WalkInApplicationController extends Controller
         $step = (int) $request->input('step', 0);
 
         $data = match ($step) {
-            0 => AdmissionApplicationController::validateProgramStep($request),
+            0 => AdmissionApplicationController::validateProgramStep($request, $application),
             1 => AdmissionApplicationController::validatePersonalStep($request),
             default => [],
         };

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
 use App\Support\Strand;
+use App\Support\Lrn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -188,6 +189,11 @@ class Student extends Model
     ];
 
     protected $guarded = [];
+
+    public function setLrnAttribute(mixed $value): void
+    {
+        $this->attributes['lrn'] = Lrn::normalize($value);
+    }
 
     protected function casts(): array
     {

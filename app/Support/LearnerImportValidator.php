@@ -97,15 +97,17 @@ final class LearnerImportValidator
 
         /* ---- LRN: 12 digits, DepEd's persistent learner identifier ---- */
 
+        $duplicateInFile = ($seen[$lrn] ?? 0) > 0;
+
         if ($lrn === '') {
-            $errors[] = self::error('lrn', 'An LRN is required.',
+            $errors[] = self::error('lrn', 'LRN is required',
                 'Enter the learner\'s 12-digit LRN from the DepEd LIS. Example: 136271090845');
         } elseif (strlen($lrn) !== 12) {
             $errors[] = self::error('lrn', 'LRN must contain exactly 12 digits — this one has '.strlen($lrn).'.',
                 'Example: 136271090845. A short LRN is usually a lost leading zero — format the column as '
                     .'Text in Excel before typing, then re-enter it.');
-        } elseif (($seen[$lrn] ?? 0) > 0) {
-            $errors[] = self::error('lrn', 'This LRN appears more than once in the uploaded file.',
+        } elseif ($duplicateInFile) {
+            $errors[] = self::error('lrn', 'Duplicate LRN '.$lrn.' appears more than once in the uploaded file.',
                 'Remove the duplicate row, or correct whichever LRN was mistyped.');
         }
 
@@ -247,7 +249,20 @@ final class LearnerImportValidator
         /* ---- Duplicate LRN ---- */
 
         $match = $lrn !== '' ? $existing->get($lrn) : null;
-        $status = $errors !== [] ? self::INVALID : ($match !== null ? self::DUPLICATE : self::VALID);
+        // A duplicate LRN is rejected, whether it is already in the master
+        // register or repeated in this upload. It must never be silently
+        // skipped or used to overwrite another learner.
+        $duplicate = $match !== null || $duplicateInFile;
+
+        if ($match !== null) {
+            $errors[] = self::error(
+                'lrn',
+                'LRN '.$lrn.' is already registered in the system.',
+                'Use the existing learner record instead of importing this row again.'
+            );
+        }
+
+        $status = $duplicate ? self::DUPLICATE : ($errors !== [] ? self::INVALID : self::VALID);
 
         return [
             'number' => $row['number'],

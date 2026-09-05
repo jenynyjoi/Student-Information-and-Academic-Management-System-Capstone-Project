@@ -1621,7 +1621,6 @@ return [
         */
         'plans' => [
             'annual' => ['label' => 'Annual (full payment)', 'installments' => 0],
-            'semestral' => ['label' => 'Semestral', 'installments' => 1],
             'quarterly' => ['label' => 'Quarterly', 'installments' => 3],
             'monthly' => ['label' => 'Monthly', 'installments' => 9],
         ],

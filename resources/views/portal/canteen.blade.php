@@ -33,8 +33,6 @@ $navGroups = [
 @endphp
 <x-layout title="Canteen — myMMSC" body-class="font-poppins">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     </x-slot:head>
 
     <script>
@@ -443,14 +441,25 @@ $navGroups = [
                 <div class="flex flex-wrap items-center justify-end gap-3">
                     <div class="relative hidden h-9.5 w-55 max-w-full flex-none sm:block">
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
-                        <input x-model="query" placeholder="Search name, student no.." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
+                        <input x-model="query" placeholder="Search learners, applications, sections..." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
                     </div>
-                    <div class="hidden h-9.5 items-center gap-1.75 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
-                        <span class="h-1.75 w-1.75 flex-none rounded-full bg-emerald-400"></span>
-                        <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_data.academic_year"></span></span>
+                    <div class="relative hidden sm:block" x-data="{ schoolYearOpen: false }">
+                        <button @click="schoolYearOpen = !schoolYearOpen" class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-white/25 bg-white/12 px-3">
+                            <iconify-icon icon="solar:calendar-bold" width="15" class="text-white"></iconify-icon>
+                            <span class="whitespace-nowrap text-xs font-semibold text-white">S.Y. <span x-text="_data.academic_year"></span></span>
+                            <span class="rounded-full bg-white/20 px-1.5 py-px text-[9.5px] font-bold text-blue-100">ACTIVE</span>
+                            <iconify-icon icon="solar:alt-arrow-down-linear" width="12" class="text-blue-200"></iconify-icon>
+                        </button>
+                        <div x-show="schoolYearOpen" x-cloak @click.outside="schoolYearOpen = false" class="absolute right-0 top-11.5 z-60 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                            <div class="px-2.5 py-2 text-[11.5px] text-slate-500 dark:text-slate-300">S.Y. <span x-text="_data.academic_year"></span> is active.</div>
+                            <div class="border-t border-slate-100 px-2.5 py-2 text-[10.5px] text-slate-400 dark:border-slate-700">Managed by the Registrar.</div>
+                        </div>
                     </div>
                     <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                         <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
+                    </button>
+                    <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200" aria-label="Notifications">
+                        <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
                     </button>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">

@@ -13,6 +13,7 @@ use App\Support\GuidanceClearance;
 use App\Support\RealtimeSync;
 use App\Support\StudentRecordsPresenter;
 use App\Support\WithdrawalCharge;
+use App\Support\Lrn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -216,12 +217,16 @@ class StudentRecordController extends Controller
      */
     public function updateInfo(Request $request, Student $student): JsonResponse
     {
+        if ($request->has('lrn')) {
+            $request->merge(['lrn' => Lrn::normalize($request->input('lrn'))]);
+        }
+
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:80'],
             'middle_name' => ['nullable', 'string', 'max:80'],
             'last_name' => ['required', 'string', 'max:80'],
             'suffix' => ['nullable', 'string', 'max:20'],
-            'lrn' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'lrn' => ['required', 'string', 'regex:/^\d{12}$/'],
             'gender' => ['nullable', Rule::in(['Male', 'Female'])],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
 
@@ -238,6 +243,7 @@ class StudentRecordController extends Controller
 
             'reason' => ['required', 'string', 'max:1000'],
         ], [
+            'lrn.required' => 'LRN is required',
             'lrn.regex' => 'An LRN is exactly 12 digits.',
             'reason.required' => 'Give a reason — corrections to a learner record are accountable.',
             'date_of_birth.before' => 'A date of birth cannot be in the future.',
@@ -245,6 +251,14 @@ class StudentRecordController extends Controller
 
         $reason = $validated['reason'];
         unset($validated['reason']);
+
+        if (Lrn::taken(
+            $validated['lrn'],
+            studentId: $student->id,
+            applicationId: $student->admission_application_id,
+        )) {
+            throw ValidationException::withMessages(['lrn' => Lrn::message($validated['lrn'])]);
+        }
 
         // A learner may genuinely have no middle name; blank has to clear the
         // field rather than be skipped as "nothing was typed".

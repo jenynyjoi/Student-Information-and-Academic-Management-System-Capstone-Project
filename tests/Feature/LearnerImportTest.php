@@ -716,7 +716,7 @@ class LearnerImportTest extends TestCase
         ], $attributes));
     }
 
-    public function test_a_duplicate_lrn_is_skipped_by_default_and_never_creates_a_second_learner(): void
+    public function test_a_duplicate_lrn_is_rejected_and_never_creates_a_second_learner(): void
     {
         $this->section();
         $this->existingLearner();
@@ -726,7 +726,7 @@ class LearnerImportTest extends TestCase
         ]);
 
         $this->assertSame(1, Student::count());
-        $this->assertSame(1, $batch->rows_skipped);
+        $this->assertSame(1, $batch->rows_invalid);
         $this->assertSame(0, $batch->rows_imported);
         $this->assertSame('09171234567', Student::first()->guardian_mobile);
     }
@@ -742,16 +742,14 @@ class LearnerImportTest extends TestCase
 
         $row = $result['rows'][0];
 
-        // Not "invalid" — re-importing a corrected sheet is the ordinary case,
-        // and filing it as a fault would send the Registrar to fix a row that is
-        // perfectly correct.
+        // Existing records are protected by the global LRN rule.
         $this->assertSame(LearnerImportValidator::DUPLICATE, $row['status']);
-        $this->assertSame([], $row['errors']);
+        $this->assertNotEmpty($row['errors']);
         $this->assertSame('2026-09999', $row['existing']['student_no']);
         $this->assertSame('09171234567', $row['existing']['fields']['guardian_mobile']);
     }
 
-    public function test_updating_an_existing_record_requires_explicit_confirmation(): void
+    public function test_duplicate_rows_cannot_update_an_existing_record(): void
     {
         $this->section();
         $this->existingLearner();
@@ -765,13 +763,12 @@ class LearnerImportTest extends TestCase
 
         $this->actingAs($this->registrar())
             ->postJson('/registrar/import/'.$batch->id.'/commit')
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('confirm_updates');
+            ->assertOk();
 
         $this->assertSame('09171234567', Student::first()->guardian_mobile);
     }
 
-    public function test_a_confirmed_update_changes_the_record_and_is_audited(): void
+    public function test_duplicate_rows_remain_unchanged_even_when_update_is_requested(): void
     {
         $this->section();
         $this->existingLearner();
@@ -783,13 +780,14 @@ class LearnerImportTest extends TestCase
         );
 
         $this->assertSame(1, Student::count());
-        $this->assertSame(1, $batch->rows_updated);
-        $this->assertSame('09185551234', Student::first()->guardian_mobile);
+        $this->assertSame(1, $batch->rows_invalid);
+        $this->assertSame(0, $batch->rows_updated);
+        $this->assertSame('09171234567', Student::first()->guardian_mobile);
 
         // The institutional number is the school's own key and is never reissued.
         $this->assertSame('2026-09999', Student::first()->student_no);
 
-        $this->assertTrue(
+        $this->assertFalse(
             AuditLog::where('action', 'like', '%Learner updated by batch import%')->exists()
         );
     }
@@ -841,10 +839,10 @@ class LearnerImportTest extends TestCase
 
         $student = Student::first();
 
-        // A historical sheet describes a year already finished. It may correct a
-        // personal detail; it must not move a Grade 10 learner back to Grade 8.
+        // A duplicate is rejected before a historical sheet can alter the
+        // current record or move it back to Grade 8.
         $this->assertSame('Grade 10', $student->grade_level);
-        $this->assertSame('Islam', $student->religion);
+        $this->assertNull($student->religion);
     }
 
     public function test_legacy_migration_never_duplicates_a_learner_across_school_years(): void
@@ -1059,7 +1057,7 @@ class LearnerImportTest extends TestCase
         $csv = $this->actingAs($this->registrar())->get('/registrar/import/'.$batch->id.'/errors')->getContent();
 
         $this->assertStringContainsString('2026-09999', $csv);
-        $this->assertStringContainsString('Update existing record', $csv);
+        $this->assertStringContainsString('already belongs to', $csv);
     }
 
     /* ------------------------------------------------------------------
@@ -1082,11 +1080,11 @@ class LearnerImportTest extends TestCase
 
         // The commit re-validated rather than trusting the preview's verdict.
         $this->assertSame(1, Student::count());
-        $this->assertSame(1, $batch->fresh()->rows_skipped);
+        $this->assertSame(1, $batch->fresh()->rows_invalid);
         $this->assertSame(0, $batch->fresh()->rows_imported);
     }
 
-    public function test_switching_the_duplicate_policy_revalidates_on_the_server(): void
+    public function test_switching_the_duplicate_policy_never_allows_a_duplicate(): void
     {
         $this->section();
         $this->existingLearner();
@@ -1100,7 +1098,7 @@ class LearnerImportTest extends TestCase
                 ->json('result.can_commit')
         );
 
-        $this->assertTrue(
+        $this->assertFalse(
             $this->actingAs($this->registrar())
                 ->postJson('/registrar/import/'.$batch->id.'/revalidate', ['duplicate_policy' => LearnerImport::UPDATE])
                 ->json('result.can_commit')

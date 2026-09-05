@@ -573,7 +573,7 @@ class SettingsTest extends TestCase
 
     public function test_the_search_finds_a_learner_by_name_number_and_lrn(): void
     {
-        Section::create([
+        $section = Section::create([
             'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
             'name' => 'St. Agnes', 'capacity' => 40, 'min_students' => 1,
         ]);
@@ -582,6 +582,7 @@ class SettingsTest extends TestCase
             'student_no' => '2026-00042', 'lrn' => '107922100774',
             'first_name' => 'Bernadette', 'last_name' => 'Santos', 'gender' => 'Female',
             'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
+            'section_id' => $section->id,
             'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
         ]);
 
@@ -595,6 +596,7 @@ class SettingsTest extends TestCase
 
             $this->assertNotNull($learners, "no learner group for '{$term}'");
             $this->assertSame('Santos, Bernadette', $learners['rows'][0]['title']);
+            $this->assertSame('Grade 8 — St. Agnes', $learners['rows'][0]['meta']);
             $this->assertSame('records', $learners['tab'], 'a learner hit points at Student Records');
         }
     }

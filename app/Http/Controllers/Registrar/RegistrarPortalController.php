@@ -57,6 +57,7 @@ class RegistrarPortalController extends Controller
          * thing worth waiting for.
          */
         return view('portal.registrar', array_merge(self::queuePayload(), [
+            'genderByLevelRaw' => StudentRecordsPresenter::genderDistribution($year),
 
             /* -------- The Dashboard's second wave --------
              *

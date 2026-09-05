@@ -1,6 +1,5 @@
 <x-layout title="Forgot Password — myMMSC Portal" body-class="font-body">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;900&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
     </x-slot:head>
 
     <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0A2A50] p-4 sm:p-10">

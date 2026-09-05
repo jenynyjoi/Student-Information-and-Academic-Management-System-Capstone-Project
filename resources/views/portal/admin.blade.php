@@ -103,8 +103,6 @@ $statusChip = [
 @endphp
 <x-layout title="myMMSC Admin Portal" body-class="font-poppins">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     </x-slot:head>
 
     <script>

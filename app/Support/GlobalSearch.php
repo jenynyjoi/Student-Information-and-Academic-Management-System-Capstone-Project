@@ -90,7 +90,8 @@ final class GlobalSearch
             'id' => $s->id,
             'title' => $s->fullName(),
             'subtitle' => trim($s->student_no.($s->lrn ? ' · LRN '.$s->lrn : '')),
-            'meta' => trim($s->grade_level.($s->section ? ' — '.$s->section->displayName() : '')),
+            // Section displayName() already includes the grade level.
+            'meta' => $s->section ? $s->section->displayName() : $s->grade_level,
             'action' => 'openRecord',
         ]);
     }

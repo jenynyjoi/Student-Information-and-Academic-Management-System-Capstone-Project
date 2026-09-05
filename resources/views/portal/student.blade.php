@@ -17,8 +17,6 @@ $navGroups = [
 @endphp
 <x-layout title="Student Portal — myMMSC" body-class="font-poppins">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     </x-slot:head>
 
     <script>
@@ -715,7 +713,7 @@ $navGroups = [
                             </button>
                             <x-two-factor-menu-item />
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
-                                <iconify-icon icon="solar:logout-2-linear" width="15" class="flex-none"></iconify-icon>Logout
+                                <iconify-icon icon="solar:logout-2-linear" width="15" class="flex-none"></iconify-icon>Sign out
                             </button>
                         </div>
                     </div>

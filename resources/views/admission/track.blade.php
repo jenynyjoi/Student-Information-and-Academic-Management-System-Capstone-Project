@@ -1,6 +1,5 @@
 <x-layout title="Application Tracking — MMSC Online Admission" body-class="font-body">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;800;900&family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </x-slot:head>
 
     {{-- Server state reaches Alpine through a factory, never an inline x-data

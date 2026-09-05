@@ -203,7 +203,9 @@ final class LearnerImportPresenter
 
             'has_duplicates' => $duplicates->isNotEmpty(),
             'has_invalid' => $invalid->isNotEmpty(),
-            'can_commit' => $ready->isNotEmpty() || ($duplicates->isNotEmpty() && $batch->duplicate_policy === LearnerImport::UPDATE),
+            // Duplicate rows are rejected, never skipped into an update. Valid
+            // rows may still be imported from the same file.
+            'can_commit' => $ready->isNotEmpty(),
 
             'truncated' => $truncated,
             'truncated_message' => $truncated
@@ -225,7 +227,7 @@ final class LearnerImportPresenter
                 'bg' => '#dcfce7', 'fg' => '#15803d', 'icon' => 'solar:check-circle-bold',
             ],
             LearnerImportValidator::DUPLICATE => [
-                'label' => 'Duplicate LRN', 'note' => 'This LRN is already a learner here',
+                'label' => 'Duplicate LRN',                 'note' => 'Rejected — this LRN is already registered',
                 'bg' => '#ffedd5', 'fg' => '#c2410c', 'icon' => 'solar:copy-bold',
             ],
             default => [
@@ -261,17 +263,40 @@ final class LearnerImportPresenter
 
         foreach ($rows as $row) {
             if ($row['status'] === LearnerImportValidator::DUPLICATE) {
+                $duplicateMessage = $row['existing'] !== null
+                    ? 'Duplicate — this LRN already belongs to '
+                        .($row['existing']['name'] ?? 'a learner on file')
+                        .' ('.($row['existing']['student_no'] ?? '').').'
+                    : 'Duplicate — this LRN appears more than once in the uploaded file.';
+                $duplicateSuggestion = $row['existing'] !== null
+                    ? 'Remove this row from the upload and use the existing learner record instead.'
+                    : 'Keep one row for this LRN and correct or remove the other duplicate row.';
+
                 $lines[] = [
                     (string) $row['number'],
                     (string) $row['sheet_row'],
                     (string) $row['lrn'],
                     (string) $row['name'],
                     'LRN',
-                    'Duplicate — this LRN already belongs to '
-                        .($row['existing']['name'] ?? 'a learner on file')
-                        .' ('.($row['existing']['student_no'] ?? '').').',
-                    'Skip the row, or re-run the import with "Update existing record" if this is the same learner.',
+                    $duplicateMessage,
+                    $duplicateSuggestion,
                 ];
+
+                foreach ($row['errors'] as $error) {
+                    if ($error['label'] === 'lrn') {
+                        continue;
+                    }
+
+                    $lines[] = [
+                        (string) $row['number'],
+                        (string) $row['sheet_row'],
+                        (string) $row['lrn'],
+                        (string) $row['name'],
+                        (string) $error['label'],
+                        (string) $error['message'],
+                        (string) $error['suggestion'],
+                    ];
+                }
 
                 continue;
             }

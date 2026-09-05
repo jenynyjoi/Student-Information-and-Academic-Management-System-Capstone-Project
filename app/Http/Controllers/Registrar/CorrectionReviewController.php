@@ -8,6 +8,7 @@ use App\Models\DataCorrectionRequest;
 use App\Models\Student;
 use App\Support\PortalNotifier;
 use App\Support\RealtimeSync;
+use App\Support\Lrn;
 use App\Support\StudentRecordsPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -167,8 +168,20 @@ class CorrectionReviewController extends Controller
             throw ValidationException::withMessages(['field_key' => 'That field cannot be updated automatically.']);
         }
 
-        if ($fieldKey === 'lrn' && ! preg_match('/^\d{12}$/', $value)) {
-            throw ValidationException::withMessages(['applied_value' => 'An LRN is exactly 12 digits.']);
+        if ($fieldKey === 'lrn') {
+            $value = Lrn::normalize($value);
+
+            if ($value === null) {
+                throw ValidationException::withMessages(['applied_value' => 'LRN is required']);
+            }
+
+            if (! preg_match('/^\d{12}$/', $value)) {
+                throw ValidationException::withMessages(['applied_value' => 'An LRN is exactly 12 digits.']);
+            }
+
+            if (Lrn::taken($value, studentId: $student->id, applicationId: $student->admission_application_id)) {
+                throw ValidationException::withMessages(['applied_value' => Lrn::message($value)]);
+            }
         }
 
         $student->forceFill([$column => $value])->save();

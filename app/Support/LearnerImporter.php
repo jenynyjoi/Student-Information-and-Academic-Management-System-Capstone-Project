@@ -10,6 +10,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
+use App\Support\Lrn;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -63,15 +64,11 @@ final class LearnerImporter
         $sections = [];
 
         foreach ($rows as $row) {
-            if ($row['status'] === LearnerImportValidator::INVALID) {
+            if (in_array($row['status'], [
+                LearnerImportValidator::INVALID,
+                LearnerImportValidator::DUPLICATE,
+            ], true)) {
                 $invalid++;
-
-                continue;
-            }
-
-            if ($row['status'] === LearnerImportValidator::DUPLICATE
-                && $batch->duplicate_policy !== LearnerImport::UPDATE) {
-                $skipped++;
 
                 continue;
             }
@@ -163,7 +160,7 @@ final class LearnerImporter
         $isSenior = AcademicTerm::isTermBased($row['grade_level']);
 
         return [
-            'lrn' => $row['lrn'] ?: null,
+            'lrn' => Lrn::normalize($row['lrn']),
             'first_name' => $row['first_name'],
             'middle_name' => $row['middle_name'],
             'last_name' => $row['last_name'],

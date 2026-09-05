@@ -54,6 +54,8 @@ php artisan migrate
 php artisan db:seed       # runs DatabaseSeeder -> AdminPortalSeeder
 php artisan migrate:fresh --seed
 ```
+# Supabase local CLI
+  http://127.0.0.1:54323/project/default/editor/18855?schema=public
 
 Seeded users (see `database/seeders/DatabaseSeeder.php`) all use password `password`: `student@mmsc.edu.ph`, `parent@gmail.com`, `registrar@mmsc.edu.ph`, `admin@mmsc.edu.ph`, `superadmin@mmsc.edu.ph`, `adviser@mmsc.edu.ph`, `accounting@mmsc.edu.ph`, `canteen@mmsc.edu.ph`, `guidance@mmsc.edu.ph`, `library@mmsc.edu.ph`, `principal@mmsc.edu.ph` (School Head). A few more `User` rows (`msy@mmsc.edu.ph` and others) have `role => null` — no login, but they still appear in the Admin Portal's account roster via `staff_title`.
 
@@ -117,6 +119,9 @@ A walk-in has no scanned documents — the family is at the counter with the ori
 
 **Super Admin Portal is wired to real data** — the derived status banner, system information, the security policy, database backups, rollover recovery, security incidents and the filtered security log. See "The Super Administrator" below. Its old hardcoded `x-data` fixtures (backups, logs, integrations) are gone, along with the integrations screen they described: this system integrates with nothing, and a screen listing connections it does not have is the same lie as a green backup light on a school with no backup.
 
+**Implemented strict global LRN enforcement**
+LRNs are normalized to digits only before validation and persistence. Online applications, walk-in applications, Registrar edits, correction approvals, and batch imports now require a valid 12-digit LRN. Duplicate LRNs return:  LRN [LRN_NUMBER] is already registered in the system  Batch imports reject missing, malformed, existing, and same-file duplicate LRNs while continuing with valid rows. Duplicate reports include row number, LRN, learner name, reason, and correction guidance. students.lrn  now has a global  NOT NULL  constraint and unique index admission_applications.lrn  remains nullable and unconstrained as requested. Removed the obsolete  confirm_updates  requirement for the legacy duplicate-update option; duplicates remain rejected and cannot overwrite existing learners.  The complete  LearnerImportTest  suite now passes: 49 tests.
+
 **The original shared clearance mockup pattern is now gone from the codebase entirely.** It survived longest on Accounting's own sign-off screen — an `isCleared(r)` check falling back to a computed "no outstanding balance" rule, a `toggleClearance(r)`, a shared confirm-dialog Alpine block (`confirm`/`overrideReason`/`commitClearance()`), and a parallel `wdTasks`/`wdCleared` queue — and was replaced when the enrolled-learner ledger was built. All six preceding offices now share one shape: a `{Office}Clearance` support class deriving four displayed states from the shared `student_clearances` tri-state read together with live obligations, a sign-off that is an explicit recorded act rather than a computed default, and no bulk clear. Copy `LibraryClearance`, `CanteenClearance` or `AccountingClearance` for an office that reads its own records; copy `SchoolHeadClearance` if you ever need one whose readiness is derived from other offices instead.
 
 **Super Admin Portal uses different chrome.** Its sidebar and header are permanently dark navy (`#0b1224` → `#111827` gradient, `#fde047` yellow accent) instead of the blue chrome every other portal uses — a deliberate visual signal that this is the IT-owner role sitting above Admin. The main content area (cards, tables) still uses the same light styling as other portals; only the sidebar/header shell differs. It also has no header search bar, no dark-mode toggle, and a simpler user menu (Sign out only) — don't copy those omissions into other portals, and don't add them to Super Admin without checking the design handoff first.
@@ -137,9 +142,6 @@ It should report the line of the object's own closing `}"`. Anything earlier is 
 
 Every portal's `<aside>` uses the same two-layer structure (originally built for Admin, now copied identically into every other portal): an outer box that drives real flex-layout width — 80px collapsed / 256px expanded, so the header/content next to it never leaves a gap — and an inner panel (the actual visual content). Hovering a *collapsed* sidebar sets a separate `sidebarHover` flag (after a ~150ms delay via `sidebarMouseEnter()`/`sidebarMouseLeave()`) that makes the inner panel pop into a `position: absolute` overlay at full width on top of the content, without changing the outer box — so hover never shifts the layout, only click-toggling `collapsed` does. A `navExpanded` getter (`!collapsed || sidebarHover`) drives label/tooltip visibility; per-icon floating tooltips only show when `collapsed && !sidebarHover` (the true icon-only state, before hover-expansion kicks in). Nav groups with a badge count use a `navGroupsCounts` getter (object keyed by tab name) plus `<template x-if="navExpanded && navGroupsCounts['tab']">` in the loop, established in `accounting.blade.php`. When adding a new portal, copy this structure from an existing one (e.g. `guidance.blade.php` or `canteen.blade.php`) rather than reinventing it.
 
-### Design handoff mockups (`design_handoff_mmsc_portal_system/`)
-
-Each portal was built from a corresponding `*-Portal.dc.html` mockup in this directory — a proprietary template format (`{{ }}` placeholders, `<sc-for>`/`<sc-if>` pseudo-components, a `class Component extends DCLogic { state = {...}; renderVals() {...} }` script block) that maps closely onto the Alpine `x-data` shape used in the real Blade ports. Most are small enough to `Read` directly. **If a mockup file is instead a large single-line bundled export** (JSON-string-escaped template+script inside `<script type="__bundler/template">"...."</script>`, too big for `Read`), decode it first: use Node to read the file, isolate that line, and `JSON.parse()` it to get back plain readable HTML — don't try to `Read`/`Grep` the raw bundled file directly, both will fail or truncate on the single giant line.
 
 ### Blade components (`resources/views/components/`)
 
@@ -482,7 +484,6 @@ Still front-end-only within this page: the Balik-Aral / returning-student lookup
 
 **The family gets a result, not the department's records.** `ReenrollmentPresenter` is deliberately narrower than `FamilyPortalPresenter::clearance()`: only Accounting, Library and Canteen may describe their hold, in fixed sanitised words, because that is money the family owes. **Guidance carries no reason at all** to this screen — a family does not need a case reference to understand that Guidance has not signed. A test seeds a hold containing a case number and asserts neither it nor the word "intervention" reaches the payload.
 
-**The design handoff conflicts with this in two places and the spec wins both**, the same way it did for the Adviser portal — only its layout was kept. The handoff gated the entire re-enrollment screen on "clearance 7 of 7" with the proceed button dead, and hard-coded a five-step stepper (Reservation → Clearance → Requirements → Assessment → Enrolled) as a universal sequence. Both are inverted here: the confirm action is always available, and the single "what's next" line is derived from the candidacy's real state.
 
 **SF5 is generated, never retyped, and lives inside Promotion rather than in a module of its own.** `App\Support\Sf5Exporter` fills DepEd's own `resources/deped/SF5-K12.xlsx` (`GET /registrar/year-end/sections/{section}/sf5`) from the report cards the adviser submitted and the Registrar approved — the form's own guideline says the adviser supplies the general average from the learner's Form 138, which is exactly `student_report_cards`. Giving SF5 a screen of its own would invite it to be produced from results nobody approved.
 
@@ -606,9 +607,7 @@ The sweep deliberately does **not** fan a family broadcast out per learner — `
 
 **Real-time**: a per-adviser `adviser.{id}` channel with three topics (`adviser:roster`/`:clearance`/`:academics`), plus `registrar:report-cards`. Registrar sectioning mutations fan out to advisers **per section, never per learner** — `SyncBroadcast` is `ShouldBroadcastNow`, so per-learner would fire hundreds of synchronous calls inside one request.
 
-The design handoff (`Adviser-Portal.html`) conflicts with the built behaviour in four places and the spec wins each time: it hardcodes honors bands, calls clearance a four-office workflow, equates Temporary Enrollment with "awaiting SF10", and auto-publishes SF9 to families on file upload. Only its layout was kept.
 
-**Known gap:** the Registrar's *Data Correction Queue* has working Alpine methods (`openCorrection`, `submitCorrection`) but **no modal markup** in `registrar.blade.php` — clicking Review sets `corrOpenId` and nothing renders. Pre-existing, unrelated to this work, and worth fixing.
 
 ### Term results — the figure under the promotion decision
 

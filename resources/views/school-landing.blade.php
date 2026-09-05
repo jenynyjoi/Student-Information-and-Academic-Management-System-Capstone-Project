@@ -78,7 +78,6 @@
 @endphp
 <x-layout title="My Messiah School of Cavite" body-class="font-body text-[#1c2530] bg-slate-50">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Serif:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     </x-slot:head>
 
     <div x-data="{
@@ -104,18 +103,17 @@
                         <a href="{{ $link['href'] }}" class="text-sm font-semibold text-slate-700 hover:text-mmsc-orange dark:text-slate-200">{{ $link['label'] }}</a>
                     @endforeach
 
-                    <div class="flex items-center gap-6 rounded-md bg-white px-5 py-2.5 shadow-sm dark:bg-white/5">
-                        <a href="{{ route('portal.login') }}" class="flex items-center gap-1.5 text-xs font-bold text-[#0D4C8F] transition-colors hover:text-mmsc-orange dark:text-white">
+                   <div class="flex items-center gap-3">
+                        <a href="{{ route('portal.login') }}" class="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-mmsc-blue hover:text-mmsc-blue dark:border-slate-600 dark:text-slate-200 dark:hover:border-white dark:hover:text-white">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="2"/></svg>
                             myMMSC Portal
                         </a>
 
-                        <a href="{{ route('apply.now') }}" class="flex items-center gap-1.5 text-xs font-bold text-[#0D4C8F] transition-colors hover:text-mmsc-orange dark:text-white">
+                        <a href="{{ route('apply.now') }}" class="flex items-center gap-1.5 rounded-md border border-mmsc-orange px-3 py-1.5 text-sm font-semibold text-mmsc-orange shadow-sm transition-colors hover:bg-mmsc-orange hover:text-white">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" stroke="currentColor" stroke-width="2"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" stroke="currentColor" stroke-width="2"/></svg>
                             Apply Now
                         </a>
                     </div>
-
                     <button @click="dark = !dark" aria-label="Toggle dark mode" class="text-slate-600 hover:text-mmsc-blue dark:text-slate-300">
                         <svg x-show="!dark" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z" fill="currentColor"/></svg>
                         <svg x-show="dark" x-cloak width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5L3.6 3.6M20.4 20.4L19 19M5 19l-1.4 1.4M20.4 3.6L19 5M12 7a5 5 0 100 10 5 5 0 000-10z" fill="currentColor"/></svg>

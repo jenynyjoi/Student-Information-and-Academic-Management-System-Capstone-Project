@@ -259,17 +259,6 @@ class LearnerImportController extends Controller
     {
         self::assertOpen($import);
 
-        // Updating an existing learner from a spreadsheet is an authorised act,
-        // not a convenience — so it is confirmed explicitly rather than carried
-        // over from whatever the upload form happened to have selected.
-        if ($import->duplicate_policy === LearnerImport::UPDATE) {
-            $request->validate([
-                'confirm_updates' => ['accepted'],
-            ], [
-                'confirm_updates.accepted' => 'Confirm that existing learner records may be updated from this file.',
-            ]);
-        }
-
         [$rows] = self::reparse($import);
 
         $result = LearnerImporter::commit($import, $rows, $request->user());

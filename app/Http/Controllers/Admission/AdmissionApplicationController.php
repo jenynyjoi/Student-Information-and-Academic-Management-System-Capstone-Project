@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Support\AdmissionSession;
+use App\Support\Lrn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +111,7 @@ class AdmissionApplicationController extends Controller
         $step = (int) $request->input('step', 0);
 
         $data = match ($step) {
-            0 => self::validateProgramStep($request),
+            0 => self::validateProgramStep($request, $application),
             1 => self::validatePersonalStep($request),
             default => [],
         };
@@ -153,8 +154,28 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, mixed>
      */
-    public static function validateProgramStep(Request $request): array
+    public static function validateProgramStep(Request $request, ?AdmissionApplication $application = null): array
     {
+        if ($request->has('lrn')) {
+            $request->merge(['lrn' => Lrn::normalize($request->input('lrn'))]);
+        }
+
+        $lastGradeRule = ['nullable', 'string', 'max:30'];
+        if ($request->input('applicant_type') === 'transferee') {
+            $gradeRanges = [
+                'elem' => range(1, 6),
+                'jhs' => range(7, 10),
+                'shs' => range(11, 12),
+            ];
+            $allowedGrades = collect($gradeRanges[$request->input('grade_level')] ?? [])
+                ->map(fn (int $grade) => 'Grade '.$grade)
+                ->all();
+
+            if ($allowedGrades !== []) {
+                $lastGradeRule[] = Rule::in($allowedGrades);
+            }
+        }
+
         $validated = $request->validate([
             'grade_level' => ['nullable', Rule::in(array_keys(AdmissionApplication::GRADE_LEVELS))],
             'shs_track' => ['nullable', Rule::in(array_keys(AdmissionApplication::SHS_TRACKS))],
@@ -162,15 +183,20 @@ class AdmissionApplicationController extends Controller
             'applicant_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::APPLICANT_TYPES))],
             'prev_school_name' => ['nullable', 'string', 'max:255'],
             'prev_school_type' => ['nullable', Rule::in(['Public', 'Private', 'International', 'Homeschool', 'ALS'])],
-            'last_grade_completed' => ['nullable', 'string', 'max:30'],
+            'last_grade_completed' => $lastGradeRule,
             'school_year_completed' => ['nullable', 'string', 'max:30'],
-            'lrn' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'lrn' => ['required', 'string', 'regex:/^\d{12}$/'],
             'transfer_reason' => ['nullable', 'string', 'max:60'],
             'voucher_status' => ['nullable', Rule::in(['no', 'yes'])],
             'voucher_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::VOUCHER_TYPES))],
         ], [
+            'lrn.required' => 'LRN is required',
             'lrn.regex' => 'The LRN must be exactly 12 digits.',
         ]);
+
+        if (Lrn::taken($validated['lrn'], applicationId: $application?->id)) {
+            throw ValidationException::withMessages(['lrn' => Lrn::message($validated['lrn'])]);
+        }
 
         // A strand only exists within its track — drop stale values when the
         // track changes or the applicant moves off Senior High.
@@ -609,8 +635,15 @@ class AdmissionApplicationController extends Controller
         if ($application->applicant_type === 'transferee') {
             $errors += self::requireFilled($application, [
                 'last_grade_completed' => 'Select the last grade/level completed.',
-                'lrn' => 'LRN is required for transferees.',
             ]);
+        }
+
+        if (blank($application->lrn)) {
+            $errors['lrn'] = 'LRN is required';
+        } elseif (! preg_match('/^\d{12}$/', (string) $application->lrn)) {
+            $errors['lrn'] = 'The LRN must be exactly 12 digits.';
+        } elseif (Lrn::taken($application->lrn, applicationId: $application->id)) {
+            $errors['lrn'] = Lrn::message((string) $application->lrn);
         }
 
         if (in_array($application->grade_level, ['jhs', 'shs'], true) && $application->voucher_status === 'yes') {

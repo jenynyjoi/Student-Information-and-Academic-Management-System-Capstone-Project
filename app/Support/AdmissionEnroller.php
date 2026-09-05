@@ -7,6 +7,7 @@ use App\Models\AdmissionApplication;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
+use App\Support\Lrn;
 use Illuminate\Support\Str;
 
 /**
@@ -68,7 +69,7 @@ final class AdmissionEnroller
 
         $attributes = [
             'admission_application_id' => $application->id,
-            'lrn' => $application->lrn,
+            'lrn' => Lrn::normalize($application->lrn),
             'first_name' => $application->first_name,
             'middle_name' => $application->middle_name,
             'last_name' => $application->last_name,

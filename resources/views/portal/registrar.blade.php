@@ -54,7 +54,7 @@ $notifItems = [
 $userMenu = [
     ['icon' => 'solar:user-circle-linear', 'label' => 'My Account', 'fg' => '#334155', 'go' => "activeTab = 'settings'; setTab = 5; userMenuOpen = false"],
     ['icon' => 'solar:bell-linear', 'label' => 'Notification Settings', 'fg' => '#334155', 'go' => "activeTab = 'settings'; setTab = 4; userMenuOpen = false"],
-    ['icon' => 'solar:logout-2-linear', 'label' => 'Logout', 'fg' => '#dc2626', 'go' => null],
+    ['icon' => 'solar:logout-2-linear', 'label' => 'Sign out', 'fg' => '#dc2626', 'go' => null],
 ];
 
 // DASHBOARD — live, from RegistrarPortalController. The statistic cards, the
@@ -90,11 +90,19 @@ $bars = collect($statusSlices)->map(fn ($slice) => [
     'color' => $slice['color'],
 ])->all();
 
-$genderByLevel = [
-    ['level' => 'Grades 1–6', 'malePct' => '49%', 'femalePct' => '51%', 'counts' => '92 / 96'],
-    ['level' => 'Grades 7–10', 'malePct' => '51%', 'femalePct' => '49%', 'counts' => '78 / 75'],
-    ['level' => 'Grades 11–12', 'malePct' => '44%', 'femalePct' => '56%', 'counts' => '44 / 56'],
-];
+$genderByLevel = $genderByLevelRaw ?? [];
+$genderTotals = collect($genderByLevel)->reduce(function (array $carry, array $row): array {
+    $carry['male'] += (int) ($row['male'] ?? 0);
+    $carry['female'] += (int) ($row['female'] ?? 0);
+
+    return $carry;
+}, ['male' => 0, 'female' => 0]);
+$genderTotal = $genderTotals['male'] + $genderTotals['female'];
+$genderMalePct = $genderTotal > 0 ? round(($genderTotals['male'] / $genderTotal) * 100) : 0;
+$genderFemalePct = $genderTotal > 0 ? round(($genderTotals['female'] / $genderTotal) * 100) : 0;
+$genderRingCircumference = 2 * pi() * 46;
+$genderRingMaleDash = $genderTotal > 0 ? ($genderRingCircumference * ($genderMalePct / 100)) : 0;
+$genderRingFemaleDash = $genderTotal > 0 ? ($genderRingCircumference * ($genderFemalePct / 100)) : 0;
 
 $weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // The Registrar's own full month-grid calendar widget on the Dashboard reads
@@ -182,9 +190,6 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
 
 <x-layout title="Registrar Portal — myMMSC" body-class="font-poppins">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     </x-slot:head>
 
     <div
@@ -643,7 +648,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                         body: '{}',
                     });
                     const data = await res.json().catch(() => ({}));
-                    if (!res.ok) { this.flash(data.message || 'Could not start a walk-in application.'); return; }
+                    if (!res.ok) { this.flash(data.message || 'Could not start a walk-in application.', 'error'); return; }
                     this.wiId = data.id;
                     this.wiForm = data.application.fields;
                     this.wiDocs = data.application.documents;
@@ -652,13 +657,22 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                     this.wiStep = 0;
                     this.walkInOpen = true;
                 } catch (e) {
-                    this.flash('Network error — check your connection and try again.');
+                    this.flash('Network error — check your connection and try again.', 'error');
                 } finally {
                     this.wiBusy = false;
                 }
             },
             get wiIsSHS() { return this.wiForm.grade_level === 'shs'; },
             get wiIsTransferee() { return this.wiForm.applicant_type === 'transferee'; },
+            get wiLastGradeOptions() {
+                const ranges = {
+                    elem: [1, 6],
+                    jhs: [7, 10],
+                    shs: [11, 12],
+                };
+                const range = ranges[this.wiForm.grade_level];
+                return range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => 'Grade ' + (range[0] + i)) : [];
+            },
             get wiStrandOptions() { return this.wiOptions.shsStrands?.[this.wiForm.shs_track] || []; },
             get wiShowVoucherSection() { return ['jhs', 'shs'].includes(this.wiForm.grade_level); },
             addWiSibling() { this.wiForm.siblings.push({ name: '', grade: '' }); },
@@ -678,11 +692,11 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.status === 422) {
-                        this.flash(Object.values(data.errors || {}).flat()[0] || 'Please review the highlighted fields.');
+                        this.flash(Object.values(data.errors || {}).flat()[0] || 'Please review the highlighted fields.', 'error');
                         return null;
                     }
                     if (!res.ok) {
-                        this.flash(data.message || 'Something went wrong. Please try again.');
+                        this.flash(data.message || 'Something went wrong. Please try again.', 'error');
                         return null;
                     }
                     if (data.application) {
@@ -691,7 +705,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                     }
                     return data;
                 } catch (e) {
-                    this.flash('Network error — check your connection and try again.');
+                    this.flash('Network error — check your connection and try again.', 'error');
                     return null;
                 } finally {
                     this.wiBusy = false;
@@ -705,11 +719,11 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                 await this.wiRequest('documents', { doc_key: doc.key });
             },
             async wiSubmit() {
-                if (!this.wiConsent) { this.flash('Confirm that the applicant/guardian reviewed these details first.'); return; }
+                if (!this.wiConsent) { this.flash('Confirm that the applicant/guardian reviewed these details first.', 'error'); return; }
                 const done = await this.wiRequest('submit', { consent: true });
                 if (!done) return;
                 this.apps.unshift(done.review_row);
-                this.flash('Walk-in application submitted — reference ' + done.application.reference_code);
+                this.flash('Walk-in application submitted — reference ' + done.application.reference_code, 'success');
                 this.walkInOpen = false;
                 this.wiId = null;
             },
@@ -1777,7 +1791,13 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
             reqModalReq: true,
             toast: '',
             toastTimer: null,
-            flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
+            toastKind: 'success',
+            flash(msg, kind = 'success') {
+                this.toast = msg;
+                this.toastKind = kind;
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600);
+            },
 
             /* ================== DOCUMENT REQUESTS ======================
              | Three workflows, and they are not variations of each other:
@@ -2736,7 +2756,6 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                 if (this.impStep === 2) return !!this.impFileObject;
                 if (this.impStep === 3) {
                     if (!this.impResult || !this.impResult.can_commit) return false;
-                    if (this.impDuplicatePolicy === 'update' && this.impResult.has_duplicates) return this.impConfirmUpdates;
                     return true;
                 }
                 return false;
@@ -3606,8 +3625,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
 
                             @foreach ($userMenu as $m)
                                 <button
-                                    type="{{ $m['label'] === 'Logout' ? 'submit' : 'button' }}"
-                                    @if ($m['label'] === 'Logout') form="logout-form" @endif
+                                    type="{{ $m['label'] === 'Sign out' ? 'submit' : 'button' }}"
+                                    @if ($m['label'] === 'Sign out') form="logout-form" @endif
                                     @if ($m['go']) @click="{{ $m['go'] }}" @endif
                                     class="flex w-full items-center gap-2.25 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] font-medium" style="color:{{ $m['fg'] }}"
                                 >
@@ -4027,17 +4046,17 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                     </div>
                                     <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Gender Distribution</h3>
                                 </div>
-                                <span class="text-[11px] text-slate-400">441 enrolled</span>
+                                <span class="text-[11px] text-slate-400">{{ $genderTotal }} enrolled</span>
                             </div>
                             <div class="mb-5 flex items-center gap-5.5">
                                 <div class="relative h-28 w-28 flex-none">
                                     <svg width="112" height="112" viewBox="0 0 112 112" style="transform:rotate(-90deg)">
                                         <circle cx="56" cy="56" r="46" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
-                                        <circle cx="56" cy="56" r="46" fill="none" stroke="#ec4899" stroke-width="14" stroke-dasharray="289.03" stroke-dashoffset="0" stroke-linecap="round"></circle>
-                                        <circle cx="56" cy="56" r="46" fill="none" stroke="#2563eb" stroke-width="14" stroke-dasharray="289.03" stroke-dashoffset="148.85" stroke-linecap="round"></circle>
+                                        <circle cx="56" cy="56" r="46" fill="none" stroke="#ec4899" stroke-width="14" stroke-dasharray="{{ $genderRingCircumference }}" stroke-dashoffset="0" stroke-linecap="round"></circle>
+                                        <circle cx="56" cy="56" r="46" fill="none" stroke="#2563eb" stroke-width="14" stroke-dasharray="{{ $genderRingCircumference }}" stroke-dashoffset="{{ $genderRingCircumference - $genderRingMaleDash }}" stroke-linecap="round"></circle>
                                     </svg>
                                     <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                        <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100">441</span>
+                                        <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100">{{ $genderTotal }}</span>
                                         <span class="mt-0.5 text-[9px] text-slate-400">enrolled</span>
                                     </div>
                                 </div>
@@ -4049,9 +4068,9 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                         <div class="flex-1">
                                             <div class="flex items-baseline justify-between">
                                                 <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Male</span>
-                                                <span class="text-[15px] font-bold text-[#2563eb]">214</span>
+                                                <span class="text-[15px] font-bold text-[#2563eb]">{{ $genderTotals['male'] }}</span>
                                             </div>
-                                            <span class="text-[10.5px] text-slate-400">48.5% of enrollees</span>
+                                            <span class="text-[10.5px] text-slate-400">{{ $genderTotal > 0 ? $genderMalePct.'% of enrollees' : '0% of enrollees' }}</span>
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-3">
@@ -4061,9 +4080,9 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                         <div class="flex-1">
                                             <div class="flex items-baseline justify-between">
                                                 <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Female</span>
-                                                <span class="text-[15px] font-bold text-[#db2777]">227</span>
+                                                <span class="text-[15px] font-bold text-[#db2777]">{{ $genderTotals['female'] }}</span>
                                             </div>
-                                            <span class="text-[10.5px] text-slate-400">51.5% of enrollees</span>
+                                            <span class="text-[10.5px] text-slate-400">{{ $genderTotal > 0 ? $genderFemalePct.'% of enrollees' : '0% of enrollees' }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -4596,7 +4615,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                     <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                                         <label class="flex min-w-0 flex-col gap-1.25">
                                             <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Program Level <span class="text-red-600">*</span></span>
-                                            <select x-model="wiForm.grade_level" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <select x-model="wiForm.grade_level" @change="if (wiForm.last_grade_completed && !wiLastGradeOptions.includes(wiForm.last_grade_completed)) wiForm.last_grade_completed = ''" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                 <option value="">— Select —</option>
                                                 <option value="elem">Elementary (Grade 1)</option>
                                                 <option value="jhs">Junior High School (Grade 7)</option>
@@ -4638,9 +4657,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Last Grade/Level Completed <span class="text-red-600">*</span></span>
                                                 <select x-model="wiForm.last_grade_completed" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                     <option value="">— Select —</option>
-                                                    @foreach (['Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'] as $gr)
-                                                        <option value="{{ $gr }}">{{ $gr }}</option>
-                                                    @endforeach
+                                                    <template x-for="grade in wiLastGradeOptions" :key="grade"><option :value="grade" x-text="grade"></option></template>
                                                 </select>
                                             </label>
                                             <label class="flex min-w-0 flex-col gap-1.25">
@@ -4663,7 +4680,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                             </label>
                                             <label class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">LRN <span x-show="wiIsTransferee" class="text-red-600">*</span></span>
-                                                <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" required inputmode="numeric" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                             </label>
                                             <label x-show="wiIsTransferee" class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason for Transfer</span>
@@ -5584,8 +5601,11 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                     </div>
                                 </template>
                             </div>
-                            <div class="flex items-center justify-between gap-2.5 rounded-lg border border-slate-200 px-3.5 py-3">
-                                <div class="text-[11.5px] leading-relaxed text-slate-600">Run Auto-Balance to redistribute students evenly across sections in the same grade and strand.</div>
+                            <div x-show="secFinalizeIssues.unassigned_count && !secFinalizeIssues.undersized.length" class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-amber-800">
+                                Assign the learner from the unassigned pool to a compatible section, then try finalizing again. Auto-Balance only redistributes learners who are already assigned.
+                            </div>
+                            <div x-show="secFinalizeIssues.undersized.length" class="flex items-center justify-between gap-2.5 rounded-lg border border-slate-200 px-3.5 py-3">
+                                <div class="text-[11.5px] leading-relaxed text-slate-600">Run Auto-Balance to redistribute assigned students evenly across sections in the same grade and strand. It does not place learners who are still unassigned.</div>
                                 <button @click="onAutoBalance()" class="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2.25 text-xs font-semibold text-white">
                                     <iconify-icon icon="solar:magic-stick-3-linear" width="14"></iconify-icon>Run Auto-Balance
                                 </button>
@@ -9094,11 +9114,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                     <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 px-4 py-3.5 dark:border-slate-700">
                                         <div class="min-w-50 flex-1">
                                             <div class="text-[12px] font-semibold text-slate-700 dark:text-slate-300">If an LRN is already on file</div>
-                                            <div class="mt-0.5 text-[10.5px] leading-relaxed text-slate-400">A duplicate is the ordinary case when re-importing a corrected sheet. Updating an existing learner is an authorised act and is audited per learner.</div>
-                                        </div>
-                                        <div class="flex flex-none gap-2">
-                                            <button @click="impDuplicatePolicy = 'skip'" :class="impDuplicatePolicy === 'skip' ? 'border-[#0d4c8f] bg-[#0d4c8f] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'" class="rounded-lg border px-3.25 py-2 text-[11.5px] font-semibold dark:border-slate-700">Skip duplicate</button>
-                                            <button @click="impDuplicatePolicy = 'update'" :class="impDuplicatePolicy === 'update' ? 'border-[#c2410c] bg-[#c2410c] text-white' : 'border-slate-200 bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'" class="rounded-lg border px-3.25 py-2 text-[11.5px] font-semibold dark:border-slate-700">Update existing record</button>
+                                            <div class="mt-0.5 text-[10.5px] leading-relaxed text-slate-400">Duplicate LRNs are rejected to protect the global learner register. Correct the source row and upload it again; valid rows in this file can still be imported.</div>
                                         </div>
                                     </div>
 
@@ -9175,7 +9191,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                                                                 <span x-text="' — existing: ' + (d.existing || '(blank)') + ' · imported: ' + (d.imported || '(blank)')"></span>
                                                                             </div>
                                                                         </template>
-                                                                        <div class="mt-0.5 font-semibold" x-text="impDuplicatePolicy === 'update' ? 'Will be updated.' : 'Will be skipped.'"></div>
+                                                                        <div class="mt-0.5 font-semibold">Rejected — remove this row and use the existing learner record.</div>
                                                                     </div>
                                                                 </template>
                                                             </td>
@@ -9190,13 +9206,6 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                         <iconify-icon icon="solar:info-circle-bold" width="15" class="mt-0.5 flex-none text-[#a16207]"></iconify-icon>
                                         <div class="text-[10.5px] leading-relaxed text-[#a16207]">Nothing is written to the registry until you confirm. Invalid rows are skipped, never silently repaired — download the error report, correct the source sheet and re-upload those rows as a second batch.</div>
                                     </div>
-
-                                    <template x-if="impDuplicatePolicy === 'update' && impResult.has_duplicates">
-                                        <label class="flex items-start gap-2.5 rounded-xl border border-[#fed7aa] bg-[#fff7ed] px-4 py-3">
-                                            <input type="checkbox" x-model="impConfirmUpdates" class="mt-0.5 h-4 w-4 flex-none">
-                                            <span class="text-[11.5px] leading-relaxed text-[#9a3412]">I confirm that existing learner records may be updated from this file. Blank cells are treated as "not supplied" and never clear what is on file.</span>
-                                        </label>
-                                    </template>
 
                                     <div x-show="impError" x-cloak class="rounded-xl bg-[#fef2f2] px-4 py-3 text-[11.5px] leading-relaxed text-[#b91c1c]" x-text="impError"></div>
                                 </div>
@@ -9871,6 +9880,91 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
             </main>
         </div>
 
+        {{-- DATA CORRECTION REVIEW MODAL --}}
+        <template x-if="corrCurrent">
+            <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
+                <div @click="closeCorrection()" class="absolute inset-0 bg-slate-900/45"></div>
+                <div class="nsb relative max-h-[90vh] w-full max-w-150 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-slate-900">
+                    <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <iconify-icon icon="solar:pen-new-square-bold" width="19" class="flex-none text-[#a855f7]"></iconify-icon>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-semibold text-slate-900 dark:text-slate-100" x-text="corrCurrent.learner"></div>
+                            <div class="text-[11px] text-slate-400"><span x-text="corrCurrent.student_no"></span> &middot; <span x-text="corrCurrent.grade"></span> &middot; filed by <span x-text="corrCurrent.requester"></span></div>
+                        </div>
+                        <button @click="closeCorrection()" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-none bg-transparent text-slate-400">
+                            <iconify-icon icon="solar:close-circle-linear" width="18"></iconify-icon>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-4 p-5">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="rounded-[9px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Current value</div>
+                                <div class="mt-1 text-[14px] font-semibold text-slate-800 dark:text-slate-100" x-text="corrCurrent.current_value || '—'"></div>
+                            </div>
+                            <div class="rounded-[9px] border border-slate-200 px-3.5 py-3 dark:border-slate-700">
+                                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Requested value</div>
+                                <div class="mt-1 text-[14px] font-semibold text-slate-800 dark:text-slate-100" x-text="corrCurrent.requested_value || '—'"></div>
+                            </div>
+                        </div>
+
+                        <div class="rounded-[9px] bg-[#faf5ff] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#6b21a8]">
+                            <span class="font-semibold">Field:</span> <span x-text="corrCurrent.field"></span>
+                            <span class="mx-2">&middot;</span>
+                            <span class="font-semibold">Filed:</span> <span x-text="corrCurrent.filed_on"></span>
+                        </div>
+
+                        <div class="rounded-[9px] bg-[#f8fafc] px-3.5 py-2.75 text-[11.5px] leading-relaxed text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="corrCurrent.reason || 'No reason was provided with the request.'"></div>
+
+                        <div x-show="corrCurrent.document_url" class="rounded-[9px] border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+                            <div class="mb-2 flex items-center justify-between gap-3">
+                                <div class="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300" x-text="corrCurrent.document_name || 'Supporting document'"></div>
+                                <a :href="corrCurrent.document_url" target="_blank" class="inline-flex items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-900">Open</a>
+                            </div>
+                            <iframe :src="corrCurrent.document_url" class="h-60 w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700"></iframe>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div x-show="corrCurrent.field_key === 'full_name'" class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">First name</label>
+                                    <input x-model="corrParts.first_name" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+                                <div>
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Middle name</label>
+                                    <input x-model="corrParts.middle_name" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+                                <div>
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Last name</label>
+                                    <input x-model="corrParts.last_name" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+                                <div>
+                                    <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Suffix</label>
+                                    <input x-model="corrParts.suffix" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                </div>
+                            </div>
+
+                            <div x-show="corrCurrent.field_key !== 'full_name'">
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Applied value</label>
+                                <input x-model="corrApplied" class="h-10 w-full min-w-0 rounded-lg border border-slate-200 px-3 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            </div>
+
+                            <div>
+                                <label class="mb-1.25 block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">Decision note</label>
+                                <textarea x-model="corrNote" rows="3" placeholder="Optional note for approval. Required if rejecting the request." class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <button @click="closeCorrection()" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Close</button>
+                        <button @click="decideCorrection('reject')" :disabled="corrBusy" class="h-9.5 rounded-lg border-none bg-[#b45309] px-4 text-[12.5px] font-semibold text-white disabled:opacity-50">Reject</button>
+                        <button @click="decideCorrection('approve')" :disabled="corrBusy" class="h-9.5 rounded-lg border-none bg-[#0d4c8f] px-4 text-[12.5px] font-semibold text-white disabled:opacity-50">Approve</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
         {{-- PROMOTION & SF9 REVIEW MODAL --}}
         <template x-if="cardCurrent">
             <div class="fixed inset-0 z-80 flex items-center justify-center p-4">
@@ -9956,8 +10050,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
         </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
-            <iconify-icon icon="solar:check-circle-bold" width="16" class="text-emerald-400"></iconify-icon><span x-text="toast"></span>
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[400] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
+            <iconify-icon :icon="toastKind === 'error' ? 'solar:danger-triangle-bold' : 'solar:check-circle-bold'" width="16" :class="toastKind === 'error' ? 'text-amber-400' : 'text-emerald-400'"></iconify-icon><span x-text="toast"></span>
         </div>
     </div>
 </x-layout>

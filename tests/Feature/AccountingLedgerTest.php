@@ -13,6 +13,7 @@ use App\Models\StudentAssessmentItem;
 use App\Models\StudentClearance;
 use App\Models\StudentPayment;
 use App\Models\User;
+use App\Support\AdmissionAssessor;
 use App\Support\AccountingClearance;
 use App\Support\AccountingPortalPresenter;
 use App\Support\CashierDrawer;
@@ -37,6 +38,12 @@ use Tests\TestCase;
  */
 class AccountingLedgerTest extends TestCase
 {
+    public function test_semestral_is_not_an_available_payment_plan(): void
+    {
+        $this->assertArrayNotHasKey('semestral', config('mmsc.fees.plans'));
+        $this->assertNotContains('semestral', array_column(AdmissionAssessor::planOptions(), 'value'));
+    }
+
     use RefreshDatabase;
 
     private function staff(string $name, string $email, string $role): User

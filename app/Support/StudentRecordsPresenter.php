@@ -22,6 +22,68 @@ use Illuminate\Support\Collection;
  */
 final class StudentRecordsPresenter
 {
+    /**
+     * Counts learners by gender across the currently active school year and
+     * groups them into the same grade bands the dashboard chart expects.
+     *
+     * @return array<int, array{level: string, male: int, female: int, total: int, malePct: string, femalePct: string, counts: string}>
+     */
+    public static function genderDistribution(string $academicYear): array
+    {
+        $students = Student::query()
+            ->where('academic_year', $academicYear)
+            ->select(['grade_level', 'gender'])
+            ->get();
+
+        $bands = [
+            ['label' => 'Grades 1–6', 'min' => 1, 'max' => 6],
+            ['label' => 'Grades 7–10', 'min' => 7, 'max' => 10],
+            ['label' => 'Grades 11–12', 'min' => 11, 'max' => 12],
+        ];
+
+        return collect($bands)->map(function (array $band) use ($students): array {
+            $rows = $students->filter(function (Student $student) use ($band): bool {
+                $grade = $student->grade_level;
+                if (! is_string($grade) && ! is_numeric($grade)) {
+                    return false;
+                }
+
+                preg_match('/(\d+)/', (string) $grade, $matches);
+                $gradeNumber = $matches[1] ?? null;
+
+                return $gradeNumber !== null
+                    && (int) $gradeNumber >= $band['min']
+                    && (int) $gradeNumber <= $band['max'];
+            });
+
+            $male = $rows->filter(function (Student $student): bool {
+                $gender = strtolower(trim((string) ($student->gender ?? '')));
+
+                return in_array($gender, ['male', 'm'], true);
+            })->count();
+
+            $female = $rows->filter(function (Student $student): bool {
+                $gender = strtolower(trim((string) ($student->gender ?? '')));
+
+                return in_array($gender, ['female', 'f'], true);
+            })->count();
+
+            $total = $male + $female;
+            $malePct = $total > 0 ? round(($male / $total) * 100) : 0;
+            $femalePct = $total > 0 ? round(($female / $total) * 100) : 0;
+
+            return [
+                'level' => $band['label'],
+                'male' => $male,
+                'female' => $female,
+                'total' => $total,
+                'malePct' => $malePct.'%',
+                'femalePct' => $femalePct.'%',
+                'counts' => $total > 0 ? $male.' / '.$female : '0 / 0',
+            ];
+        })->values()->all();
+    }
+
     /** @return array<string, mixed> */
     public static function payload(string $academicYear): array
     {

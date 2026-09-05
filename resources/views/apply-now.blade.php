@@ -1,6 +1,5 @@
 <x-layout title="Online Admission Application — myMMSC Portal" body-class="font-body">
     <x-slot:head>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;800;900&family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </x-slot:head>
 
     {{-- Server state is handed to Alpine through a factory function, never inline in an
@@ -144,6 +143,15 @@
                 get showVoucherType() { return this.f.voucher_status !== 'no' },
                 get isTransferee() { return this.f.applicant_type === 'transferee' },
                 get isNewApplicant() { return this.f.applicant_type && this.f.applicant_type !== 'transferee' },
+                get lastGradeOptions() {
+                    const ranges = {
+                        elem: [1, 6],
+                        jhs: [7, 10],
+                        shs: [11, 12],
+                    };
+                    const range = ranges[this.f.grade_level];
+                    return range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => 'Grade ' + (range[0] + i)) : [];
+                },
                 get fullName() { return [this.f.first_name, this.f.middle_name, this.f.last_name, this.f.suffix].filter(Boolean).join(' ') },
                 get stepHint() { return 'Step ' + (this.step + 1) + ' of 4' },
                 get canContinueGate() { return !!this.f.filler_type },
@@ -599,7 +607,7 @@
 
                             <div class="flex flex-col gap-2 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Program Level <span class="text-[#d64545]">*</span></label>
-                                <select x-model="f.grade_level" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
+                                <select x-model="f.grade_level" @change="if (f.last_grade_completed && !lastGradeOptions.includes(f.last_grade_completed)) f.last_grade_completed = ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
                                     <option value="">— Select Program Level —</option>
                                     <option value="elem">Elementary (Grade 1)</option>
                                     <option value="jhs">Junior High School (Grade 7)</option>
@@ -655,7 +663,7 @@
                                         <label class="text-xs font-semibold text-[#334153]">Last Grade/Level Completed <span class="text-[#d64545]">*</span></label>
                                         <select x-model="f.last_grade_completed" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select Grade Level —</option>
-                                            <option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option>
+                                                    <template x-for="grade in lastGradeOptions" :key="grade"><option :value="grade" x-text="grade"></option></template>
                                         </select>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
@@ -709,8 +717,8 @@
                                         </select>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
-                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="font-medium text-[#8a95a3]">(if available)</span></label>
-                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="text-[#d64545]">*</span></label>
+                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" required inputmode="numeric" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     </div>
                                 </div>
                             </div>
