@@ -170,7 +170,7 @@ $reqTabs = ['Learner requests', 'Outbound — we are requesting', 'Inbound — r
 // policy), and a global "block enrollment on a missing SF10" switch (that is a
 // per-learner record question, not a school-wide mode). Settings defines rules;
 // the modules that own each consequence decide what to do about them.
-$setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifications', 'My Profile'];
+$setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'Requirements', 'Notifications', 'My Profile'];
 // YEAR-END & ROLLOVER is real — YearEndPresenter via $yearEndRaw. The old
 // fixtures ($gates, $eosyTabs, $eosySections, $blockers, $approvalQueue,
 // $strategyOptions, $sectionMapping, $rolloverRows, $remedialRows, $tracker,
@@ -231,6 +231,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
             searchResult: null,
             searchTimer: null,
             searchSeq: 0,
+            mobileSearchOpen: false,
 
             onSearchInput() {
                 clearTimeout(this.searchTimer);
@@ -265,8 +266,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                 }
             },
 
-            closeSearch() { this.searchOpen = false; },
-            clearSearch() { this.searchQuery = ''; this.searchResult = null; this.searchOpen = false; },
+            closeSearch() { this.searchOpen = false; this.mobileSearchOpen = false; },
+            clearSearch() { this.searchQuery = ''; this.searchResult = null; this.searchOpen = false; this.mobileSearchOpen = false; },
 
             /* Go to the record. The tab's own data may not have been fetched
              * yet -- ensureTab is awaited so the screen has its rows before we
@@ -306,6 +307,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
             // re-asks the server for that slice and re-renders from the
             // response, never from the socket payload itself.
             init() {
+                this.setLoadOnsite();
                 /* Only the Dashboard's own admission data is seeded into the
                  * page. Everything else is asked for here -- the Dashboard's
                  * second wave right away, each other tab the first time it is
@@ -2529,6 +2531,10 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
             setReqOpen: false,
             setReqForm: { doc_key: '', grade_level: '', applicant_type: '', is_required: true },
             setPwd: { current_password: '', password: '', password_confirmation: '' },
+            onsiteForm: { period_start: '', period_end: '', daily_capacity: 20, reason: '' },
+            onsiteDateOpen: false,
+            onsiteDateEditing: null,
+            onsiteDateForm: { date: '', max_capacity: '', status: 'available', note: '', reason: '' },
 
             setSelectYear(id) {
                 this.setYearId = id;
@@ -2542,6 +2548,16 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                     starts_on: y.starts_on || '', ends_on: y.ends_on || '',
                     term_1_ends_on: y.term_1_ends_on || '', term_2_ends_on: y.term_2_ends_on || '',
                     eosy_starts_on: y.eosy_starts_on || '', eosy_ends_on: y.eosy_ends_on || '',
+                };
+            },
+
+            setLoadOnsite() {
+                const o = this.setData.onsite || {};
+                this.onsiteForm = {
+                    period_start: o.period_start || '',
+                    period_end: o.period_end || '',
+                    daily_capacity: o.daily_capacity || 20,
+                    reason: '',
                 };
             },
 
@@ -2565,7 +2581,10 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                         this.flash(Object.values(data.errors || {}).flat()[0] || data.message || 'That could not be saved.');
                         return null;
                     }
-                    if (data.settings) this.setData = data.settings;
+                    if (data.settings) {
+                        this.setData = data.settings;
+                        this.setLoadOnsite();
+                    }
                     if (data.message) this.flash(data.message);
                     return data;
                 } catch (e) {
@@ -2587,6 +2606,46 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                 if (!this.setYear) return;
                 await this.setPost('/years/' + this.setYear.id, this.setCal, 'PATCH');
                 this.setLoadCalendar();
+            },
+
+            async setSaveOnsite() {
+                const o = this.setData.onsite || {};
+                const data = await this.setPost('/onsite', {
+                    academic_year: o.academic_year,
+                    period_start: this.onsiteForm.period_start || null,
+                    period_end: this.onsiteForm.period_end || null,
+                    daily_capacity: this.onsiteForm.daily_capacity,
+                    reason: this.onsiteForm.reason.trim(),
+                });
+                if (data) this.setLoadOnsite();
+            },
+            setOpenOnsiteDate(row = null) {
+                this.onsiteDateEditing = row;
+                this.onsiteDateForm = {
+                    date: row ? row.date : '',
+                    max_capacity: row && row.max_capacity ? row.max_capacity : '',
+                    status: row ? row.status : 'available',
+                    note: row ? (row.note || '') : '',
+                    reason: '',
+                };
+                this.onsiteDateOpen = true;
+            },
+            async setSaveOnsiteDate() {
+                const o = this.setData.onsite || {};
+                const path = this.onsiteDateEditing
+                    ? '/onsite/dates/' + this.onsiteDateEditing.id
+                    : '/onsite/dates';
+                const data = await this.setPost(path, {
+                    ...this.onsiteDateForm,
+                    academic_year: o.academic_year,
+                    max_capacity: this.onsiteDateForm.max_capacity || null,
+                }, this.onsiteDateEditing ? 'PATCH' : 'POST');
+                if (data) { this.onsiteDateOpen = false; this.onsiteDateEditing = null; }
+            },
+            async setDeleteOnsiteDate(row) {
+                const reason = window.prompt('Reason for removing this date (at least 10 characters):', '');
+                if (!reason || reason.trim().length < 10) return;
+                await this.setPost('/onsite/dates/' + row.id, { reason: reason.trim() }, 'DELETE');
             },
 
             setActivateOf: null,
@@ -3427,10 +3486,10 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             @foreach ($g['items'] as $n)
                                 <button
                                     @click="activeTab = '{{ $n['tab'] }}'; mobileSidebarOpen = false"
-                                    :class="[navExpanded ? 'justify-start' : 'justify-center', activeTab === '{{ $n['tab'] }}' ? 'bg-[#eff6ff] text-[#0d4c8f] dark:bg-slate-800' : 'bg-transparent text-slate-500 dark:text-slate-400']"
+                                    :class="[navExpanded ? 'justify-start' : 'justify-center', activeTab === '{{ $n['tab'] }}' ? 'bg-[#eff6ff] text-[#0d4c8f] dark:bg-slate-800 dark:text-sky-300' : 'bg-transparent text-slate-500 dark:text-slate-400']"
                                     class="group relative flex h-10 w-full items-center gap-3 rounded-lg border-none px-3 text-left text-[13.5px] font-medium"
                                 >
-                                    <iconify-icon icon="{{ $n['icon'] }}" width="18" class="flex-none" :style="activeTab === '{{ $n['tab'] }}' ? 'color:#0d4c8f' : 'color:#94a3b8'"></iconify-icon>
+                                    <iconify-icon icon="{{ $n['icon'] }}" width="18" class="flex-none" :class="activeTab === '{{ $n['tab'] }}' ? 'text-[#0d4c8f] dark:text-sky-300' : 'text-slate-400'"></iconify-icon>
                                     <span x-show="navExpanded" x-cloak class="flex-1">{{ $n['label'] }}</span>
                                     @if (! empty($n['expr']))
                                         {{-- Live: this tab's data arrives on first open, so the badge does too. --}}
@@ -3460,8 +3519,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
         {{-- MAIN COLUMN --}}
         <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
             {{-- HEADER --}}
-            <header class="flex min-h-16 flex-none flex-wrap items-center justify-between gap-y-2.5 border-b border-[#0a3a6e] bg-[#0D4C8F] px-3 sm:px-6 py-3">
-                <div class="flex items-center gap-2.5 flex-1 min-w-[150px] sm:min-w-55">
+            <header class="relative z-30 flex min-h-16 flex-none flex-wrap items-center justify-between gap-y-3 overflow-visible border-b border-[#0a3a6e] bg-[#0D4C8F] px-3 py-3 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center gap-2.5">
                     <button @click="mobileSidebarOpen = true" class="w-9 h-9 flex-none flex items-center justify-center rounded-lg border-none bg-white/10 text-white cursor-pointer lg:hidden" aria-label="Open menu">
                         <iconify-icon icon="solar:hamburger-menu-linear" width="20"></iconify-icon>
                     </button>
@@ -3482,13 +3541,21 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                     }[activeTab]"></p>
                 </div>
                 </div>
-                <div class="flex flex-wrap items-center justify-end gap-3">
+                <div class="flex flex-none flex-nowrap items-center justify-end gap-2 overflow-x-auto sm:gap-3 lg:flex-1 lg:overflow-visible">
                     {{-- GLOBAL SEARCH — learners, applications, sections and both
                          document queues, in one box. Read-only: a result is a
                          pointer, and picking one navigates to the real screen. --}}
-                    <div class="relative hidden h-9.5 w-67.5 max-w-full flex-none sm:block" @click.outside="closeSearch()" @keydown.escape.window="closeSearch()">
+                    <button
+                        @click="mobileSearchOpen = true; $nextTick(() => { if ($refs.mobileSearchInput) $refs.mobileSearchInput.focus(); })"
+                        class="order-1 flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/10 text-blue-100 lg:hidden"
+                        aria-label="Search"
+                    >
+                        <iconify-icon icon="solar:magnifer-linear" width="17"></iconify-icon>
+                    </button>
+                    <div class="relative hidden h-9.5 w-67.5 max-w-full flex-none lg:block" @click.outside="closeSearch()" @keydown.escape.window="closeSearch()">
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
                         <input
+                            x-ref="desktopSearchInput"
                             x-model="searchQuery"
                             @input="onSearchInput()"
                             @focus="if (searchResult) searchOpen = true"
@@ -3500,7 +3567,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             <iconify-icon icon="solar:close-circle-bold" width="14"></iconify-icon>
                         </button>
 
-                        <div x-show="searchOpen" x-cloak x-transition class="absolute left-0 right-0 top-11.5 z-70 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.28)] dark:border-slate-700 dark:bg-slate-800" style="width:26rem;max-width:min(26rem,calc(100vw - 2rem))">
+                        <div x-show="searchOpen" x-cloak x-transition class="nsb absolute left-0 right-0 top-11.5 z-70 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.28)] dark:border-slate-700 dark:bg-slate-800" style="width:26rem;max-width:min(26rem,calc(100vw - 2rem))">
                             <div x-show="searchBusy" class="flex items-center gap-2.5 px-3 py-3.5 text-[12px] text-slate-500">
                                 <svg class="h-3.5 w-3.5 flex-none animate-spin text-[#0d4c8f]" viewBox="0 0 24 24" fill="none">
                                     <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-20"></circle>
@@ -3542,19 +3609,62 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </template>
                         </div>
                     </div>
+                    <div
+                        x-show="mobileSearchOpen"
+                        x-cloak
+                        x-transition
+                        @click.outside="closeSearch()"
+                        class="fixed left-3 right-3 top-20 z-[80] lg:hidden"
+                    >
+                        <div class="relative h-11 rounded-xl border border-white/25 bg-[#0D4C8F] p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.45)]">
+                            <iconify-icon icon="solar:magnifer-linear" width="16" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
+                            <input
+                                x-ref="mobileSearchInput"
+                                x-model="searchQuery"
+                                @input="onSearchInput()"
+                                @keydown.enter.prevent="clearTimeout(searchTimer); runSearch()"
+                                placeholder="Search learners, applications, sections…"
+                                class="h-full w-full rounded-lg border border-white/20 bg-white/10 pl-10 pr-9 text-[12.5px] text-white placeholder:text-blue-200 outline-none"
+                            >
+                            <button @click="clearSearch()" class="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-blue-100" aria-label="Close search">
+                                <iconify-icon icon="solar:close-circle-bold" width="15"></iconify-icon>
+                            </button>
+                        </div>
+                        <div x-show="searchResult || searchBusy" x-cloak class="mt-1.5 max-h-[65vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.28)] dark:border-slate-700 dark:bg-slate-800">
+                            <div x-show="searchBusy" class="px-3 py-3 text-[12px] text-slate-500">Searching…</div>
+                            <template x-if="!searchBusy && searchResult && !searchResult.total">
+                                <div class="px-3 py-4 text-center text-[12.5px] text-slate-500 dark:text-slate-300">Nothing found</div>
+                            </template>
+                            <template x-if="!searchBusy && searchResult && searchResult.total">
+                                <template x-for="group in searchResult.groups" :key="'mobile-' + group.label">
+                                    <div class="mb-1">
+                                        <div class="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400" x-text="group.label"></div>
+                                        <template x-for="row in group.rows" :key="'mobile-' + group.label + '-' + row.id">
+                                            <button @click="gotoResult(group, row)" class="flex w-full items-start rounded-lg border-none bg-transparent px-2.5 py-2 text-left hover:bg-[#eff6ff] dark:hover:bg-slate-700">
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block truncate text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="row.title"></span>
+                                                    <span class="block truncate text-[11px] text-slate-400" x-text="row.subtitle"></span>
+                                                </span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                        </div>
+                    </div>
                     {{-- The active school year, from Settings. Read-only here:
                          changing it moves the whole application, so it is done
                          deliberately in Settings behind a confirmation, not from
                          a header dropdown. This menu lists the years and says
                          which is which. --}}
-                    <div class="relative flex-none">
-                        <button @click="syMenuOpen = !syMenuOpen; if (syMenuOpen) ensureTab('settings')" class="inline-flex h-9 w-52.5 items-center gap-2 rounded-lg border border-white/25 bg-white/12 px-3">
+                    <div class="relative order-2 w-auto flex-none lg:order-none">
+                        <button @click="syMenuOpen = !syMenuOpen; if (syMenuOpen) ensureTab('settings')" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/12 px-0 sm:w-52.5 sm:justify-between sm:px-3">
                             <iconify-icon icon="solar:calendar-bold" width="15" class="flex-none text-white"></iconify-icon>
-                            <span class="whitespace-nowrap text-xs font-semibold text-white">{{ 'S.Y. '.str_replace('-', '–', config('mmsc.academic_year', '2026-2027')) }}</span>
-                            <span class="rounded-full bg-[#dcfce7] px-1.5 py-px text-[9.5px] font-bold tracking-wide text-[#15803d]">ACTIVE</span>
+                            <span class="hidden whitespace-nowrap text-xs font-semibold text-white sm:inline">{{ 'S.Y. '.str_replace('-', '–', config('mmsc.academic_year', '2026-2027')) }}</span>
+                            <span class="hidden rounded-full bg-[#dcfce7] px-1.5 py-px text-[9.5px] font-bold tracking-wide text-[#15803d] sm:inline">ACTIVE</span>
                             <iconify-icon icon="solar:alt-arrow-down-linear" width="12" class="flex-none text-blue-200"></iconify-icon>
                         </button>
-                        <div x-show="syMenuOpen" x-cloak @click.outside="syMenuOpen = false" x-transition class="absolute right-0 top-11.5 z-60 w-64 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800">
+                        <div x-show="syMenuOpen" x-cloak @click.outside="syMenuOpen = false" x-transition class="nsb fixed right-3 top-20 z-[80] max-h-[calc(100vh-5rem)] w-64 overflow-y-auto rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800 sm:absolute sm:right-0 sm:top-11.5 sm:z-60" style="scrollbar-width:none;-ms-overflow-style:none">
                             <div class="px-2.5 pb-1.5 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">School year</div>
 
                             <div x-show="loadingTab('settings')" class="px-2.5 py-2 text-[11.5px] text-slate-400">Loading…</div>
@@ -3575,7 +3685,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </button>
                         </div>
                     </div>
-                    <div class="flex items-center gap-0.5">
+                    <div class="order-3 flex items-center gap-0.5 lg:order-none">
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200">
                             <iconify-icon :icon="dark ? 'solar:sun-2-bold' : 'solar:moon-stars-bold'" width="18"></iconify-icon>
                         </button>
@@ -3589,7 +3699,7 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                                     <div class="text-[12.5px] font-bold text-slate-900 dark:text-slate-100">Notifications</div>
                                     <button @click="markAllNotifsRead()" x-show="unreadNotifCount > 0" class="border-none bg-transparent p-0 text-[11px] font-semibold text-[#0d4c8f]">Mark all read</button>
                                 </div>
-                                <div class="nsb max-h-90 overflow-y-auto">
+                                <div class="nsb max-h-90 overflow-y-auto" style="scrollbar-width:none;-ms-overflow-style:none">
                                     <template x-for="(nf, nfi) in notifItems" :key="nfi">
                                         <button @click="markNotifRead(nfi)" class="flex w-full gap-2.5 border-b border-slate-100 px-3.5 py-3 text-left dark:border-slate-700" :class="nf.unread ? 'bg-[#f8fafc] dark:bg-slate-800' : 'bg-white dark:bg-slate-800'">
                                             <span class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg" :style="{ background: nf.tint }">
@@ -3610,13 +3720,13 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </div>
                         </div>
                     </div>
-                    <span class="h-6 w-px flex-none bg-white/22"></span>
-                    <div class="relative">
+                    <span class="order-4 h-6 w-px flex-none bg-white/22 lg:order-none"></span>
+                    <div class="relative order-5 flex-none lg:order-none">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/22 bg-white/10 py-1 pl-1 pr-2">
                             <div class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full bg-gradient-to-br from-[#0d4c8f] to-[#1a73e8] text-[11.5px] font-bold text-white">{{ auth()->user()->initials }}</div>
                             <iconify-icon icon="solar:alt-arrow-down-linear" width="13" class="flex-none text-blue-200"></iconify-icon>
                         </button>
-                        <div x-show="userMenuOpen" x-cloak @click.outside="userMenuOpen = false" x-transition class="absolute right-0 top-11.5 z-60 w-53.5 rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-6px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800">
+                        <div x-show="userMenuOpen" x-cloak @click.outside="userMenuOpen = false" x-transition class="nsb fixed right-3 top-20 z-[80] max-h-[calc(100vh-5rem)] w-[calc(100vw-1.5rem)] max-w-53.5 overflow-y-auto rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-[0_10px_30px_-10px_rgba(15,23,42,.18)] dark:border-slate-700 dark:bg-slate-800 sm:absolute sm:right-0 sm:top-11.5 sm:z-60 sm:w-53.5" style="scrollbar-width:none;-ms-overflow-style:none">
                             <div class="mb-1.5 border-b border-slate-100 px-2.5 pb-2.5 pt-2.5 dark:border-slate-700">
                                 <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">{{ auth()->user()->name }}</div>
                                 <div class="text-[11px] text-slate-400">{{ auth()->user()->email }}</div>
@@ -8462,8 +8572,43 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </div>
                         </template>
 
-                        {{-- ---------- 2. ENROLLMENT PERIODS ---------- --}}
+                        {{-- ---------- 2. ONSITE SCHEDULING ---------- --}}
                         <template x-if="setTab === 2">
+                            <div class="p-5.5">
+                                <div class="mb-4">
+                                    <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Onsite Scheduling</div>
+                                    <p class="m-0 mt-1 text-[11.5px] leading-relaxed text-slate-500">Configure the dates and capacity used when applicants reach Approved Awaiting Onsite. Booked appointments remain historical when future settings change.</p>
+                                </div>
+                                <template x-if="setData.onsite">
+                                    <div>
+                                        <div class="grid grid-cols-1 gap-3.5 rounded-xl border border-slate-200 p-4.5 sm:grid-cols-3 dark:border-slate-800">
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Scheduling period starts</span><input type="date" x-model="onsiteForm.period_start" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Scheduling period ends</span><input type="date" x-model="onsiteForm.period_end" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Daily capacity</span><input type="number" min="1" x-model.number="onsiteForm.daily_capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <label class="sm:col-span-3"><span class="mb-1 block text-[11px] font-semibold text-slate-500">Reason for changing schedule or capacity <span class="font-normal text-slate-400">(required)</span></span><textarea x-model="onsiteForm.reason" rows="2" placeholder="At least 10 characters" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea></label>
+                                            <div class="sm:col-span-3"><button @click="setSaveOnsite()" :disabled="setBusy || onsiteForm.reason.trim().length < 10" class="rounded-lg bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-50">Save schedule</button></div>
+                                        </div>
+
+                                        <div class="mt-5 flex items-center justify-between gap-3">
+                                            <div><div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Configured Appointment Dates</div><div class="text-[11px] text-slate-400" x-text="setData.onsite.academic_year"></div></div>
+                                            <button @click="setOpenOnsiteDate()" class="rounded-lg bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Add date</button>
+                                        </div>
+                                        <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                                            <table class="w-full min-w-[650px] text-left text-[11.5px]">
+                                                <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400 dark:bg-slate-950"><tr><th class="px-3 py-2.5">Date</th><th class="px-3 py-2.5">Capacity</th><th class="px-3 py-2.5">Booked</th><th class="px-3 py-2.5">Remaining</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5"></th></tr></thead>
+                                                <tbody>
+                                                    <template x-for="row in setData.onsite.rows" :key="row.id"><tr class="border-t border-slate-100 dark:border-slate-800"><td class="px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200" x-text="row.date_label"></td><td class="px-3 py-2.5" x-text="row.max_capacity"></td><td class="px-3 py-2.5" x-text="row.booked"></td><td class="px-3 py-2.5" x-text="row.remaining"></td><td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600" x-text="row.status_label"></span></td><td class="px-3 py-2.5 text-right"><button @click="setOpenOnsiteDate(row)" class="mr-2 font-semibold text-[#0d4c8f]">Edit</button><button @click="setDeleteOnsiteDate(row)" class="font-semibold text-red-600">Remove</button></td></tr></template>
+                                                    <tr x-show="!setData.onsite.rows.length"><td colspan="6" class="px-3 py-8 text-center text-slate-400">No dates configured. Add an available date to enable automatic appointment assignment.</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        {{-- ---------- 3. ENROLLMENT PERIODS ---------- --}}
+                        <template x-if="setTab === 3">
                             <div class="p-5.5">
                                 <template x-if="!setYear">
                                     <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
@@ -8505,8 +8650,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </div>
                         </template>
 
-                        {{-- ---------- 3. REQUIREMENTS ---------- --}}
-                        <template x-if="setTab === 3">
+                        {{-- ---------- 4. REQUIREMENTS ---------- --}}
+                        <template x-if="setTab === 4">
                             <div class="p-5.5">
                                 <div class="mb-1 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Document requirements</div>
                                 <p class="m-0 mb-4 text-[11.5px] leading-relaxed text-slate-500">
@@ -8572,8 +8717,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </div>
                         </template>
 
-                        {{-- ---------- 4. NOTIFICATIONS ---------- --}}
-                        <template x-if="setTab === 4">
+                        {{-- ---------- 5. NOTIFICATIONS ---------- --}}
+                        <template x-if="setTab === 5">
                             <div class="p-5.5">
                                 <div class="mb-1 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Notifications</div>
                                 <p class="m-0 mb-4 text-[11.5px] leading-relaxed text-slate-500">Which notices the school sends. Switching one off stops that email going out — the decision behind it is still recorded, and the Registrar's own manual send buttons keep working.</p>
@@ -8598,8 +8743,8 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             </div>
                         </template>
 
-                        {{-- ---------- 5. MY PROFILE ---------- --}}
-                        <template x-if="setTab === 5">
+                        {{-- ---------- 6. MY PROFILE ---------- --}}
+                        <template x-if="setTab === 6">
                             <div class="p-5.5">
                                 <div class="mb-6 flex items-center gap-4 border-b border-slate-100 pb-5 dark:border-slate-800">
                                     <div class="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-[#0d4c8f] text-[22px] font-bold text-white" x-text="setData.profile.initials"></div>
@@ -8672,6 +8817,21 @@ $setTabs = ['School Year & Terms', 'Enrollment Periods', 'Requirements', 'Notifi
                             <button @click="setActivateOf = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">Cancel</button>
                             <button @click="setActivate()" :disabled="setBusy" :class="setBusy ? 'opacity-50' : ''" class="rounded-lg border-none bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white">Make active</button>
                         </div>
+                    </div>
+                </div>
+
+                {{-- Settings: onsite appointment date --}}
+                <div x-show="onsiteDateOpen" x-cloak @click="onsiteDateOpen = false" class="fixed inset-0 z-[240] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
+                    <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800"><div class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="onsiteDateEditing ? 'Edit appointment date' : 'Add appointment date'"></div><div class="mt-0.5 text-[11.5px] text-slate-400">Changes are audited and do not move existing appointments.</div></div>
+                        <div class="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
+                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Date</span><input type="date" x-model="onsiteDateForm.date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Capacity override <span class="font-normal text-slate-400">(optional)</span></span><input type="number" min="1" x-model="onsiteDateForm.max_capacity" placeholder="Use daily capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Availability</span><select x-model="onsiteDateForm.status" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>
+                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Internal note</span><input x-model="onsiteDateForm.note" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                            <label class="sm:col-span-2"><span class="mb-1 block text-[11px] font-semibold text-slate-500">Reason <span class="font-normal text-slate-400">(at least 10 characters)</span></span><textarea x-model="onsiteDateForm.reason" rows="2" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea></label>
+                        </div>
+                        <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800"><button @click="onsiteDateOpen = false" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">Cancel</button><button @click="setSaveOnsiteDate()" :disabled="setBusy || !onsiteDateForm.date || onsiteDateForm.reason.trim().length < 10" class="rounded-lg bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-50">Save date</button></div>
                     </div>
                 </div>
 

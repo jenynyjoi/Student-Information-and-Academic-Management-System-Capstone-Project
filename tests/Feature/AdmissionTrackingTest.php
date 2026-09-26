@@ -75,7 +75,18 @@ class AdmissionTrackingTest extends TestCase
         $this->get('/apply-now/track')
             ->assertOk()
             ->assertSee('Application Tracking Portal')
-            ->assertSee('Continue with Google');
+            ->assertSee('Continue with Google')
+            ->assertSee('return=tracking');
+    }
+
+    public function test_google_sign_in_returns_the_applicant_to_tracking_when_started_there(): void
+    {
+        $this->withSession(['admission_google_return_to_tracking' => true])
+            ->get('/apply-now/auth/google/callback?error=access_denied')
+            ->assertRedirect('/apply-now/track');
+
+        $this->get('/apply-now/auth/google/callback?error=access_denied')
+            ->assertRedirect('/apply-now');
     }
 
     public function test_a_signed_in_applicant_with_nothing_on_file_is_told_so(): void

@@ -11,9 +11,10 @@
             hasDraft: @json($hasDraft),
             googleConfigured: @json($googleConfigured),
             urls: {
-                googleRedirect: @json(route('admission.google.redirect')),
+                googleRedirect: @json(route('admission.google.redirect', ['return' => 'tracking'])),
                 logout: @json(route('admission.logout')),
                 applyNow: @json(route('apply.now')),
+                track: @json(route('admission.track')),
                 landing: @json(route('school.landing')),
                 documents: @json(route('admission.documents.upload')),
                 affidavit: @json(route('admission.documents.affidavit')),
@@ -137,7 +138,7 @@
                     </button>
                     <div x-show="profileMenuOpen" x-cloak @click.outside="profileMenuOpen = false" x-transition class="absolute right-0 top-[calc(100%+8px)] z-20 flex w-55 flex-col rounded-xl border border-[#eef1f4] bg-white p-2 shadow-[0_12px_30px_rgba(13,47,82,.18)]">
                         <div class="mb-1 border-b border-[#f0f2f4] px-3 py-2.5 text-xs text-[#8a95a3]">Signed in as<br><strong class="text-[#0D2530]" x-text="identity.email"></strong></div>
-                        <a :href="urls.applyNow" class="rounded-lg px-3 py-2.5 text-[13.5px] text-[#334153] hover:bg-[#f7f9fb]">My Application</a>
+                        <a :href="urls.track" class="rounded-lg px-3 py-2.5 text-[13.5px] text-[#334153] hover:bg-[#f7f9fb]">My Application Status</a>
                         <a :href="urls.landing" class="rounded-lg px-3 py-2.5 text-[13.5px] text-[#334153] hover:bg-[#f7f9fb]">Back to Website</a>
                         <button @click="signOut()" class="rounded-lg px-3 py-2.5 text-left text-[13.5px] text-[#d64545] hover:bg-[#fdf5f5]">Sign Out</button>
                     </div>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\PromotionRollover;
 use App\Support\SchoolCalendar;
+use App\Support\OnsiteScheduler;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -54,6 +55,9 @@ class SchoolYear extends Model
             'term_2_ends_on' => 'date',
             'eosy_starts_on' => 'date',
             'eosy_ends_on' => 'date',
+            'onsite_starts_on' => 'date',
+            'onsite_ends_on' => 'date',
+            'onsite_daily_capacity' => 'integer',
         ];
     }
 
@@ -65,8 +69,14 @@ class SchoolYear extends Model
      */
     protected static function booted(): void
     {
-        static::saved(fn () => SchoolCalendar::forget());
-        static::deleted(fn () => SchoolCalendar::forget());
+        static::saved(function (): void {
+            SchoolCalendar::forget();
+            OnsiteScheduler::forgetCalendar();
+        });
+        static::deleted(function (): void {
+            SchoolCalendar::forget();
+            OnsiteScheduler::forgetCalendar();
+        });
     }
 
     public function periods(): HasMany

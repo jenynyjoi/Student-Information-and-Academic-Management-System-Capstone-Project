@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\DocumentRequirement;
 use App\Models\EnrollmentPeriod;
 use App\Models\NotificationSetting;
+use App\Models\OnsiteAvailability;
 use App\Models\SchoolYear;
 use App\Support\SchoolCalendar;
 use App\Support\SettingsPresenter;
@@ -320,6 +321,119 @@ class SettingsController extends Controller
         );
 
         return $this->fresh($setting->label().' turned '.($setting->enabled ? 'on' : 'off').'.');
+    }
+
+    /* ---------------- Onsite admission scheduling ---------------- */
+
+    public function saveOnsiteSchedule(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'academic_year' => ['required', 'string', 'exists:school_years,academic_year'],
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+            'daily_capacity' => ['required', 'integer', 'min:1', 'max:10000'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+        ]);
+
+        $year = SchoolYear::where('academic_year', $validated['academic_year'])->firstOrFail();
+        $before = [
+            'period_start' => $year->onsite_starts_on?->toDateString(),
+            'period_end' => $year->onsite_ends_on?->toDateString(),
+            'daily_capacity' => $year->onsite_daily_capacity,
+        ];
+        $after = [
+            'period_start' => $validated['period_start'] ?? null,
+            'period_end' => $validated['period_end'] ?? null,
+            'daily_capacity' => (int) $validated['daily_capacity'],
+        ];
+        $year->forceFill([
+            'onsite_starts_on' => $after['period_start'],
+            'onsite_ends_on' => $after['period_end'],
+            'onsite_daily_capacity' => $after['daily_capacity'],
+            'updated_by' => $request->user()->id,
+        ])->save();
+
+        AuditLog::record(
+            'Onsite schedule settings changed: '.json_encode(['previous' => $before, 'new' => $after]).' — Reason: '.$validated['reason'],
+            'Settings — Onsite Scheduling',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('Onsite scheduling settings saved.');
+    }
+
+    public function addOnsiteDate(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'academic_year' => ['required', 'string', 'exists:school_years,academic_year'],
+            'date' => ['required', 'date'],
+            'max_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'status' => ['required', Rule::in(array_keys(OnsiteAvailability::STATUSES))],
+            'note' => ['nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+        ]);
+
+        $row = OnsiteAvailability::create([
+            ...collect($validated)->except('reason')->all(),
+            'created_by' => $request->user()->id,
+            'updated_by' => $request->user()->id,
+        ]);
+        AuditLog::record(
+            'Onsite date '.$row->date->toDateString().' added: '.json_encode($row->only(['academic_year', 'date', 'max_capacity', 'status', 'note'])).' — Reason: '.$validated['reason'],
+            'Settings — Onsite Scheduling',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('Onsite appointment date added.');
+    }
+
+    public function updateOnsiteDate(Request $request, OnsiteAvailability $availability): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date'],
+            'max_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'status' => ['required', Rule::in(array_keys(OnsiteAvailability::STATUSES))],
+            'note' => ['nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+        ]);
+        $before = $availability->only(['date', 'max_capacity', 'status', 'note']);
+        $availability->forceFill([
+            'date' => $validated['date'],
+            'max_capacity' => $validated['max_capacity'] ?? null,
+            'status' => $validated['status'],
+            'note' => $validated['note'] ?? null,
+            'updated_by' => $request->user()->id,
+        ])->save();
+        AuditLog::record(
+            'Onsite date updated: '.json_encode(['previous' => $before, 'new' => $availability->only(['date', 'max_capacity', 'status', 'note'])]).' — Reason: '.$validated['reason'],
+            'Settings — Onsite Scheduling',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('Onsite appointment date updated.');
+    }
+
+    public function deleteOnsiteDate(Request $request, OnsiteAvailability $availability): JsonResponse
+    {
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
+        $snapshot = $availability->only(['academic_year', 'date', 'max_capacity', 'status', 'note']);
+        $booked = \App\Models\AdmissionApplication::whereDate('onsite_scheduled_at', $availability->date)
+            ->whereNotIn('review_status', ['rejected', 'expired'])->count();
+        if ($booked > 0) {
+            throw ValidationException::withMessages(['date' => 'A date with completed or active appointments cannot be removed. Mark it unavailable instead.']);
+        }
+        $availability->delete();
+        AuditLog::record(
+            'Onsite date removed: '.json_encode($snapshot).' — Reason: '.$validated['reason'],
+            'Settings — Onsite Scheduling',
+            'settings',
+            'warning',
+        );
+
+        return $this->fresh('Onsite appointment date removed.');
     }
 
     /* ---------------- My profile ---------------- */

@@ -6,6 +6,7 @@ use App\Http\Controllers\Registrar\RegistrarPortalController;
 use App\Models\DocumentRequirement;
 use App\Models\EnrollmentPeriod;
 use App\Models\NotificationSetting;
+use App\Models\OnsiteAvailability;
 use App\Models\SchoolYear;
 use App\Models\User;
 
@@ -70,6 +71,7 @@ final class SettingsPresenter
 
             'requirements' => self::requirements(),
             'notifications' => self::notifications(),
+            'onsite' => self::onsite($active),
             'profile' => self::profile($viewer),
 
             // Senior High is the only band that runs terms, and that is derived
@@ -114,6 +116,7 @@ final class SettingsPresenter
                 'never_configurable' => self::neverConfigurable(),
             ],
             'notifications' => self::notificationCatalog([]),
+            'onsite' => self::onsite(null, false),
             'profile' => self::profile(null),
             'term_based_grades' => array_values((array) config('mmsc.academic_terms.term_based_grades', [])),
         ];
@@ -251,6 +254,57 @@ final class SettingsPresenter
         return self::notificationCatalog(
             NotificationSetting::query()->pluck('enabled', 'setting_key')->all()
         );
+    }
+
+    /** @return array<string, mixed> */
+    private static function onsite(?SchoolYear $schoolYear = null, bool $query = true): array
+    {
+        $year = $schoolYear?->academic_year ?? (string) config('mmsc.academic_year', '');
+        $dailyCapacity = (int) ($schoolYear?->onsite_daily_capacity ?: config('mmsc.admission.onsite_scheduling.max_per_day', 0));
+
+        $availability = $query
+            ? OnsiteAvailability::query()->where('academic_year', $year)->orderBy('date')->get()
+            : collect();
+        $bookedByDate = $query
+            ? \App\Models\AdmissionApplication::query()
+                ->whereNotNull('onsite_scheduled_at')
+                ->whereNotIn('review_status', ['rejected', 'expired'])
+                ->pluck('onsite_scheduled_at')
+                ->countBy(fn ($date) => \Carbon\CarbonImmutable::parse($date)->toDateString())
+            : collect();
+
+        $rows = $availability
+            ->map(function (OnsiteAvailability $availability) use ($dailyCapacity, $bookedByDate): array {
+                $booked = $bookedByDate[$availability->date->toDateString()] ?? 0;
+                $max = $availability->max_capacity ?: $dailyCapacity;
+                $fullyBooked = $booked >= $max;
+
+                return [
+                    'id' => $availability->id,
+                    'date' => $availability->date->toDateString(),
+                    'date_label' => $availability->date->format('F j, Y'),
+                    'max_capacity' => $max,
+                    'booked' => $booked,
+                    'remaining' => max(0, $max - $booked),
+                    'status' => $availability->status,
+                    'status_label' => $fullyBooked ? 'Fully Booked' : $availability->statusLabel(),
+                    'note' => $availability->note,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'academic_year' => $year,
+            'daily_capacity' => $dailyCapacity,
+            'period_start' => $schoolYear?->onsite_starts_on?->toDateString() ?? ($rows[0]['date'] ?? ''),
+            'period_end' => $schoolYear?->onsite_ends_on?->toDateString() ?? ($rows[count($rows) - 1]['date'] ?? ''),
+            'rows' => $rows,
+            'statuses' => collect(OnsiteAvailability::STATUSES)
+                ->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])
+                ->values()
+                ->all(),
+        ];
     }
 
     /**

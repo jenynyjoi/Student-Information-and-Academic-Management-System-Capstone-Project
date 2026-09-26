@@ -259,6 +259,10 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         Route::delete('/requirements/{requirement}', [SettingsController::class, 'deleteRequirement'])->name('requirements.delete');
 
         Route::post('/notifications', [SettingsController::class, 'saveNotification'])->name('notifications.save');
+        Route::post('/onsite', [SettingsController::class, 'saveOnsiteSchedule'])->name('onsite.save');
+        Route::post('/onsite/dates', [SettingsController::class, 'addOnsiteDate'])->name('onsite.dates.store');
+        Route::patch('/onsite/dates/{availability}', [SettingsController::class, 'updateOnsiteDate'])->name('onsite.dates.update');
+        Route::delete('/onsite/dates/{availability}', [SettingsController::class, 'deleteOnsiteDate'])->name('onsite.dates.delete');
         Route::post('/password', [SettingsController::class, 'updatePassword'])->name('password');
     });
 

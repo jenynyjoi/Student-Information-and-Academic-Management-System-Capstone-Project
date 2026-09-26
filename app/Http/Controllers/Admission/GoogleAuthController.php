@@ -11,11 +11,19 @@ use Throwable;
 
 class GoogleAuthController extends Controller
 {
-    public function redirect(): RedirectResponse
+    private const TRACKING_RETURN_KEY = 'admission_google_return_to_tracking';
+
+    public function redirect(Request $request): RedirectResponse
     {
+        if ($request->query('return') === 'tracking') {
+            $request->session()->put(self::TRACKING_RETURN_KEY, true);
+        } else {
+            $request->session()->forget(self::TRACKING_RETURN_KEY);
+        }
+
         if (! config('services.google.client_id')) {
             return redirect()
-                ->route('apply.now')
+                ->route($request->query('return') === 'tracking' ? 'admission.track' : 'apply.now')
                 ->withErrors(['google' => 'Google sign-in is not configured yet. Please contact the Registrar\'s Office.']);
         }
 
@@ -26,8 +34,11 @@ class GoogleAuthController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
+        $returnToTracking = $request->session()->pull(self::TRACKING_RETURN_KEY, false) === true;
+        $destination = $returnToTracking ? 'admission.track' : 'apply.now';
+
         if ($request->filled('error')) {
-            return redirect()->route('apply.now')
+            return redirect()->route($destination)
                 ->withErrors(['google' => 'Google sign-in was cancelled.']);
         }
 
@@ -36,12 +47,12 @@ class GoogleAuthController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return redirect()->route('apply.now')
+            return redirect()->route($destination)
                 ->withErrors(['google' => 'We could not complete Google sign-in. Please try again.']);
         }
 
         if (! $googleUser->getId() || ! $googleUser->getEmail()) {
-            return redirect()->route('apply.now')
+            return redirect()->route($destination)
                 ->withErrors(['google' => 'Google did not return an email address for this account.']);
         }
 
@@ -55,7 +66,7 @@ class GoogleAuthController extends Controller
             'avatar' => $googleUser->getAvatar(),
         ]);
 
-        return redirect()->route('apply.now');
+        return redirect()->route($destination);
     }
 
     public function logout(Request $request): RedirectResponse

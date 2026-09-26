@@ -343,6 +343,13 @@ class AdmissionApplication extends Model
                 continue;
             }
 
+            // Subsidy paperwork is tied to the applicant's declaration, not
+            // to a school-wide requirement row. A voucher rule in Settings
+            // must never make a NON-VOUCHER applicant owe a voucher document.
+            if (in_array($key, ['esc', 'voucher'], true) && ! in_array($key, $keys, true)) {
+                continue;
+            }
+
             if ($required && ! in_array($key, $keys, true)) {
                 $keys[] = $key;
             }

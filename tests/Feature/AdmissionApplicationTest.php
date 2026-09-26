@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Models\DocumentRequirement;
 use App\Support\PdfRenderer;
+use App\Support\SchoolCalendar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -380,6 +382,24 @@ class AdmissionApplicationTest extends TestCase
         ]);
         $voucherDoc = collect($qva->documentChecklist())->firstWhere('key', 'voucher');
         $this->assertTrue($voucherDoc['required']);
+    }
+
+    public function test_configured_subsidy_requirements_do_not_apply_to_non_subsidy_applicants(): void
+    {
+        DocumentRequirement::create(['doc_key' => 'esc', 'is_required' => true]);
+        DocumentRequirement::create(['doc_key' => 'voucher', 'is_required' => true]);
+        SchoolCalendar::forget();
+
+        $application = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'voucher_status' => 'no',
+        ]);
+
+        $keys = collect($application->documentChecklist())->pluck('key')->all();
+
+        $this->assertNotContains('esc', $keys);
+        $this->assertNotContains('voucher', $keys);
     }
 
     public function test_deferring_the_report_card_marks_the_application_provisional(): void

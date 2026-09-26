@@ -35,11 +35,13 @@
 }
 
 .nsb::-webkit-scrollbar {
+    width: 0;
+    height: 0;
     display: none;
 }
 .nsb {
     -ms-overflow-style: none;
-    scrollbar-width: none;
+    scrollbar-width: none !important;
 }
 
 @theme {

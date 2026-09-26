@@ -1,5 +1,6 @@
 <x-layout title="Online Admission Application — myMMSC Portal" body-class="font-body">
     <x-slot:head>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@600;700;800;900&family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </x-slot:head>
 
     {{-- Server state is handed to Alpine through a factory function, never inline in an
@@ -17,6 +18,7 @@
                 toFollow: @json(route('admission.documents.to-follow')),
                 affidavit: @json(route('admission.documents.affidavit')),
                 submit: @json(route('admission.submit')),
+                track: @json(route('admission.track')),
             },
         };
 
@@ -51,6 +53,8 @@
             if (!fields.siblings || !fields.siblings.length) fields.siblings = [{ name: '', grade: '' }];
 
             const NATIONALITIES = ['Filipino', 'American', 'Australian', 'Canadian', 'Chinese', 'Indian', 'Japanese', 'Korean', 'Singaporean'];
+            const KNOWN_RELIGIONS = ['Roman Catholic', 'Christian / Born Again', 'Iglesia ni Cristo', 'Islam'];
+            const hasKnownReligion = KNOWN_RELIGIONS.includes(fields.religion);
 
             // Resolved up-front rather than in init() so the correct gate paints first.
             const isReturningLink = window.location.hash === '#returning';
@@ -65,6 +69,8 @@
                 options: boot.options,
 
                 f: fields,
+                religionChoice: hasKnownReligion ? fields.religion : (fields.religion ? 'other' : ''),
+                customReligion: hasKnownReligion ? '' : fields.religion,
                 docs: (app && app.documents) || [],
                 referenceCode: (app && app.reference_code) || '',
                 submitted: !!(app && app.submitted_at),
@@ -98,6 +104,7 @@
                 // reached directly via a #returning link and skips Google sign-in.
                 gate: initialGate,
                 profileMenuOpen: false,
+                navigationError: '',
                 step: app ? Math.min(app.submitted_at ? 3 : (app.current_step || 0), 3) : 0,
                 saving: false,
                 errors: {},
@@ -143,15 +150,6 @@
                 get showVoucherType() { return this.f.voucher_status !== 'no' },
                 get isTransferee() { return this.f.applicant_type === 'transferee' },
                 get isNewApplicant() { return this.f.applicant_type && this.f.applicant_type !== 'transferee' },
-                get lastGradeOptions() {
-                    const ranges = {
-                        elem: [1, 6],
-                        jhs: [7, 10],
-                        shs: [11, 12],
-                    };
-                    const range = ranges[this.f.grade_level];
-                    return range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => 'Grade ' + (range[0] + i)) : [];
-                },
                 get fullName() { return [this.f.first_name, this.f.middle_name, this.f.last_name, this.f.suffix].filter(Boolean).join(' ') },
                 get stepHint() { return 'Step ' + (this.step + 1) + ' of 4' },
                 get canContinueGate() { return !!this.f.filler_type },
@@ -276,6 +274,22 @@
                     if (result) this.gate = 'form';
                 },
 
+                openApplicationStatus() {
+                    if (!this.submitted) {
+                        this.navigationError = 'Please complete and submit your application first before viewing your Application Status.';
+                        this.profileMenuOpen = false;
+                        return;
+                    }
+
+                    window.location.href = this.urls.track;
+                },
+
+                onReligionChoiceChange() {
+                    this.f.religion = this.religionChoice === 'other'
+                        ? this.customReligion.trim()
+                        : this.religionChoice;
+                },
+
                 // ---- documents ----
                 async uploadDocument(docKey, files) {
                     if (!files || !files[0]) return;
@@ -386,7 +400,7 @@
             <a href="{{ route('school.landing') }}" class="flex items-center gap-2.5 sm:gap-3">
                 <x-mmsc-logo class="h-8 w-8 sm:h-9 sm:w-9" />
                 <div>
-                    <div class="text-[8.5px] font-semibold uppercase tracking-[.1em] text-[#8a95a3] sm:text-[9.5px] sm:tracking-[.12em]">My Messiah School of Cavite</div>
+                    <div class="text-[8.5px] font-semibold uppercase tracking-widest text-[#8a95a3] sm:text-[9.5px] sm:tracking-[.12em]">My Messiah School of Cavite</div>
                     <div class="font-serif text-sm font-bold text-[#0D2530] sm:text-[15px]">Online Admissions</div>
                 </div>
             </a>
@@ -394,13 +408,12 @@
             <div x-show="gate !== 'login' && identity?.email" class="relative">
                 <button type="button" @click="profileMenuOpen = !profileMenuOpen" class="flex items-center gap-2 rounded-full border-[1.5px] border-[#e0e2e6] bg-white py-1 pl-1 pr-2.5 sm:gap-2.5 sm:py-1.5 sm:pl-1.5 sm:pr-3.5">
                     <div class="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-mmsc-blue text-xs font-bold text-white sm:h-8 sm:w-8 sm:text-[13px]" x-text="(identity?.email || '').slice(0, 2).toUpperCase()"></div>
-                    <div class="max-w-[110px] overflow-hidden text-ellipsis whitespace-nowrap text-left text-xs font-bold text-[#334153] sm:max-w-[220px] sm:text-[12.5px]" x-text="identity?.email"></div>
+                    <div class="max-w-27.5 overflow-hidden text-ellipsis whitespace-nowrap text-left text-xs font-bold text-[#334153] sm:max-w-55 sm:text-[12.5px]" x-text="identity?.email"></div>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="flex-none" :style="'transform:' + (profileMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)')"><path d="M6 9l6 6 6-6" stroke="#697585" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
                 <div x-show="profileMenuOpen" @click.outside="profileMenuOpen = false" x-transition x-cloak class="absolute right-0 top-[calc(100%+8px)] z-50 flex w-52 flex-col gap-0.5 rounded-xl border border-[#eef1f4] bg-white p-2 shadow-[0_12px_30px_rgba(13,47,82,.18)] sm:w-56">
                     <div class="mb-1 border-b border-[#f0f2f4] px-3 py-2.5 text-xs text-[#8a95a3]">Signed in as<br><strong class="text-[#0D2530]" x-text="identity?.email"></strong></div>
-                    <a href="{{ route('portal.login') }}" class="rounded-lg px-3 py-2.5 text-[13.5px] text-[#334153]">Portal Dashboard</a>
-                    <a href="#" class="rounded-lg px-3 py-2.5 text-[13.5px] text-[#334153]">My Application Status</a>
+                    <button type="button" @click="openApplicationStatus()" class="rounded-lg px-3 py-2.5 text-left text-[13.5px] text-[#334153] hover:bg-[#f7f9fb]">My Application Status</button>
                     <form method="POST" action="{{ route('admission.logout') }}">
                         @csrf
                         <button type="submit" class="w-full rounded-lg px-3 py-2.5 text-left text-[13.5px] text-[#d64545]">Sign Out</button>
@@ -607,7 +620,7 @@
 
                             <div class="flex flex-col gap-2 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Program Level <span class="text-[#d64545]">*</span></label>
-                                <select x-model="f.grade_level" @change="if (f.last_grade_completed && !lastGradeOptions.includes(f.last_grade_completed)) f.last_grade_completed = ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
+                                <select x-model="f.grade_level" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
                                     <option value="">— Select Program Level —</option>
                                     <option value="elem">Elementary (Grade 1)</option>
                                     <option value="jhs">Junior High School (Grade 7)</option>
@@ -663,7 +676,7 @@
                                         <label class="text-xs font-semibold text-[#334153]">Last Grade/Level Completed <span class="text-[#d64545]">*</span></label>
                                         <select x-model="f.last_grade_completed" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select Grade Level —</option>
-                                                    <template x-for="grade in lastGradeOptions" :key="grade"><option :value="grade" x-text="grade"></option></template>
+                                            <option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option>
                                         </select>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
@@ -717,8 +730,8 @@
                                         </select>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
-                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="text-[#d64545]">*</span></label>
-                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" required inputmode="numeric" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="font-medium text-[#8a95a3]">(if available)</span></label>
+                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     </div>
                                 </div>
                             </div>
@@ -810,7 +823,18 @@
                             </div>
 
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Religion</label><select x-model="f.religion" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"><option value="">— Select —</option><option>Roman Catholic</option><option>Christian / Born Again</option><option>Iglesia ni Cristo</option><option>Islam</option><option>Other</option></select></div>
+                                <div class="flex min-w-0 flex-col gap-1.5">
+                                    <label class="text-xs font-semibold text-[#334153]">Religion</label>
+                                    <select x-model="religionChoice" @change="onReligionChoiceChange()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <option value="">— Select —</option>
+                                        <option value="Roman Catholic">Roman Catholic</option>
+                                        <option value="Christian / Born Again">Christian / Born Again</option>
+                                        <option value="Iglesia ni Cristo">Iglesia ni Cristo</option>
+                                        <option value="Islam">Islam</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                    <input x-show="religionChoice === 'other'" x-cloak type="text" maxlength="60" placeholder="Please specify your religion" x-model="customReligion" @input="f.religion = customReligion.trim()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                </div>
                                 <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Mother tongue</label><select x-model="f.mother_tongue" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"><option value="">— Select —</option><option>Tagalog</option><option>English</option><option>Cebuano / Bisaya</option><option>Ilocano</option><option>Hiligaynon</option><option>Bicolano</option><option>Waray</option><option>Kapampangan</option><option>Pangasinan</option><option>Other</option></select></div>
                             </div>
 
@@ -829,13 +853,14 @@
                                 <div class="text-[13px] font-bold text-[#0D2530]">Current Home Address <span class="text-[#d64545]">*</span></div>
                                 <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">House No. / Street / Subdivision <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. 123 Mabini St., Green Meadows Subd." x-model="f.address_street" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Barangay <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Barangay San Isidro" x-model="f.address_barangay" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Barangay <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. San Isidro" x-model="f.address_barangay" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                     <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Province <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Cavite" x-model="f.address_province" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 </div>
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">City / Municipality <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Dasmariñas" x-model="f.address_city" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                     <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Zip Code</label><input type="text" placeholder="e.g. 4114" x-model="f.address_zip" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 </div>
+                                
                                 <div class="flex flex-col gap-1.5 sm:max-w-[280px]"><label class="text-xs font-semibold text-[#334153]">Telephone No. <span class="font-medium text-[#8a95a3]">(optional)</span></label><input type="tel" placeholder="e.g. (046) 000-0000" x-model="f.telephone_no" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                             </div>
                         </div>
@@ -1260,6 +1285,14 @@
 
                 </div>
             </div>
+
+        <div x-show="navigationError" x-cloak @keydown.escape.window="navigationError = ''" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#0d2530]/35 px-5" role="dialog" aria-modal="true" aria-labelledby="navigation-error-title">
+            <div @click.outside="navigationError = ''" class="w-full max-w-[420px] rounded-2xl bg-white p-6 shadow-[0_18px_50px_rgba(13,37,48,.22)]">
+                <h2 id="navigation-error-title" class="font-serif text-xl font-bold text-[#0D2530]">Application not complete</h2>
+                <p class="mt-2 text-[13.5px] leading-relaxed text-[#697585]" x-text="navigationError"></p>
+                <button type="button" @click="navigationError = ''" class="mt-5 w-full rounded-[9px] bg-mmsc-blue py-3 text-sm font-bold text-white">Continue Application</button>
+            </div>
+        </div>
 
         <footer class="mt-5 border-t border-[#e3e7eb] bg-white px-12 py-7 text-xs text-[#8a95a3]">
             <div class="mx-auto flex max-w-[1146px] flex-wrap items-center justify-between gap-4">
