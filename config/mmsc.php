@@ -192,28 +192,25 @@ return [
 
         /*
         | Onsite verification scheduling. A submitted application is offered
-        | a submission window that opens `buffer_days` calendar days after
-        | approval — families need lead time to prepare originals — and
-        | spans `window_operational_days` operational days from there. Each
-        | day is capped so the Registrar's desk is never overbooked.
-        | `operating_days` uses ISO weekday numbers (1 = Monday … 5 = Friday).
+        | an automatic appointment at the earliest configured date at least
+        | `buffer_days` calendar days away. Only explicitly configured dates
+        | are eligible. `operating_days` uses ISO weekday numbers
+        | (1 = Monday … 4 = Thursday) unless a Registrar overrides a date.
         | Blackout dates (holidays, Registrar closures) live in the
         | `school_calendar_dates` table, managed by the Registrar.
         |
-        | The window opens exactly on the `buffer_days` mark — that day is
-        | rolled forward only if it itself falls on a weekend/holiday, never
-        | pushed out further. Example: approved Friday Aug 14, 2026 — 7 days
-        | out is Friday Aug 21, already an operational day, so the window
-        | opens there. With `window_operational_days` = 3, the window then
-        | spans Aug 21 (day 1), Aug 24 (day 2, skipping the weekend), and
-        | Aug 25 (day 3) — three operational days the family may come in on.
+        | The buffer is a fixed earliest-allowed date, not a bookable date.
+        | The system selects the first configured operational date on or after
+        | that floor. Families receive one assigned date and may request one
+        | of the next `applicant_date_choices` configured dates if they cannot
+        | attend.
         */
         'onsite_scheduling' => [
-            'operating_days' => [1, 2, 3, 4, 5],
+            'operating_days' => [1, 2, 3, 4],
             'operating_hours' => ['start' => '07:00', 'end' => '17:00'],
-            'max_per_day' => env('MMSC_ONSITE_MAX_PER_DAY', 50),
+            'max_per_day' => env('MMSC_ONSITE_MAX_PER_DAY', 20),
             'buffer_days' => env('MMSC_ONSITE_BUFFER_DAYS', 7),
-            'window_operational_days' => env('MMSC_ONSITE_WINDOW_OPERATIONAL_DAYS', 3),
+            'applicant_date_choices' => 3,
 
             // Prefilled into the "Instructions to the applicant" field when
             // scheduling; the Registrar may edit it per applicant, or restore
@@ -1567,6 +1564,20 @@ return [
 
     'backup' => [
         'encrypt' => env('MMSC_BACKUP_ENCRYPT', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | System administrator notifications
+    |--------------------------------------------------------------------------
+    |
+    | Operational alerts go to the system administrator, separately from the
+    | public contact inbox and the mail account used to send application mail.
+    |
+    */
+
+    'system' => [
+        'admin_email' => env('MMSC_SYSTEM_ADMIN_EMAIL', 'mmsc.isdev@gmail.com'),
     ],
 
     /*

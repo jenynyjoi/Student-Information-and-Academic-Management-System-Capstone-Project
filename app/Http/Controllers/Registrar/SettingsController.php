@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Registrar;
 
 use App\Http\Controllers\Account\AccountSecurityController;
 use App\Http\Controllers\Controller;
+use App\Models\AdmissionApplication;
 use App\Models\AuditLog;
 use App\Models\DocumentRequirement;
 use App\Models\EnrollmentPeriod;
 use App\Models\NotificationSetting;
 use App\Models\OnsiteAvailability;
+use App\Models\SchoolCalendarDate;
 use App\Models\SchoolYear;
+use App\Support\PasswordChangeNotifier;
 use App\Support\SchoolCalendar;
 use App\Support\SettingsPresenter;
+use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -332,6 +337,10 @@ class SettingsController extends Controller
             'period_start' => ['nullable', 'date'],
             'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
             'daily_capacity' => ['required', 'integer', 'min:1', 'max:10000'],
+            'working_days' => ['required', 'array', 'min:1'],
+            'working_days.*' => ['required', 'integer', 'between:1,7', 'distinct'],
+            'lead_days' => ['required', 'integer', 'min:0', 'max:90'],
+            'date_choices' => ['required', 'integer', 'min:1', 'max:10'],
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
 
@@ -340,16 +349,25 @@ class SettingsController extends Controller
             'period_start' => $year->onsite_starts_on?->toDateString(),
             'period_end' => $year->onsite_ends_on?->toDateString(),
             'daily_capacity' => $year->onsite_daily_capacity,
+            'working_days' => $year->onsite_working_days ?? config('mmsc.admission.onsite_scheduling.operating_days'),
+            'lead_days' => $year->onsite_min_lead_days,
+            'date_choices' => $year->onsite_date_choices,
         ];
         $after = [
             'period_start' => $validated['period_start'] ?? null,
             'period_end' => $validated['period_end'] ?? null,
             'daily_capacity' => (int) $validated['daily_capacity'],
+            'working_days' => array_values(array_map('intval', $validated['working_days'])),
+            'lead_days' => (int) $validated['lead_days'],
+            'date_choices' => (int) $validated['date_choices'],
         ];
         $year->forceFill([
             'onsite_starts_on' => $after['period_start'],
             'onsite_ends_on' => $after['period_end'],
             'onsite_daily_capacity' => $after['daily_capacity'],
+            'onsite_working_days' => $after['working_days'],
+            'onsite_min_lead_days' => $after['lead_days'],
+            'onsite_date_choices' => $after['date_choices'],
             'updated_by' => $request->user()->id,
         ])->save();
 
@@ -367,13 +385,28 @@ class SettingsController extends Controller
     {
         $validated = $request->validate([
             'academic_year' => ['required', 'string', 'exists:school_years,academic_year'],
-            'date' => ['required', 'date'],
+            'date' => [
+                'required',
+                'date',
+                function (string $attribute, mixed $value, Closure $fail) use ($request): void {
+                    $exists = OnsiteAvailability::query()
+                        ->where('academic_year', $request->input('academic_year'))
+                        ->whereDate('date', $value)
+                        ->exists();
+                    if ($exists) {
+                        $fail('This appointment date is already configured for the school year.');
+                    }
+                },
+            ],
             'max_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'status' => ['required', Rule::in(array_keys(OnsiteAvailability::STATUSES))],
+            'working_day_override' => ['required', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
 
+        $year = SchoolYear::where('academic_year', $validated['academic_year'])->firstOrFail();
+        $this->validateOnsiteDate($year, $validated['date'], (bool) $validated['working_day_override']);
         $row = OnsiteAvailability::create([
             ...collect($validated)->except('reason')->all(),
             'created_by' => $request->user()->id,
@@ -392,20 +425,46 @@ class SettingsController extends Controller
     public function updateOnsiteDate(Request $request, OnsiteAvailability $availability): JsonResponse
     {
         $validated = $request->validate([
-            'date' => ['required', 'date'],
+            'date' => [
+                'required',
+                'date',
+                function (string $attribute, mixed $value, Closure $fail) use ($availability): void {
+                    $exists = OnsiteAvailability::query()
+                        ->where('academic_year', $availability->academic_year)
+                        ->whereDate('date', $value)
+                        ->whereKeyNot($availability->id)
+                        ->exists();
+                    if ($exists) {
+                        $fail('This appointment date is already configured for the school year.');
+                    }
+                },
+            ],
             'max_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'status' => ['required', Rule::in(array_keys(OnsiteAvailability::STATUSES))],
+            'working_day_override' => ['required', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
-        $before = $availability->only(['date', 'max_capacity', 'status', 'note']);
-        $availability->forceFill([
-            'date' => $validated['date'],
-            'max_capacity' => $validated['max_capacity'] ?? null,
-            'status' => $validated['status'],
-            'note' => $validated['note'] ?? null,
-            'updated_by' => $request->user()->id,
-        ])->save();
+        [$before, $availability] = DB::transaction(function () use ($availability, $validated, $request) {
+            $availability = OnsiteAvailability::query()
+                ->whereKey($availability->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $year = SchoolYear::where('academic_year', $availability->academic_year)->firstOrFail();
+            $this->validateOnsiteDate($year, $validated['date'], (bool) $validated['working_day_override']);
+            $before = $availability->only(['date', 'max_capacity', 'status', 'note']);
+            $availability->forceFill([
+                'date' => $validated['date'],
+                'max_capacity' => $validated['max_capacity'] ?? null,
+                'status' => $validated['status'],
+                'working_day_override' => (bool) $validated['working_day_override'],
+                'note' => $validated['note'] ?? null,
+                'updated_by' => $request->user()->id,
+            ])->save();
+
+            return [$before, $availability];
+        }, 3);
+
         AuditLog::record(
             'Onsite date updated: '.json_encode(['previous' => $before, 'new' => $availability->only(['date', 'max_capacity', 'status', 'note'])]).' — Reason: '.$validated['reason'],
             'Settings — Onsite Scheduling',
@@ -416,18 +475,54 @@ class SettingsController extends Controller
         return $this->fresh('Onsite appointment date updated.');
     }
 
+    private function validateOnsiteDate(SchoolYear $year, string $date, bool $workingDayOverride): void
+    {
+        $day = CarbonImmutable::parse($date);
+        if (($year->onsite_starts_on && $day->lt($year->onsite_starts_on->startOfDay()))
+            || ($year->onsite_ends_on && $day->gt($year->onsite_ends_on->endOfDay()))) {
+            throw ValidationException::withMessages(['date' => 'The appointment date must fall within the configured scheduling period.']);
+        }
+
+        $workingDays = array_map('intval', $year->onsite_working_days
+            ?? (array) config('mmsc.admission.onsite_scheduling.operating_days', []));
+        if (! $workingDayOverride && ! in_array($day->dayOfWeekIso, $workingDays, true)) {
+            throw ValidationException::withMessages(['date' => 'That date is outside the working-day rule. Explicitly override the rule to use it.']);
+        }
+
+        $blocked = SchoolCalendarDate::query()
+            ->whereIn('type', SchoolCalendarDate::BLOCKING_TYPES)
+            ->whereDate('date', '<=', $day->toDateString())
+            ->whereRaw('COALESCE(ends_on, date) >= ?', [$day->toDateString()])
+            ->exists();
+        if ($blocked) {
+            throw ValidationException::withMessages(['date' => 'The school calendar marks this date as a holiday or office closure.']);
+        }
+    }
+
     public function deleteOnsiteDate(Request $request, OnsiteAvailability $availability): JsonResponse
     {
-        $validated = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
-        $snapshot = $availability->only(['academic_year', 'date', 'max_capacity', 'status', 'note']);
-        $booked = \App\Models\AdmissionApplication::whereDate('onsite_scheduled_at', $availability->date)
-            ->whereNotIn('review_status', ['rejected', 'expired'])->count();
-        if ($booked > 0) {
-            throw ValidationException::withMessages(['date' => 'A date with completed or active appointments cannot be removed. Mark it unavailable instead.']);
-        }
-        $availability->delete();
+        $snapshot = DB::transaction(function () use ($availability) {
+            $locked = OnsiteAvailability::query()
+                ->whereKey($availability->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $snapshot = $locked->only(['academic_year', 'date', 'max_capacity', 'status', 'note']);
+            $booked = AdmissionApplication::query()
+                ->where('academic_year', $locked->academic_year)
+                ->whereDate('onsite_scheduled_at', $locked->date)
+                ->whereNotIn('review_status', ['rejected', 'expired'])
+                ->count();
+            if ($booked > 0) {
+                throw ValidationException::withMessages(['date' => 'A date with completed or active appointments cannot be removed. Mark it unavailable instead.']);
+            }
+
+            $locked->delete();
+
+            return $snapshot;
+        }, 3);
+
         AuditLog::record(
-            'Onsite date removed: '.json_encode($snapshot).' — Reason: '.$validated['reason'],
+            'Onsite date removed: '.json_encode($snapshot),
             'Settings — Onsite Scheduling',
             'settings',
             'warning',
@@ -467,6 +562,8 @@ class SettingsController extends Controller
         $request->session()->regenerate();
 
         AuditLog::record('Password changed', $user->name.' · '.$user->email, 'settings', 'warning');
+
+        PasswordChangeNotifier::notify($user, 'Registrar settings password change', $request->ip());
 
         return $this->fresh('Password updated.');
     }

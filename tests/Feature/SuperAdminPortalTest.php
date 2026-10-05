@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminSystemNotification;
 use App\Models\AuditLog;
 use App\Models\EnrollmentCandidate;
 use App\Models\RolloverRun;
@@ -14,6 +15,7 @@ use App\Support\SecurityPolicy;
 use App\Support\SystemHealth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -449,6 +451,25 @@ class SuperAdminPortalTest extends TestCase
         );
     }
 
+    public function test_a_failed_backup_sends_an_operational_alert_to_the_system_admin_inbox(): void
+    {
+        Mail::fake();
+
+        $this->actingAs($this->superAdmin())
+            ->postJson('/superadmin/backups')
+            ->assertOk();
+
+        Mail::assertSent(AdminSystemNotification::class, function (AdminSystemNotification $mail): bool {
+            return $mail->hasTo('mmsc.isdev@gmail.com')
+                && $mail->subjectLine === 'Database backup failed';
+        });
+
+        $this->assertNotSame(
+            config('mmsc_site.contact.inbox'),
+            config('mmsc.system.admin_email'),
+        );
+    }
+
     public function test_a_restore_demands_a_written_reason_of_real_length(): void
     {
         Storage::fake('local');
@@ -647,6 +668,8 @@ class SuperAdminPortalTest extends TestCase
 
     public function test_a_new_incident_is_not_yet_assessed_rather_than_assumed_notifiable(): void
     {
+        Mail::fake();
+
         $this->actingAs($this->superAdmin())
             ->postJson('/superadmin/incidents', [
                 'type' => 'unauthorised_access',
@@ -660,6 +683,13 @@ class SuperAdminPortalTest extends TestCase
         // A security alert is not automatically a personal-data breach.
         $this->assertNull($incident->notifiable);
         $this->assertSame('Not yet assessed', $incident->notifiabilityLabel());
+
+        Mail::assertSent(AdminSystemNotification::class, function (AdminSystemNotification $mail) use ($incident): bool {
+            return $mail->hasTo('mmsc.isdev@gmail.com')
+                && $mail->subjectLine === 'Security incident logged'
+                && $mail->details['Incident reference'] === $incident->reference
+                && ! array_key_exists('Description', $mail->details);
+        });
     }
 
     public function test_a_critical_incident_escalates_nothing_by_itself(): void
@@ -715,6 +745,8 @@ class SuperAdminPortalTest extends TestCase
 
     public function test_concluding_it_is_notifiable_is_audited_at_warning_and_still_files_nothing(): void
     {
+        Mail::fake();
+
         $incident = $this->incident();
 
         $response = $this->actingAs($this->superAdmin())
@@ -733,6 +765,11 @@ class SuperAdminPortalTest extends TestCase
         $entry = AuditLog::query()->where('action', 'like', '%Breach assessment%')->first();
         $this->assertNotNull($entry);
         $this->assertSame('warning', $entry->severity);
+
+        Mail::assertSent(AdminSystemNotification::class, function (AdminSystemNotification $mail): bool {
+            return $mail->hasTo('mmsc.isdev@gmail.com')
+                && $mail->subjectLine === 'Security incident assessed as notifiable';
+        });
     }
 
     public function test_reporting_status_cannot_be_recorded_before_the_assessment_it_follows_from(): void

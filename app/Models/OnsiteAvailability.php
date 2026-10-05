@@ -30,6 +30,7 @@ class OnsiteAvailability extends Model
         return [
             'date' => 'date',
             'max_capacity' => 'integer',
+            'working_day_override' => 'boolean',
         ];
     }
 

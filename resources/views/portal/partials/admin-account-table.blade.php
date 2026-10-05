@@ -52,6 +52,10 @@
 
                         <div x-show="a.manageable" class="inline-flex flex-wrap justify-end gap-1.5">
                             {{-- The exception path: an invitation nobody accepted. --}}
+                            <button x-show="a.status === 'Pending Activation'"
+                                    @click="setStatus(a, 'Active')" :disabled="busy"
+                                    class="rounded-md border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1.5 text-[11px] font-semibold text-[#15803d]">Activate</button>
+
                             <button x-show="a.status === 'Pending Activation' || a.must_change_password"
                                     @click="invite(a)" :disabled="busy"
                                     class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0d4c8f] dark:bg-slate-800">Re-invite</button>

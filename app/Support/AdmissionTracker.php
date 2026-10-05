@@ -51,15 +51,11 @@ final class AdmissionTracker
 
             'steps' => self::steps($status, $archived),
 
-            // Every applicant on a given day shares the same operating-hours
-            // window, not a personal appointment time — so no time is shown.
-            'onsite_schedule' => $application->onsite_scheduled_at?->format('l, F j, Y'),
-            // The window is anchored to the date actually scheduled, not to
-            // "today" — recomputing it live off config alone would drift
-            // from what the family was told when the visit was approved.
-            'onsite_window_label' => $application->onsite_scheduled_at
-                ? OnsiteScheduler::formatWindowDates(OnsiteScheduler::windowDates($application->onsite_scheduled_at))
-                : null,
+            'onsite_schedule' => $application->onsite_scheduled_at?->format('F j, Y'),
+            'onsite_hours' => '7:00 AM–5:00 PM',
+            'onsite_location' => 'MMSC Registrar\'s Office',
+            'can_reschedule' => $status === AdmissionApplication::REVIEW_AWAITING_ONSITE
+                && $application->onsite_scheduled_at !== null,
             'registrar_remarks' => $application->registrar_remarks,
             'expires_at' => $application->expires_at?->format('F j, Y'),
             'days_left' => $application->expires_at && ! $archived

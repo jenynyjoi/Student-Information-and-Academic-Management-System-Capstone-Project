@@ -51,31 +51,44 @@ final class AdmissionNotifier
 
     public static function onsiteScheduled(AdmissionApplication $application): void
     {
-        // The window is anchored to the date actually scheduled, not to
-        // "today" — recomputing it against the current date days or weeks
-        // later (e.g. if this were re-derived from config alone) would drift
-        // from what the family was actually told at approval time.
-        $windowDates = $application->onsite_scheduled_at
-            ? OnsiteScheduler::windowDates($application->onsite_scheduled_at)
-            : [];
-
         self::send($application, new AdmissionNotice(
             subjectLine: 'Your MMSC application is approved — onsite verification schedule',
             heading: 'Approved — please visit the campus',
             greeting: self::greeting($application),
             paragraphs: [
                 'Your digital documents have passed the Registrar\'s preliminary screening. The next step is onsite verification, where we sight the original copies of what you uploaded.',
-                'You may come in on any of the available visiting days below, within office hours — you are not limited to a single fixed appointment.',
+                'The system has assigned your onsite verification appointment below. If you cannot attend, sign in to the Application Tracking Portal to request a different configured date.',
                 'This is not yet an enrollment confirmation — enrollment is completed after onsite verification and payment.',
             ],
             details: array_filter([
-                'Available visiting days' => $windowDates ? OnsiteScheduler::formatWindowDates($windowDates) : null,
+                'Appointment date' => $application->onsite_scheduled_at?->format('l, F j, Y'),
                 'Operating hours' => '7:00 AM – 5:00 PM',
                 'Where' => 'Office of the Registrar, My Messiah School of Cavite',
                 'Please bring' => 'The original copies of every document you uploaded, plus your printed Application Form.',
                 'Applying for' => self::programLine($application),
             ]),
             callout: $application->registrar_remarks ? e($application->registrar_remarks) : null,
+            referenceCode: $application->reference_code,
+            tone: 'success',
+        ));
+    }
+
+    public static function onsiteRescheduled(AdmissionApplication $application): void
+    {
+        self::send($application, new AdmissionNotice(
+            subjectLine: 'Your MMSC onsite verification appointment has changed',
+            heading: 'Your appointment has been rescheduled',
+            greeting: self::greeting($application),
+            paragraphs: [
+                'Your request for a different onsite verification date has been completed. Please use the updated appointment details below.',
+                'Bring the original copies of every document you uploaded, together with your printed Application Form.',
+            ],
+            details: [
+                'Appointment date' => $application->onsite_scheduled_at?->format('l, F j, Y'),
+                'Operating hours' => '7:00 AM – 5:00 PM',
+                'Where' => 'Office of the Registrar, My Messiah School of Cavite',
+            ],
+            action: ['label' => 'View application status', 'url' => route('admission.track')],
             referenceCode: $application->reference_code,
             tone: 'success',
         ));

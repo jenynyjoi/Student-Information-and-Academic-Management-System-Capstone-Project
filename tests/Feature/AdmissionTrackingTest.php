@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Models\OnsiteAvailability;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Support\OnsiteScheduler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -76,7 +78,7 @@ class AdmissionTrackingTest extends TestCase
             ->assertOk()
             ->assertSee('Application Tracking Portal')
             ->assertSee('Continue with Google')
-            ->assertSee('return=tracking');
+            ->assertSee('href="'.route('admission.google.redirect', ['return' => 'tracking']).'"', false);
     }
 
     public function test_google_sign_in_returns_the_applicant_to_tracking_when_started_there(): void
@@ -125,11 +127,9 @@ class AdmissionTrackingTest extends TestCase
             ->assertSee('Digital Review');
     }
 
-    public function test_an_approved_onsite_visit_shows_the_available_visiting_days(): void
+    public function test_an_approved_onsite_visit_shows_the_confirmed_appointment(): void
     {
-        $scheduledAt = OnsiteScheduler::bufferFloor();
-        $windowDates = OnsiteScheduler::windowDates($scheduledAt);
-        $label = OnsiteScheduler::formatWindowDates($windowDates);
+        $scheduledAt = OnsiteScheduler::bufferFloor()->addDays(1);
 
         $this->application([
             'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
@@ -139,12 +139,146 @@ class AdmissionTrackingTest extends TestCase
         $this->withSession($this->identity())
             ->get('/apply-now/track')
             ->assertOk()
-            ->assertSee('Available visiting days')
-            // The window is anchored to the scheduled date, not "today" — the
-            // first day's month/day appearing confirms it was actually
-            // computed from onsite_scheduled_at rather than left blank.
-            ->assertSee($windowDates[0]->format('M j'))
-            ->assertSee(count($windowDates) > 1 ? $windowDates[count($windowDates) - 1]->format('M j') : $label);
+            ->assertSee('Your Onsite Verification Is Scheduled')
+            ->assertSee('Appointment Confirmed')
+            ->assertSee('Request Different Date')
+            ->assertSee($scheduledAt->format('F j, Y'));
+    }
+
+    public function test_reschedule_choices_show_three_alternatives_and_exclude_the_current_appointment(): void
+    {
+        Mail::fake();
+        $dates = [];
+        $date = now()->addDay()->startOfDay();
+        while (count($dates) < 4) {
+            if (in_array($date->dayOfWeekIso, [1, 2, 3, 4, 5], true)) {
+                $dates[] = $date->copy();
+            }
+            $date = $date->addDay();
+        }
+        SchoolYear::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'status' => SchoolYear::ACTIVE,
+            'onsite_starts_on' => $dates[0]->toDateString(),
+            'onsite_ends_on' => $dates[3]->copy()->addDays(20)->toDateString(),
+            'onsite_daily_capacity' => 20,
+            'onsite_working_days' => [1, 2, 3, 4, 5],
+            'onsite_min_lead_days' => 7,
+            'onsite_date_choices' => 3,
+        ]);
+        OnsiteAvailability::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'date' => $dates[3]->copy()->addDays(40)->toDateString(),
+            'max_capacity' => 20,
+            'status' => OnsiteAvailability::AVAILABLE,
+        ]);
+        OnsiteScheduler::forgetCalendar();
+
+        $application = $this->application([
+            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+            'onsite_scheduled_at' => $dates[0]->setTime(7, 0),
+        ]);
+
+        $this->withSession($this->identity())
+            ->getJson('/apply-now/track/onsite-dates')
+            ->assertOk()
+            ->assertJsonCount(3, 'dates')
+            ->assertJsonMissing(['date' => $dates[0]->toDateString()])
+            ->assertJsonMissing(['date' => $dates[3]->copy()->addDays(40)->toDateString()]);
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/track/reschedule', ['date' => $dates[1]->toDateString()])
+            ->assertOk()
+            ->assertJsonPath('application.onsite_schedule', $dates[1]->format('F j, Y'));
+
+        $this->assertSame(
+            $dates[1]->toDateString(),
+            $application->fresh()->onsite_scheduled_at->toDateString()
+        );
+    }
+
+    public function test_applicants_can_reschedule_to_an_unconfigured_date_inside_the_period_and_lead_time(): void
+    {
+        $availableDate = now()->addDay()->startOfDay();
+        while (! in_array($availableDate->dayOfWeekIso, [1, 2, 3, 4, 5], true)) {
+            $availableDate->addDay();
+        }
+        $currentAppointment = OnsiteScheduler::bufferFloor()->addDays(2);
+        while (! in_array($currentAppointment->dayOfWeekIso, [1, 2, 3, 4, 5], true)) {
+            $currentAppointment = $currentAppointment->addDay();
+        }
+        SchoolYear::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'status' => SchoolYear::ACTIVE,
+            'onsite_starts_on' => $availableDate->toDateString(),
+            'onsite_ends_on' => $currentAppointment->copy()->addDays(20)->toDateString(),
+            'onsite_daily_capacity' => 20,
+            'onsite_working_days' => [1, 2, 3, 4, 5],
+            'onsite_min_lead_days' => 7,
+            'onsite_date_choices' => 3,
+        ]);
+        $application = $this->application([
+            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+            'onsite_scheduled_at' => $currentAppointment->setTime(7, 0),
+        ]);
+        OnsiteScheduler::forgetCalendar();
+
+        $this->withSession($this->identity())
+            ->getJson('/apply-now/track/onsite-dates')
+            ->assertOk()
+            ->assertJsonFragment(['date' => $availableDate->toDateString()]);
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/track/reschedule', ['date' => $availableDate->toDateString()])
+            ->assertOk()
+            ->assertJsonPath('application.onsite_schedule', $availableDate->format('F j, Y'));
+
+        $this->assertSame(
+            $availableDate->toDateString(),
+            $application->fresh()->onsite_scheduled_at->toDateString()
+        );
+    }
+
+    public function test_rescheduling_refuses_a_closed_date_inside_the_scheduling_period(): void
+    {
+        $closedDate = now()->addDay()->startOfDay();
+        while (! in_array($closedDate->dayOfWeekIso, [1, 2, 3, 4, 5], true)) {
+            $closedDate->addDay();
+        }
+        $currentDate = $closedDate->copy()->addWeek();
+        while (! in_array($currentDate->dayOfWeekIso, [1, 2, 3, 4, 5], true)) {
+            $currentDate->addDay();
+        }
+        SchoolYear::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'status' => SchoolYear::ACTIVE,
+            'onsite_starts_on' => $closedDate->toDateString(),
+            'onsite_ends_on' => $currentDate->copy()->addDays(14)->toDateString(),
+            'onsite_daily_capacity' => 20,
+            'onsite_working_days' => [1, 2, 3, 4, 5],
+            'onsite_min_lead_days' => 7,
+            'onsite_date_choices' => 3,
+        ]);
+        OnsiteAvailability::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'date' => $closedDate->toDateString(),
+            'status' => OnsiteAvailability::UNAVAILABLE,
+        ]);
+        $application = $this->application([
+            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+            'onsite_scheduled_at' => $currentDate->setTime(7, 0),
+        ]);
+        OnsiteScheduler::forgetCalendar();
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/track/reschedule', ['date' => $closedDate->toDateString()])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        $this->assertSame(
+            $currentDate->toDateString(),
+            $application->fresh()->onsite_scheduled_at->toDateString()
+        );
     }
 
     public function test_a_flagged_document_appears_as_an_action_and_can_be_replaced_from_the_tracker(): void

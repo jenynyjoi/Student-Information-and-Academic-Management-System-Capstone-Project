@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\AdminPortalPresenter;
 use App\Support\AdminScope;
+use App\Support\AdminSystemNotifier;
 use App\Support\PortalNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -341,11 +342,32 @@ class UserAccountController extends Controller
             'must_change_password' => true,
         ])->save();
 
-        AuditLog::record('Password reset by an administrator', $user->name.' · '.$user->email, 'account', 'warning');
+        $reset = PortalNotifier::accountPasswordReset($user, $temporary, $request->user()->name);
+
+        AuditLog::record(
+            'Password reset by an administrator'.($reset['delivered'] ? ' · email sent' : ' · email NOT sent ('.$reset['error'].')'),
+            $user->name.' · '.$user->email,
+            'account',
+            'warning',
+        );
+
+        AdminSystemNotifier::send(
+            'Account password reset',
+            'An administrator issued a temporary password for an account.',
+            [
+                'Account name' => $user->name,
+                'Account email' => $user->email,
+                'Reset by' => $request->user()->name,
+                'Temporary password email delivered' => $reset['delivered'] ? 'Yes' : 'No',
+                'Occurred at' => now()->toDateTimeString(),
+            ],
+        );
 
         return $this->fresh(
-            'Temporary password issued for '.$user->name.'. They will set their own on the next sign-in.',
-            ['temporary_password' => $temporary],
+            $reset['delivered']
+                ? 'Password reset. A temporary password has been emailed to '.$user->email.'.'
+                : 'Password reset, but the email could not be sent. Give them the temporary password below.',
+            ['temporary_password' => $temporary, 'delivered' => $reset['delivered']],
         );
     }
 

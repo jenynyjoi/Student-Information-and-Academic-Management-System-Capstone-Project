@@ -69,25 +69,13 @@
                 options: boot.options,
 
                 f: fields,
+                autoPublicJhsVoucherApplied: false,
                 religionChoice: hasKnownReligion ? fields.religion : (fields.religion ? 'other' : ''),
                 customReligion: hasKnownReligion ? '' : fields.religion,
                 docs: (app && app.documents) || [],
                 referenceCode: (app && app.reference_code) || '',
                 submitted: !!(app && app.submitted_at),
                 provisional: !!(app && app.provisional),
-
-                // Where the Registrar has taken it. MMSC has no separate
-                // applicant tracking portal, so this page doubles as the
-                // tracker — and as where replacements are uploaded.
-                review: {
-                    status: (app && app.review_status) || null,
-                    label: (app && app.review_status_label) || null,
-                    color: (app && app.review_status_color) || null,
-                    onsite: (app && app.onsite_schedule_label) || null,
-                    remarks: (app && app.registrar_remarks) || null,
-                    rejection: (app && app.rejection_reason) || null,
-                    expires: (app && app.expires_at) || null,
-                },
 
                 // "Mark as To Follow" opens a request, not a shortcut: MMSC
                 // needs the reason before the Registrar can decide on it.
@@ -135,6 +123,7 @@
                 },
 
                 // ---- computed ----
+                init() { this.syncPublicJhsVoucher() },
                 get schoolYearOptions() { return this.options.schoolYears },
                 get gradeLabels() { return this.options.gradeLevels },
                 get trackLabels() { return this.options.shsTracks },
@@ -148,6 +137,14 @@
                 get strandNote() { return this.strandNotes[this.f.shs_track] || '' },
                 get showVoucherSection() { return this.f.grade_level === 'jhs' || this.f.grade_level === 'shs' },
                 get showVoucherType() { return this.f.voucher_status !== 'no' },
+                get selectableVoucherTypes() {
+                    return this.options.voucherTypes.filter(type => type !== 'Public JHS Graduate');
+                },
+                get autoPublicJhsVoucher() {
+                    return this.f.grade_level === 'shs'
+                        && this.f.applicant_type === 'new'
+                        && this.f.prev_school_type === 'Public';
+                },
                 get isTransferee() { return this.f.applicant_type === 'transferee' },
                 get isNewApplicant() { return this.f.applicant_type && this.f.applicant_type !== 'transferee' },
                 get fullName() { return [this.f.first_name, this.f.middle_name, this.f.last_name, this.f.suffix].filter(Boolean).join(' ') },
@@ -167,6 +164,19 @@
                     if (this.f.guardian_name && this.f.guardian_name === this.f.father_name && this.f.guardian_relation === 'Father') return 'father';
                     if (this.f.guardian_name && this.f.guardian_name === this.f.mother_name && this.f.guardian_relation === 'Mother') return 'mother';
                     return null;
+                },
+                syncPublicJhsVoucher() {
+                    if (this.autoPublicJhsVoucher) {
+                        this.f.voucher_status = 'yes';
+                        this.f.voucher_type = 'Public JHS Graduate';
+                        this.autoPublicJhsVoucherApplied = true;
+                    } else {
+                        if (this.autoPublicJhsVoucherApplied && this.f.voucher_type === 'Public JHS Graduate') {
+                            this.f.voucher_status = 'no';
+                            this.f.voucher_type = '';
+                        }
+                        this.autoPublicJhsVoucherApplied = false;
+                    }
                 },
 
                 // ---- server plumbing ----
@@ -335,11 +345,6 @@
                     await this.post(this.urls.affidavit, form);
                 },
 
-                // Everything the Registrar is still waiting on from the applicant.
-                get actionItems() {
-                    return this.docs.filter(d => d.needs_replacement || d.needs_affidavit_upload || d.needs_outstanding_upload);
-                },
-
                 async submit() {
                     if (!this.consent) return;
                     const payload = { consent: true, ...this.f };
@@ -394,7 +399,7 @@
         }
     </script>
 
-    <div x-data="applyNowData()" class="min-h-screen bg-[#E1EFF3]">
+    <div x-data="applyNowData()" class="flex min-h-screen flex-col bg-[#E1EFF3]">
 
         <header class="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#e7e4dd] bg-white px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5">
             <a href="{{ route('school.landing') }}" class="flex items-center gap-2.5 sm:gap-3">
@@ -426,7 +431,7 @@
              (not just visually collapsed) once gate === 'form', so its own
              px-6 py-14 padding can't reintroduce the gutters/top gap the
              full-width progress header below is built to avoid. --}}
-        <div class="flex justify-center px-6 py-14" x-show="gate !== 'form'">
+        <div class="flex flex-1 items-center justify-center px-6 py-8" x-show="gate !== 'form'">
 
             {{-- GATE: Google sign-in --}}
             <div x-show="gate === 'login'" class="w-full max-w-[520px]">
@@ -561,7 +566,7 @@
              mx-0/px-0/mt-0 here keep it edge-to-edge and flush below the
              sticky navbar; the header's own px-6/pt-14/pb-12 below is what
              keeps the title and stepper off the edges. --}}
-        <div x-show="gate === 'form'" x-cloak class="mt-0 w-full max-w-none mx-0 px-0">
+        <div x-show="gate === 'form' && !submitted" x-cloak class="mt-0 w-full max-w-none mx-0 px-0">
 
             <div class="flex flex-col items-center gap-1.5 px-6 pb-12 pt-14 text-center" style="background:linear-gradient(115deg,#0A2A50 0%,#0D4C8F 55%,#2081C5 100%)">
                     <div class="text-[13px] font-bold uppercase tracking-[.15em] text-[#7fc4ee]">My Messiah School of Cavite</div>
@@ -620,7 +625,7 @@
 
                             <div class="flex flex-col gap-2 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Program Level <span class="text-[#d64545]">*</span></label>
-                                <select x-model="f.grade_level" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
+                                <select x-model="f.grade_level" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
                                     <option value="">— Select Program Level —</option>
                                     <option value="elem">Elementary (Grade 1)</option>
                                     <option value="jhs">Junior High School (Grade 7)</option>
@@ -659,10 +664,10 @@
                             <div class="flex flex-col gap-2.5 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Applicant Type <span class="text-[#d64545]">*</span></label>
                                 <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-                                    <div @click="f.applicant_type = 'new'" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'new' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
+                                    <div @click="f.applicant_type = 'new'; syncPublicJhsVoucher()" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'new' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
                                         <div class="text-sm font-bold">New Student</div>
                                     </div>
-                                    <div @click="f.applicant_type = 'transferee'" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'transferee' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
+                                    <div @click="f.applicant_type = 'transferee'; syncPublicJhsVoucher()" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'transferee' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
                                         <div class="text-sm font-bold">Transferee</div>
                                     </div>
                                 </div>
@@ -692,7 +697,7 @@
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Type <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.prev_school_type" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option>
                                         </select>
@@ -724,7 +729,7 @@
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Type <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.prev_school_type" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option>
                                         </select>
@@ -740,21 +745,24 @@
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Subsidy &amp; Voucher Application</label>
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-[13px] font-semibold text-[#334153]">Is the student an ESC / QVA Voucher Recipient?</label>
-                                    <select x-model="f.voucher_status" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <select x-model="f.voucher_status" :disabled="autoPublicJhsVoucher" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm disabled:cursor-not-allowed disabled:bg-[#eef1f4]">
                                         <option value="no">No</option>
                                         <option value="yes">Yes</option>
                                     </select>
                                 </div>
                                 <div x-show="showVoucherType" x-cloak class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-[13px] font-semibold text-[#334153]">Voucher Type / Status</label>
-                                    <select x-model="f.voucher_type" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <select x-model="f.voucher_type" :disabled="autoPublicJhsVoucher" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm disabled:cursor-not-allowed disabled:bg-[#eef1f4]">
                                         <option value="">— Select —</option>
-                                        <template x-for="type in options.voucherTypes" :key="type">
+                                        <template x-for="type in selectableVoucherTypes" :key="type">
                                             <option :value="type" x-text="type"></option>
                                         </template>
                                     </select>
                                 </div>
-                                <div x-show="showVoucherType" x-cloak class="flex gap-2.5 rounded-[9px] border border-[#bfe0f5] bg-[#eaf3fb] px-4 py-3.5 text-[13px] leading-normal text-mmsc-blue">
+                                <div x-show="autoPublicJhsVoucher" x-cloak class="flex gap-2.5 rounded-[9px] border border-[#bfe0f5] bg-[#eaf3fb] px-4 py-3.5 text-[13px] leading-normal text-mmsc-blue">
+                                    <span class="font-bold">ⓘ</span><span><strong>Automatically qualified:</strong> Grade 10 completers from public schools are recorded as Public JHS Graduate voucher recipients. No ESC or SHS voucher certificate upload is required.</span>
+                                </div>
+                                <div x-show="showVoucherType && !autoPublicJhsVoucher" x-cloak class="flex gap-2.5 rounded-[9px] border border-[#bfe0f5] bg-[#eaf3fb] px-4 py-3.5 text-[13px] leading-normal text-mmsc-blue">
                                     <span class="font-bold">ⓘ</span><span><strong>Voucher Document Notice:</strong> Submit your original ESC Certificate or SHS Voucher / QVA Certificate onsite at the Registrar's Office during document verification.</span>
                                 </div>
                             </div>
@@ -1218,47 +1226,6 @@
                                 </p>
                             </div>
 
-                            {{-- Primary actions --}}
-                            <div class="flex flex-wrap justify-center gap-3">
-                                <a href="{{ route('admission.e-application.download') }}"
-                                class="inline-flex items-center rounded-[9px] px-7 py-3.5 text-[15px] font-bold text-white"
-                                style="background:#0D4C8F">
-                                    Download E-Application Form (PDF)
-                                </a>
-                                <a href="{{ route('admission.track') }}"
-                                class="inline-flex items-center rounded-[9px] border-[1.5px] border-mmsc-blue px-7 py-3.5 text-[15px] font-bold text-mmsc-blue">
-                                    Track My Application →
-                                </a>
-                            </div>
-
-                            {{-- Application status (only when a review label exists).
-                                Full detail — progress, schedule, outstanding items — stays on
-                                the Admission Tracking Portal, so status lives in one place. --}}
-                            <section x-show="review.label" x-cloak aria-labelledby="app-status-heading"
-                                    class="mt-5 flex w-full flex-col gap-3 border-t border-[#eef1f4] pt-5 text-left">
-                                <div class="flex flex-wrap items-center justify-between gap-2.5">
-                                    <h3 id="app-status-heading" class="text-[15px] font-bold text-[#0D2530]">Application Status</h3>
-                                    <span class="rounded-full px-3 py-1 text-[12px] font-extrabold"
-                                        :style="review.color ? { background: review.color.bg, color: review.color.fg } : {}"
-                                        x-text="review.label"></span>
-                                </div>
-
-                                <div x-show="actionItems.length" x-cloak role="alert"
-                                    class="flex items-start gap-3 rounded-xl border-[1.5px] border-[#f2d9ad] bg-[#fff4e2] px-4.5 py-4">
-                                    <span class="flex-none font-bold text-[#b7791f]" aria-hidden="true">!</span>
-                                    <p class="text-[13px] leading-relaxed text-[#7a5417]">
-                                        <strong>The Registrar is waiting on you.</strong>
-                                        Open your tracking portal to upload
-                                        <span class="font-semibold" x-text="actionItems.map(d => d.name).join(', ')"></span>.
-                                    </p>
-                                </div>
-
-                                <div x-show="review.onsite" x-cloak
-                                    class="rounded-xl border border-[#c6e6d1] bg-[#f4fbf6] px-4.5 py-3.5 text-[13px] leading-relaxed text-[#2f6b47]">
-                                    <strong class="text-[#1e6b3c]">Onsite verification:</strong> <span x-text="review.onsite"></span>
-                                </div>
-                            </section>
-
                             {{-- What happens next --}}
                             <section aria-labelledby="whats-next-heading"
                                     class="mt-5 flex w-full flex-col gap-3.5 border-t border-[#eef1f4] pt-5 text-left">
@@ -1268,18 +1235,28 @@
                                     <li class="flex gap-3">
                                         <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-blue text-xs font-bold text-white" aria-hidden="true">A</span>
                                         <p class="text-[13.5px] leading-relaxed text-[#5b6675]">
-                                            <strong>Online:</strong> We email your registered address at every step. You can also check your
-                                            <a href="{{ route('admission.track') }}" class="font-semibold text-mmsc-blue underline">Application Tracking Portal</a> at any time.
+                                            <strong>Updates:</strong> We’ll email your registered address as your application progresses.
                                         </p>
                                     </li>
                                     <li class="flex gap-3">
                                         <span class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-mmsc-orange text-xs font-bold text-white" aria-hidden="true">B</span>
                                         <p class="text-[13.5px] leading-relaxed text-[#5b6675]">
-                                            <strong>Onsite:</strong> Print your downloaded E-Application Form and present it with your original physical documents (PSA, Form 138, Voucher Certificates) to the MMSC Registrar's Office for official verification.
+                                            <strong>Onsite verification:</strong> If scheduled, bring the original documents requested in your notice to the MMSC Registrar’s Office.
                                         </p>
                                     </li>
                                 </ol>
                             </section>
+
+                            <div class="mt-1 flex w-full flex-col gap-2 border-t border-[#eef1f4] pt-3">
+                                <a href="{{ route('admission.e-application.download') }}"
+                                    class="inline-flex w-full items-center justify-center rounded-[9px] bg-mmsc-blue px-5 py-3 text-[14px] font-bold text-white">
+                                    Download E-Application
+                                </a>
+                                <a href="{{ route('admission.track') }}"
+                                    class="inline-flex w-full items-center justify-center rounded-[9px] border-[1.5px] border-[#0D2530] bg-white px-5 py-3 text-[14px] font-bold text-[#0D2530]">
+                                    Track Application
+                                </a>
+                            </div>
                         </div>
                     </div>
 
@@ -1294,18 +1271,5 @@
             </div>
         </div>
 
-        <footer class="mt-5 border-t border-[#e3e7eb] bg-white px-12 py-7 text-xs text-[#8a95a3]">
-            <div class="mx-auto flex max-w-[1146px] flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-2.5">
-                    <x-mmsc-logo class="h-8.5 w-6.5" />
-                    <div class="text-xs text-[#697585]">My Messiah School of Cavite, Inc.</div>
-                </div>
-                <div class="flex items-center gap-3.5 text-[#8a95a3]">
-                    <a href="#" aria-label="Facebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13.5 21v-8h2.7l.4-3.2h-3.1V7.7c0-.9.3-1.6 1.6-1.6h1.7V3.2C16.5 3.1 15.4 3 14.2 3c-2.6 0-4.4 1.6-4.4 4.5v2.3H7v3.2h2.8V21h3.7z" fill="currentColor" /></svg></a>
-                    <a href="#" aria-label="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.6" /><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6" /><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" /></svg></a>
-                    <a href="#" aria-label="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6" width="19" height="12" rx="3.5" stroke="currentColor" stroke-width="1.6" /><path d="M10.5 9.8v4.4l3.8-2.2z" fill="currentColor" /></svg></a>
-                </div>
-            </div>
-        </footer>
     </div>
 </x-layout>

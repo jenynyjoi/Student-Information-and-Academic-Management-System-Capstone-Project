@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\SystemBackup;
+use App\Support\AdminSystemNotifier;
 use App\Support\BackupService;
 use App\Support\SuperAdminPresenter;
 use Illuminate\Http\JsonResponse;
@@ -52,6 +53,17 @@ class BackupController extends Controller
             'system',
             $backup->status === SystemBackup::FAILED ? 'warning' : 'info',
         );
+
+        if ($backup->status === SystemBackup::FAILED) {
+            AdminSystemNotifier::send(
+                'Database backup failed',
+                'A database backup attempt did not complete.',
+                [
+                    'Backup reference' => $backup->reference,
+                    'Reason' => (string) $backup->error,
+                ],
+            );
+        }
 
         return $this->fresh(
             $backup->status === SystemBackup::FAILED
@@ -135,8 +147,26 @@ class BackupController extends Controller
                 'warning',
             );
 
+            AdminSystemNotifier::send(
+                'Database restore failed',
+                'A database restore attempt did not complete.',
+                [
+                    'Backup reference' => $backup->reference,
+                    'Reason' => (string) $result['error'],
+                ],
+            );
+
             throw ValidationException::withMessages(['reason' => 'The restore did not complete: '.$result['error']]);
         }
+
+        AdminSystemNotifier::send(
+            'Database restore completed',
+            'The database was restored from a backup.',
+            [
+                'Backup reference' => $backup->reference,
+                'Initiated by' => $request->user()->name,
+            ],
+        );
 
         return $this->fresh(
             'Database restored from '.$backup->reference.'. Sign out and back in — every screen is now reading the restored data.',

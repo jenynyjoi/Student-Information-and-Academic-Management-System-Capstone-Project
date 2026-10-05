@@ -190,9 +190,117 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
 <x-layout title="Registrar Portal — myMMSC" body-class="font-poppins">
     <x-slot:head>
+        <style>
+            .dark #registrar-portal {
+                color-scheme: dark;
+            }
+
+            .dark #registrar-portal [class~="bg-white"] {
+                background-color: #0f172a !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#f8fafc]"],
+            .dark #registrar-portal [class~="bg-[#f8fbff]"],
+            .dark #registrar-portal [class~="bg-[#f7f9fb]"],
+            .dark #registrar-portal [class~="bg-[#eaf3fb]"],
+            .dark #registrar-portal [class~="bg-slate-50"],
+            .dark #registrar-portal [class~="bg-slate-100"] {
+                background-color: #1e293b !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#eff6ff]"],
+            .dark #registrar-portal [class~="bg-[#dbeafe]"],
+            .dark #registrar-portal [class~="bg-slate-200"] {
+                background-color: #1e293b !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#f0fdf4]"] {
+                background-color: #052e2b !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#fffbeb]"] {
+                background-color: #422006 !important;
+            }
+
+            .dark #registrar-portal [class~="text-[#0d4c8f]"],
+            .dark #registrar-portal [class~="text-[#0D4C8F]"],
+            .dark #registrar-portal [class~="text-[#1e3a5f]"],
+            .dark #registrar-portal [class~="text-[#0c4683]"],
+            .dark #registrar-portal [class~="text-[#0d4a8c]"],
+            .dark #registrar-portal [class~="text-[#1d4b7a]"],
+            .dark #registrar-portal [class~="text-[#1d4ed8]"],
+            .dark #registrar-portal [class~="text-[#1e40af]"],
+            .dark #registrar-portal [class~="text-[#2563eb]"],
+            .dark #registrar-portal [class~="text-blue-600"],
+            .dark #registrar-portal [class~="text-blue-700"],
+            .dark #registrar-portal [class~="text-blue-800"],
+            .dark #registrar-portal [class~="text-blue-900"],
+            .dark #registrar-portal [style*="color:#0d4c8f"],
+            .dark #registrar-portal [style*="color: #0d4c8f"],
+            .dark #registrar-portal [style*="color:#1d4ed8"],
+            .dark #registrar-portal [style*="color: #1d4ed8"],
+            .dark #registrar-portal [style*="color:#2563eb"],
+            .dark #registrar-portal [style*="color: #2563eb"],
+            .dark #registrar-portal [style*="color: rgb(13, 76, 143)"],
+            .dark #registrar-portal [style*="color: rgb(29, 78, 216)"],
+            .dark #registrar-portal [style*="color: rgb(37, 99, 235)"] {
+                color: #55afe1 !important;
+            }
+
+            .dark #registrar-portal [class~="text-slate-900"] {
+                color: #f1f5f9 !important;
+            }
+
+            .dark #registrar-portal [class~="text-slate-800"],
+            .dark #registrar-portal [class~="text-slate-700"],
+            .dark #registrar-portal [class~="text-slate-600"] {
+                color: #cbd5e1 !important;
+            }
+
+            .dark #registrar-portal [class~="text-slate-500"] {
+                color: #94a3b8 !important;
+            }
+
+            .dark #registrar-portal [class~="border-slate-100"],
+            .dark #registrar-portal [class~="border-slate-200"],
+            .dark #registrar-portal [class~="border-slate-300"] {
+                border-color: #334155 !important;
+            }
+
+            .dark #registrar-portal [class~="border-[#dbeafe]"],
+            .dark #registrar-portal [class~="border-[#bfdbfe]"],
+            .dark #registrar-portal [class~="border-[#0d4a8c]"] {
+                border-color: #334155 !important;
+            }
+
+            .dark #registrar-portal [class~="border-[#bbf7d0]"] {
+                border-color: #166534 !important;
+            }
+
+            .dark #registrar-portal [class~="border-[#fde68a]"] {
+                border-color: #92400e !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#f0fdf4]"] [class~="text-[#16a34a]"],
+            .dark #registrar-portal [class~="bg-[#f0fdf4]"] [class~="text-[#15803d]"],
+            .dark #registrar-portal [class~="bg-[#f0fdf4]"][class~="text-[#16a34a]"],
+            .dark #registrar-portal [class~="bg-[#f0fdf4]"][class~="text-[#15803d]"] {
+                color: #86efac !important;
+            }
+
+            .dark #registrar-portal [class~="bg-[#fffbeb]"] [class~="text-[#78350f]"],
+            .dark #registrar-portal [class~="bg-[#fffbeb]"] [class~="text-[#92400e]"],
+            .dark #registrar-portal [class~="bg-[#fffbeb]"] [class~="text-[#a16207]"],
+            .dark #registrar-portal [class~="bg-[#fffbeb]"][class~="text-[#78350f]"],
+            .dark #registrar-portal [class~="bg-[#fffbeb]"][class~="text-[#92400e]"],
+            .dark #registrar-portal [class~="bg-[#fffbeb]"][class~="text-[#a16207]"] {
+                color: #fcd34d !important;
+            }
+        </style>
     </x-slot:head>
 
     <div
+        id="registrar-portal"
         x-data="{
             collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
             get navExpanded() { return !this.collapsed || this.sidebarHover; },
@@ -579,8 +687,37 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 const iso = this.dashCalYear + '-' + String(this.dashCalMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
                 return (this.calRows || []).filter(e => iso >= e.date && iso <= (e.ends_on || e.date));
             },
-            get dashSelDayEvents() { return this.dashDayEvents(this.dashSelDay); },
-            get dashSelDayLabel() { return this.dashCalLabel.split(' ')[0] + ' ' + this.dashSelDay + ', ' + this.dashCalYear; },
+            get dashUpcomingEvents() {
+                const monthStart = this.dashCalYear + '-' + String(this.dashCalMonth + 1).padStart(2, '0') + '-01';
+                const monthEnd = this.dashCalYear + '-' + String(this.dashCalMonth + 1).padStart(2, '0') + '-' + String(this.dashCalDaysInMonth).padStart(2, '0');
+
+                return (this.calRows || [])
+                    .map(e => {
+                        const end = e.ends_on || e.date;
+                        const visibleDate = e.date < monthStart ? monthStart : e.date;
+                        const displayStart = new Date(
+                            Number(visibleDate.slice(0, 4)),
+                            Number(visibleDate.slice(5, 7)) - 1,
+                            Number(visibleDate.slice(8, 10))
+                        );
+                        const displayEndDate = end > monthEnd ? monthEnd : end;
+                        const displayEnd = new Date(
+                            Number(displayEndDate.slice(0, 4)),
+                            Number(displayEndDate.slice(5, 7)) - 1,
+                            Number(displayEndDate.slice(8, 10))
+                        );
+                        const startLabel = displayStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                        const endLabel = displayEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+                        return {
+                            ...e,
+                            visible_date: visibleDate,
+                            upcoming_label: visibleDate === displayEndDate ? startLabel : startLabel + ' – ' + endLabel,
+                        };
+                    })
+                    .filter(e => e.date <= monthEnd && (e.ends_on || e.date) >= monthStart)
+                    .sort((a, b) => a.visible_date.localeCompare(b.visible_date) || a.label.localeCompare(b.label));
+            },
             get dashCalLegend() {
                 // Only the categories that actually appear this month, so the
                 // legend does not list six colours for one entry.
@@ -879,7 +1016,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             openOnsite() {
                 this.onsiteModal = true;
                 const rec = this.selected?.onsite_recommendation;
-                this.onsiteAt = this.selected?.onsite_schedule_input || rec?.earliest_date || '';
+                this.onsiteAt = rec?.earliest_date || '';
                 // Empty by default — the placeholder shows the default
                 // wording, and the server falls back to it unless the
                 // Registrar actually types something. Reopening an existing
@@ -906,7 +1043,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             },
             async submitOnsite() {
                 if (this.onsiteConfirmBlocked) return;
-                const done = await this.act('approve-onsite', { scheduled_at: this.onsiteAt, instructions: this.onsiteInstructions });
+                const done = await this.act('approve-onsite', { instructions: this.onsiteInstructions });
                 if (done) this.onsiteModal = false;
             },
 
@@ -2531,10 +2668,18 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             setReqOpen: false,
             setReqForm: { doc_key: '', grade_level: '', applicant_type: '', is_required: true },
             setPwd: { current_password: '', password: '', password_confirmation: '' },
-            onsiteForm: { period_start: '', period_end: '', daily_capacity: 20, reason: '' },
+            onsiteForm: { period_start: '', period_end: '', daily_capacity: 20, working_days: [1, 2, 3, 4], lead_days: 7, date_choices: 3, reason: '' },
+            onsiteWorkingDayOptions: [
+                { value: 1, label: 'Monday' }, { value: 2, label: 'Tuesday' },
+                { value: 3, label: 'Wednesday' }, { value: 4, label: 'Thursday' },
+                { value: 5, label: 'Friday' }, { value: 6, label: 'Saturday' },
+                { value: 7, label: 'Sunday' },
+            ],
             onsiteDateOpen: false,
             onsiteDateEditing: null,
-            onsiteDateForm: { date: '', max_capacity: '', status: 'available', note: '', reason: '' },
+            onsiteDateForm: { date: '', max_capacity: '', use_default_capacity: true, status: 'available', working_day_override: false, note: '', reason: '' },
+            onsiteDateDeleteOpen: false,
+            onsiteDateDeleteTarget: null,
 
             setSelectYear(id) {
                 this.setYearId = id;
@@ -2557,6 +2702,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     period_start: o.period_start || '',
                     period_end: o.period_end || '',
                     daily_capacity: o.daily_capacity || 20,
+                    working_days: o.working_days || [1, 2, 3, 4],
+                    lead_days: o.lead_days ?? 7,
+                    date_choices: o.date_choices || 3,
                     reason: '',
                 };
             },
@@ -2615,6 +2763,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     period_start: this.onsiteForm.period_start || null,
                     period_end: this.onsiteForm.period_end || null,
                     daily_capacity: this.onsiteForm.daily_capacity,
+                    working_days: this.onsiteForm.working_days,
+                    lead_days: this.onsiteForm.lead_days,
+                    date_choices: this.onsiteForm.date_choices,
                     reason: this.onsiteForm.reason.trim(),
                 });
                 if (data) this.setLoadOnsite();
@@ -2623,8 +2774,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 this.onsiteDateEditing = row;
                 this.onsiteDateForm = {
                     date: row ? row.date : '',
-                    max_capacity: row && row.max_capacity ? row.max_capacity : '',
+                    max_capacity: row && row.capacity_override ? row.max_capacity : '',
+                    use_default_capacity: !row || !row.capacity_override,
                     status: row ? row.status : 'available',
+                    working_day_override: row ? !!row.working_day_override : false,
                     note: row ? (row.note || '') : '',
                     reason: '',
                 };
@@ -2638,14 +2791,22 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 const data = await this.setPost(path, {
                     ...this.onsiteDateForm,
                     academic_year: o.academic_year,
-                    max_capacity: this.onsiteDateForm.max_capacity || null,
+                    max_capacity: this.onsiteDateForm.use_default_capacity ? null : (this.onsiteDateForm.max_capacity || null),
                 }, this.onsiteDateEditing ? 'PATCH' : 'POST');
                 if (data) { this.onsiteDateOpen = false; this.onsiteDateEditing = null; }
             },
             async setDeleteOnsiteDate(row) {
-                const reason = window.prompt('Reason for removing this date (at least 10 characters):', '');
-                if (!reason || reason.trim().length < 10) return;
-                await this.setPost('/onsite/dates/' + row.id, { reason: reason.trim() }, 'DELETE');
+                this.onsiteDateDeleteTarget = row;
+                this.onsiteDateDeleteOpen = true;
+            },
+            async setConfirmDeleteOnsiteDate() {
+                const row = this.onsiteDateDeleteTarget;
+                if (!row || this.setBusy) return;
+                const data = await this.setPost('/onsite/dates/' + row.id, {}, 'DELETE');
+                if (data) {
+                    this.onsiteDateDeleteOpen = false;
+                    this.onsiteDateDeleteTarget = null;
+                }
             },
 
             setActivateOf: null,
@@ -4247,10 +4408,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 <button
                                     @click="dashSelDay = d"
                                     :class="dashSelDay === d ? 'border-[#0d4c8f] bg-[#eff6ff]' : 'border-slate-200 bg-white dark:bg-slate-900'"
+                                    :style="dashDayEvents(d).length ? (dark ? 'background-color:#12324a' : 'background-color:#eff6ff') : ''"
                                     class="flex h-9 sm:h-13.5 flex-col items-start justify-between rounded-lg border p-1 sm:p-1.5 dark:border-slate-800"
                                 >
                                     <span class="text-xs font-medium text-slate-700 dark:text-slate-300" x-text="d"></span>
-                                    <span class="flex gap-0.75">
+                                    <span x-show="dashDayEvents(d).length" class="hidden max-w-full items-center truncate rounded-md bg-[#0d4c8f] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white dark:bg-mmsc-sky dark:text-slate-950 sm:inline-flex" x-text="dashDayEvents(d)[0].label + (dashDayEvents(d).length > 1 ? ' +' + (dashDayEvents(d).length - 1) : '')"></span>
+                                    <span class="flex gap-0.75 sm:hidden">
                                         <template x-for="ev in dashDayEvents(d)" :key="ev.id">
                                             <span class="h-1.25 w-1.25 rounded-full" :style="'background:#' + ev.fill"></span>
                                         </template>
@@ -4272,20 +4435,23 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 <iconify-icon icon="solar:settings-linear" width="14"></iconify-icon>Manage announcements &amp; calendar
                             </button>
                         </div>
-                        <div class="mt-3.5 rounded-[10px] border border-slate-200 bg-[#f8fafc] p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                        <div class="mt-3.5 rounded-[10px] border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
                             <div class="mb-2.5 flex items-baseline justify-between gap-2.5">
-                                <span class="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100" x-text="dashSelDayLabel"></span>
-                                <span class="text-[11px] text-slate-400" x-text="dashSelDayEvents.length + (dashSelDayEvents.length === 1 ? ' event' : ' events')"></span>
+                                <span class="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100">Incoming events this month</span>
+                                <span class="text-[11px] text-slate-400" x-text="dashUpcomingEvents.length + (dashUpcomingEvents.length === 1 ? ' event' : ' events')"></span>
                             </div>
-                            <div class="flex flex-col gap-1.75">
-                                <template x-for="e in dashSelDayEvents" :key="e.id">
-                                    <div class="flex items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-2.25 dark:border-slate-700 dark:bg-slate-900">
+                            <div class="flex max-h-56 flex-col gap-1.75 overflow-y-auto">
+                                <template x-for="e in dashUpcomingEvents" :key="'upcoming-' + e.id">
+                                    <button
+                                        @click="dashSelDay = Number(e.visible_date.slice(8, 10))"
+                                        class="flex w-full items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-2.25 text-left hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+                                    >
                                         <span class="h-1.75 w-1.75 flex-none rounded-full" :style="'background:#' + e.fill"></span>
-                                        <span class="min-w-0 flex-1 text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="e.label"></span>
-                                        <span class="flex-none text-[10.5px] text-slate-400" x-text="e.type_label"></span>
-                                    </div>
+                                        <span class="min-w-0 flex-1 truncate text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="e.label"></span>
+                                        <span class="flex-none text-[10.5px] text-slate-500 dark:text-slate-400" x-text="e.upcoming_label"></span>
+                                    </button>
                                 </template>
-                                <div x-show="!dashSelDayEvents.length" class="py-3 text-center text-[11.5px] text-slate-400">Nothing scheduled on this day.</div>
+                                <div x-show="!dashUpcomingEvents.length" class="py-3 text-center text-[11.5px] text-slate-400">No upcoming events this month.</div>
                             </div>
                         </div>
                     </div>
@@ -5202,12 +5368,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     </div>
                 </div>
 
-                {{-- Approve digital screening and schedule onsite verification --}}
+                {{-- Approve digital screening and automatically assign onsite verification --}}
                 <div x-show="onsiteModal" x-cloak @click="onsiteModal = false" class="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-120 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
                         <div class="border-b border-slate-100 px-5 py-4.5 dark:border-slate-800">
-                            <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Approve &amp; schedule onsite verification</div>
-                            <div class="mt-0.5 text-[11.5px] text-slate-400">Digital screening passed. This is not yet an enrollment confirmation.</div>
+                            <div class="text-sm font-semibold text-slate-900 dark:text-slate-100">Approve &amp; Schedule Onsite Verification</div>
+                            <div class="mt-0.5 text-[11.5px] text-slate-400">Digital screening passed. This is not an enrollment confirmation.</div>
                         </div>
 
                         {{-- Applicant summary --}}
@@ -5219,13 +5385,15 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         </div>
 
                         <div class="flex flex-col gap-3 px-5 py-4">
-                            <label class="flex max-w-60 flex-col gap-1">
-                                <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Onsite date <span class="text-red-600">*</span></span>
-                                <input type="date" x-model="onsiteAt" @change="refreshOnsiteCapacity()" class="h-9 rounded-[7px] border border-slate-200 px-2.25 text-[11.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800">
-                                <span class="text-[10.5px] leading-relaxed text-slate-400" x-show="selected?.onsite_recommendation" x-text="'Recommended: ' + (selected?.onsite_recommendation?.earliest_date_label || '') + ' — available visiting days: ' + (selected?.onsite_recommendation?.window_dates_label || '')"></span>
-                            </label>
-
-                            <div class="text-[11px] text-slate-500">Operating hours: <strong x-text="selected?.onsite_recommendation?.operating_hours_label || '7:00 AM–5:00 PM'"></strong></div>
+                            <div class="rounded-lg border border-[#cfe0f3] bg-[#eaf3fb] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#1d4b7a]">
+                                <div class="font-bold text-mmsc-blue">Automatic Scheduling</div>
+                                <div class="mt-1">The system assigns the earliest eligible configured appointment date based on the scheduling rules and live capacity. This confirmation does not let the Registrar choose an arbitrary date.</div>
+                            </div>
+                            <div x-show="onsiteAt" class="grid gap-1 text-[11.5px] text-slate-600 dark:text-slate-300">
+                                <div><strong>Assigned date:</strong> <span x-text="selected?.onsite_recommendation?.earliest_date_label || onsiteAt"></span></div>
+                                <div>Operating hours: <strong x-text="selected?.onsite_recommendation?.operating_hours_label || '7:00 AM–5:00 PM'"></strong></div>
+                            </div>
+                            <div x-show="!onsiteAt && !onsiteCapacityLoading" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11.5px] text-amber-800">No eligible configured date currently has capacity. Add or reopen an appointment date in Registrar Settings before approval.</div>
 
                             <div x-show="onsiteCapacityLoading" class="text-[11px] text-slate-400">Checking capacity…</div>
                             <div x-show="!onsiteCapacityLoading && onsiteCapacity" class="rounded-lg border px-3 py-2.5 text-[11.5px]"
@@ -5249,7 +5417,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             </label>
 
                             <div class="flex items-center justify-between text-[11px] leading-relaxed text-slate-400">
-                                <span>The schedule and what to bring are emailed to the applicant.</span>
+                                <span>The confirmed date and instructions are emailed to the applicant.</span>
                                 <button type="button" @click="openCalendar()" class="flex-none font-semibold text-mmsc-blue">Manage school calendar</button>
                             </div>
                         </div>
@@ -8577,30 +8745,61 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <div class="p-5.5">
                                 <div class="mb-4">
                                     <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Onsite Scheduling</div>
-                                    <p class="m-0 mt-1 text-[11.5px] leading-relaxed text-slate-500">Configure the dates and capacity used when applicants reach Approved Awaiting Onsite. Booked appointments remain historical when future settings change.</p>
+                                    <p class="m-0 mt-1 text-[11.5px] leading-relaxed text-slate-500">Manage the specific dates and applicant capacity used for onsite verification. Only configured dates with available capacity may be assigned to applicants. Existing appointments remain historical when future settings change.</p>
                                 </div>
                                 <template x-if="setData.onsite">
                                     <div>
                                         <div class="grid grid-cols-1 gap-3.5 rounded-xl border border-slate-200 p-4.5 sm:grid-cols-3 dark:border-slate-800">
                                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Scheduling period starts</span><input type="date" x-model="onsiteForm.period_start" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
                                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Scheduling period ends</span><input type="date" x-model="onsiteForm.period_end" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
-                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Daily capacity</span><input type="number" min="1" x-model.number="onsiteForm.daily_capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
-                                            <label class="sm:col-span-3"><span class="mb-1 block text-[11px] font-semibold text-slate-500">Reason for changing schedule or capacity <span class="font-normal text-slate-400">(required)</span></span><textarea x-model="onsiteForm.reason" rows="2" placeholder="At least 10 characters" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea></label>
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Default daily capacity</span><input type="number" min="1" x-model.number="onsiteForm.daily_capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Minimum lead time (days)</span><input type="number" min="0" max="90" x-model.number="onsiteForm.lead_days" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Applicant date choices</span><input type="number" min="1" max="10" x-model.number="onsiteForm.date_choices" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                                            <div class="sm:col-span-3">
+                                                <span class="mb-2 block text-[11px] font-semibold text-slate-500">Working days</span>
+                                                <div class="flex flex-wrap gap-x-4 gap-y-2">
+                                                    <template x-for="day in onsiteWorkingDayOptions" :key="day.value"><label class="flex items-center gap-1.5 text-[11.5px] text-slate-600 dark:text-slate-300"><input type="checkbox" :value="day.value" x-model.number="onsiteForm.working_days"><span x-text="day.label"></span></label></template>
+                                                </div>
+                                            </div>
+                                            <label class="sm:col-span-3"><span class="mb-1 block text-[11px] font-semibold text-slate-500">Reason for changing schedule or rules <span class="font-normal text-slate-400">(required)</span></span><textarea x-model="onsiteForm.reason" rows="2" placeholder="At least 10 characters" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea></label>
                                             <div class="sm:col-span-3"><button @click="setSaveOnsite()" :disabled="setBusy || onsiteForm.reason.trim().length < 10" class="rounded-lg bg-[#0d4c8f] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-50">Save schedule</button></div>
                                         </div>
 
                                         <div class="mt-5 flex items-center justify-between gap-3">
-                                            <div><div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Configured Appointment Dates</div><div class="text-[11px] text-slate-400" x-text="setData.onsite.academic_year"></div></div>
+                                            <div><div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Configured Appointment Dates</div><div class="text-[11px] text-slate-400">Only configured dates with available capacity may be assigned to applicants. <span x-text="setData.onsite.academic_year"></span></div></div>
                                             <button @click="setOpenOnsiteDate()" class="rounded-lg bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Add date</button>
                                         </div>
                                         <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                                             <table class="w-full min-w-[650px] text-left text-[11.5px]">
                                                 <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400 dark:bg-slate-950"><tr><th class="px-3 py-2.5">Date</th><th class="px-3 py-2.5">Capacity</th><th class="px-3 py-2.5">Booked</th><th class="px-3 py-2.5">Remaining</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5"></th></tr></thead>
                                                 <tbody>
-                                                    <template x-for="row in setData.onsite.rows" :key="row.id"><tr class="border-t border-slate-100 dark:border-slate-800"><td class="px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200" x-text="row.date_label"></td><td class="px-3 py-2.5" x-text="row.max_capacity"></td><td class="px-3 py-2.5" x-text="row.booked"></td><td class="px-3 py-2.5" x-text="row.remaining"></td><td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600" x-text="row.status_label"></span></td><td class="px-3 py-2.5 text-right"><button @click="setOpenOnsiteDate(row)" class="mr-2 font-semibold text-[#0d4c8f]">Edit</button><button @click="setDeleteOnsiteDate(row)" class="font-semibold text-red-600">Remove</button></td></tr></template>
+                                                    <template x-for="row in setData.onsite.rows" :key="row.id"><tr class="border-t border-slate-100 dark:border-slate-800"><td class="px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200" x-text="row.date_label"></td><td class="px-3 py-2.5"><span x-text="row.max_capacity"></span><span x-show="row.capacity_override" class="ml-1 text-[10px] text-slate-400">override</span></td><td class="px-3 py-2.5" x-text="row.booked"></td><td class="px-3 py-2.5" x-text="row.remaining"></td><td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600" x-text="row.status_label"></span><span x-show="row.working_day_override" class="ml-1 text-[10px] text-amber-600">day override</span></td><td class="px-3 py-2.5 text-right"><button @click="setOpenOnsiteDate(row)" class="mr-2 font-semibold text-[#0d4c8f]">Edit</button><button @click="setDeleteOnsiteDate(row)" class="font-semibold text-red-600">Remove</button></td></tr></template>
                                                     <tr x-show="!setData.onsite.rows.length"><td colspan="6" class="px-3 py-8 text-center text-slate-400">No dates configured. Add an available date to enable automatic appointment assignment.</td></tr>
                                                 </tbody>
                                             </table>
+                                        </div>
+
+                                        <div x-show="onsiteDateDeleteOpen" x-cloak @keydown.escape.window="onsiteDateDeleteOpen = false; onsiteDateDeleteTarget = null" @click="onsiteDateDeleteOpen = false; onsiteDateDeleteTarget = null" class="fixed inset-0 z-[230] flex items-center justify-center bg-slate-900/60 p-4">
+                                            <div @click.stop class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+                                                <div class="flex items-start gap-3.5 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-950/40">
+                                                        <iconify-icon icon="solar:trash-bin-trash-bold" width="19"></iconify-icon>
+                                                    </div>
+                                                    <div class="min-w-0">
+                                                        <h3 class="m-0 text-[15px] font-bold text-slate-900 dark:text-slate-100">Remove appointment date?</h3>
+                                                        <p class="m-0 mt-1 text-[12px] leading-relaxed text-slate-500">This removes <strong class="text-slate-700 dark:text-slate-300" x-text="onsiteDateDeleteTarget?.date_label"></strong> from the configured appointment dates.</p>
+                                                    </div>
+                                                </div>
+                                                <div class="px-5 py-4">
+                                                    <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-amber-900">
+                                                        Dates with existing appointments cannot be removed. If someone is already booked, close the date instead so their appointment remains valid.
+                                                    </div>
+                                                </div>
+                                                <div class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                                                    <button type="button" @click="onsiteDateDeleteOpen = false; onsiteDateDeleteTarget = null" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Cancel</button>
+                                                    <button type="button" @click="setConfirmDeleteOnsiteDate()" :disabled="setBusy" class="rounded-lg bg-red-600 px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" x-text="setBusy ? 'Removing…' : 'Remove date'"></button>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </template>
@@ -8826,8 +9025,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800"><div class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="onsiteDateEditing ? 'Edit appointment date' : 'Add appointment date'"></div><div class="mt-0.5 text-[11.5px] text-slate-400">Changes are audited and do not move existing appointments.</div></div>
                         <div class="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Date</span><input type="date" x-model="onsiteDateForm.date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
-                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Capacity override <span class="font-normal text-slate-400">(optional)</span></span><input type="number" min="1" x-model="onsiteDateForm.max_capacity" placeholder="Use daily capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
+                            <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-500"><input type="checkbox" x-model="onsiteDateForm.use_default_capacity" @change="if (onsiteDateForm.use_default_capacity) onsiteDateForm.max_capacity = ''">Use default daily capacity</label>
+                            <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Capacity override</span><input type="number" min="1" x-model="onsiteDateForm.max_capacity" :disabled="onsiteDateForm.use_default_capacity" placeholder="Enter capacity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Availability</span><select x-model="onsiteDateForm.status" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>
+                            <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-500"><input type="checkbox" x-model="onsiteDateForm.working_day_override">Override working-day rule</label>
                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Internal note</span><input x-model="onsiteDateForm.note" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
                             <label class="sm:col-span-2"><span class="mb-1 block text-[11px] font-semibold text-slate-500">Reason <span class="font-normal text-slate-400">(at least 10 characters)</span></span><textarea x-model="onsiteDateForm.reason" rows="2" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></textarea></label>
                         </div>
@@ -9843,15 +10044,15 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             </div>
                             <div class="flex flex-col gap-2.75 px-5 py-4">
                                 <template x-for="a in annFiltered" :key="a.id">
-                                    <div class="rounded-[11px] border p-4" :class="a.status === 'published' ? 'bg-white' : 'bg-[#fcfdfe]'" style="border-color:#e2e8f0">
+                                    <div class="rounded-[11px] border p-4" :class="dark ? 'border-slate-700 bg-slate-900' : (a.status === 'published' ? 'border-slate-200 bg-white' : 'border-slate-200 bg-[#fcfdfe]')">
                                         <div class="flex items-start gap-3">
                                             <div class="min-w-0 flex-1">
                                                 <div class="flex flex-wrap items-center gap-2">
                                                     <span x-show="a.pinned" x-cloak title="Pinned to the top of both portals" class="flex h-5 w-5 flex-none items-center justify-center rounded-full border border-[#fed7aa] bg-[#fff7ed] text-[#c2620c]">
                                                         <iconify-icon icon="solar:pin-bold" width="12"></iconify-icon>
                                                     </span>
-                                                    <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="a.headline"></span>
-                                                    <span class="rounded-md border px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide" :style="'border-color:' + a.category_color + ';color:' + a.category_color" x-text="a.category_label"></span>
+                                                    <span class="text-[13px] font-semibold" :style="'color:' + (dark ? '#f1f5f9' : '#0f172a')" x-text="a.headline"></span>
+                                                    <span class="rounded-md border px-2.5 py-0.75 text-[10px] font-bold uppercase tracking-wide" :style="dark ? 'border-color:#55afe1;color:#55afe1' : ('border-color:' + a.category_color + ';color:' + a.category_color)" x-text="a.category_label"></span>
                                                     <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wide" :style="'background:' + a.status_color.bg + ';color:' + a.status_color.fg" x-text="a.status_label.toUpperCase()"></span>
                                                 </div>
                                                 <div class="mt-1.5 text-[11.5px] leading-relaxed text-slate-500" x-text="a.excerpt || a.message"></div>
@@ -9865,7 +10066,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             <div class="flex flex-none flex-col items-end gap-1.5">
                                                 <div class="flex gap-1.5">
                                                     <button x-show="a.status === 'published'" @click="setAnnPublished(a, false)" class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" style="border-color:#fecaca;color:#dc2626">Unpublish</button>
-                                                    <button x-show="a.status !== 'published'" @click="setAnnPublished(a, true)" class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" style="border-color:#bfdbfe;color:#0d4c8f">Publish now</button>
+                                                    <button x-show="a.status !== 'published'" @click="setAnnPublished(a, true)" class="h-7.5 whitespace-nowrap rounded-lg border px-2.75 text-[11px] font-semibold" :style="dark ? 'border-color:#55afe1;color:#55afe1' : 'border-color:#bfdbfe;color:#0d4c8f'">Publish now</button>
                                                     <button @click="editAnnouncement(a)" class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:bg-slate-800">
                                                         <iconify-icon icon="solar:pen-linear" width="14"></iconify-icon>
                                                     </button>

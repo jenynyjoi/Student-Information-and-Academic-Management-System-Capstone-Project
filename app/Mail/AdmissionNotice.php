@@ -80,24 +80,19 @@ class AdmissionNotice extends Mailable
                     'success' => '#15803D',
                     default => '#0D4C8F',
                 },
-                'logoSrc' => $this->logoDataUri(),
+                'logoPath' => $this->logoPath(),
             ],
         );
     }
 
     /**
-     * Inlined, not linked: email clients fetch remote images from the
-     * recipient's side, where an asset() URL pointing at this server may not
-     * resolve at all. Same reasoning as the password-reset email.
+     * Return the local image path so the email view can embed it as a CID
+     * resource, which email clients support more reliably than data URIs.
      */
-    private function logoDataUri(): string
+    private function logoPath(): ?string
     {
         $path = public_path('images/messiah-logo-email.png');
 
-        if (! is_file($path)) {
-            return '';
-        }
-
-        return 'data:image/png;base64,'.base64_encode((string) file_get_contents($path));
+        return is_file($path) ? $path : null;
     }
 }

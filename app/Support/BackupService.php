@@ -101,11 +101,13 @@ final class BackupService
         $capability = self::capability();
 
         if (! $capability['supported']) {
-            return tap($backup)->forceFill([
+            $backup->forceFill([
                 'status' => SystemBackup::FAILED,
                 'error' => $capability['reason'],
                 'finished_at' => now(),
             ])->save();
+
+            return $backup;
         }
 
         $relative = self::DIRECTORY.'/'.$backup->reference.'-'.now()->format('Ymd-His')
@@ -144,12 +146,14 @@ final class BackupService
                 throw new \RuntimeException('The dump produced an empty file.');
             }
 
-            return tap($backup)->forceFill([
+            $backup->forceFill([
                 'status' => SystemBackup::COMPLETED,
                 'path' => $relative,
                 'size_bytes' => $size,
                 'finished_at' => now(),
             ])->save();
+
+            return $backup;
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($relative);
 
@@ -160,11 +164,13 @@ final class BackupService
                 @unlink($plain);
             }
 
-            return tap($backup)->forceFill([
+            $backup->forceFill([
                 'status' => SystemBackup::FAILED,
                 'error' => Str::limit(str_replace(["\r", "\n"], ' ', $e->getMessage()), 400),
                 'finished_at' => now(),
             ])->save();
+
+            return $backup;
         }
     }
 

@@ -14,19 +14,17 @@ class ResetPasswordNotification extends BaseResetPassword
             ->view('emails.reset-password', [
                 'url' => $this->resetUrl($notifiable),
                 'userName' => $notifiable->name,
-                'logoSrc' => $this->logoDataUri(),
+                'logoPath' => $this->logoPath(),
             ]);
     }
 
     /**
-     * Inline the logo as a base64 data URI so it renders regardless of
-     * whether the app is publicly reachable — email clients fetch remote
-     * <img> URLs from the recipient's side, not the server's.
+     * Return the local image path for CID embedding by the email view.
      */
-    private function logoDataUri(): string
+    private function logoPath(): ?string
     {
         $path = public_path('images/messiah-logo-email.png');
 
-        return 'data:image/png;base64,'.base64_encode(file_get_contents($path));
+        return is_file($path) ? $path : null;
     }
 }

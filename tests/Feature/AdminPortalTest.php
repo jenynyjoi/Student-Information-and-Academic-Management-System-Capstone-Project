@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\AdmissionNotice;
+use App\Mail\AdminPasswordReset;
+use App\Mail\AdminSystemNotification;
 use App\Models\AccountingCharge;
 use App\Models\AuditLog;
 use App\Models\Capability;
@@ -264,6 +266,34 @@ class AdminPortalTest extends TestCase
         $this->assertNotEmpty($response->json('temporary_password'));
     }
 
+    public function test_admin_can_activate_pending_staff_account_and_staff_must_set_a_password_on_first_login(): void
+    {
+        $staff = User::create([
+            'name' => 'Paolo Bautista',
+            'email' => 'paolo@mmsc.edu.ph',
+            'password' => bcrypt('MMSC-Abc234'),
+            'role' => 'library',
+            'staff_title' => 'Librarian',
+            'status' => 'Pending Activation',
+            'must_change_password' => true,
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get('/admin')
+            ->assertOk()
+            ->assertSee('Activate');
+
+        $this->actingAs($this->admin())
+            ->patchJson("/admin/accounts/{$staff->id}/status", ['status' => 'Active'])
+            ->assertOk();
+
+        $this->assertSame('Active', $staff->fresh()->status);
+
+        $this->actingAs($staff->fresh())
+            ->get('/library')
+            ->assertRedirect(route('password.change'));
+    }
+
     public function test_an_administrator_cannot_lock_themselves_out(): void
     {
         $admin = $this->admin();
@@ -328,6 +358,35 @@ class AdminPortalTest extends TestCase
             ->postJson("/admin/accounts/{$user->id}/invite")
             ->assertStatus(422)
             ->assertJsonValidationErrors('invitation');
+    }
+
+    public function test_an_administrator_password_reset_sends_its_own_email_not_an_activation_notice(): void
+    {
+        Mail::fake();
+
+        $user = User::create([
+            'name' => 'John Juan Cruz', 'email' => 'john@mmsc.edu.ph', 'password' => 'old-password',
+            'role' => 'registrar', 'staff_title' => 'Registrar', 'status' => 'Active',
+        ]);
+
+        $response = $this->actingAs($this->admin())
+            ->postJson("/admin/accounts/{$user->id}/reset-password")
+            ->assertOk()
+            ->assertJsonPath('delivered', true);
+
+        $this->assertNotEmpty($response->json('temporary_password'));
+        Mail::assertSent(AdminPasswordReset::class, function (AdminPasswordReset $mail) use ($user, $response): bool {
+            return $mail->hasTo($user->email)
+                && $mail->envelope()->from?->address === 'mmsc.isdev@gmail.com'
+                && $mail->userName === $user->name
+                && $mail->temporaryPassword === $response->json('temporary_password')
+                && $mail->resetBy === 'Alexis Ramos';
+        });
+        Mail::assertSent(AdminSystemNotification::class, fn (AdminSystemNotification $mail): bool => $mail->hasTo('mmsc.isdev@gmail.com')
+            && $mail->subjectLine === 'Account password reset'
+            && $mail->envelope()->from?->address === 'mmsc.isdev@gmail.com'
+            && ! str_contains(serialize($mail->details), (string) $response->json('temporary_password')));
+        Mail::assertNotSent(AdmissionNotice::class);
     }
 
     public function test_accounts_are_split_into_staff_and_family(): void
@@ -639,6 +698,20 @@ class AdminPortalTest extends TestCase
         foreach (['accounts', 'permissions', 'configuration', 'audit', 'security', 'health'] as $endpoint) {
             $this->actingAs($this->admin())->getJson("/admin/sync/{$endpoint}")->assertOk();
         }
+    }
+
+    public function test_the_staff_account_form_offers_school_offices_and_custom_department(): void
+    {
+        $page = $this->actingAs($this->admin())->get('/admin')->assertOk();
+
+        $page->assertSee('<select x-model="newForm.department"', false)
+            ->assertSee("Registrar's Office", false)
+            ->assertSee('Accounting / Finance')
+            ->assertSee('Guidance Office')
+            ->assertSee('Library / Learning Resource Center')
+            ->assertSee("School Head / Principal's Office", false)
+            ->assertSee("x-show=\"newForm.department === 'Other'\"", false)
+            ->assertSee('Enter office or department');
     }
 
     public function test_the_dashboard_carries_system_state_and_not_a_department_ledger(): void

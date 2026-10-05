@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\SecurityIncident;
+use App\Support\AdminSystemNotifier;
 use App\Support\SuperAdminPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,17 @@ class SecurityIncidentController extends Controller
             'Super Admin — Security Incidents',
             'security',
             $incident->severity === 'critical' ? 'warning' : 'info',
+        );
+
+        AdminSystemNotifier::send(
+            'Security incident logged',
+            'A new security incident was recorded in the Super Administrator portal.',
+            [
+                'Incident reference' => $incident->reference,
+                'Type' => $incident->typeLabel(),
+                'Severity' => $incident->severityLabel(),
+                'Reported by' => $incident->reporter_name,
+            ],
         );
 
         return $this->fresh('Incident '.$incident->reference.' logged.');
@@ -182,6 +194,17 @@ class SecurityIncidentController extends Controller
             // school, so it is not an info-level note.
             $validated['notifiable'] ? 'warning' : 'info',
         );
+
+        if ($validated['notifiable']) {
+            AdminSystemNotifier::send(
+                'Security incident assessed as notifiable',
+                'A security incident was assessed as a notifiable personal-data breach. The system does not file reports externally.',
+                [
+                    'Incident reference' => $incident->reference,
+                    'Decision recorded by' => $request->user()->name,
+                ],
+            );
+        }
 
         return $this->fresh(
             $validated['notifiable']

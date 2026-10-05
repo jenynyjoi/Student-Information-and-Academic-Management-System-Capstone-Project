@@ -2046,18 +2046,10 @@ $navGroups = [
                             </div>
                         </div>
 
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-                            <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                                <div class="text-[13.5px] font-semibold text-slate-900 dark:text-white">Security</div>
-                                <div class="mt-0.5 text-[11.5px] text-slate-400">Account recovery and lockouts are handled by the Admin Portal</div>
-                            </div>
-                            <div class="flex flex-wrap gap-2.5 px-5 py-4.5">
-                                <button @click="flash('Password change link sent to ' + profile.email)" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Change password</button>
-                                <button @click="flash('Two-factor re-enrolment requested — Admin will approve')" class="h-9 rounded-lg border border-slate-200 bg-white px-3.75 text-xs font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">Re-enrol two-factor device</button>
-                                <button type="submit" form="logout-form" class="inline-flex h-9 items-center rounded-lg border border-[#fecaca] bg-white px-3.75 text-xs font-semibold text-[#b91c1c] cursor-pointer">Sign out of all devices</button>
-                            </div>
-                        </div>
                     </div>
+                </div>
+                <div x-show="screen === 'settings'" x-cloak class="mt-5 max-w-260">
+                    <x-account-security heading="My Account" />
                 </div>
 
             </main>

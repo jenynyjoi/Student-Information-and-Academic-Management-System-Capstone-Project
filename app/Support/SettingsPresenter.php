@@ -3,12 +3,14 @@
 namespace App\Support;
 
 use App\Http\Controllers\Registrar\RegistrarPortalController;
+use App\Models\AdmissionApplication;
 use App\Models\DocumentRequirement;
 use App\Models\EnrollmentPeriod;
 use App\Models\NotificationSetting;
 use App\Models\OnsiteAvailability;
 use App\Models\SchoolYear;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 /**
  * What the Registrar's Settings screen renders.
@@ -266,11 +268,12 @@ final class SettingsPresenter
             ? OnsiteAvailability::query()->where('academic_year', $year)->orderBy('date')->get()
             : collect();
         $bookedByDate = $query
-            ? \App\Models\AdmissionApplication::query()
+            ? AdmissionApplication::query()
+                ->where('academic_year', $year)
                 ->whereNotNull('onsite_scheduled_at')
                 ->whereNotIn('review_status', ['rejected', 'expired'])
                 ->pluck('onsite_scheduled_at')
-                ->countBy(fn ($date) => \Carbon\CarbonImmutable::parse($date)->toDateString())
+                ->countBy(fn ($date) => CarbonImmutable::parse($date)->toDateString())
             : collect();
 
         $rows = $availability
@@ -284,10 +287,12 @@ final class SettingsPresenter
                     'date' => $availability->date->toDateString(),
                     'date_label' => $availability->date->format('F j, Y'),
                     'max_capacity' => $max,
+                    'capacity_override' => $availability->max_capacity !== null,
                     'booked' => $booked,
                     'remaining' => max(0, $max - $booked),
                     'status' => $availability->status,
                     'status_label' => $fullyBooked ? 'Fully Booked' : $availability->statusLabel(),
+                    'working_day_override' => $availability->working_day_override,
                     'note' => $availability->note,
                 ];
             })
@@ -297,8 +302,14 @@ final class SettingsPresenter
         return [
             'academic_year' => $year,
             'daily_capacity' => $dailyCapacity,
-            'period_start' => $schoolYear?->onsite_starts_on?->toDateString() ?? ($rows[0]['date'] ?? ''),
-            'period_end' => $schoolYear?->onsite_ends_on?->toDateString() ?? ($rows[count($rows) - 1]['date'] ?? ''),
+            'period_start' => $schoolYear?->onsite_starts_on?->toDateString() ?? '',
+            'period_end' => $schoolYear?->onsite_ends_on?->toDateString() ?? '',
+            'working_days' => array_map('intval', $schoolYear?->onsite_working_days
+                ?? (array) config('mmsc.admission.onsite_scheduling.operating_days', [])),
+            'lead_days' => (int) ($schoolYear?->onsite_min_lead_days
+                ?? config('mmsc.admission.onsite_scheduling.buffer_days', 7)),
+            'date_choices' => (int) ($schoolYear?->onsite_date_choices
+                ?? config('mmsc.admission.onsite_scheduling.applicant_date_choices', 3)),
             'rows' => $rows,
             'statuses' => collect(OnsiteAvailability::STATUSES)
                 ->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])

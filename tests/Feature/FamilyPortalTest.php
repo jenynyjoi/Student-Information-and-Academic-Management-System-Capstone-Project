@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminSystemNotification;
+use App\Mail\PasswordChangedNotification;
 use App\Models\DataCorrectionRequest;
 use App\Models\Section;
 use App\Models\SectionTransferRequest;
@@ -11,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -685,8 +688,50 @@ class FamilyPortalTest extends TestCase
         $this->assertFalse($user->must_change_password);
         $this->assertNotNull($user->password_changed_at);
         $this->assertTrue(Hash::check('RealPassword1', $user->password));
+        Mail::assertSent(PasswordChangedNotification::class, fn (PasswordChangedNotification $mail) => $mail->hasTo($user->email));
+        Mail::assertSent(AdminSystemNotification::class, fn (AdminSystemNotification $mail) => $mail->hasTo('mmsc.isdev@gmail.com')
+            && $mail->subjectLine === 'Account password changed'
+            && ! in_array('RealPassword1', $mail->details, true));
 
         $this->actingAs($user)->get('/student')->assertOk();
+    }
+
+    public function test_a_signed_in_password_change_notifies_the_user_and_system_inbox(): void
+    {
+        $user = $this->studentUser();
+
+        $this->actingAs($user)->postJson('/account/password', [
+            'current_password' => 'password',
+            'password' => 'FreshPassword123',
+            'password_confirmation' => 'FreshPassword123',
+        ])->assertOk();
+
+        Mail::assertSent(PasswordChangedNotification::class, fn (PasswordChangedNotification $mail) => $mail->hasTo($user->email)
+            && $mail->userName === $user->name
+            && $mail->userEmail === $user->email);
+        Mail::assertSent(AdminSystemNotification::class, fn (AdminSystemNotification $mail) => $mail->hasTo('mmsc.isdev@gmail.com')
+            && $mail->subjectLine === 'Account password changed'
+            && $mail->details['Account email'] === $user->email
+            && ! in_array('FreshPassword123', $mail->details, true));
+    }
+
+    public function test_a_password_reset_notifies_the_user_and_system_inbox(): void
+    {
+        $user = $this->studentUser();
+        $token = Password::createToken($user);
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'ResetPassword123',
+            'password_confirmation' => 'ResetPassword123',
+        ])->assertRedirect(route('password.request'))
+            ->assertSessionHas('status', 'reset-complete');
+
+        Mail::assertSent(PasswordChangedNotification::class, fn (PasswordChangedNotification $mail) => $mail->hasTo($user->email));
+        Mail::assertSent(AdminSystemNotification::class, fn (AdminSystemNotification $mail) => $mail->hasTo('mmsc.isdev@gmail.com')
+            && $mail->details['Change method'] === 'Password reset'
+            && ! in_array('ResetPassword123', $mail->details, true));
     }
 
     public function test_the_new_password_cannot_be_the_temporary_one(): void

@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Support\AdmissionAssessor;
-use App\Support\OnsiteScheduler;
 use App\Support\Lrn;
+use App\Support\OnsiteScheduler;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -268,6 +268,21 @@ class AdmissionApplication extends Model
         ];
     }
 
+    /**
+     * Public-school Grade 10 completers entering Grade 11 qualify for the
+     * public JHS graduate voucher route without submitting a voucher document.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function automaticVoucherType(array $attributes): ?string
+    {
+        return ($attributes['grade_level'] ?? null) === 'shs'
+            && ($attributes['applicant_type'] ?? null) === 'new'
+            && ($attributes['prev_school_type'] ?? null) === 'Public'
+            ? 'Public JHS Graduate'
+            : null;
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(AdmissionDocument::class);
@@ -314,7 +329,7 @@ class AdmissionApplication extends Model
             $keys[] = 'esc';
         }
 
-        if ($this->isShsVoucherApplicant()) {
+        if ($this->isShsVoucherApplicant() && ! $this->hasAutomaticPublicJhsVoucher()) {
             $keys[] = 'voucher';
         }
 
@@ -347,6 +362,10 @@ class AdmissionApplication extends Model
             // to a school-wide requirement row. A voucher rule in Settings
             // must never make a NON-VOUCHER applicant owe a voucher document.
             if (in_array($key, ['esc', 'voucher'], true) && ! in_array($key, $keys, true)) {
+                continue;
+            }
+
+            if ($key === 'voucher' && $this->hasAutomaticPublicJhsVoucher()) {
                 continue;
             }
 
@@ -442,6 +461,12 @@ class AdmissionApplication extends Model
         return $this->grade_level === 'shs'
             && $this->applicant_type === 'new'
             && $this->voucherDocument() === 'voucher';
+    }
+
+    private function hasAutomaticPublicJhsVoucher(): bool
+    {
+        return $this->voucher_status === 'yes'
+            && $this->voucher_type === self::automaticVoucherType($this->attributes);
     }
 
     /**

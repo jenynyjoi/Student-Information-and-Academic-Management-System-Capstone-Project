@@ -58,6 +58,9 @@ class SchoolYear extends Model
             'onsite_starts_on' => 'date',
             'onsite_ends_on' => 'date',
             'onsite_daily_capacity' => 'integer',
+            'onsite_working_days' => 'array',
+            'onsite_min_lead_days' => 'integer',
+            'onsite_date_choices' => 'integer',
         ];
     }
 

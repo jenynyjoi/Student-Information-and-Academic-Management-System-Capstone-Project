@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Admission;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
+use App\Models\AuditLog;
+use App\Support\AdmissionNotifier;
 use App\Support\AdmissionSession;
 use App\Support\AdmissionTracker;
+use App\Support\OnsiteScheduler;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -80,5 +85,76 @@ class TrackingController extends Controller
             'ok' => true,
             'application' => AdmissionTracker::present($application->fresh('documents')),
         ]);
+    }
+
+    /** The configured alternative dates shown only after the applicant asks to reschedule. */
+    public function onsiteDates(): JsonResponse
+    {
+        $application = AdmissionSession::application();
+        abort_if($application === null, 404);
+        $this->assertReschedulable($application);
+
+        return response()->json([
+            'current_date' => $application->onsite_scheduled_at?->toDateString(),
+            'dates' => collect(OnsiteScheduler::rescheduleDates($application->id))
+                ->reject(fn (array $date) => $date['date'] === $application->onsite_scheduled_at?->toDateString())
+                ->take(OnsiteScheduler::applicantDateChoices())
+                ->values(),
+        ]);
+    }
+
+    /** Apply a self-service reschedule immediately against a locked capacity row. */
+    public function rescheduleOnsite(Request $request): JsonResponse
+    {
+        $application = AdmissionSession::application();
+        abort_if($application === null, 404);
+        $this->assertReschedulable($application);
+        $validated = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+        $date = CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay();
+
+        if ($date->toDateString() === $application->onsite_scheduled_at?->toDateString()) {
+            throw ValidationException::withMessages(['date' => 'Choose a different appointment date.']);
+        }
+
+        $previousDate = $application->onsite_scheduled_at?->format('F j, Y');
+        $startTime = (string) config('mmsc.admission.onsite_scheduling.operating_hours.start', '07:00');
+        $updated = DB::transaction(function () use ($application, $date, $startTime) {
+            $locked = AdmissionApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $this->assertReschedulable($locked);
+            OnsiteScheduler::lockRequestedDate($date, $locked->id);
+            [$hour, $minute] = array_pad(explode(':', $startTime), 2, '0');
+            $locked->forceFill([
+                'onsite_scheduled_at' => $date->setTime((int) $hour, (int) $minute),
+            ])->save();
+
+            return $locked;
+        }, 3);
+
+        OnsiteScheduler::forgetOccupancy();
+        $updated = $updated->fresh('documents');
+        AuditLog::record(
+            'Applicant rescheduled onsite verification from '.$previousDate.' to '.$date->format('F j, Y')
+                .' — '.$updated->reference_code.' — '.($updated->full_name ?: $updated->google_email),
+            $updated->reference_code.' — '.($updated->full_name ?: $updated->google_email),
+            'admission',
+            'info',
+        );
+        AdmissionNotifier::onsiteRescheduled($updated);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Your appointment is now scheduled for '.$date->format('F j, Y').'.',
+            'application' => AdmissionTracker::present($updated),
+        ]);
+    }
+
+    private function assertReschedulable(AdmissionApplication $application): void
+    {
+        if ($application->review_status !== AdmissionApplication::REVIEW_AWAITING_ONSITE
+            || $application->onsite_scheduled_at === null) {
+            throw ValidationException::withMessages([
+                'date' => 'A different onsite date can only be requested while an appointment is confirmed.',
+            ]);
+        }
     }
 }

@@ -60,6 +60,70 @@ class AdmissionApplicationTest extends TestCase
         $this->assertNull($application->reference_code);
     }
 
+    public function test_public_school_grade_ten_completers_are_auto_enrolled_in_the_shs_voucher_route(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'grade_level' => 'shs',
+                'applicant_type' => 'new',
+                'prev_school_type' => 'Public',
+                'voucher_status' => 'no',
+                'voucher_type' => '',
+                'lrn' => '123456789012',
+            ])
+            ->assertOk()
+            ->assertJsonPath('application.fields.voucher_status', 'yes')
+            ->assertJsonPath('application.fields.voucher_type', 'Public JHS Graduate');
+
+        $application = AdmissionApplication::sole();
+
+        $this->assertSame('yes', $application->voucher_status);
+        $this->assertSame('Public JHS Graduate', $application->voucher_type);
+
+        $documentKeys = collect($application->documentChecklist())->pluck('key')->all();
+        $this->assertNotContains('voucher', $documentKeys);
+        $this->assertNotContains('esc', $documentKeys);
+    }
+
+    public function test_private_school_applicants_cannot_select_the_automatic_public_jhs_route(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'grade_level' => 'shs',
+                'applicant_type' => 'new',
+                'prev_school_type' => 'Private',
+                'voucher_status' => 'yes',
+                'voucher_type' => 'Public JHS Graduate',
+                'lrn' => '123456789012',
+            ])
+            ->assertOk()
+            ->assertJsonPath('application.fields.voucher_status', 'no')
+            ->assertJsonPath('application.fields.voucher_type', null);
+
+        $this->assertNull(AdmissionApplication::sole()->voucher_type);
+    }
+
+    public function test_automatic_public_jhs_eligibility_does_not_add_a_voucher_upload_even_if_configured(): void
+    {
+        DocumentRequirement::create(['doc_key' => 'voucher', 'is_required' => true]);
+        SchoolCalendar::forget();
+
+        $application = new AdmissionApplication([
+            'grade_level' => 'shs',
+            'applicant_type' => 'new',
+            'prev_school_type' => 'Public',
+            'voucher_status' => 'yes',
+            'voucher_type' => 'Public JHS Graduate',
+        ]);
+
+        $documentKeys = collect($application->documentChecklist())->pluck('key')->all();
+
+        $this->assertNotContains('voucher', $documentKeys);
+        $this->assertNotContains('esc', $documentKeys);
+    }
+
     public function test_strand_is_cleared_when_the_program_is_not_senior_high(): void
     {
         $this->withSession($this->identity())

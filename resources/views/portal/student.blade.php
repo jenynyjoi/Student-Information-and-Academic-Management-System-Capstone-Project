@@ -1531,13 +1531,6 @@ $navGroups = [
                 </div>
 
                 {{-- SETTINGS --}}
-                {{-- Every portal carries the same account section: the two things a
-                     person can do about their own credentials. One component, so no
-                     portal can drift into offering a button that does nothing. --}}
-                <div x-show="screen === 'settings'" x-cloak class="mb-5 max-w-260">
-                    <x-account-security heading="My Account" />
-                </div>
-
                 <div x-show="screen === 'settings'" x-cloak class="grid max-w-260 grid-cols-1 items-start gap-5 lg:grid-cols-2">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                         <h3 class="m-0 mb-1 text-[13.5px] font-semibold text-slate-900 dark:text-white">Contact details</h3>
@@ -1596,6 +1589,9 @@ $navGroups = [
                             </div>
                         </div>
                     </div>
+                </div>
+                <div x-show="screen === 'settings'" x-cloak class="mt-5 max-w-260">
+                    <x-account-security heading="My Account" />
                 </div>
 
             </main>

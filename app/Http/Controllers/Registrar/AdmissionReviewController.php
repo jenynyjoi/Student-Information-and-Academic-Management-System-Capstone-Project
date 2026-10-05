@@ -360,9 +360,9 @@ class AdmissionReviewController extends Controller
 
         $date = CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay();
 
-        $capacity = OnsiteScheduler::capacityFor($date);
         $operational = OnsiteScheduler::isOperationalDay($date);
         $bufferOk = ! $date->lt(OnsiteScheduler::bufferFloor());
+        $capacity = OnsiteScheduler::capacityFor($date);
 
         return response()->json([
             'scheduled' => $capacity['scheduled'],
@@ -370,8 +370,8 @@ class AdmissionReviewController extends Controller
             'remaining' => $capacity['remaining'],
             'is_operational' => $operational,
             'reason_if_blocked' => match (true) {
-                ! $bufferOk => 'Before the required preparation buffer.',
-                ! $operational => 'Not an operating day.',
+                ! $bufferOk => 'Before the required preparation lead time.',
+                ! $operational => 'This is not an available configured appointment date.',
                 $capacity['remaining'] <= 0 => 'Fully booked.',
                 default => null,
             },
@@ -399,32 +399,27 @@ class AdmissionReviewController extends Controller
         }
 
         $validated = $request->validate([
-            'scheduled_at' => ['required', 'date_format:Y-m-d'],
             'instructions' => ['nullable', 'string', 'max:2000'],
-        ], [
-            'scheduled_at.required' => 'Set the onsite verification date.',
         ]);
 
-        $date = CarbonImmutable::createFromFormat('Y-m-d', $validated['scheduled_at'])->startOfDay();
-
-        // Fast-fail before opening a transaction; re-checked again below under
-        // a row lock so a concurrent Registrar can never push a day past cap.
-        OnsiteScheduler::validateSelection($date);
-
-        $maxPerDay = (int) config('mmsc.admission.onsite_scheduling.max_per_day', 0);
         $startTime = (string) config('mmsc.admission.onsite_scheduling.operating_hours.start', '07:00');
         $instructions = ($validated['instructions'] ?? null) ?: config('mmsc.admission.onsite_scheduling.default_instructions');
 
-        DB::transaction(function () use ($application, $date, $startTime, $instructions, $maxPerDay, $request) {
-            if (OnsiteScheduler::lockedOccupancyCount($date) >= $maxPerDay) {
+        $date = DB::transaction(function () use ($application, $startTime, $instructions, $request) {
+            $lockedApplication = AdmissionApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $this->assertStatus($lockedApplication, [AdmissionApplication::REVIEW_PENDING]);
+
+            if ($lockedApplication->hasPendingToFollow() || ! $lockedApplication->digitalScreeningComplete()) {
                 throw ValidationException::withMessages([
-                    'scheduled_at' => 'That day filled up while you were scheduling. Choose another date.',
+                    'application' => 'Digital screening is no longer complete. Refresh the application before scheduling.',
                 ]);
             }
 
+            $date = OnsiteScheduler::lockEarliestAvailableDate();
+
             [$hour, $minute] = array_pad(explode(':', $startTime), 2, '0');
 
-            $application->forceFill([
+            $lockedApplication->forceFill([
                 'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
                 'resubmission' => false,
                 'onsite_scheduled_at' => $date->setTime((int) $hour, (int) $minute),
@@ -432,13 +427,16 @@ class AdmissionReviewController extends Controller
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ])->save();
+
+            return $date;
         });
 
+        OnsiteScheduler::forgetOccupancy();
         AdmissionNotifier::onsiteScheduled($application->fresh('documents'));
 
-        $this->log($application, 'Approved digital screening — onsite verification scheduled');
+        $this->log($application, 'Approved digital screening — automatically assigned onsite verification for '.$date->format('F j, Y'));
 
-        return $this->fresh($application, 'Approved — schedule emailed to the applicant');
+        return $this->fresh($application, 'Approved — '.$date->format('F j, Y').' automatically assigned and emailed to the applicant');
     }
 
     public function confirmOnsite(Request $request, AdmissionApplication $application): JsonResponse

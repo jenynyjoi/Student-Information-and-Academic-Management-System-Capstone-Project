@@ -90,6 +90,7 @@ use App\Http\Controllers\SuperAdmin\SecurityIncidentController;
 use App\Http\Controllers\SuperAdmin\SecurityPolicyController;
 use App\Http\Controllers\SuperAdmin\SuperAdminPortalController;
 use App\Http\Controllers\SuperAdmin\SuperAdminSyncController;
+use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [SchoolLandingController::class, 'index'])->name('school.landing');
@@ -120,6 +121,8 @@ Route::prefix('apply-now')->name('admission.')->group(function () {
         Route::get('/documents/{docKey}', [AdmissionApplicationController::class, 'downloadDocument'])->name('documents.download');
         Route::post('/submit', [AdmissionApplicationController::class, 'submit'])->name('submit');
         Route::patch('/track/portal-choice', [TrackingController::class, 'updatePortalChoice'])->name('track.portal-choice');
+        Route::get('/track/onsite-dates', [TrackingController::class, 'onsiteDates'])->name('track.onsite-dates');
+        Route::post('/track/reschedule', [TrackingController::class, 'rescheduleOnsite'])->name('track.reschedule');
         Route::get('/e-application', [EApplicationController::class, 'show'])->name('e-application');
         Route::get('/e-application/download', [EApplicationController::class, 'download'])->name('e-application.download');
     });
@@ -150,6 +153,16 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware('auth')->group(function () {
     Route::get('/set-password', [ChangePasswordController::class, 'show'])->name('password.change');
     Route::post('/set-password', [ChangePasswordController::class, 'store'])->name('password.change.store');
+});
+
+// website
+Route::controller(SiteController::class)->group(function () {
+    Route::get('/admission-process', 'admissions')->name('site.admissions');
+    Route::get('/school-calendar', 'calendar')->name('site.calendar');
+    Route::get('/contact-us', 'contact')->name('site.contact');
+    Route::get('/athletics', 'athletics')->name('site.athletics');
+    Route::get('/mmsc-life', 'life')->name('site.life');
+    Route::post('/contact-us', 'sendContact')->middleware('throttle:5,10')->name('site.contact.send');
 });
 
 /*

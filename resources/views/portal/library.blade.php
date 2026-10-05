@@ -386,7 +386,7 @@ $navGroups = [
             :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
             @mouseenter="sidebarMouseEnter()"
             @mouseleave="sidebarMouseLeave()"
-            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
+            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-50 lg:overflow-visible"
         >
             <div
                 :class="(collapsed && sidebarHover) ? 'lg:absolute lg:inset-y-0 lg:left-0 lg:w-64 lg:shadow-2xl' : 'w-full'"
@@ -867,13 +867,6 @@ $navGroups = [
                 </div>
 
                 {{-- ============ SETTINGS ============ --}}
-                {{-- Every portal carries the same account section: the two things a
-                     person can do about their own credentials. One component, so no
-                     portal can drift into offering a button that does nothing. --}}
-                <div x-show="screen === 'settings'" x-cloak class="mb-5 max-w-260">
-                    <x-account-security heading="My Account" />
-                </div>
-
                 <div x-show="screen === 'settings'" x-cloak class="max-w-2xl">
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
@@ -890,6 +883,9 @@ $navGroups = [
                             </div>
                         </div>
                     </div>
+                </div>
+                <div x-show="screen === 'settings'" x-cloak class="mt-5 max-w-260">
+                    <x-account-security heading="My Account" />
                 </div>
             </main>
         </div>

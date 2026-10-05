@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Mail\AdminPasswordReset;
 use App\Mail\AdmissionNotice;
 use App\Models\DataCorrectionRequest;
 use App\Models\DocumentRequest;
@@ -336,6 +337,37 @@ final class PortalNotifier
             Mail::to($user->email)->send($notice);
         } catch (\Throwable $e) {
             Log::warning('Staff activation email could not be delivered', [
+                'user' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return ['delivered' => false, 'error' => $e->getMessage()];
+        }
+
+        return ['delivered' => true, 'error' => null];
+    }
+
+    /**
+     * A password reset is not a new account invitation: it gets its own copy
+     * and email layout, while delivery remains best-effort.
+     *
+     * @return array{delivered: bool, error: ?string}
+     */
+    public static function accountPasswordReset(User $user, string $temporaryPassword, string $resetBy): array
+    {
+        if (blank($user->email)) {
+            return ['delivered' => false, 'error' => 'No email address on the account.'];
+        }
+
+        try {
+            Mail::mailer('system')->to($user->email)->send(new AdminPasswordReset(
+                userName: $user->name,
+                userEmail: $user->email,
+                temporaryPassword: $temporaryPassword,
+                resetBy: $resetBy,
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Account password reset email could not be delivered', [
                 'user' => $user->email,
                 'error' => $e->getMessage(),
             ]);

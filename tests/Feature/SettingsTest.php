@@ -2,18 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminSystemNotification;
+use App\Mail\PasswordChangedNotification;
 use App\Models\AdmissionApplication;
 use App\Models\AuditLog;
 use App\Models\DocumentRequirement;
 use App\Models\EnrollmentPeriod;
 use App\Models\NotificationSetting;
+use App\Models\OnsiteAvailability;
+use App\Models\SchoolCalendarDate;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\SchoolCalendar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -113,6 +119,245 @@ class SettingsTest extends TestCase
         SchoolCalendar::forget();
 
         $this->assertSame('2030-2031', SchoolCalendar::activeAcademicYear());
+    }
+
+    public function test_onsite_dates_obey_the_period_and_working_day_rule_unless_overridden(): void
+    {
+        $start = Carbon::now()->addDays(10)->startOfDay();
+        $end = $start->copy()->addDays(20);
+        $year = $this->year([
+            'onsite_starts_on' => $start->toDateString(),
+            'onsite_ends_on' => $end->toDateString(),
+        ]);
+        $offRule = $start->copy();
+        while (in_array($offRule->dayOfWeekIso, config('mmsc.admission.onsite_scheduling.operating_days'), true)) {
+            $offRule->addDay();
+        }
+
+        $base = [
+            'academic_year' => $year->academic_year,
+            'date' => $offRule->toDateString(),
+            'max_capacity' => null,
+            'status' => OnsiteAvailability::AVAILABLE,
+            'working_day_override' => false,
+            'note' => '',
+            'reason' => 'Adding next appointment date',
+        ];
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', $base)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                ...$base,
+                'working_day_override' => true,
+            ])
+            ->assertOk();
+
+        $this->assertTrue(OnsiteAvailability::query()
+            ->where('academic_year', $year->academic_year)
+            ->whereDate('date', $offRule->toDateString())
+            ->value('working_day_override'));
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                ...$base,
+                'working_day_override' => true,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                ...$base,
+                'working_day_override' => true,
+                'date' => $start->copy()->subDay()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+    }
+
+    public function test_a_past_single_day_calendar_closure_does_not_block_later_onsite_dates(): void
+    {
+        $date = Carbon::now()->addDays(14)->startOfDay();
+        while (! in_array($date->dayOfWeekIso, config('mmsc.admission.onsite_scheduling.operating_days'), true)) {
+            $date->addDay();
+        }
+        $year = $this->year([
+            'onsite_starts_on' => Carbon::now()->addDays(7)->toDateString(),
+            'onsite_ends_on' => $date->copy()->addDays(14)->toDateString(),
+        ]);
+        SchoolCalendarDate::create([
+            'date' => $date->copy()->subDays(7)->toDateString(),
+            'type' => SchoolCalendarDate::TYPE_HOLIDAY,
+            'label' => 'Past one-day holiday',
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                'academic_year' => $year->academic_year,
+                'date' => $date->toDateString(),
+                'max_capacity' => null,
+                'status' => OnsiteAvailability::AVAILABLE,
+                'working_day_override' => false,
+                'note' => '',
+                'reason' => 'Adding an available appointment date',
+            ])
+            ->assertOk();
+    }
+
+    public function test_a_multi_day_calendar_closure_blocks_onsite_dates_only_inside_its_range(): void
+    {
+        $date = Carbon::now()->addDays(14)->startOfDay();
+        while (! in_array($date->dayOfWeekIso, config('mmsc.admission.onsite_scheduling.operating_days'), true)) {
+            $date->addDay();
+        }
+        $year = $this->year([
+            'onsite_starts_on' => $date->toDateString(),
+            'onsite_ends_on' => $date->copy()->addDays(14)->toDateString(),
+        ]);
+        SchoolCalendarDate::create([
+            'date' => $date->copy()->subDay()->toDateString(),
+            'ends_on' => $date->copy()->addDay()->toDateString(),
+            'type' => SchoolCalendarDate::TYPE_SCHOOL_HOLIDAY,
+            'label' => 'Three-day school closure',
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                'academic_year' => $year->academic_year,
+                'date' => $date->toDateString(),
+                'max_capacity' => null,
+                'status' => OnsiteAvailability::AVAILABLE,
+                'working_day_override' => false,
+                'note' => '',
+                'reason' => 'Adding an available appointment date',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        $afterClosure = $date->copy()->addDays(2);
+        while (! in_array($afterClosure->dayOfWeekIso, config('mmsc.admission.onsite_scheduling.operating_days'), true)) {
+            $afterClosure->addDay();
+        }
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite/dates', [
+                'academic_year' => $year->academic_year,
+                'date' => $afterClosure->toDateString(),
+                'max_capacity' => null,
+                'status' => OnsiteAvailability::AVAILABLE,
+                'working_day_override' => false,
+                'note' => '',
+                'reason' => 'Adding an available appointment date',
+            ])
+            ->assertOk();
+    }
+
+    public function test_saving_onsite_schedule_records_the_full_change_and_reason(): void
+    {
+        $year = $this->year();
+        $reason = 'Updating the onsite schedule for the new school year after confirming dates with the Registrar.';
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/settings/onsite', [
+                'academic_year' => $year->academic_year,
+                'period_start' => '2026-10-05',
+                'period_end' => '2026-12-18',
+                'daily_capacity' => 40,
+                'working_days' => [1, 2, 3, 4, 5],
+                'lead_days' => 7,
+                'date_choices' => 3,
+                'reason' => $reason,
+            ])
+            ->assertOk();
+
+        $year->refresh();
+        $this->assertSame('2026-10-05', $year->onsite_starts_on->toDateString());
+        $this->assertSame('2026-12-18', $year->onsite_ends_on->toDateString());
+        $this->assertSame(40, $year->onsite_daily_capacity);
+
+        $entry = AuditLog::query()
+            ->where('subject', 'Settings — Onsite Scheduling')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertStringContainsString('"previous"', $entry->action);
+        $this->assertStringContainsString('"new"', $entry->action);
+        $this->assertStringContainsString($reason, $entry->action);
+        $this->assertGreaterThan(255, strlen($entry->action));
+    }
+
+    public function test_onsite_dates_cannot_be_removed_when_booked_but_can_be_closed_without_moving_the_appointment(): void
+    {
+        $date = Carbon::now()->addDays(14)->startOfDay();
+        while (! in_array($date->dayOfWeekIso, config('mmsc.admission.onsite_scheduling.operating_days'), true)) {
+            $date->addDay();
+        }
+        $year = $this->year([
+            'onsite_starts_on' => $date->toDateString(),
+            'onsite_ends_on' => $date->copy()->addDays(10)->toDateString(),
+        ]);
+        $availability = OnsiteAvailability::create([
+            'academic_year' => $year->academic_year,
+            'date' => $date->toDateString(),
+            'status' => OnsiteAvailability::AVAILABLE,
+        ]);
+        $application = AdmissionApplication::create([
+            'google_id' => 'settings-onsite',
+            'google_email' => 'onsite@gmail.com',
+            'academic_year' => $year->academic_year,
+            'status' => AdmissionApplication::STATUS_SUBMITTED,
+            'review_status' => AdmissionApplication::REVIEW_AWAITING_ONSITE,
+            'onsite_scheduled_at' => $date->copy()->setTime(7, 0),
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->deleteJson("/registrar/settings/onsite/dates/{$availability->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        $this->actingAs($this->registrar())
+            ->patchJson("/registrar/settings/onsite/dates/{$availability->id}", [
+                'date' => $date->toDateString(),
+                'max_capacity' => null,
+                'status' => OnsiteAvailability::UNAVAILABLE,
+                'working_day_override' => false,
+                'note' => 'Closed to new appointments',
+                'reason' => 'Closing this appointment date',
+            ])
+            ->assertOk();
+
+        $this->assertSame($date->toDateString(), $application->fresh()->onsite_scheduled_at->toDateString());
+        $this->assertSame(OnsiteAvailability::UNAVAILABLE, $availability->fresh()->status);
+    }
+
+    public function test_an_unbooked_onsite_date_can_be_deleted_without_a_reason(): void
+    {
+        $date = Carbon::now()->addDays(14)->startOfDay();
+        $year = $this->year();
+        $availability = OnsiteAvailability::create([
+            'academic_year' => $year->academic_year,
+            'date' => $date->toDateString(),
+            'status' => OnsiteAvailability::AVAILABLE,
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->deleteJson("/registrar/settings/onsite/dates/{$availability->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Onsite appointment date removed.');
+
+        $this->assertDatabaseMissing('onsite_availabilities', ['id' => $availability->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'subject' => 'Settings — Onsite Scheduling',
+            'kind' => 'settings',
+            'severity' => 'warning',
+        ]);
+        $this->assertStringContainsString(
+            $date->toDateString(),
+            AuditLog::query()->where('subject', 'Settings — Onsite Scheduling')->latest('id')->value('action')
+        );
     }
 
     public function test_a_school_year_has_to_span_two_consecutive_years(): void
@@ -545,6 +790,7 @@ class SettingsTest extends TestCase
 
     public function test_a_password_change_is_applied_and_audited(): void
     {
+        Mail::fake();
         $registrar = $this->registrar();
 
         $this->actingAs($registrar)
@@ -556,6 +802,10 @@ class SettingsTest extends TestCase
 
         $this->assertTrue(Hash::check('BrandNew123', $registrar->fresh()->password));
         $this->assertNotNull(AuditLog::where('kind', 'settings')->where('action', 'Password changed')->first());
+        Mail::assertSent(PasswordChangedNotification::class, fn (PasswordChangedNotification $mail) => $mail->hasTo($registrar->email));
+        Mail::assertSent(AdminSystemNotification::class, fn (AdminSystemNotification $mail) => $mail->hasTo('mmsc.isdev@gmail.com')
+            && $mail->details['Change method'] === 'Registrar settings password change'
+            && ! in_array('BrandNew123', $mail->details, true));
     }
 
     /* ---------------- the global search ---------------- */

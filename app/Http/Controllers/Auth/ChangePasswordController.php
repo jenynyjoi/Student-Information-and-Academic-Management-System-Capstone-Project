@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Support\PasswordChangeNotifier;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,8 @@ class ChangePasswordController extends Controller
         // A password change is a credential rotation; the old session id should
         // not survive it.
         $request->session()->regenerate();
+
+        PasswordChangeNotifier::notify($user, 'First-login password change', $request->ip());
 
         $route = config('mmsc.roles.'.$user->role.'.route');
 

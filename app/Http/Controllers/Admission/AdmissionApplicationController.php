@@ -212,6 +212,15 @@ class AdmissionApplicationController extends Controller
             }
         }
 
+        $automaticVoucherType = AdmissionApplication::automaticVoucherType($validated);
+        if ($automaticVoucherType !== null) {
+            $validated['voucher_status'] = 'yes';
+            $validated['voucher_type'] = $automaticVoucherType;
+        } elseif (($validated['voucher_type'] ?? null) === 'Public JHS Graduate') {
+            $validated['voucher_status'] = 'no';
+            $validated['voucher_type'] = null;
+        }
+
         // Vouchers are only offered for JHS/SHS.
         if (! in_array($validated['grade_level'] ?? null, ['jhs', 'shs'], true)) {
             $validated['voucher_status'] = 'no';

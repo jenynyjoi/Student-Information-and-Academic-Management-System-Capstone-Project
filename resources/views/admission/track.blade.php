@@ -19,6 +19,8 @@
                 documents: @json(route('admission.documents.upload')),
                 affidavit: @json(route('admission.documents.affidavit')),
                 portalChoice: @json(route('admission.track.portal-choice')),
+                onsiteDates: @json(route('admission.track.onsite-dates')),
+                onsiteReschedule: @json(route('admission.track.reschedule')),
                 downloadForm: @json(route('admission.e-application.download')),
             },
         };
@@ -36,6 +38,10 @@
                 profileMenuOpen: false,
                 portalModalOpen: false,
                 portalChoice: boot.application ? boot.application.portal.student_opt_in : false,
+                rescheduleOpen: false,
+                rescheduleDates: [],
+                rescheduleDate: '',
+                rescheduleLoading: false,
                 busy: false,
                 error: '',
 
@@ -111,6 +117,55 @@
                     if (ok) window.location.reload();
                 },
 
+                async openReschedule() {
+                    this.rescheduleOpen = true;
+                    this.rescheduleDates = [];
+                    this.rescheduleDate = '';
+                    this.error = '';
+                    this.rescheduleLoading = true;
+                    try {
+                        const res = await fetch(this.urls.onsiteDates, { headers: { 'Accept': 'application/json' } });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            this.error = data.message || 'Could not load available dates. Please try again.';
+                            return;
+                        }
+                        this.rescheduleDates = data.dates || [];
+                    } catch (e) {
+                        this.error = 'Could not reach the server. Please try again.';
+                    } finally {
+                        this.rescheduleLoading = false;
+                    }
+                },
+                async submitReschedule() {
+                    if (!this.rescheduleDate || this.busy) return;
+                    this.busy = true;
+                    this.error = '';
+                    try {
+                        const res = await fetch(this.urls.onsiteReschedule, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ date: this.rescheduleDate }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            this.error = Object.values(data.errors || {}).flat()[0] || data.message || 'Could not reschedule the appointment.';
+                            return;
+                        }
+                        this.app = data.application;
+                        this.rescheduleOpen = false;
+                        this.rescheduleDates = [];
+                    } catch (e) {
+                        this.error = 'Network error — check your connection and try again.';
+                    } finally {
+                        this.busy = false;
+                    }
+                },
+
                 signOut() { this.$refs.logoutForm.submit(); },
             };
         }
@@ -160,7 +215,7 @@
                     </div>
                     <div class="px-6 pb-8 pt-7 sm:px-11">
                         @if ($googleConfigured)
-                            <a href="{{ route('admission.google.redirect') }}" class="flex w-full items-center justify-center gap-2.5 rounded border-none bg-mmsc-blue px-5 py-3.5 text-[14.5px] font-bold text-white">
+                            <a href="{{ route('admission.google.redirect', ['return' => 'tracking']) }}" class="flex w-full items-center justify-center gap-2.5 rounded border-none bg-mmsc-blue px-5 py-3.5 text-[14.5px] font-bold text-white">
                                 <span class="flex h-5 w-5 flex-none items-center justify-center rounded-sm bg-white">
                                     <svg width="13" height="13" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.71c-.18-.54-.282-1.117-.282-1.71s.102-1.17.282-1.71V4.958H.957C.348 6.173 0 7.548 0 9s.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 6.29C4.672 4.163 6.656 2.58 9 2.58z"/></svg>
                                 </span>
@@ -285,19 +340,20 @@
 
                                 <template x-if="app.onsite_schedule">
                                     <div class="mt-4 flex flex-col gap-2 rounded-[10px] border border-[#cfe0f3] bg-[#eaf3fb] px-5 py-4.5">
-                                        <div class="text-[13.5px] font-bold text-mmsc-blue">Your onsite verification schedule</div>
-                                        <template x-if="app.onsite_window_label">
-                                            <div>
-                                                <div class="text-[11px] font-bold uppercase tracking-wide text-[#5c85ad]">Available visiting days</div>
-                                                <div class="text-[13.5px] font-semibold text-[#1d4b7a]" x-text="app.onsite_window_label"></div>
-                                            </div>
-                                        </template>
-                                        <template x-if="!app.onsite_window_label">
-                                            <div class="text-[13.5px] font-semibold text-[#1d4b7a]" x-text="app.onsite_schedule"></div>
-                                        </template>
-                                        <div class="text-[13px] leading-relaxed text-[#1d4b7a]">You may come in on any of the days above, within office hours (7:00 AM–5:00 PM), with the original copies of every document you uploaded, plus your printed Application Form.</div>
+                                        <div class="text-[13.5px] font-bold text-mmsc-blue">Your Onsite Verification Is Scheduled</div>
+                                        <div class="text-[13px] leading-relaxed text-[#1d4b7a]">Your application has passed digital screening. Please visit MMSC for onsite document verification and submission of your original documents.</div>
+                                        <div class="grid gap-1 text-[13px] text-[#1d4b7a]">
+                                            <div><strong>Date:</strong> <span x-text="app.onsite_schedule"></span></div>
+                                            <div><strong>Operating hours:</strong> <span x-text="app.onsite_hours"></span></div>
+                                            <div><strong>Location:</strong> <span x-text="app.onsite_location"></span></div>
+                                            <div><strong>Status:</strong> Appointment Confirmed</div>
+                                        </div>
+                                        <div class="text-[13px] leading-relaxed text-[#1d4b7a]">Please arrive within the scheduled day's operating hours and bring the original copies of the documents you uploaded, along with your printed Application Form.</div>
                                         <template x-if="app.registrar_remarks">
                                             <div class="text-[13px] leading-relaxed text-[#1d4b7a]"><strong>Note:</strong> <span x-text="app.registrar_remarks"></span></div>
+                                        </template>
+                                        <template x-if="app.can_reschedule">
+                                            <div class="mt-1"><button type="button" @click="openReschedule()" class="rounded-lg border border-[#0d4c8f] bg-white px-3.5 py-2 text-[12px] font-bold text-[#0d4c8f]">Request Different Date</button></div>
                                         </template>
                                     </div>
                                 </template>
@@ -308,6 +364,34 @@
                                         <div class="text-[13px] leading-relaxed text-[#2c6b45]" x-text="app.status_note"></div>
                                     </div>
                                 </template>
+                            </div>
+
+                            <div x-show="rescheduleOpen" x-cloak @click="rescheduleOpen = false" class="fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/60 p-3 sm:p-8">
+                                <div @click.stop class="flex max-h-[calc(100vh-1.5rem)] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100vh-4rem)]">
+                                    <div class="flex-none border-b border-[#eef1f4] px-6 py-5">
+                                        <div class="text-[16px] font-bold text-[#0D2530]">Request a Different Date</div>
+                                        <div class="mt-1 text-[12.5px] text-[#697585]">Current appointment: <strong x-text="app.onsite_schedule"></strong></div>
+                                    </div>
+                                    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+                                        <div class="flex flex-col gap-3">
+                                            <p class="m-0 text-[13px] leading-relaxed text-[#697585]">Choose an available working day within the scheduling period. Confirming changes your appointment immediately; the current date stays booked unless the new date is confirmed.</p>
+                                            <div x-show="rescheduleLoading" class="py-4 text-center text-[13px] text-[#8a95a3]">Checking available dates…</div>
+                                            <template x-for="slot in rescheduleDates" :key="slot.date">
+                                                <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[13px]"
+                                                    :class="rescheduleDate === slot.date ? 'border-mmsc-blue bg-[#eaf3fb]' : 'border-[#e0e2e6]'">
+                                                    <span class="flex items-center gap-2.5"><input type="radio" name="reschedule-date" :value="slot.date" x-model="rescheduleDate"><strong x-text="slot.date_label"></strong></span>
+                                                    <span class="text-[11.5px] text-[#697585]" x-text="slot.remaining + ' slots remaining'"></span>
+                                                </label>
+                                            </template>
+                                            <div x-show="!rescheduleLoading && !rescheduleDates.length" class="rounded-lg bg-[#f7f9fb] px-4 py-3 text-[12.5px] text-[#697585]">There are no available working days with remaining capacity in the scheduling period. Please contact the Office of the Registrar.</div>
+                                            <div x-show="error" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700" x-text="error"></div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-none justify-end gap-2 border-t border-[#eef1f4] bg-[#f8fafc] px-6 py-4">
+                                        <button type="button" @click="rescheduleOpen = false" class="rounded-lg border border-[#e0e2e6] bg-white px-4 py-2.5 text-[12.5px] font-semibold text-[#697585]">Cancel</button>
+                                        <button type="button" @click="submitReschedule()" :disabled="!rescheduleDate || busy" class="rounded-lg bg-mmsc-blue px-4 py-2.5 text-[12.5px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" x-text="busy ? 'Updating…' : 'Confirm New Date'"></button>
+                                    </div>
+                                </div>
                             </div>
 
                             {{-- ---------- Action needed ----------

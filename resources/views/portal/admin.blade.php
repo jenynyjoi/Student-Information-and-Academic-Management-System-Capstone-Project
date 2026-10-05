@@ -266,7 +266,7 @@ $statusChip = [
                 /* ================= ACCOUNTS ================= */
                 accQuery: '', accRole: 'All roles', accStatus: 'All',
                 newOpen: false,
-                newForm: { name: '', email: '', role: '', staff_title: '', department: '', teaching_grade_levels: [] },
+                newForm: { name: '', email: '', role: '', staff_title: '', department: '', department_other: '', teaching_grade_levels: [] },
                 // Only a teacher is asked which grades they take — it exists to
                 // help the Registrar's adviser picker, and means nothing for a
                 // Cashier or a Librarian.
@@ -304,10 +304,20 @@ $statusChip = [
                 },
 
                 async createStaff() {
-                    const data = await this.post('{{ route('admin.accounts.store') }}', this.newForm);
+                    if (this.newForm.department === 'Other' && !this.newForm.department_other.trim()) {
+                        this.flash('Enter the office or department name.');
+                        return;
+                    }
+                    const form = {
+                        ...this.newForm,
+                        department: this.newForm.department === 'Other'
+                            ? this.newForm.department_other.trim()
+                            : this.newForm.department,
+                    };
+                    const data = await this.post('{{ route('admin.accounts.store') }}', form);
                     if (!data) return;
                     this.newOpen = false;
-                    this.newForm = { name: '', email: '', role: '', staff_title: '', department: '', teaching_grade_levels: [] };
+                    this.newForm = { name: '', email: '', role: '', staff_title: '', department: '', department_other: '', teaching_grade_levels: [] };
                     this.credential = { name: data.account.name, password: data.temporary_password, delivered: !!data.delivered };
                 },
                 async setStatus(account, status) {
@@ -319,7 +329,7 @@ $statusChip = [
                 },
                 async resetPassword(account) {
                     const data = await this.post('{{ url('admin/accounts') }}/' + account.id + '/reset-password', {});
-                    if (data) this.credential = { name: account.name, password: data.temporary_password, delivered: false };
+                    if (data) this.credential = { name: account.name, password: data.temporary_password, delivered: !!data.delivered };
                 },
                 copyCredential() {
                     if (!this.credential) return;
@@ -886,12 +896,6 @@ $statusChip = [
 
                 {{-- ==================== SECURITY ==================== --}}
                 <div x-show="screen === 'security' && !loading('security') && !failed('security')">
-                    {{-- The shared account section, same as every other portal. It replaced
-                         a compact 2FA banner written before the component existed. This
-                         screen counts who is out of compliance with the school rule; this
-                         block is the reader own line in that count. --}}
-                    <div class="mb-5 max-w-260"><x-account-security heading="My Account" /></div>
-
                     <div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
                         <template x-for="c in [
                             { label: 'Locked', value: security.counts.locked, fg: '#b91c1c', bg: '#fef2f2' },
@@ -950,6 +954,10 @@ $statusChip = [
                                 </template>
                             </div>
                         </div>
+
+                    </div>
+                    <div class="mt-5 max-w-260">
+                        <x-account-security heading="My Account" />
                     </div>
                 </div>
 
@@ -1104,10 +1112,29 @@ $statusChip = [
                             </p>
                         </div>
 
-                        <label class="min-w-0 sm:col-span-2">
-                            <span class="mb-1 block text-[11px] font-semibold text-slate-500">Office <span class="font-normal text-slate-400">· optional</span></span>
-                            <input x-model="newForm.department" placeholder="Registrar Office" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        </label>
+                        <div class="min-w-0 sm:col-span-2">
+                            <label class="block min-w-0">
+                                <span class="mb-1 block text-[11px] font-semibold text-slate-500">Office <span class="font-normal text-slate-400">· optional</span></span>
+                                <select x-model="newForm.department" class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <option value="">Choose an office or department…</option>
+                                    <option value="Administration">Administration</option>
+                                    <option value="Registrar's Office">Registrar's Office</option>
+                                    <option value="Accounting / Finance">Accounting / Finance</option>
+                                    <option value="Academic / Teaching">Academic / Teaching</option>
+                                    <option value="Guidance Office">Guidance Office</option>
+                                    <option value="Library / Learning Resource Center">Library / Learning Resource Center</option>
+                                    <option value="Canteen">Canteen</option>
+                                    <option value="School Head / Principal's Office">School Head / Principal's Office</option>
+                                    <option value="IT / Infrastructure">IT / Infrastructure</option>
+                                    <option value="Property &amp; Facilities">Property &amp; Facilities</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </label>
+                            <label x-show="newForm.department === 'Other'" x-cloak class="mt-2 block min-w-0">
+                                <span class="mb-1 block text-[11px] font-semibold text-slate-500">Office or department name</span>
+                                <input x-model="newForm.department_other" placeholder="Enter office or department" class="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            </label>
+                        </div>
                     </div>
                     <p class="m-0 mt-3 text-[11px] leading-relaxed text-slate-400">
                         The temporary password is a delivery mechanism, not a password — it travels in plain text and you can read it, so the account is confined to the set-password screen until the holder chooses their own.

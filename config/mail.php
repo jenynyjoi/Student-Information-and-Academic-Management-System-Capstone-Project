@@ -49,6 +49,17 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        'system' => [
+            'transport' => 'smtp',
+            'scheme' => env('MAIL_SYSTEM_SCHEME') === 'tls' ? 'smtp' : env('MAIL_SYSTEM_SCHEME'),
+            'host' => env('MAIL_SYSTEM_HOST', 'smtp.gmail.com'),
+            'port' => env('MAIL_SYSTEM_PORT', 587),
+            'username' => env('MAIL_SYSTEM_USERNAME', 'mmsc.isdev@gmail.com'),
+            'password' => env('MAIL_SYSTEM_PASSWORD'),
+            'timeout' => null,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
@@ -113,6 +124,11 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    ],
+
+    'system_from' => [
+        'address' => env('MAIL_SYSTEM_FROM_ADDRESS', 'mmsc.isdev@gmail.com'),
+        'name' => env('MAIL_SYSTEM_FROM_NAME', 'My Messiah School of Cavite'),
     ],
 
 ];

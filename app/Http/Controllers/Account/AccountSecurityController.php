@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Account;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\PasswordChangeNotifier;
 use App\Support\SecurityPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,6 +56,8 @@ class AccountSecurityController extends Controller
         $request->session()->regenerate();
 
         AuditLog::record('Password changed', $user->name.' · '.$user->email, 'settings', 'warning');
+
+        PasswordChangeNotifier::notify($user, 'Account settings password change', $request->ip());
 
         return response()->json([
             'ok' => true,

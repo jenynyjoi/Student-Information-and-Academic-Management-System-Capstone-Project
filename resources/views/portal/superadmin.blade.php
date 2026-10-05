@@ -1063,11 +1063,6 @@ $titles = [
                 </div>
 
                 {{-- ==================== ACCOUNTS & ACCESS ==================== --}}
-                {{-- The reader own credentials, before the roster of everybody else. --}}
-                <div x-show="screen === 'accounts'" x-cloak class="mb-5 max-w-260">
-                    <x-account-security heading="My Account" />
-                </div>
-
                 <div x-show="screen === 'accounts' && !loading('accounts') && !failed('accounts')">
                     <div class="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-700 dark:bg-slate-800">
                         <iconify-icon icon="solar:users-group-two-rounded-bold" width="18" class="mt-0.5 flex-none text-slate-400"></iconify-icon>
@@ -1127,6 +1122,10 @@ $titles = [
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <div x-show="screen === 'accounts'" x-cloak class="mt-5 max-w-260">
+                    <x-account-security heading="My Account" />
                 </div>
             </main>
         </div>
