@@ -300,6 +300,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
     </x-slot:head>
 
     <div
+        data-portal-theme
         id="registrar-portal"
         x-data="{
             collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
@@ -774,6 +775,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             // online. Still a front-end mockup — it has no backend yet.
             walkInOpen: false, wiStep: 0, wiBusy: false, wiId: null,
             wiForm: {}, wiDocs: [], wiOptions: {}, wiConsent: false,
+            wiErrors: {},
+            wiLrnFormatError: false, wiValidationAttempted: false,
             async openWalkIn() {
                 this.wiBusy = true;
                 try {
@@ -790,6 +793,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     if (!res.ok) { this.flash(data.message || 'Could not start a walk-in application.', 'error'); return; }
                     this.wiId = data.id;
                     this.wiForm = data.application.fields;
+                    this.wiErrors = {};
+                    this.wiLrnFormatError = false;
+                    this.wiValidationAttempted = false;
                     this.wiDocs = data.application.documents;
                     this.wiOptions = data.options;
                     this.wiConsent = false;
@@ -803,6 +809,122 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             },
             get wiIsSHS() { return this.wiForm.grade_level === 'shs'; },
             get wiIsTransferee() { return this.wiForm.applicant_type === 'transferee'; },
+            get wiLrnError() {
+                const lrn = String(this.wiForm.lrn || '');
+                if (this.wiLrnFormatError) return 'LRN can contain digits only.';
+                if (lrn.length > 12) return 'LRN must be exactly 12 digits. You entered ' + lrn.length + ' digits.';
+                if (lrn.length > 0 && lrn.length < 12) return 'Enter a valid 12-digit LRN (' + lrn.length + ' of 12 digits).';
+                if (!lrn) return this.wiErrors.lrn?.[0] || 'LRN is required.';
+                return this.wiErrors.lrn?.[0] || '';
+            },
+            get wiCurrentStepErrors() {
+                const errors = [];
+                if (this.wiStep === 0) {
+                    if (!this.wiForm.grade_level) errors.push('Select a program level.');
+                    if (!this.wiForm.applicant_type) errors.push('Select an applicant type.');
+                    if (this.wiForm.applicant_type && !String(this.wiForm.prev_school_name || '').trim()) {
+                        errors.push(this.wiIsTransferee ? 'Enter the school last attended.' : 'Enter the school graduated from.');
+                    }
+                    if (this.wiForm.applicant_type && !this.wiForm.school_year_completed) errors.push('Select the last school year.');
+                    if (this.wiForm.school_year_completed === 'Other' && !String(this.wiForm.school_year_completed_other || '').trim()) {
+                        errors.push('Enter the school year completed.');
+                    }
+                    if (this.wiForm.applicant_type && !this.wiForm.prev_school_type) errors.push('Select the school type.');
+                    if (this.wiIsTransferee && !this.wiForm.last_grade_completed) errors.push('Select the last grade/level completed.');
+                    if (this.wiIsSHS && !this.wiForm.shs_track) errors.push('Select an SHS track.');
+                    if (this.wiIsSHS && !this.wiForm.shs_strand) errors.push('Select an SHS strand.');
+                    if (this.wiShowVoucherSection && this.wiForm.voucher_status === 'yes' && !this.wiForm.voucher_type) {
+                        errors.push('Select a voucher type.');
+                    }
+                    if (this.wiForm.applicant_type && this.wiLrnError) errors.push(this.wiLrnError);
+                } else if (this.wiStep === 1) {
+                    const required = [
+                        ['first_name', 'Enter the first name.'],
+                        ['last_name', 'Enter the last name.'],
+                        ['date_of_birth', 'Enter the date of birth.'],
+                        ['gender', 'Select the gender at birth.'],
+                        ['place_of_birth', 'Enter the place of birth.'],
+                        ['nationality', 'Select a nationality.'],
+                        ['address_street', 'Enter the house no. / street / subdivision.'],
+                        ['address_barangay', 'Enter the barangay.'],
+                        ['address_city', 'Enter the city / municipality.'],
+                        ['address_province', 'Enter the province.'],
+                        ['guardian_name', 'Enter the guardian full name.'],
+                        ['guardian_relation', 'Select the guardian relationship to the student.'],
+                        ['guardian_email', 'Enter the guardian email address.'],
+                    ];
+                    for (const [field, message] of required) {
+                        if (!String(this.wiForm[field] || '').trim()) errors.push(message);
+                    }
+                    if (this.wiForm.date_of_birth && this.wiForm.date_of_birth >= new Date().toISOString().slice(0, 10)) {
+                        errors.push('Date of birth must be before today.');
+                    }
+                    if (!this.wiForm.no_middle_name && !String(this.wiForm.middle_name || '').trim()) {
+                        errors.push('Enter a middle name, or select No middle name.');
+                    }
+                    if (this.wiForm.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email)) {
+                        errors.push('Enter a valid guardian email address.');
+                    }
+                    const mobile = String(this.wiForm.guardian_mobile || '').replace(/\D/g, '');
+                    if (!mobile) errors.push('Enter the guardian contact number.');
+                    else if (mobile.length !== 11) errors.push('Enter a valid 11-digit mobile number.');
+                    if (this.wiForm.has_sibling && !(this.wiForm.siblings || []).some(s => String(s.name || '').trim() || String(s.grade || '').trim())) {
+                        errors.push('Add at least one sibling, or select No.');
+                    }
+                } else if (this.wiStep === 2) {
+                    const missing = this.wiDocs.filter(doc => doc.required && doc.review_status !== 'verified_original');
+                    if (missing.length) errors.push('Present the remaining required documents: ' + missing.map(doc => doc.name).join(', ') + '.');
+                    if (!this.wiConsent) errors.push('Confirm the applicant or guardian reviewed these details.');
+                }
+                errors.push(...Object.values(this.wiErrors).flat());
+                return [...new Set(errors)];
+            },
+            get wiValidationSummary() { return this.wiValidationAttempted ? this.wiCurrentStepErrors : []; },
+            get wiCanAdvance() { return this.wiCurrentStepErrors.length === 0; },
+            wiFieldInvalid(field) {
+                if (!this.wiValidationAttempted && !this.wiErrors[field]?.length) return false;
+                if (this.wiErrors[field]?.length) return true;
+                const value = String(this.wiForm[field] || '').trim();
+                if (field === 'lrn') return !!this.wiLrnError;
+                if (field === 'school_year_completed_other') {
+                    return this.wiForm.school_year_completed === 'Other' && !value;
+                }
+                if (this.wiStep === 0) {
+                    const invalid = {
+                        grade_level: !this.wiForm.grade_level,
+                        applicant_type: !this.wiForm.applicant_type,
+                        prev_school_name: !!this.wiForm.applicant_type && !value,
+                        school_year_completed: !!this.wiForm.applicant_type && !this.wiForm.school_year_completed,
+                        prev_school_type: !!this.wiForm.applicant_type && !this.wiForm.prev_school_type,
+                        last_grade_completed: this.wiIsTransferee && !this.wiForm.last_grade_completed,
+                        shs_track: this.wiIsSHS && !this.wiForm.shs_track,
+                        shs_strand: this.wiIsSHS && !this.wiForm.shs_strand,
+                        voucher_type: this.wiShowVoucherSection && this.wiForm.voucher_status === 'yes' && !this.wiForm.voucher_type,
+                    };
+                    return !!invalid[field];
+                }
+                if (this.wiStep === 1) {
+                    const invalid = {
+                        first_name: !value,
+                        middle_name: !this.wiForm.no_middle_name && !value,
+                        last_name: !value,
+                        date_of_birth: !value || value >= new Date().toISOString().slice(0, 10),
+                        gender: !this.wiForm.gender,
+                        place_of_birth: !String(this.wiForm.place_of_birth || '').trim(),
+                        nationality: !String(this.wiForm.nationality || '').trim(),
+                        address_street: !String(this.wiForm.address_street || '').trim(),
+                        address_barangay: !String(this.wiForm.address_barangay || '').trim(),
+                        address_city: !String(this.wiForm.address_city || '').trim(),
+                        address_province: !String(this.wiForm.address_province || '').trim(),
+                        guardian_name: !String(this.wiForm.guardian_name || '').trim(),
+                        guardian_relation: !this.wiForm.guardian_relation,
+                        guardian_email: !this.wiForm.guardian_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email),
+                        guardian_mobile: String(this.wiForm.guardian_mobile || '').replace(/\D/g, '').length !== 11,
+                    };
+                    return !!invalid[field];
+                }
+                return false;
+            },
             get wiLastGradeOptions() {
                 const ranges = {
                     elem: [1, 6],
@@ -831,6 +953,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.status === 422) {
+                        this.wiErrors = data.errors || {};
                         this.flash(Object.values(data.errors || {}).flat()[0] || 'Please review the highlighted fields.', 'error');
                         return null;
                     }
@@ -838,6 +961,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         this.flash(data.message || 'Something went wrong. Please try again.', 'error');
                         return null;
                     }
+                    this.wiErrors = {};
                     if (data.application) {
                         this.wiForm = data.application.fields;
                         this.wiDocs = data.application.documents;
@@ -851,14 +975,29 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 }
             },
             async wiGoTo(target) {
+                if (target > this.wiStep) {
+                    this.wiValidationAttempted = true;
+                    if (!this.wiCanAdvance) return;
+                }
                 const done = await this.wiRequest('step', { step: this.wiStep, target_step: target, ...this.wiForm });
-                if (done) this.wiStep = target;
+                if (done) {
+                    this.wiStep = target;
+                    this.wiValidationAttempted = false;
+                }
             },
+            wiLrnInput(event) {
+                const value = event.target.value;
+                this.wiLrnFormatError = /[^0-9]/.test(value);
+                this.wiForm.lrn = value.replace(/[^0-9]/g, '');
+                this.wiErrors.lrn = null;
+            },
+            clearWiValidation() { this.wiErrors = {}; },
             async wiToggleDoc(doc) {
                 await this.wiRequest('documents', { doc_key: doc.key });
             },
             async wiSubmit() {
-                if (!this.wiConsent) { this.flash('Confirm that the applicant/guardian reviewed these details first.', 'error'); return; }
+                this.wiValidationAttempted = true;
+                if (!this.wiCanAdvance) return;
                 const done = await this.wiRequest('submit', { consent: true });
                 if (!done) return;
                 this.apps.unshift(done.review_row);
@@ -958,6 +1097,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             // ---- document actions ----
             verifyDoc(doc, kind) { this.act('documents/verify', { doc_key: doc.key, kind }); },
             async runVerifyAll() {
+                if (!this.selected?.can.verify_all || this.busy) return;
                 this.verifyAllConfirm = false;
                 await this.act('documents/verify-all');
             },
@@ -1039,7 +1179,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             resetOnsiteInstructions() { this.onsiteInstructions = ''; },
             get onsiteConfirmBlocked() {
                 return !this.onsiteAt || this.busy || this.onsiteCapacityLoading
-                    || !this.onsiteCapacity || !this.onsiteCapacity.is_operational || this.onsiteCapacity.remaining <= 0;
+                    || !this.onsiteCapacity || !this.onsiteCapacity.is_eligible;
             },
             async submitOnsite() {
                 if (this.onsiteConfirmBlocked) return;
@@ -4639,7 +4779,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             <span class="text-[11px] leading-relaxed text-[#78350f]">Verify every uploaded scan? Make sure each one has been opened and is readable. "To Follow" requests are left for you to decide separately.</span>
                                             <div class="flex flex-none gap-1.5">
                                                 <button @click="verifyAllConfirm = false" class="rounded-[7px] border border-[#fde68a] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#a16207]">Cancel</button>
-                                                <button @click="runVerifyAll()" class="rounded-[7px] border-none bg-[#16a34a] px-2.75 py-1.5 text-[11px] font-bold text-white">Verify All</button>
+                                                <button @click="runVerifyAll()" :disabled="busy || !selected.can.verify_all" :class="busy || !selected.can.verify_all ? 'cursor-not-allowed opacity-50' : ''" class="rounded-[7px] border-none bg-[#16a34a] px-2.75 py-1.5 text-[11px] font-bold text-white">Verify All</button>
                                             </div>
                                         </div>
                                     </template>
@@ -4884,7 +5024,13 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 </div>
                             </div>
                         </div>
-                        <div class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
+                        <div @input="clearWiValidation()" @change="clearWiValidation()" data-admission-validation class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
+                            <div x-show="wiValidationSummary.length" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                                <div class="mb-1 font-bold">Please resolve these items before continuing:</div>
+                                <ul class="list-disc pl-4">
+                                    <template x-for="(message, index) in wiValidationSummary" :key="index"><li x-text="message"></li></template>
+                                </ul>
+                            </div>
                             {{-- Step 1: Program & Education — same fields as apply-now.blade.php's Program step --}}
                             <template x-if="wiStep === 0">
                                 <div class="flex flex-col gap-3.5">
@@ -4938,10 +5084,15 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </label>
                                             <label class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Last School Year <span class="text-red-600">*</span></span>
-                                                <select x-model="wiForm.school_year_completed" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <select x-model="wiForm.school_year_completed" @change="if (wiForm.school_year_completed !== 'Other') wiForm.school_year_completed_other = ''" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                     <option value="">— Select —</option>
                                                     <template x-for="sy in wiOptions.schoolYears" :key="sy"><option :value="sy" x-text="sy"></option></template>
                                                 </select>
+                                            </label>
+                                            <label x-show="wiForm.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.25">
+                                                <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'Specify Last School Year Attended *' : 'Specify School Year Completed *'"></span>
+                                                <input type="text" maxlength="30" placeholder="Enter the school year" x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <span x-show="wiFieldInvalid('school_year_completed_other')" class="text-[11px] text-red-600">Enter the school year completed.</span>
                                             </label>
                                             <label class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'School Last Attended *' : 'School Graduated From *'"></span>
@@ -4956,7 +5107,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </label>
                                             <label class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">LRN <span x-show="wiIsTransferee" class="text-red-600">*</span></span>
-                                                <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" required inputmode="numeric" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" @input="wiLrnInput($event)" required inputmode="numeric" pattern="[0-9]{12}" minlength="12" autocomplete="off" :aria-invalid="wiFieldInvalid('lrn')" :aria-describedby="wiLrnError ? 'walk-in-lrn-error' : null" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <span x-show="wiFieldInvalid('lrn')" x-cloak id="walk-in-lrn-error" class="text-[11px] text-red-600" x-text="wiLrnError"></span>
                                             </label>
                                             <label x-show="wiIsTransferee" class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason for Transfer</span>
@@ -5173,8 +5325,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <button @click="closeWalkIn()" :disabled="wiBusy" class="h-9.5 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900">Cancel</button>
                             <div class="flex gap-2.25">
                                 <button x-show="wiStep > 0" @click="wiStep--" :disabled="wiBusy" class="flex h-9.5 items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-4 text-[12.5px] font-semibold text-slate-500 dark:bg-slate-900"><iconify-icon icon="solar:arrow-left-linear" width="15"></iconify-icon>Back</button>
-                                <button x-show="wiStep < 2" @click="wiGoTo(wiStep + 1)" :disabled="wiBusy" class="flex h-9.5 items-center gap-1.75 rounded-lg border-none bg-[#0d4c8f] px-4.5 text-[12.5px] font-bold text-white">Next<iconify-icon icon="solar:arrow-right-linear" width="15"></iconify-icon></button>
-                                <button x-show="wiStep === 2" @click="wiSubmit()" :disabled="wiBusy || !wiConsent" :class="!wiBusy && wiConsent ? 'bg-[#0d4c8f]' : 'bg-slate-300 cursor-not-allowed'" class="flex h-9.5 items-center gap-1.75 rounded-lg border-none px-4.5 text-[12.5px] font-bold text-white"><iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Complete Walk-In Application</button>
+                                <button x-show="wiStep < 2" @click="wiGoTo(wiStep + 1)" :disabled="wiBusy || (wiValidationAttempted && !wiCanAdvance)" :class="!wiBusy && (!wiValidationAttempted || wiCanAdvance) ? 'bg-[#0d4c8f]' : 'bg-slate-300 cursor-not-allowed'" class="flex h-9.5 items-center gap-1.75 rounded-lg border-none px-4.5 text-[12.5px] font-bold text-white">Next<iconify-icon icon="solar:arrow-right-linear" width="15"></iconify-icon></button>
+                                <button x-show="wiStep === 2" @click="wiSubmit()" :disabled="wiBusy || (wiValidationAttempted && !wiCanAdvance)" :class="!wiBusy && (!wiValidationAttempted || wiCanAdvance) ? 'bg-[#0d4c8f]' : 'bg-slate-300 cursor-not-allowed'" class="flex h-9.5 items-center gap-1.75 rounded-lg border-none px-4.5 text-[12.5px] font-bold text-white"><iconify-icon icon="solar:check-circle-bold" width="15"></iconify-icon>Complete Walk-In Application</button>
                             </div>
                         </div>
                     </div>
@@ -5387,23 +5539,24 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         <div class="flex flex-col gap-3 px-5 py-4">
                             <div class="rounded-lg border border-[#cfe0f3] bg-[#eaf3fb] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#1d4b7a]">
                                 <div class="font-bold text-mmsc-blue">Automatic Scheduling</div>
-                                <div class="mt-1">The system assigns the earliest eligible configured appointment date based on the scheduling rules and live capacity. This confirmation does not let the Registrar choose an arbitrary date.</div>
+                                <div class="mt-1">The system assigns the earliest working day within the configured scheduling period that meets the lead time and has capacity. Date-specific overrides are applied where configured.</div>
                             </div>
                             <div x-show="onsiteAt" class="grid gap-1 text-[11.5px] text-slate-600 dark:text-slate-300">
                                 <div><strong>Assigned date:</strong> <span x-text="selected?.onsite_recommendation?.earliest_date_label || onsiteAt"></span></div>
                                 <div>Operating hours: <strong x-text="selected?.onsite_recommendation?.operating_hours_label || '7:00 AM–5:00 PM'"></strong></div>
                             </div>
-                            <div x-show="!onsiteAt && !onsiteCapacityLoading" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11.5px] text-amber-800">No eligible configured date currently has capacity. Add or reopen an appointment date in Registrar Settings before approval.</div>
+                            <div x-show="!onsiteAt && !onsiteCapacityLoading" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-amber-900"
+                                x-text="selected?.onsite_recommendation?.unavailable_reason || 'No eligible day in the scheduling period currently has capacity. Check the scheduling period and its date-specific overrides in Registrar Settings.'"></div>
 
                             <div x-show="onsiteCapacityLoading" class="text-[11px] text-slate-400">Checking capacity…</div>
                             <div x-show="!onsiteCapacityLoading && onsiteCapacity" class="rounded-lg border px-3 py-2.5 text-[11.5px]"
-                                :class="!onsiteCapacity?.is_operational || onsiteCapacity?.remaining <= 0 ? 'border-red-200 bg-red-50 text-red-700' :
+                                :class="!onsiteCapacity?.is_eligible ? 'border-red-200 bg-red-50 text-red-700' :
                                         (onsiteCapacity?.remaining / onsiteCapacity?.max) < 0.1 ? 'border-red-200 bg-red-50 text-red-700' :
                                         (onsiteCapacity?.remaining / onsiteCapacity?.max) < 0.4 ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'">
-                                <template x-if="onsiteCapacity?.is_operational">
+                                <template x-if="onsiteCapacity?.is_eligible">
                                     <span x-text="onsiteCapacity.scheduled + ' / ' + onsiteCapacity.max + ' scheduled — ' + onsiteCapacity.remaining + ' slots remaining'"></span>
                                 </template>
-                                <template x-if="!onsiteCapacity?.is_operational">
+                                <template x-if="!onsiteCapacity?.is_eligible">
                                     <span x-text="onsiteCapacity?.reason_if_blocked || 'Not available'"></span>
                                 </template>
                             </div>
@@ -8745,7 +8898,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <div class="p-5.5">
                                 <div class="mb-4">
                                     <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Onsite Scheduling</div>
-                                    <p class="m-0 mt-1 text-[11.5px] leading-relaxed text-slate-500">Manage the specific dates and applicant capacity used for onsite verification. Only configured dates with available capacity may be assigned to applicants. Existing appointments remain historical when future settings change.</p>
+                                    <p class="m-0 mt-1 text-[11.5px] leading-relaxed text-slate-500">The start and end dates define the available scheduling period. Applicants are assigned to working days in that range after the lead-time cutoff. Optional date-specific overrides can change capacity, close a date, or allow a non-working day. Existing appointments remain historical when future settings change.</p>
                                 </div>
                                 <template x-if="setData.onsite">
                                     <div>
@@ -8766,15 +8919,15 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                         </div>
 
                                         <div class="mt-5 flex items-center justify-between gap-3">
-                                            <div><div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Configured Appointment Dates</div><div class="text-[11px] text-slate-400">Only configured dates with available capacity may be assigned to applicants. <span x-text="setData.onsite.academic_year"></span></div></div>
-                                            <button @click="setOpenOnsiteDate()" class="rounded-lg bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Add date</button>
+                                            <div><div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Date-specific Overrides</div><div class="text-[11px] text-slate-400">Optional single-date changes within the scheduling period. Regular working days remain available at default capacity. <span x-text="setData.onsite.academic_year"></span></div></div>
+                                            <button @click="setOpenOnsiteDate()" class="rounded-lg bg-[#0d4c8f] px-3 py-2 text-[11.5px] font-semibold text-white">Add override</button>
                                         </div>
                                         <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                                             <table class="w-full min-w-[650px] text-left text-[11.5px]">
                                                 <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-400 dark:bg-slate-950"><tr><th class="px-3 py-2.5">Date</th><th class="px-3 py-2.5">Capacity</th><th class="px-3 py-2.5">Booked</th><th class="px-3 py-2.5">Remaining</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5"></th></tr></thead>
                                                 <tbody>
                                                     <template x-for="row in setData.onsite.rows" :key="row.id"><tr class="border-t border-slate-100 dark:border-slate-800"><td class="px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200" x-text="row.date_label"></td><td class="px-3 py-2.5"><span x-text="row.max_capacity"></span><span x-show="row.capacity_override" class="ml-1 text-[10px] text-slate-400">override</span></td><td class="px-3 py-2.5" x-text="row.booked"></td><td class="px-3 py-2.5" x-text="row.remaining"></td><td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600" x-text="row.status_label"></span><span x-show="row.working_day_override" class="ml-1 text-[10px] text-amber-600">day override</span></td><td class="px-3 py-2.5 text-right"><button @click="setOpenOnsiteDate(row)" class="mr-2 font-semibold text-[#0d4c8f]">Edit</button><button @click="setDeleteOnsiteDate(row)" class="font-semibold text-red-600">Remove</button></td></tr></template>
-                                                    <tr x-show="!setData.onsite.rows.length"><td colspan="6" class="px-3 py-8 text-center text-slate-400">No dates configured. Add an available date to enable automatic appointment assignment.</td></tr>
+                                                    <tr x-show="!setData.onsite.rows.length"><td colspan="6" class="px-3 py-8 text-center text-slate-400">No date-specific overrides. Working days in the scheduling period remain available at the default capacity.</td></tr>
                                                 </tbody>
                                             </table>
                                         </div>
@@ -8786,8 +8939,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                                         <iconify-icon icon="solar:trash-bin-trash-bold" width="19"></iconify-icon>
                                                     </div>
                                                     <div class="min-w-0">
-                                                        <h3 class="m-0 text-[15px] font-bold text-slate-900 dark:text-slate-100">Remove appointment date?</h3>
-                                                        <p class="m-0 mt-1 text-[12px] leading-relaxed text-slate-500">This removes <strong class="text-slate-700 dark:text-slate-300" x-text="onsiteDateDeleteTarget?.date_label"></strong> from the configured appointment dates.</p>
+                                                        <h3 class="m-0 text-[15px] font-bold text-slate-900 dark:text-slate-100">Remove date override?</h3>
+                                                        <p class="m-0 mt-1 text-[12px] leading-relaxed text-slate-500">This removes the one-day override for <strong class="text-slate-700 dark:text-slate-300" x-text="onsiteDateDeleteTarget?.date_label"></strong>. The date will follow the scheduling period's normal working-day and capacity rules.</p>
                                                     </div>
                                                 </div>
                                                 <div class="px-5 py-4">
@@ -9019,10 +9172,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     </div>
                 </div>
 
-                {{-- Settings: onsite appointment date --}}
+                {{-- Settings: one-day onsite schedule override --}}
                 <div x-show="onsiteDateOpen" x-cloak @click="onsiteDateOpen = false" class="fixed inset-0 z-[240] flex items-center justify-center bg-slate-900/60 p-3 sm:p-10">
                     <div @click.stop class="w-115 max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800"><div class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="onsiteDateEditing ? 'Edit appointment date' : 'Add appointment date'"></div><div class="mt-0.5 text-[11.5px] text-slate-400">Changes are audited and do not move existing appointments.</div></div>
+                        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800"><div class="text-sm font-semibold text-slate-900 dark:text-slate-100" x-text="onsiteDateEditing ? 'Edit date override' : 'Add date override'"></div><div class="mt-0.5 text-[11.5px] text-slate-400">Optional change to one date inside the scheduling period. Changes are audited and do not move existing appointments.</div></div>
                         <div class="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
                             <label><span class="mb-1 block text-[11px] font-semibold text-slate-500">Date</span><input type="date" x-model="onsiteDateForm.date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"></label>
                             <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-500"><input type="checkbox" x-model="onsiteDateForm.use_default_capacity" @change="if (onsiteDateForm.use_default_capacity) onsiteDateForm.max_capacity = ''">Use default daily capacity</label>
@@ -10411,7 +10564,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
         </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[400] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
             <iconify-icon :icon="toastKind === 'error' ? 'solar:danger-triangle-bold' : 'solar:check-circle-bold'" width="16" :class="toastKind === 'error' ? 'text-amber-400' : 'text-emerald-400'"></iconify-icon><span x-text="toast"></span>
         </div>
     </div>

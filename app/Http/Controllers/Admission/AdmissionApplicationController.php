@@ -156,10 +156,6 @@ class AdmissionApplicationController extends Controller
      */
     public static function validateProgramStep(Request $request, ?AdmissionApplication $application = null): array
     {
-        if ($request->has('lrn')) {
-            $request->merge(['lrn' => Lrn::normalize($request->input('lrn'))]);
-        }
-
         $lastGradeRule = ['nullable', 'string', 'max:30'];
         if ($request->input('applicant_type') === 'transferee') {
             $gradeRanges = [
@@ -182,20 +178,25 @@ class AdmissionApplicationController extends Controller
             'shs_strand' => ['nullable', 'string', 'max:60'],
             'applicant_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::APPLICANT_TYPES))],
             'prev_school_name' => ['nullable', 'string', 'max:255'],
-            'prev_school_type' => ['nullable', Rule::in(['Public', 'Private', 'International', 'Homeschool', 'ALS'])],
+            'prev_school_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::SCHOOL_TYPES))],
             'last_grade_completed' => $lastGradeRule,
             'school_year_completed' => ['nullable', 'string', 'max:30'],
-            'lrn' => ['required', 'string', 'regex:/^\d{12}$/'],
+            'school_year_completed_other' => ['nullable', 'string', 'max:30'],
+            'lrn' => ['required', 'digits:12'],
             'transfer_reason' => ['nullable', 'string', 'max:60'],
             'voucher_status' => ['nullable', Rule::in(['no', 'yes'])],
             'voucher_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::VOUCHER_TYPES))],
         ], [
             'lrn.required' => 'LRN is required',
-            'lrn.regex' => 'The LRN must be exactly 12 digits.',
+            'lrn.digits' => 'The LRN must contain exactly 12 digits and numbers only.',
         ]);
 
         if (Lrn::taken($validated['lrn'], applicationId: $application?->id)) {
             throw ValidationException::withMessages(['lrn' => Lrn::message($validated['lrn'])]);
+        }
+
+        if (($validated['school_year_completed'] ?? null) !== 'Other') {
+            $validated['school_year_completed_other'] = null;
         }
 
         // A strand only exists within its track — drop stale values when the
@@ -641,6 +642,10 @@ class AdmissionApplicationController extends Controller
             ]);
         }
 
+        if ($application->school_year_completed === 'Other' && blank($application->school_year_completed_other)) {
+            $errors['school_year_completed_other'] = 'Enter the school year completed.';
+        }
+
         if ($application->applicant_type === 'transferee') {
             $errors += self::requireFilled($application, [
                 'last_grade_completed' => 'Select the last grade/level completed.',
@@ -801,6 +806,7 @@ class AdmissionApplicationController extends Controller
                 'prev_school_type' => $application->prev_school_type,
                 'last_grade_completed' => $application->last_grade_completed,
                 'school_year_completed' => $application->school_year_completed,
+                'school_year_completed_other' => $application->school_year_completed_other,
                 'lrn' => $application->lrn,
                 'transfer_reason' => $application->transfer_reason,
                 'voucher_status' => $application->voucher_status ?? 'no',

@@ -53,8 +53,13 @@ final class AdmissionAssessor
 
         $installments = (int) config("mmsc.fees.plans.{$plan}.installments", 0);
 
-        $downpayment = $overrides['downpayment_required']
-            ?? self::downpayment($plan, $netTuition, $otherFees, $netTotal, $subsidyType);
+        // Annual is a one-time settlement of the full net bill. Do not let a
+        // stale/manual down-payment value from the form turn it back into an
+        // installment-style enrollment amount.
+        $downpayment = $plan === 'annual'
+            ? $netTotal
+            : ($overrides['downpayment_required']
+                ?? self::downpayment($plan, $netTuition, $otherFees, $netTotal, $subsidyType));
 
         $downpayment = min((int) $downpayment, $netTotal);
 

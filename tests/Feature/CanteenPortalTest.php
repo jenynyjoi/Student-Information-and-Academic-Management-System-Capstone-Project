@@ -113,7 +113,10 @@ class CanteenPortalTest extends TestCase
 
     public function test_canteen_staff_reach_their_own_portal(): void
     {
-        $this->actingAs($this->canteen())->get('/canteen')->assertOk();
+        $this->actingAs($this->canteen())->get('/canteen')
+            ->assertOk()
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('Outstanding account balances', false);
     }
 
     /* ------------------------------------------------------------------

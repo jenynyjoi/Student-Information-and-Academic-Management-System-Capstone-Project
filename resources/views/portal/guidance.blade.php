@@ -128,6 +128,14 @@ $navGroups = [
                 get goodMoral() { return this._data.good_moral; },
                 get exitQueue() { return this._data.exit_queue; },
                 get openCases() { return this._data.cases.filter(c => c.outstanding); },
+                get portalNotifications() {
+                    return [
+                        { key: 'cases', title: 'Open guidance cases', detail: 'Review outstanding casework and requirements.', count: this.openCases.length, screen: 'cases', icon: 'solar:case-round-linear' },
+                        { key: 'clearance', title: 'Clearance reviews pending', detail: 'Learners still awaiting a guidance sign-off.', count: this.stats.pending_clearance, screen: 'clearance', icon: 'solar:shield-warning-linear' },
+                        { key: 'moral', title: 'Good Moral reviews', detail: 'Review documents awaiting Guidance endorsement.', count: this.goodMoral.length, screen: 'moral', icon: 'solar:document-text-linear' },
+                    ].filter(item => item.count > 0);
+                },
+                get portalNotificationCount() { return this.portalNotifications.reduce((sum, item) => sum + item.count, 0); },
 
                 find(id) { return this.learners.find(l => l.id === id) || null; },
                 get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
@@ -324,7 +332,7 @@ $navGroups = [
         }
     </script>
 
-    <div x-data="guidancePortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="guidancePortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         <div x-show="mobileSidebarOpen" x-cloak x-transition.opacity @click="mobileSidebarOpen = false" class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
@@ -410,9 +418,7 @@ $navGroups = [
                     <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer" aria-label="Toggle dark mode">
                         <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
                     </button>
-                    <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200" aria-label="Notifications">
-                        <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                    </button>
+                    <x-portal-notification-menu items="portalNotifications" count="portalNotificationCount" />
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/22 bg-white/10 py-1 pl-1 pr-2 cursor-pointer">
@@ -447,7 +453,7 @@ $navGroups = [
                          this dashboard's own load. --}}
                     <x-staff-announcements-widget />
 
-                 <div class="grid grid-cols-5 gap-4">
+                 <div class="order-first grid grid-cols-5 gap-4">
                     <template x-for="s in [
                         { label: 'Open cases', value: stats.open_cases, sub: 'Awaiting resolution', icon: 'solar:folder-with-files-bold', bg: '#fff7ed', fg: '#c2410c' },
                         { label: 'Pending clearance', value: stats.pending_clearance, sub: 'Awaiting Guidance sign-off', icon: 'solar:verified-check-bold', bg: '#eff6ff', fg: '#0d4c8f' },
@@ -1132,7 +1138,7 @@ $navGroups = [
         </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-95 -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
              :class="toastError ? 'bg-[#b91c1c]' : 'bg-slate-800'" x-text="toast"></div>
     </div>
 </x-layout>

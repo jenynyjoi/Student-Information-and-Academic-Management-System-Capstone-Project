@@ -29,7 +29,7 @@
             const blankFields = {
                 filler_type: '', grade_level: '', shs_track: '', shs_strand: '', applicant_type: '',
                 prev_school_name: '', prev_school_type: '', last_grade_completed: '',
-                school_year_completed: '', lrn: '', transfer_reason: '',
+                school_year_completed: '', school_year_completed_other: '', lrn: '', transfer_reason: '',
                 voucher_status: 'no', voucher_type: '',
                 first_name: '', middle_name: '', no_middle_name: false, last_name: '', suffix: '',
                 date_of_birth: '', gender: '', place_of_birth: '', nationality: 'Filipino',
@@ -97,6 +97,8 @@
                 saving: false,
                 errors: {},
                 errorBanner: '',
+                lrnFormatError: false,
+                validationAttempted: false,
                 // Only true once the applicant has actually tried to leave
                 // Document Upload forward — arriving fresh must never show
                 // "still required" before they've touched anything.
@@ -147,6 +149,116 @@
                 },
                 get isTransferee() { return this.f.applicant_type === 'transferee' },
                 get isNewApplicant() { return this.f.applicant_type && this.f.applicant_type !== 'transferee' },
+                get lrnError() {
+                    const lrn = String(this.f.lrn || '');
+                    if (this.lrnFormatError) return 'LRN can contain digits only.';
+                    if (lrn.length > 12) return 'LRN must be exactly 12 digits. You entered ' + lrn.length + ' digits.';
+                    if (lrn.length > 0 && lrn.length < 12) return 'Enter a valid 12-digit LRN (' + lrn.length + ' of 12 digits).';
+                    if (!lrn) return this.errors.lrn?.[0] || 'LRN is required.';
+                    return this.errors.lrn?.[0] || '';
+                },
+                get programValidationErrors() {
+                    const errors = [];
+                    if (!this.f.grade_level) errors.push('Select a program level.');
+                    if (!this.f.applicant_type) errors.push('Select an applicant type.');
+                    if (this.f.applicant_type && !String(this.f.prev_school_name || '').trim()) {
+                        errors.push(this.isTransferee ? 'Enter the school last attended.' : 'Enter the school graduated from.');
+                    }
+                    if (this.f.applicant_type && !this.f.school_year_completed) errors.push('Select the last school year.');
+                    if (this.f.school_year_completed === 'Other' && !String(this.f.school_year_completed_other || '').trim()) {
+                        errors.push('Enter the school year completed.');
+                    }
+                    if (this.f.applicant_type && !this.f.prev_school_type) errors.push('Select the school type.');
+                    if (this.isTransferee && !this.f.last_grade_completed) errors.push('Select the last grade/level completed.');
+                    if (this.isSHS && !this.f.shs_track) errors.push('Select an SHS track.');
+                    if (this.isSHS && !this.f.shs_strand) errors.push('Select an SHS strand.');
+                    if (this.showVoucherSection && this.f.voucher_status === 'yes' && !this.autoPublicJhsVoucher && !this.f.voucher_type) {
+                        errors.push('Select a voucher type.');
+                    }
+                    if (this.f.applicant_type && this.lrnError) errors.push(this.lrnError);
+                    return errors;
+                },
+                get personalValidationErrors() {
+                    const errors = [];
+                    const required = [
+                        ['first_name', 'Enter the first name.'],
+                        ['last_name', 'Enter the last name.'],
+                        ['date_of_birth', 'Enter the date of birth.'],
+                        ['gender', 'Select the gender at birth.'],
+                        ['place_of_birth', 'Enter the place of birth.'],
+                        ['nationality', 'Select a nationality.'],
+                        ['address_street', 'Enter the house no. / street / subdivision.'],
+                        ['address_barangay', 'Enter the barangay.'],
+                        ['address_city', 'Enter the city / municipality.'],
+                        ['address_province', 'Enter the province.'],
+                        ['guardian_name', "Enter the guardian's full name."],
+                        ['guardian_relation', "Select the guardian's relationship to the student."],
+                        ['guardian_email', "Enter the guardian's email address."],
+                    ];
+                    for (const [field, message] of required) {
+                        if (!String(this.f[field] || '').trim()) errors.push(message);
+                    }
+                    if (this.f.date_of_birth && this.f.date_of_birth >= new Date().toISOString().slice(0, 10)) {
+                        errors.push('Date of birth must be before today.');
+                    }
+                    if (!this.f.no_middle_name && !String(this.f.middle_name || '').trim()) {
+                        errors.push('Enter a middle name or tick "No middle name".');
+                    }
+                    if (this.f.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.f.guardian_email)) {
+                        errors.push('Enter a valid guardian email address.');
+                    }
+                    const mobile = String(this.f.guardian_mobile || '').replace(/\D/g, '');
+                    if (!mobile) errors.push("Enter the guardian's contact number.");
+                    else if (mobile.length !== 11) errors.push('Enter a valid 11-digit mobile number.');
+                    if (this.f.has_sibling && !(this.f.siblings || []).some(s => String(s.name || '').trim() || String(s.grade || '').trim())) {
+                        errors.push('Add at least one sibling, or select "No".');
+                    }
+                    return errors;
+                },
+                normalizeErrorMessages(value) {
+                    if (Array.isArray(value)) {
+                        return value.flatMap(item => this.normalizeErrorMessages(item));
+                    }
+                    if (typeof value === 'string') {
+                        const trimmed = value.trim();
+                        return trimmed ? [trimmed] : [];
+                    }
+                    return [];
+                },
+                get sanitizedServerErrors() {
+                    return Object.values(this.errors || {}).flatMap(value => this.normalizeErrorMessages(value));
+                },
+                get currentStepErrors() {
+                    let errors = this.step === 0
+                        ? this.programValidationErrors
+                        : this.step === 1
+                            ? this.personalValidationErrors
+                            : this.step === 2
+                                ? (this.missingDocs.length ? ['Upload the remaining required documents: ' + this.missingDocs.map(doc => doc.name).join(', ') + '.'] : [])
+                                : this.step === 3 && !this.consent
+                                ? ['Consent to the Data Privacy Terms and Conditions is required.']
+                                : [];
+                    const serverErrors = this.sanitizedServerErrors;
+                    errors = [...errors, ...serverErrors]
+                        .filter(message => typeof message === 'string' && message.trim() !== '');
+                    return [...new Set(errors)];
+                },
+                get validationSummary() {
+                    if (!this.validationAttempted) return [];
+
+                    const banner = typeof this.errorBanner === 'string' ? this.errorBanner.trim() : '';
+                    const stepMessages = (this.step === 2 && !this.docsAttempted)
+                        ? []
+                        : [...this.currentStepErrors];
+                    const messages = [...stepMessages];
+
+                    if (banner) messages.unshift(banner);
+                    if (!messages.length && this.sanitizedServerErrors.length) {
+                        messages.push('Please review the highlighted fields before continuing.');
+                    }
+                    return [...new Set(messages.filter(message => typeof message === 'string' && message.trim() !== ''))];
+                },
+                get canAdvanceStep() { return this.currentStepErrors.length === 0; },
                 get fullName() { return [this.f.first_name, this.f.middle_name, this.f.last_name, this.f.suffix].filter(Boolean).join(' ') },
                 get stepHint() { return 'Step ' + (this.step + 1) + ' of 4' },
                 get canContinueGate() { return !!this.f.filler_type },
@@ -207,12 +319,16 @@
 
                         if (res.status === 422) {
                             this.errors = data.errors || {};
-                            this.errorBanner = Object.values(this.errors).flat()[0] || 'Please review the highlighted fields.';
+                            this.validationAttempted = true;
+                            const firstError = Object.values(this.errors)
+                                .flat()
+                                .find(message => typeof message === 'string' && message.trim() !== '');
+                            this.errorBanner = firstError || 'Please review the highlighted fields.';
                             return null;
                         }
 
                         if (!res.ok) {
-                            this.errorBanner = data.message || 'Something went wrong. Please try again.';
+                            this.errorBanner = 'We could not complete your request. Please try again.';
                             return null;
                         }
 
@@ -262,6 +378,11 @@
                         this.docsAttempted = false;
                     }
 
+                    if (target > this.step) {
+                        this.validationAttempted = true;
+                        if (!this.canAdvanceStep) return;
+                    }
+
                     const result = await this.post(this.urls.step, { step: this.step, target_step: target, ...this.f });
 
                     // Rejected: stay put and scroll the error banner into view.
@@ -271,12 +392,62 @@
                     }
 
                     this.step = target;
+                    this.validationAttempted = false;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 },
 
                 goNext() { this.saveAndGo(this.step + 1) },
                 goBack() { this.saveAndGo(this.step - 1) },
                 goToStep(n) { if (n !== this.step) this.saveAndGo(n) },
+                clearValidationState() {
+                    this.errors = {};
+                    this.errorBanner = '';
+                },
+                fieldInvalid(field) {
+                    if (!this.validationAttempted && !this.errors[field]?.length) return false;
+                    if (this.errors[field]?.length) return true;
+                    const value = String(this.f[field] || '').trim();
+                    if (field === 'lrn') return !!this.lrnError;
+                    if (field === 'school_year_completed_other') {
+                        return this.f.school_year_completed === 'Other' && !value;
+                    }
+                    if (this.step === 0) {
+                        const invalid = {
+                            grade_level: !this.f.grade_level,
+                            applicant_type: !this.f.applicant_type,
+                            prev_school_name: !!this.f.applicant_type && !value,
+                            school_year_completed: !!this.f.applicant_type && !this.f.school_year_completed,
+                            prev_school_type: !!this.f.applicant_type && !this.f.prev_school_type,
+                            last_grade_completed: this.isTransferee && !this.f.last_grade_completed,
+                            shs_track: this.isSHS && !this.f.shs_track,
+                            shs_strand: this.isSHS && !this.f.shs_strand,
+                            voucher_type: this.showVoucherSection && this.f.voucher_status === 'yes' && !this.autoPublicJhsVoucher && !this.f.voucher_type,
+                        };
+                        return !!invalid[field];
+                    }
+                    if (this.step === 1) {
+                        const invalid = {
+                            first_name: !value,
+                            middle_name: !this.f.no_middle_name && !value,
+                            last_name: !value,
+                            date_of_birth: !value || value >= new Date().toISOString().slice(0, 10),
+                            gender: !this.f.gender,
+                            place_of_birth: !value,
+                            nationality: !value,
+                            address_street: !String(this.f.address_street || '').trim(),
+                            address_barangay: !String(this.f.address_barangay || '').trim(),
+                            address_city: !String(this.f.address_city || '').trim(),
+                            address_province: !String(this.f.address_province || '').trim(),
+                            guardian_name: !String(this.f.guardian_name || '').trim(),
+                            guardian_relation: !this.f.guardian_relation,
+                            guardian_email: !this.f.guardian_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.f.guardian_email),
+                            guardian_mobile: String(this.f.guardian_mobile || '').replace(/\D/g, '').length !== 11,
+                            siblings: this.f.has_sibling && !(this.f.siblings || []).some(s => String(s.name || '').trim() || String(s.grade || '').trim()),
+                        };
+                        return !!invalid[field];
+                    }
+                    return false;
+                },
 
                 async continueToApplication() {
                     if (!this.canContinueGate) return;
@@ -346,7 +517,8 @@
                 },
 
                 async submit() {
-                    if (!this.consent) return;
+                    this.validationAttempted = true;
+                    if (!this.consent || !this.canAdvanceStep) return;
                     const payload = { consent: true, ...this.f };
                     const result = await this.post(this.urls.submit, payload);
                     if (result) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -362,6 +534,12 @@
                 onFatherMobile(e) { this.f.father_mobile = this.formatMobile(e.target.value) },
                 onMotherMobile(e) { this.f.mother_mobile = this.formatMobile(e.target.value) },
                 onGuardianMobile(e) { this.f.guardian_mobile = this.formatMobile(e.target.value) },
+                onLrnInput(e) {
+                    const value = e.target.value;
+                    this.lrnFormatError = /[^0-9]/.test(value);
+                    this.f.lrn = value.replace(/[^0-9]/g, '');
+                    this.errors.lrn = null;
+                },
                 onNationalityChange() {
                     this.f.nationality = this.nationalityChoice === 'Other' ? '' : this.nationalityChoice;
                 },
@@ -593,19 +771,12 @@
 
         {{-- GATE: Application form — step content. Centered on its own,
              independent of the full-width header above. --}}
-        <div x-show="gate === 'form'" x-cloak class="flex w-full justify-center">
+        <div x-show="gate === 'form'" x-cloak data-admission-validation @input="clearValidationState()" @change="clearValidationState()" class="flex w-full justify-center">
             <div class="mx-auto flex w-full max-w-[760px] flex-col gap-7 px-6 pb-24 pt-10">
 
-                    <div x-show="errorBanner" x-cloak class="flex items-start gap-2.5 rounded-[10px] border border-[#f5c2c2] bg-[#fdecec] px-4 py-3.5 text-[13px] leading-relaxed text-[#a12b2b]">
+                    <div x-show="validationSummary.length" x-cloak class="flex items-start gap-2.5 rounded-[10px] border border-[#f5c2c2] bg-[#fdecec] px-4 py-3.5 text-[13px] leading-relaxed text-[#a12b2b]">
                         <span class="flex-none font-bold">⚠</span>
-                        <div>
-                            <span x-text="errorBanner"></span>
-                            <ul x-show="Object.keys(errors).length > 1" class="mt-1.5 list-disc pl-4">
-                                <template x-for="(msgs, key) in errors" :key="key">
-                                    <li x-text="Array.isArray(msgs) ? msgs[0] : msgs"></li>
-                                </template>
-                            </ul>
-                        </div>
+                        <span x-text="validationSummary.join(' • ')"></span>
                     </div>
 
 
@@ -625,7 +796,7 @@
 
                             <div class="flex flex-col gap-2 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Program Level <span class="text-[#d64545]">*</span></label>
-                                <select x-model="f.grade_level" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
+                                <select x-model="f.grade_level" @change="syncPublicJhsVoucher()" :aria-invalid="fieldInvalid('grade_level')" :class="fieldInvalid('grade_level') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3.25 text-sm text-[#334153]">
                                     <option value="">— Select Program Level —</option>
                                     <option value="elem">Elementary (Grade 1)</option>
                                     <option value="jhs">Junior High School (Grade 7)</option>
@@ -642,7 +813,7 @@
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Track <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.shs_track" @change="f.shs_strand = ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm text-[#334153]">
+                                        <select x-model="f.shs_track" @change="f.shs_strand = ''" :aria-invalid="fieldInvalid('shs_track')" :class="fieldInvalid('shs_track') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm text-[#334153]">
                                             <option value="">— Select Track —</option>
                                             <option value="academic">Academic Strand</option>
                                             <option value="techvoc">TechPro (TVL)</option>
@@ -650,7 +821,7 @@
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Strand / Specialization <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.shs_strand" :disabled="!f.shs_track" class="w-full min-w-0 rounded-[9px] border-[1.5px] px-3.5 py-3 text-sm text-[#334153]" :class="!f.shs_track ? 'cursor-not-allowed bg-[#eef1f4] border-[#e0e2e6]' : 'bg-white border-[#e0e2e6]'">
+                                        <select x-model="f.shs_strand" :disabled="!f.shs_track" :aria-invalid="fieldInvalid('shs_strand')" class="w-full min-w-0 rounded-[9px] border-[1.5px] px-3.5 py-3 text-sm text-[#334153]" :class="fieldInvalid('shs_strand') ? 'border-[#d64545]' : (!f.shs_track ? 'cursor-not-allowed bg-[#eef1f4] border-[#e0e2e6]' : 'bg-white border-[#e0e2e6]')">
                                             <option value="">— Select Strand —</option>
                                             <template x-for="so in strandOptions" :key="so.value"><option :value="so.value" x-text="so.label"></option></template>
                                         </select>
@@ -664,10 +835,10 @@
                             <div class="flex flex-col gap-2.5 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <label class="text-xs font-bold uppercase tracking-[.04em] text-[#334153]">Applicant Type <span class="text-[#d64545]">*</span></label>
                                 <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-                                    <div @click="f.applicant_type = 'new'; syncPublicJhsVoucher()" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'new' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
+                                    <div @click="f.applicant_type = 'new'; syncPublicJhsVoucher()" :aria-invalid="validationAttempted && !f.applicant_type" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'new' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : (validationAttempted && !f.applicant_type ? 'border-[#d64545] bg-[#fffafa] text-[#334153]' : 'border-[#e0e2e6] bg-white text-[#334153]')">
                                         <div class="text-sm font-bold">New Student</div>
                                     </div>
-                                    <div @click="f.applicant_type = 'transferee'; syncPublicJhsVoucher()" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'transferee' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : 'border-[#e0e2e6] bg-white text-[#334153]'">
+                                    <div @click="f.applicant_type = 'transferee'; syncPublicJhsVoucher()" :aria-invalid="validationAttempted && !f.applicant_type" class="cursor-pointer rounded-[9px] border-[1.5px] p-3.5 text-center" :class="f.applicant_type === 'transferee' ? 'border-mmsc-blue bg-[#eaf3fb] text-mmsc-blue' : (validationAttempted && !f.applicant_type ? 'border-[#d64545] bg-[#fffafa] text-[#334153]' : 'border-[#e0e2e6] bg-white text-[#334153]')">
                                         <div class="text-sm font-bold">Transferee</div>
                                     </div>
                                 </div>
@@ -679,32 +850,38 @@
                                 <div x-show="isTransferee" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Last Grade/Level Completed <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.last_grade_completed" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.last_grade_completed" :aria-invalid="fieldInvalid('last_grade_completed')" :class="fieldInvalid('last_grade_completed') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select Grade Level —</option>
                                             <option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option>
                                         </select>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Last School Year Attended <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.school_year_completed" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.school_year_completed" @change="if (f.school_year_completed !== 'Other') f.school_year_completed_other = ''" :aria-invalid="fieldInvalid('school_year_completed')" :class="fieldInvalid('school_year_completed') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <template x-for="sy in schoolYearOptions" :key="sy"><option :value="sy" x-text="sy"></option></template>
                                         </select>
                                     </div>
+                                    <div x-show="f.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.5">
+                                        <label class="text-xs font-semibold text-[#334153]">Specify Last School Year Attended <span class="text-[#d64545]">*</span></label>
+                                        <input type="text" maxlength="30" placeholder="Enter the school year" x-model="f.school_year_completed_other" :required="f.school_year_completed === 'Other'" :aria-invalid="fieldInvalid('school_year_completed_other')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <span x-show="fieldInvalid('school_year_completed_other')" class="text-xs text-[#b42318]">Enter the school year completed.</span>
+                                    </div>
                                     <div class="col-span-2 flex flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Last Attended <span class="text-[#d64545]">*</span></label>
-                                        <input type="text" placeholder="Full official school name" x-model="f.prev_school_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <input type="text" placeholder="Full official school name" x-model="f.prev_school_name" :aria-invalid="fieldInvalid('prev_school_name')" :class="fieldInvalid('prev_school_name') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Type <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" :aria-invalid="fieldInvalid('prev_school_type')" :class="fieldInvalid('prev_school_type') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option>
                                         </select>
                                     </div>
-                                    <div class="flex min-w-0 flex-col gap-1.5">
+                                    <div class="col-span-2 flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="text-[#d64545]">*</span></label>
-                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" required class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" @input="onLrnInput($event)" required inputmode="numeric" pattern="[0-9]{12}" minlength="12" autocomplete="off" :aria-invalid="fieldInvalid('lrn')" :aria-describedby="lrnError ? 'transferee-lrn-error' : null" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <span x-show="fieldInvalid('lrn')" x-cloak id="transferee-lrn-error" class="text-xs text-[#b42318]" x-text="lrnError"></span>
                                     </div>
                                     <div class="col-span-2 flex flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Reason for Transfer <span class="font-medium text-[#8a95a3]">(optional)</span></label>
@@ -718,25 +895,31 @@
                                 <div x-show="isNewApplicant" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div class="col-span-2 flex flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Graduated From <span class="text-[#d64545]">*</span></label>
-                                        <input type="text" placeholder="Full official school name" x-model="f.prev_school_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <input type="text" placeholder="Full official school name" x-model="f.prev_school_name" :aria-invalid="fieldInvalid('prev_school_name')" :class="fieldInvalid('prev_school_name') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Last School Year Completed <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.school_year_completed" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.school_year_completed" @change="if (f.school_year_completed !== 'Other') f.school_year_completed_other = ''" :aria-invalid="fieldInvalid('school_year_completed')" :class="fieldInvalid('school_year_completed') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <template x-for="sy in schoolYearOptions" :key="sy"><option :value="sy" x-text="sy"></option></template>
                                         </select>
                                     </div>
+                                    <div x-show="f.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.5">
+                                        <label class="text-xs font-semibold text-[#334153]">Specify School Year Completed <span class="text-[#d64545]">*</span></label>
+                                        <input type="text" maxlength="30" placeholder="Enter the school year" x-model="f.school_year_completed_other" :required="f.school_year_completed === 'Other'" :aria-invalid="fieldInvalid('school_year_completed_other')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <span x-show="fieldInvalid('school_year_completed_other')" class="text-xs text-[#b42318]">Enter the school year completed.</span>
+                                    </div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">School Type <span class="text-[#d64545]">*</span></label>
-                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <select x-model="f.prev_school_type" @change="syncPublicJhsVoucher()" :aria-invalid="fieldInvalid('prev_school_type')" :class="fieldInvalid('prev_school_type') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                             <option value="">— Select —</option>
                                             <option>Public</option><option>Private</option><option>International</option><option>Homeschool</option><option>ALS</option>
                                         </select>
                                     </div>
-                                    <div class="flex min-w-0 flex-col gap-1.5">
-                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="font-medium text-[#8a95a3]">(if available)</span></label>
-                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <div class="col-span-2 flex min-w-0 flex-col gap-1.5">
+                                        <label class="text-xs font-semibold text-[#334153]">Learner Reference Number (LRN) <span class="text-[#d64545]">*</span></label>
+                                        <input type="text" placeholder="12-digit LRN" x-model="f.lrn" @input="onLrnInput($event)" required inputmode="numeric" pattern="[0-9]{12}" minlength="12" autocomplete="off" :aria-invalid="fieldInvalid('lrn')" :aria-describedby="lrnError ? 'new-student-lrn-error' : null" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <span x-show="fieldInvalid('lrn')" x-cloak id="new-student-lrn-error" class="text-xs text-[#b42318]" x-text="lrnError"></span>
                                     </div>
                                 </div>
                             </div>
@@ -752,7 +935,7 @@
                                 </div>
                                 <div x-show="showVoucherType" x-cloak class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-[13px] font-semibold text-[#334153]">Voucher Type / Status</label>
-                                    <select x-model="f.voucher_type" :disabled="autoPublicJhsVoucher" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm disabled:cursor-not-allowed disabled:bg-[#eef1f4]">
+                                    <select x-model="f.voucher_type" :disabled="autoPublicJhsVoucher" :aria-invalid="fieldInvalid('voucher_type')" :class="fieldInvalid('voucher_type') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm disabled:cursor-not-allowed disabled:bg-[#eef1f4]">
                                         <option value="">— Select —</option>
                                         <template x-for="type in selectableVoucherTypes" :key="type">
                                             <option :value="type" x-text="type"></option>
@@ -770,7 +953,7 @@
                             <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3.5">
                                 <div class="hidden w-22.5 flex-none sm:block"></div>
                                 <div class="text-center text-[13px] font-semibold text-[#8a95a3] sm:flex-1" x-text="stepHint"></div>
-                                <button type="button" @click="goNext()" :disabled="saving" :class="saving ? 'opacity-60 cursor-wait' : ''" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Personal Information →</button>
+                                <button type="button" @click="goNext()" :disabled="saving || (validationAttempted && !canAdvanceStep)" :class="saving ? 'opacity-60 cursor-wait' : (validationAttempted && !canAdvanceStep ? 'cursor-not-allowed opacity-50' : '')" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Personal Information →</button>
                             </div>
                         </div>
                     </div>
@@ -794,13 +977,13 @@
                             </div>
 
                             <div class="grid grid-cols-2 gap-4 sm:grid-cols-[4fr_3fr_3fr_2fr]">
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">First Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="First Name" x-model="f.first_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">First Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="First Name" x-model="f.first_name" :aria-invalid="fieldInvalid('first_name')" :class="fieldInvalid('first_name') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]">Middle Name</label>
-                                    <input type="text" placeholder="Middle Name" x-model="f.middle_name" :disabled="f.no_middle_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="f.no_middle_name ? 'bg-[#eef1f4] text-[#8a95a3]' : ''">
+                                    <input type="text" placeholder="Middle Name" x-model="f.middle_name" :disabled="f.no_middle_name" :aria-invalid="fieldInvalid('middle_name')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="fieldInvalid('middle_name') ? 'border-[#d64545]' : (f.no_middle_name ? 'bg-[#eef1f4] text-[#8a95a3]' : '')">
                                     <label class="mt-0.5 flex items-center gap-1.5 text-xs text-[#697585]"><input type="checkbox" x-model="f.no_middle_name" @change="if (f.no_middle_name) f.middle_name = ''" class="h-3.5 w-3.5">No middle name</label>
                                 </div>
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Last Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="Last Name" x-model="f.last_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Last Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="Last Name" x-model="f.last_name" :aria-invalid="fieldInvalid('last_name')" :class="fieldInvalid('last_name') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]">Suffix / Ext.</label>
                                     <select x-model="f.suffix" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
@@ -810,23 +993,23 @@
                             </div>
 
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Date of Birth <span class="text-[#d64545]">*</span></label><input type="date" x-model="f.date_of_birth" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Date of Birth <span class="text-[#d64545]">*</span></label><input type="date" x-model="f.date_of_birth" :aria-invalid="fieldInvalid('date_of_birth')" :class="fieldInvalid('date_of_birth') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]">Gender at Birth <span class="text-[#d64545]">*</span></label>
-                                    <select x-model="f.gender" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <select x-model="f.gender" :aria-invalid="fieldInvalid('gender')" :class="fieldInvalid('gender') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                         <option value="">— Select —</option><option>Male</option><option>Female</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Place of Birth <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Dasmariñas, Cavite" x-model="f.place_of_birth" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Place of Birth <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Dasmariñas, Cavite" x-model="f.place_of_birth" :aria-invalid="fieldInvalid('place_of_birth')" :class="fieldInvalid('place_of_birth') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]">Nationality <span class="text-[#d64545]">*</span></label>
-                                    <select x-model="nationalityChoice" @change="onNationalityChange()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm text-[#334153]">
+                                    <select x-model="nationalityChoice" @change="onNationalityChange()" :aria-invalid="fieldInvalid('nationality')" :class="fieldInvalid('nationality') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm text-[#334153]">
                                         <option>Filipino</option><option>American</option><option>Australian</option><option>Canadian</option><option>Chinese</option><option>Indian</option><option>Japanese</option><option>Korean</option><option>Singaporean</option><option>Other</option>
                                     </select>
-                                    <input x-show="nationalityChoice === 'Other'" x-cloak type="text" placeholder="Please specify" x-model="f.nationality" class="mt-1.5 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <input x-show="nationalityChoice === 'Other'" x-cloak type="text" placeholder="Please specify" x-model="f.nationality" :aria-invalid="fieldInvalid('nationality')" :class="fieldInvalid('nationality') ? 'border-[#d64545]' : ''" class="mt-1.5 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                 </div>
                             </div>
 
@@ -859,13 +1042,13 @@
 
                             <div class="flex flex-col gap-3 rounded-xl border border-[#eef1f4] bg-[#f7f9fb] p-5">
                                 <div class="text-[13px] font-bold text-[#0D2530]">Current Home Address <span class="text-[#d64545]">*</span></div>
-                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">House No. / Street / Subdivision <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. 123 Mabini St., Green Meadows Subd." x-model="f.address_street" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">House No. / Street / Subdivision <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. 123 Mabini St., Green Meadows Subd." x-model="f.address_street" :aria-invalid="fieldInvalid('address_street')" :class="fieldInvalid('address_street') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Barangay <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. San Isidro" x-model="f.address_barangay" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Province <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Cavite" x-model="f.address_province" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Barangay <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. San Isidro" x-model="f.address_barangay" :aria-invalid="fieldInvalid('address_barangay')" :class="fieldInvalid('address_barangay') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Province <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Cavite" x-model="f.address_province" :aria-invalid="fieldInvalid('address_province')" :class="fieldInvalid('address_province') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 </div>
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">City / Municipality <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Dasmariñas" x-model="f.address_city" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">City / Municipality <span class="text-[#d64545]">*</span></label><input type="text" placeholder="e.g. Dasmariñas" x-model="f.address_city" :aria-invalid="fieldInvalid('address_city')" :class="fieldInvalid('address_city') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                     <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Zip Code</label><input type="text" placeholder="e.g. 4114" x-model="f.address_zip" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm"></div>
                                 </div>
                                 
@@ -882,7 +1065,7 @@
                                     <label class="flex cursor-pointer items-center gap-1.5 text-sm text-[#334153]"><input type="radio" name="hasSibling" @change="f.has_sibling = true" :checked="f.has_sibling">Yes</label>
                                 </div>
                             </div>
-                            <div x-show="f.has_sibling" x-cloak class="flex flex-col gap-3.5 pt-1">
+                            <div x-show="f.has_sibling" x-cloak :aria-invalid="fieldInvalid('siblings')" class="flex flex-col gap-3.5 pt-1" :class="fieldInvalid('siblings') ? 'rounded-lg border border-[#d64545] bg-[#fffafa] p-3' : ''">
                                 <template x-for="(sib, i) in f.siblings" :key="i">
                                     <div class="relative grid grid-cols-1 gap-4 rounded-[9px] sm:grid-cols-2 border border-[#eef1f4] bg-[#f7f9fb] p-3.5">
                                         <button type="button" x-show="f.siblings.length > 1" @click="removeSibling(i)" title="Remove sibling" class="absolute right-2.5 top-2.5 flex h-5.5 w-5.5 items-center justify-center rounded-md border border-[#e0e2e6] bg-white text-[13px] text-[#8a95a3]">×</button>
@@ -927,14 +1110,14 @@
                                 </div>
                                 <div x-show="guardianLinkedFrom" x-cloak class="rounded-md bg-[#eaf3fb] px-3 py-2 text-xs text-mmsc-blue">Synced from <span x-text="guardianLinkedFrom === 'father' ? 'Father' : 'Mother'"></span> — edit any field below to customize.</div>
                                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Full Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="Guardian's Full Name" x-model="f.guardian_name" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white'"></div>
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Relationship to Student <span class="text-[#d64545]">*</span></label><select x-model="f.guardian_relation" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white'"><option value="">— Select —</option><option>Mother</option><option>Father</option><option>Grandparent</option><option>Sibling</option><option>Legal Guardian</option><option>Other</option></select></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Full Name <span class="text-[#d64545]">*</span></label><input type="text" placeholder="Guardian's Full Name" x-model="f.guardian_name" :aria-invalid="fieldInvalid('guardian_name')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="fieldInvalid('guardian_name') ? 'border-[#d64545]' : (guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white')"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Relationship to Student <span class="text-[#d64545]">*</span></label><select x-model="f.guardian_relation" :aria-invalid="fieldInvalid('guardian_relation')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="fieldInvalid('guardian_relation') ? 'border-[#d64545]' : (guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white')"><option value="">— Select —</option><option>Mother</option><option>Father</option><option>Grandparent</option><option>Sibling</option><option>Legal Guardian</option><option>Other</option></select></div>
                                     <div class="flex min-w-0 flex-col gap-1.5">
                                         <label class="text-xs font-semibold text-[#334153]">Active Email Address <span class="text-[#d64545]">*</span></label>
-                                        <input type="email" placeholder="Linked to your Parent Portal" x-model="f.guardian_email" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                        <input type="email" placeholder="Linked to your Parent Portal" x-model="f.guardian_email" :aria-invalid="fieldInvalid('guardian_email')" :class="fieldInvalid('guardian_email') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                         <div class="text-[11.5px] text-[#8a95a3]">Auto-filled from your Google sign-in — editable if different.</div>
                                     </div>
-                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Primary Contact Number <span class="text-[#d64545]">*</span></label><input type="tel" inputmode="numeric" maxlength="13" placeholder="09XX XXX XXXX" :value="f.guardian_mobile" @input="onGuardianMobile($event)" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white'"></div>
+                                    <div class="flex min-w-0 flex-col gap-1.5"><label class="text-xs font-semibold text-[#334153]">Primary Contact Number <span class="text-[#d64545]">*</span></label><input type="tel" inputmode="numeric" maxlength="13" placeholder="09XX XXX XXXX" :value="f.guardian_mobile" @input="onGuardianMobile($event)" :aria-invalid="fieldInvalid('guardian_mobile')" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="fieldInvalid('guardian_mobile') ? 'border-[#d64545]' : (guardianLinkedFrom ? 'bg-[#f7f9fb]' : 'bg-white')"></div>
                                 </div>
                             </div>
                         </div>
@@ -944,7 +1127,7 @@
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>Back
                             </button>
                             <div class="text-center text-[13px] font-semibold text-[#8a95a3] sm:flex-1" x-text="stepHint"></div>
-                            <button type="button" @click="goNext()" :disabled="saving" :class="saving ? 'opacity-60 cursor-wait' : ''" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Documents →</button>
+                            <button type="button" @click="goNext()" :disabled="saving || (validationAttempted && !canAdvanceStep)" :class="saving ? 'opacity-60 cursor-wait' : (validationAttempted && !canAdvanceStep ? 'cursor-not-allowed opacity-50' : '')" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Documents →</button>
                         </div>
                     </div>
 
@@ -1117,7 +1300,7 @@
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>Back
                             </button>
                             <div class="text-center text-[13px] font-semibold text-[#8a95a3] sm:flex-1" x-text="stepHint"></div>
-                            <button type="button" @click="goNext()" :disabled="saving" :class="saving ? 'opacity-60 cursor-wait' : ''" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Review →</button>
+                            <button type="button" @click="goNext()" :disabled="saving || (validationAttempted && !canAdvanceStep)" :class="saving ? 'opacity-60 cursor-wait' : (validationAttempted && !canAdvanceStep ? 'cursor-not-allowed opacity-50' : '')" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(13,76,143,.35)] sm:w-auto sm:flex-none" style="background:#0D4C8F">Continue to Review →</button>
                         </div>
                     </div>
 
@@ -1189,7 +1372,7 @@
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>Back
                                 </button>
                                 <div class="text-center text-[13px] font-semibold text-[#8a95a3] sm:flex-1" x-text="stepHint"></div>
-                                <button type="button" @click="submit()" :disabled="!consent || saving" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white sm:w-auto sm:flex-none" :class="consent ? 'cursor-pointer shadow-[0_4px_10px_rgba(13,76,143,.35)]' : 'cursor-not-allowed'" :style="consent ? 'background:#0D4C8F' : 'background:#d8dde3'">Submit Application</button>
+                                <button type="button" @click="submit()" :disabled="saving || (validationAttempted && !canAdvanceStep)" class="w-full rounded-[9px] px-7.5 py-3.75 text-[15px] font-bold text-white sm:w-auto sm:flex-none" :class="!validationAttempted || canAdvanceStep ? 'cursor-pointer shadow-[0_4px_10px_rgba(13,76,143,.35)]' : 'cursor-not-allowed'" :style="!validationAttempted || canAdvanceStep ? 'background:#0D4C8F' : 'background:#d8dde3'">Submit Application</button>
                             </div>
                         </div>
 

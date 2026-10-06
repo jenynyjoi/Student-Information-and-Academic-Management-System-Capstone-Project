@@ -8,6 +8,7 @@ use App\Models\SchoolCalendarDate;
 use App\Models\SchoolYear;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -75,6 +76,7 @@ final class OnsiteScheduler
 
         self::$availability = OnsiteAvailability::query()
             ->where('academic_year', self::academicYear())
+            ->orderBy('date')
             ->get()
             ->keyBy(fn (OnsiteAvailability $row) => $row->date->toDateString())
             ->all();
@@ -134,12 +136,15 @@ final class OnsiteScheduler
             ?? config('mmsc.admission.onsite_scheduling.applicant_date_choices', 3)));
     }
 
-    private static function withinSchedulingPeriod(CarbonInterface $date): bool
+    private static function isRegularDay(CarbonInterface $date, ?SchoolYear $year = null): bool
     {
-        $year = self::schoolYear();
+        $year ??= self::schoolYear();
 
-        return ! ($year?->onsite_starts_on && $date->lt($year->onsite_starts_on->startOfDay()))
-            && ! ($year?->onsite_ends_on && $date->gt($year->onsite_ends_on->endOfDay()));
+        return $year?->onsite_starts_on !== null
+            && $year->onsite_ends_on !== null
+            && ! $date->lt($year->onsite_starts_on->startOfDay())
+            && ! $date->gt($year->onsite_ends_on->endOfDay())
+            && in_array($date->dayOfWeekIso, self::workingDays(), true);
     }
 
     /** @return array<string, true> */
@@ -186,37 +191,62 @@ final class OnsiteScheduler
 
     private static function isOperationalSlot(?OnsiteAvailability $slot, CarbonInterface $date): bool
     {
-        if (! $slot
-            || $slot->status !== OnsiteAvailability::AVAILABLE
-            || ! self::withinSchedulingPeriod($date)
-            || (! $slot->working_day_override && ! in_array($date->dayOfWeekIso, self::workingDays(), true))) {
+        $year = self::schoolYear();
+        if (! $year?->onsite_starts_on
+            || ! $year->onsite_ends_on
+            || $date->lt($year->onsite_starts_on->startOfDay())
+            || $date->gt($year->onsite_ends_on->endOfDay())
+            || isset(self::blackouts()[$date->toDateString()])
+            || $slot?->status === OnsiteAvailability::UNAVAILABLE) {
             return false;
         }
 
-        return ! isset(self::blackouts()[$date->toDateString()]);
+        return self::isRegularDay($date, $year)
+            || ($slot?->status === OnsiteAvailability::AVAILABLE && $slot->working_day_override);
     }
 
     /**
-     * @return array{scheduled: int, max: int, remaining: int}
+     * @return array{scheduled: int, max: int, remaining: int, starts_at: string, ends_at: string}
      */
     public static function capacityFor(CarbonInterface $date): array
     {
         $slot = self::availability($date);
-        $max = self::maxCapacityFor($slot);
+        $max = self::maxCapacityFor($slot, $date);
         $scheduled = self::occupancyQuery($date)->count();
 
         return [
             'scheduled' => $scheduled,
             'max' => $max,
             'remaining' => max(0, $max - $scheduled),
+            'starts_at' => self::hoursFor($slot)['start'],
+            'ends_at' => self::hoursFor($slot)['end'],
         ];
     }
 
-    private static function maxCapacityFor(?OnsiteAvailability $slot): int
+    private static function maxCapacityFor(?OnsiteAvailability $slot, ?CarbonInterface $date = null): int
     {
-        return (int) ($slot?->max_capacity
-            ?: self::schoolYear()?->onsite_daily_capacity
-            ?: config('mmsc.admission.onsite_scheduling.max_per_day', 0));
+        if ($slot?->status === OnsiteAvailability::AVAILABLE && $slot->max_capacity !== null) {
+            return $slot->max_capacity;
+        }
+
+        return self::defaultDailyCapacity(self::schoolYear());
+    }
+
+    /** @return array{start: string, end: string} */
+    private static function hoursFor(?OnsiteAvailability $slot): array
+    {
+        $hours = (array) config('mmsc.admission.onsite_scheduling.operating_hours', []);
+
+        return [
+            'start' => (string) ($slot?->starts_at ?: ($hours['start'] ?? '07:00')),
+            'end' => (string) ($slot?->ends_at ?: ($hours['end'] ?? '17:00')),
+        ];
+    }
+
+    private static function timeLabel(string $time): string
+    {
+        return CarbonImmutable::createFromFormat('!H:i:s', strlen($time) === 5 ? $time.':00' : $time)
+            ->format('g:i A');
     }
 
     /**
@@ -268,8 +298,8 @@ final class OnsiteScheduler
     }
 
     /**
-     * The earliest configured operational date at or after the fixed lead-time
-     * floor with remaining capacity — the appointment the system assigns.
+     * The earliest operational date in the scheduling period at or after the
+     * fixed lead-time floor with remaining capacity — the appointment assigned.
      */
     public static function earliestAvailableDate(?CarbonInterface $from = null): CarbonImmutable
     {
@@ -280,7 +310,7 @@ final class OnsiteScheduler
         }
 
         throw ValidationException::withMessages([
-            'scheduled_at' => 'No configured onsite appointment date has remaining capacity — ask the Registrar to add or reopen a date.',
+            'scheduled_at' => 'No onsite date in the scheduling period has remaining capacity. Check the period, working days, closures, and capacity.',
         ]);
     }
 
@@ -293,7 +323,18 @@ final class OnsiteScheduler
         ?CarbonInterface $from = null
     ): array {
         self::loadAvailability();
+        $year = self::schoolYear();
+        if (! $year?->onsite_starts_on || ! $year->onsite_ends_on) {
+            return [];
+        }
+
         $floor = CarbonImmutable::instance($from ?? self::bufferFloor())->startOfDay();
+        $start = CarbonImmutable::instance($year->onsite_starts_on)->startOfDay()->max($floor);
+        $end = CarbonImmutable::instance($year->onsite_ends_on)->startOfDay();
+        if ($start->gt($end)) {
+            return [];
+        }
+
         $occupancy = self::occupancyMap();
         $excludedDate = $excludeApplicationId
             ? AdmissionApplication::query()->whereKey($excludeApplicationId)->value('onsite_scheduled_at')
@@ -301,14 +342,14 @@ final class OnsiteScheduler
         $excludedDate = $excludedDate ? CarbonImmutable::parse($excludedDate)->toDateString() : null;
         $dates = [];
 
-        foreach (self::$availability ?? [] as $slot) {
-            $date = $slot->date;
+        for ($date = $start; $date->lte($end); $date = $date->addDay()) {
             $key = $date->toDateString();
-            if ($date->lt($floor) || ! self::isOperationalSlot($slot, $date)) {
+            $slot = self::availability($date);
+            if (! self::isOperationalSlot($slot, $date)) {
                 continue;
             }
             $scheduled = max(0, ($occupancy[$key] ?? 0) - ($excludedDate === $key ? 1 : 0));
-            $max = self::maxCapacityFor($slot);
+            $max = self::maxCapacityFor($slot, $date);
             if ($scheduled >= $max) {
                 continue;
             }
@@ -329,9 +370,8 @@ final class OnsiteScheduler
     }
 
     /**
-     * Rescheduling uses the regular schedule period rather than the separately
-     * configured exception dates. Every eligible working day in the period
-     * uses the school's default daily capacity.
+     * Rescheduling uses the same period and date-specific overrides as initial
+     * scheduling, but does not re-apply the initial appointment lead time.
      *
      * @return array<int, array{date: string, date_label: string, max: int, scheduled: int, remaining: int}>
      */
@@ -339,11 +379,6 @@ final class OnsiteScheduler
     {
         $year = self::schoolYear();
         if (! $year?->onsite_starts_on || ! $year->onsite_ends_on) {
-            return [];
-        }
-
-        $capacity = self::defaultDailyCapacity($year);
-        if ($capacity < 1) {
             return [];
         }
 
@@ -364,23 +399,23 @@ final class OnsiteScheduler
 
         for ($date = $firstDate; $date->lte($end); $date = $date->addDay()) {
             $key = $date->toDateString();
-            if (! in_array($date->dayOfWeekIso, self::workingDays(), true)
-                || isset(self::blackouts()[$key])
-                || (self::$availability[$key] ?? null)?->status === OnsiteAvailability::UNAVAILABLE) {
+            $slot = self::availability($date);
+            if (! self::isOperationalSlot($slot, $date)) {
                 continue;
             }
 
             $scheduled = max(0, ($occupancy[$key] ?? 0) - ($currentDate === $key ? 1 : 0));
-            if ($scheduled >= $capacity) {
+            $max = self::maxCapacityFor($slot, $date);
+            if ($scheduled >= $max) {
                 continue;
             }
 
             $dates[] = [
                 'date' => $key,
                 'date_label' => $date->format('F j, Y'),
-                'max' => $capacity,
+                'max' => $max,
                 'scheduled' => $scheduled,
-                'remaining' => $capacity - $scheduled,
+                'remaining' => $max - $scheduled,
             ];
             if ($limit !== null && count($dates) >= $limit) {
                 break;
@@ -390,31 +425,38 @@ final class OnsiteScheduler
         return $dates;
     }
 
-    /** Lock and return the earliest live slot, serialising bookings on its date row. */
+    /**
+     * Lock the active schedule, then return the earliest eligible period date.
+     * The school-year lock serializes bookings on ordinary dates; any
+     * date-specific override row is locked as well.
+     */
     public static function lockEarliestAvailableDate(): CarbonImmutable
     {
-        self::lockActiveSchoolYear();
-        $floor = self::bufferFloor();
-        $slots = OnsiteAvailability::query()
-            ->where('academic_year', self::academicYear())
-            ->where('status', OnsiteAvailability::AVAILABLE)
-            ->whereDate('date', '>=', $floor->toDateString())
-            ->orderBy('date')
-            ->pluck('id');
+        $year = self::lockActiveSchoolYear();
+        if (! $year?->onsite_starts_on || ! $year->onsite_ends_on) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => 'Configure the onsite scheduling period before assigning an appointment.',
+            ]);
+        }
 
-        foreach ($slots as $id) {
-            $slot = OnsiteAvailability::query()->whereKey($id)->lockForUpdate()->first();
-            if (! $slot || ! self::isOperationalSlot($slot, $slot->date)) {
+        foreach (self::availableDates() as $candidate) {
+            $date = CarbonImmutable::parse($candidate['date']);
+            $slot = OnsiteAvailability::query()
+                ->where('academic_year', $year->academic_year)
+                ->whereDate('date', $date->toDateString())
+                ->lockForUpdate()
+                ->first();
+            if (! self::isOperationalSlot($slot, $date)) {
                 continue;
             }
-            $count = self::lockedOccupancyCount($slot->date);
-            if ($count < self::maxCapacityFor($slot)) {
-                return CarbonImmutable::instance($slot->date);
+            $count = self::lockedOccupancyCount($date);
+            if ($count < self::maxCapacityFor($slot, $date)) {
+                return $date;
             }
         }
 
         throw ValidationException::withMessages([
-            'scheduled_at' => 'No configured onsite appointment date has remaining capacity — ask the Registrar to add or reopen a date.',
+            'scheduled_at' => 'No onsite date in the scheduling period has remaining capacity. Check the period, working days, closures, and capacity.',
         ]);
     }
 
@@ -431,18 +473,20 @@ final class OnsiteScheduler
         if (! $year?->onsite_starts_on
             || ! $year->onsite_ends_on
             || $date->lt($year->onsite_starts_on->startOfDay())
-            || $date->gt($year->onsite_ends_on->endOfDay())
-            || ! in_array($date->dayOfWeekIso, self::workingDays(), true)
-            || isset(self::blackouts()[$date->toDateString()])
-            || OnsiteAvailability::query()
-                ->where('academic_year', $year->academic_year)
-                ->whereDate('date', $date->toDateString())
-                ->where('status', OnsiteAvailability::UNAVAILABLE)
-                ->exists()) {
+            || $date->gt($year->onsite_ends_on->endOfDay())) {
             throw ValidationException::withMessages(['date' => 'Choose an available working day within the scheduling period.']);
         }
 
-        $capacity = self::defaultDailyCapacity($year);
+        $slot = OnsiteAvailability::query()
+            ->where('academic_year', $year->academic_year)
+            ->whereDate('date', $date->toDateString())
+            ->lockForUpdate()
+            ->first();
+        if (! self::isOperationalSlot($slot, $date)) {
+            throw ValidationException::withMessages(['date' => 'Choose an available working day within the scheduling period.']);
+        }
+
+        $capacity = self::maxCapacityFor($slot, $date);
         if ($capacity < 1) {
             throw ValidationException::withMessages(['date' => 'The scheduling period currently has no appointment capacity.']);
         }
@@ -454,15 +498,21 @@ final class OnsiteScheduler
 
     private static function lockActiveSchoolYear(): ?SchoolYear
     {
-        return SchoolYear::query()
+        $year = SchoolYear::query()
             ->where('status', SchoolYear::ACTIVE)
             ->lockForUpdate()
             ->first();
+        self::$schoolYear = $year;
+        self::$schoolYearLoaded = true;
+
+        return $year;
     }
 
-    private static function defaultDailyCapacity(SchoolYear $year): int
+    private static function defaultDailyCapacity(?SchoolYear $year = null): int
     {
-        return (int) ($year->onsite_daily_capacity
+        $year ??= self::schoolYear();
+
+        return (int) (($year?->onsite_daily_capacity)
             ?: config('mmsc.admission.onsite_scheduling.max_per_day', 0));
     }
 
@@ -490,7 +540,7 @@ final class OnsiteScheduler
         if (! self::isOperationalDay($date)) {
             throw ValidationException::withMessages([
                 'scheduled_at' => self::configuredSchedule()
-                    ? 'That date is not configured as an available onsite appointment date.'
+                    ? 'That date is outside the scheduling period, is not a working day, or is closed.'
                     : 'That date is not an operating day (weekend or school closure).',
             ]);
         }
@@ -505,6 +555,29 @@ final class OnsiteScheduler
     }
 
     /**
+     * Explain why the scheduling period currently has no eligible date.
+     */
+    private static function noAvailableDateReason(): string
+    {
+        $year = self::schoolYear();
+        if (! $year?->onsite_starts_on || ! $year->onsite_ends_on) {
+            return 'The onsite scheduling period is not configured. Set its start and end dates in Registrar Settings.';
+        }
+
+        $floor = self::bufferFloor();
+        $start = CarbonImmutable::instance($year->onsite_starts_on)->startOfDay();
+        $end = CarbonImmutable::instance($year->onsite_ends_on)->startOfDay();
+        if ($floor->gt($end)) {
+            return 'The '.self::leadDays().'-day lead-time cutoff of '.$floor->format('F j, Y')
+                .' falls after the scheduling period ends on '.$end->format('F j, Y').'. Extend the period or change the lead time.';
+        }
+
+        return 'No working date on or after '.$floor->format('F j, Y').' has remaining capacity within the scheduling period '
+            .$start->format('F j, Y').'–'.$end->format('F j, Y')
+            .'. Check the working days, closures, capacity, and any date-specific overrides in Registrar Settings.';
+    }
+
+    /**
      * The smart-default payload the "Approve & Schedule Onsite" modal seeds
      * from. Shared by every caller that presents an application still
      * eligible for scheduling — the portal's initial page load and the
@@ -512,23 +585,26 @@ final class OnsiteScheduler
      * numbers, or the modal loses its recommendation the instant the
      * Registrar does anything (e.g. "Verify All") before opening it.
      *
-     * A calendar so saturated that no day is available within a year is a
-     * configuration problem, not something that should 500 the screen — this
-     * returns null instead, and the modal falls back to a manual date pick
-     * that server-side validation still fully enforces.
+     * When no date qualifies, the payload carries the reason instead of
+     * leaving the modal to imply that the saved dates disappeared.
      *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public static function recommendation(): ?array
+    public static function recommendation(): array
     {
-        try {
-            $dates = self::availableDates(null, self::applicantDateChoices());
-            $earliest = isset($dates[0]) ? CarbonImmutable::parse($dates[0]['date']) : null;
-            if (! $earliest) {
-                return null;
-            }
-        } catch (ValidationException) {
-            return null;
+        $dates = self::availableDates(null, self::applicantDateChoices());
+        $earliest = isset($dates[0]) ? CarbonImmutable::parse($dates[0]['date']) : null;
+
+        if (! $earliest) {
+            return [
+                'earliest_date' => null,
+                'earliest_date_label' => null,
+                'eligible_dates' => [],
+                'unavailable_reason' => self::noAvailableDateReason(),
+                'minimum_lead_days' => self::leadDays(),
+                'operating_hours_label' => '7:00 AM–5:00 PM',
+                'default_instructions' => config('mmsc.admission.onsite_scheduling.default_instructions'),
+            ];
         }
 
         // Derived from the same one-query occupancy read the walk above used,
@@ -540,6 +616,7 @@ final class OnsiteScheduler
         return [
             'earliest_date' => $earliest->toDateString(),
             'earliest_date_label' => $earliest->format('M j (l), Y'),
+            'unavailable_reason' => null,
             'capacity' => [
                 'scheduled' => $first['scheduled'],
                 'max' => $first['max'],

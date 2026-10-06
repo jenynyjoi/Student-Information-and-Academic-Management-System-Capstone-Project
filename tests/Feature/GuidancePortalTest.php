@@ -687,7 +687,11 @@ class GuidancePortalTest extends TestCase
     {
         $this->learner();
 
-        $portal = $this->actingAs($this->counselor())->get('/guidance')->assertOk()->viewData('portal');
+        $response = $this->actingAs($this->counselor())->get('/guidance')
+            ->assertOk()
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('Open guidance cases', false);
+        $portal = $response->viewData('portal');
 
         $this->assertSame([], $portal['cases']);
         $this->assertSame([], $portal['sessions']);

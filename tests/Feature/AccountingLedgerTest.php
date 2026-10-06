@@ -1200,4 +1200,20 @@ class AccountingLedgerTest extends TestCase
 
         $this->actingAs($this->librarian())->getJson('/accounting/sync/portal')->assertForbidden();
     }
+
+    public function test_financial_clearance_screen_renders_pagination_controls(): void
+    {
+        $this->actingAs($this->cashier())
+            ->get('/accounting')
+            ->assertOk()
+            ->assertSee('clearancePaged', false)
+            ->assertSee('clearancePageWindow', false)
+            ->assertSee('per page', false)
+            ->assertSee('clearanceGoPage', false)
+            ->assertSee('Two-factor')
+            ->assertSee('Required for your role')
+            ->assertSee('notificationOpen', false)
+            ->assertSee('Canteen adjustments to review')
+            ->assertDontSee('solar:settings-linear', false);
+    }
 }

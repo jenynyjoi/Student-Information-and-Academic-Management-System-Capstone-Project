@@ -484,6 +484,17 @@ $navGroups = [
 
                 get stats() { return this.rec ? this.rec.stats : []; },
                 get todo() { return this.rec ? this.rec.todo : []; },
+                get portalNotifications() {
+                    return this.todo.map((item, index) => ({
+                        key: `todo-${index}`,
+                        title: item.text,
+                        detail: item.meta,
+                        count: 1,
+                        screen: item.screen || 'announcements',
+                        icon: item.icon,
+                    }));
+                },
+                get portalNotificationCount() { return this.portalNotifications.length; },
 
                 quickActions: [
                     { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents' },
@@ -782,10 +793,7 @@ $navGroups = [
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon :icon="dark ? 'solar:sun-2-bold' : 'solar:moon-stars-bold'" width="18"></iconify-icon>
                         </button>
-                        <button @click="go('announcements')" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
-                            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span x-show="todo.length" x-cloak class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
-                        </button>
+                        <x-portal-notification-menu items="portalNotifications" count="portalNotificationCount" />
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
@@ -829,151 +837,232 @@ $navGroups = [
                     </div>
                 </div>
 
-                {{-- DASHBOARD --}}
+                  {{-- DASHBOARD --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-5">
-                    <div class="grid grid-cols-1 gap-5 xl:grid-cols-[1.55fr_1fr]">
-                        <div class="flex flex-col justify-between gap-5 rounded-[14px] border border-slate-200 bg-gradient-to-b from-[#E1EEFF] to-white p-6.5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
-                            <div class="flex flex-col gap-2.5">
-                                <h2 class="m-0 text-[26px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-[32px]">Good morning, <span x-text="parent.first"></span>! Here's <span class="font-bold text-mmsc-blue dark:text-mmsc-sky" x-text="activeChild.first"></span>'s status.</h2>
-                                <p class="m-0 max-w-110 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">Your enrollment for S.Y. 2026–2027 is confirmed.</p>
-                            </div>
-                            <div class="grid grid-cols-2 gap-x-5 gap-y-3.5 border-t border-slate-100 pt-4.5 dark:border-slate-700">
-                                <template x-for="r in recordStrip" :key="r.label">
-                                    <div class="min-w-0">
-                                        <div class="text-[9.5px] font-bold uppercase tracking-[.07em] text-slate-400" x-text="r.label"></div>
-                                        <div class="mt-1.25 text-[13px] font-semibold text-slate-700 dark:text-slate-200" x-text="r.value"></div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
 
-                        <div class="flex flex-col gap-4 rounded-[14px] border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
-                            <div class="flex items-start justify-between gap-3.5">
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-1.75">
-                                        <iconify-icon icon="solar:danger-triangle-bold" width="14" class="flex-none text-red-600"></iconify-icon>
-                                        <span class="text-[10.5px] font-bold uppercase tracking-[.12em] text-red-600">Needs your action</span>
-                                    </div>
-                                    <h3 class="m-0 mt-2.25 text-[17px] font-semibold tracking-tight text-slate-900 dark:text-white">Clearance incomplete</h3>
-                                    <p class="m-0 mt-0.75 text-[11.5px] text-slate-500 dark:text-slate-400">Blocking 1 request and re-enrollment</p>
-                                </div>
-                                <div class="flex-none text-right">
-                                    <div class="text-[22px] font-bold leading-none tracking-tight text-slate-900 dark:text-white" x-text="clearedCount + '/7'"></div>
-                                    <div class="mt-0.5 text-[9.5px] font-bold uppercase tracking-[.07em] text-slate-400">cleared</div>
-                                    <div class="mt-1.75 flex justify-end gap-0.75">
-                                        <template x-for="(c, i) in clearanceBar" :key="i">
-                                            <span class="h-1.25 w-2.5 rounded-full" :style="'background:' + c"></span>
-                                        </template>
-                                    </div>
+                    {{-- ============ HERO: who we are looking at + clearance ring ============ --}}
+                    <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+
+                        <div class="flex flex-wrap items-center gap-6 sm:gap-8">
+                            <div class="min-w-0 flex-1 basis-60 py-1">
+                                <p class="m-0 text-[11px] font-bold uppercase tracking-[.14em] text-mmsc-blue dark:text-mmsc-sky"
+                                x-text="(new Date().getHours() < 12 ? 'Good morning' : (new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening')) + ', ' + parent.first"></p>
+                                <h2 class="m-0 mt-1 text-[22px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-[28px]" x-text="activeChild.name || 'No learner linked'"></h2>
+                                <div class="mt-3 flex flex-wrap items-center gap-2">
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="activeChild.level"></span>
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="'S.Y. ' + (rec ? rec.identity.academic_year : '')"></span>
+                                    <span x-show="hasPendingTransfer" x-cloak class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-mmsc-blue dark:bg-slate-800 dark:text-mmsc-sky">Transfer pending</span>
                                 </div>
                             </div>
 
-                            {{-- These two cards named a ₱2,400 second-quarter balance due
-                                 15 August and a library book fifteen days overdue — to
-                                 whichever real family was signed in. A parent reading it
-                                 believes they owe the school money, and it sat directly
-                                 under a clearance counter already reading live data, so
-                                 the same card disagreed with itself. Each office's own
-                                 reason is carried through now, the way the Registrar's
-                                 matrix does it. --}}
-                            <div class="flex flex-col gap-1.75">
-                                <template x-for="d in clearanceDepts.filter(x => x.status !== 'cleared')" :key="d.key">
-                                    <button @click="go('clearance', { openDept: d.key })" class="flex items-center gap-2.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] px-3 py-2.75 text-left cursor-pointer hover:border-[#bfdbfe] dark:border-slate-700 dark:bg-slate-900">
-                                        <span class="flex h-7 w-7 flex-none items-center justify-center rounded-lg" :style="'background:' + d.tileBg">
-                                            <iconify-icon :icon="d.icon" width="15" :style="'color:' + d.tileFg"></iconify-icon>
-                                        </span>
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block text-xs font-semibold text-slate-900 dark:text-white" x-text="d.label"></span>
-                                            <span class="block truncate text-[11px] text-slate-500 dark:text-slate-400" x-text="d.status"></span>
-                                        </span>
-                                        <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-mmsc-blue"></iconify-icon>
-                                    </button>
-                                </template>
-
-                                <template x-if="!clearanceDepts.filter(x => x.status !== 'cleared').length">
-                                    <div class="flex items-center gap-2.75 rounded-[9px] border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2.75">
-                                        <iconify-icon icon="solar:check-circle-bold" width="15" class="flex-none text-[#16a34a]"></iconify-icon>
-                                        <span class="text-[11.5px] font-medium text-[#15803d]">No office is holding this learner.</span>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <button @click="goClearance()" class="mt-auto flex h-9 items-center justify-center gap-1.75 rounded-[9px] border border-slate-200 bg-[#f8fafc] text-xs font-semibold text-mmsc-blue cursor-pointer hover:bg-[#eff6ff] dark:border-slate-700 dark:bg-slate-900">
-                                Open clearance monitor <iconify-icon icon="solar:arrow-right-linear" width="13"></iconify-icon>
+                            {{-- Clearance ring --}}
+                            <button type="button" @click="goClearance()" class="group flex flex-none items-center gap-4 rounded-xl border border-slate-200 bg-white py-3 pl-3 pr-5 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800" aria-label="Open clearance monitor">
+                                <span class="relative flex h-[72px] w-[72px] items-center justify-center">
+                                    <svg viewBox="0 0 64 64" class="h-[72px] w-[72px] -rotate-90">
+                                        <circle cx="32" cy="32" r="27" fill="none" stroke="#e2e8f0" stroke-width="6"/>
+                                        <circle cx="32" cy="32" r="27" fill="none" stroke="#0d4c8f" stroke-width="6" stroke-linecap="round"
+                                                stroke-dasharray="169.65" :stroke-dashoffset="169.65 - (169.65 * (clearanceTotal ? clearedCount / clearanceTotal : 0))"
+                                                style="transition: stroke-dashoffset .6s ease"/>
+                                    </svg>
+                                    <span class="absolute text-[15px] font-bold text-slate-900 dark:text-white" x-text="clearedCount + '/' + clearanceTotal"></span>
+                                </span>
+                                <span class="text-left leading-tight">
+                                    <span class="block text-[10px] font-bold uppercase tracking-[.1em] text-slate-400">Clearance</span>
+                                    <span class="mt-0.5 block text-[13px] font-semibold text-slate-900 dark:text-white" x-text="holdCount ? (holdCount + ' on hold') : (pendCount ? (pendCount + ' pending') : 'All cleared')"></span>
+                                    <span class="mt-0.5 flex items-center gap-1 text-[10.5px] text-mmsc-blue group-hover:underline dark:text-mmsc-sky">View details <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon></span>
+                                </span>
                             </button>
                         </div>
-                    </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="s in stats" :key="s.label">
-                            <button @click="go(s.screen, s.extra)" class="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] cursor-pointer hover:border-[#bfdbfe] hover:-translate-y-px transition dark:border-slate-700 dark:bg-slate-800">
-                                <div class="mb-3 flex items-center justify-between gap-2.5">
-                                    <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" :style="'background:' + s.tileBg">
-                                        <iconify-icon :icon="s.icon" width="21" :style="'color:' + s.tileFg"></iconify-icon>
-                                    </div>
-                                    <h3 class="m-0 font-bold leading-none tracking-tight text-slate-900 dark:text-white" :class="s.size" x-text="s.value"></h3>
+                        {{-- Record strip --}}
+                        <dl class="m-0 mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <template x-for="r in recordStrip" :key="r.label">
+                                <div class="min-w-0 rounded-lg bg-slate-50 px-4 py-3 dark:bg-slate-800">
+                                    <dt class="text-[9px] font-bold uppercase tracking-[.09em] text-slate-400" x-text="r.label"></dt>
+                                    <dd class="m-0 mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug text-slate-800 dark:text-slate-100" :title="r.value" x-text="r.value"></dd>
                                 </div>
-                                <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-200" x-text="s.label"></p>
-                                <p class="m-0 mt-0.5 text-[11.5px] text-slate-400" x-text="s.sub"></p>
+                            </template>
+                        </dl>
+                    </section>
+
+                    {{-- ============ KPI STRIP ============ --}}
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <template x-for="s in stats" :key="s.label">
+                            <button type="button" @click="go(s.screen, s.extra)"
+                                    class="group flex min-h-28 items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+                                <span class="flex h-12 w-12 flex-none items-center justify-center rounded-xl" :style="'background:' + s.tileBg">
+                                    <iconify-icon :icon="s.icon" width="24" :style="'color:' + s.tileFg"></iconify-icon>
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-bold leading-none tracking-tight text-slate-900 dark:text-white" :class="s.size" x-text="s.value"></span>
+                                    <span class="mt-1.5 block truncate text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="s.label"></span>
+                                    <span class="block truncate text-[11px]" :style="'color:' + s.tileFg" x-text="s.sub"></span>
+                                </span>
+                                <iconify-icon icon="solar:alt-arrow-right-linear" width="15" class="flex-none text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-mmsc-blue"></iconify-icon>
                             </button>
                         </template>
                     </div>
 
-                    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                            <div class="mb-3.5 flex items-center gap-2.5">
-                                <iconify-icon icon="solar:checklist-minimalistic-linear" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
-                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-white">What I need to do</h3>
-                            </div>
-                            <div class="flex flex-col gap-2.25">
-                                <template x-for="a in todo" :key="a.text">
-                                    <div class="flex items-start gap-2.75 rounded-[10px] border p-3.5" :style="'border-color:' + a.border + ';background:' + a.bg">
-                                        <iconify-icon :icon="a.icon" width="17" class="mt-0.5 flex-none" :style="'color:' + a.fg"></iconify-icon>
-                                        <div class="min-w-0 flex-1">
-                                            <div class="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="a.text"></div>
-                                            <div class="mt-0.5 text-[11px]" :style="'color:' + a.fg" x-text="a.meta"></div>
-                                        </div>
-                                        <button @click="go(a.screen, a.extra)" class="flex h-7 flex-none items-center gap-1.25 rounded-[7px] border border-slate-200 bg-white px-2.75 text-[11px] font-semibold text-slate-600 cursor-pointer dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                                            <span x-text="a.action"></span> <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon>
-                                        </button>
+                    {{-- ============ MAIN GRID ============ --}}
+                    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+
+                        {{-- LEFT: actions + clearance --}}
+                        <div class="flex flex-col gap-5 xl:col-span-8">
+
+                            {{-- What I need to do --}}
+                            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                                <header class="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
+                                    <div class="flex items-center gap-2">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eff6ff] dark:bg-slate-700"><iconify-icon icon="solar:checklist-minimalistic-bold" width="16" class="text-mmsc-blue dark:text-mmsc-sky"></iconify-icon></span>
+                                        <h3 class="m-0 text-[14px] font-bold text-slate-900 dark:text-white">What I need to do</h3>
                                     </div>
-                                </template>
-                            </div>
+                                    <span x-show="todo.length" x-cloak class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-mmsc-blue dark:bg-slate-800 dark:text-mmsc-sky" x-text="todo.length + (todo.length === 1 ? ' task' : ' tasks')"></span>
+                                </header>
+
+                                <div class="flex flex-col gap-3 px-5 pb-5">
+                                    <template x-for="(a, i) in todo" :key="i">
+                                        <div class="flex items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-800">
+                                            <iconify-icon :icon="a.icon" width="20" class="flex-none text-mmsc-blue dark:text-mmsc-sky"></iconify-icon>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-[12.5px] font-semibold leading-snug text-slate-800" x-text="a.text"></div>
+                                                <div class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400" x-text="a.meta"></div>
+                                            </div>
+                                            <button type="button" @click="go(a.screen, a.extra)" class="flex h-9 flex-none items-center gap-1.5 rounded-lg bg-white px-4 text-[12px] font-bold text-mmsc-blue shadow-sm ring-1 ring-slate-200 transition hover:bg-mmsc-blue hover:text-white hover:ring-mmsc-blue dark:bg-slate-900">
+                                                <span x-text="a.action"></span><iconify-icon icon="solar:arrow-right-linear" width="12"></iconify-icon>
+                                            </button>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="!todo.length">
+                                        <div class="flex items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-800">
+                                            <iconify-icon icon="solar:check-circle-bold" width="22" class="flex-none text-mmsc-blue dark:text-mmsc-sky"></iconify-icon>
+                                            <div>
+                                                <div class="text-[12.5px] font-bold text-slate-800 dark:text-slate-100">You're all caught up</div>
+                                                <div class="text-[11.5px] text-slate-500 dark:text-slate-400">Nothing needs your attention right now.</div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </section>
+
+                            {{-- Clearance at a glance --}}
+                            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                                <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                                    <div class="flex items-center gap-2">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 dark:bg-slate-800"><iconify-icon icon="solar:clipboard-check-bold" width="16" class="text-mmsc-blue dark:text-mmsc-sky"></iconify-icon></span>
+                                        <div>
+                                            <h3 class="m-0 text-[14px] font-bold leading-tight text-slate-900 dark:text-white">Clearance at a glance</h3>
+                                            <p class="m-0 text-[11px] text-slate-400" x-text="clearedCount + ' of ' + clearanceTotal + ' offices cleared · ' + holdCount + ' on hold · ' + pendCount + ' awaiting sign-off'"></p>
+                                        </div>
+                                    </div>
+                                    <button type="button" @click="goClearance()" class="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-[12px] font-bold text-mmsc-blue transition hover:bg-[#eff6ff] dark:border-slate-600 dark:bg-slate-900 dark:text-mmsc-sky">
+                                        Open monitor <iconify-icon icon="solar:arrow-right-linear" width="12"></iconify-icon>
+                                    </button>
+                                </header>
+
+                                <div class="px-5 pt-4">
+                                    <div class="flex gap-1">
+                                        <template x-for="(c, i) in clearanceBar" :key="i"><span class="h-2 flex-1 rounded-full" :class="i < clearedCount ? 'bg-mmsc-blue' : 'bg-slate-200 dark:bg-slate-700'"></span></template>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                                    <template x-for="d in depts" :key="d.key">
+                                        <button type="button" @click="go('clearance', { openDept: d.key })"
+                                                class="group flex min-h-[72px] items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
+                                            <span class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-blue-50 dark:bg-slate-800">
+                                                <iconify-icon :icon="d.icon" width="20" class="text-mmsc-blue dark:text-mmsc-sky"></iconify-icon>
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate text-[12.5px] font-semibold text-slate-800 dark:text-slate-100" x-text="d.label"></span>
+                                                <span class="mt-0.5 inline-block rounded-full bg-slate-100 px-2 py-px text-[9.5px] font-semibold tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="d.status"></span>
+                                            </span>
+                                            <iconify-icon icon="solar:alt-arrow-right-linear" width="14" class="flex-none text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-mmsc-blue"></iconify-icon>
+                                        </button>
+                                    </template>
+                                    <template x-if="!depts.length">
+                                        <p class="m-0 text-[12px] text-slate-400 sm:col-span-2 lg:col-span-3">Clearance has not started for this learner yet.</p>
+                                    </template>
+                                </div>
+                            </section>
                         </div>
 
-                        <div class="flex flex-col gap-5">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                                <h3 class="m-0 mb-3.5 text-[13.5px] font-semibold text-slate-900 dark:text-white">Quick actions</h3>
-                                <div class="flex flex-col gap-2">
+                        {{-- RIGHT: quick actions + announcements + calendar --}}
+                        <div class="flex flex-col gap-5 xl:col-span-4">
+
+                            {{-- Quick actions --}}
+                            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                                <div class="mb-4 flex items-center gap-2.5">
+                                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-700">
+                                        <iconify-icon icon="solar:bolt-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
+                                    </div>
+                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Quick actions</h3>
+                                </div>
+                                <div class="flex flex-col gap-2.5">
                                     <template x-for="q in quickActions" :key="q.label">
-                                        <button @click="go(q.screen, q.extra)" class="flex w-full items-center gap-2.5 rounded-[9px] border bg-white px-3.25 py-2.75 text-left text-[12.5px] font-medium text-slate-700 cursor-pointer hover:bg-[#f8fafc] dark:bg-slate-900 dark:text-slate-200" :style="'border-color:' + q.border">
-                                            <iconify-icon :icon="q.icon" width="17" class="flex-none" :style="'color:' + q.fg"></iconify-icon>
-                                            <span class="flex-1" x-text="q.label"></span>
-                                            <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-slate-300"></iconify-icon>
+                                        <button type="button" @click="go(q.screen, q.extra)"
+                                                class="flex w-full items-center justify-center gap-2 rounded-lg border bg-white px-3 py-3 text-[13px] font-medium transition hover:bg-slate-50 dark:bg-slate-900"
+                                                :style="'border-color:' + q.border + ';color:' + q.fg">
+                                            <iconify-icon :icon="q.icon" width="16"></iconify-icon>
+                                            <span x-text="q.label"></span>
                                         </button>
                                     </template>
                                 </div>
-                            </div>
+                            </section>
 
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                                <div class="mb-3.5 flex items-center justify-between">
-                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-white">Latest announcements</h3>
-                                    <button @click="go('announcements')" class="border-none bg-transparent p-0 text-[11px] font-semibold text-mmsc-blue cursor-pointer">See all</button>
-                                </div>
-                                <div class="flex flex-col gap-2.75">
-                                    <template x-for="(n, i) in latestNotices" :key="n.title">
-                                        <div class="flex flex-col gap-1 border-b border-slate-100 pb-2.75 last:border-0 last:pb-0 dark:border-slate-700">
-                                            <div class="flex items-center gap-2">
-                                                <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.05em]" :style="'background:' + n.tagBg + ';color:' + n.tagFg" x-text="n.tag"></span>
-                                                <span class="text-[10.5px] text-slate-400" x-text="n.date"></span>
-                                            </div>
-                                            <div class="text-[12.5px] font-medium text-slate-700 dark:text-slate-200" x-text="n.title"></div>
-                                        </div>
+                            {{-- Latest announcements --}}
+                            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                                <header class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
+                                    <div class="flex items-center gap-2">
+                                        <iconify-icon icon="solar:notification-unread-lines-bold" width="17" class="text-mmsc-blue dark:text-mmsc-sky"></iconify-icon>
+                                        <h3 class="m-0 text-[14px] font-bold text-slate-900 dark:text-white">Latest announcements</h3>
+                                    </div>
+                                    <button type="button" @click="goAnnouncements()" class="text-[11.5px] font-bold text-mmsc-blue hover:underline dark:text-mmsc-sky">View all</button>
+                                </header>
+                                <ul class="m-0 list-none p-0">
+                                    <template x-for="(n, i) in latestNotices" :key="i">
+                                        <li>
+                                            <button type="button" @click="goAnnouncements()" class="flex w-full flex-col gap-1 border-b border-slate-100 px-4 py-2.5 text-left transition last:border-0 hover:bg-[#f8fafc] dark:border-slate-700 dark:hover:bg-slate-700/40">
+                                                <span class="flex items-center justify-between gap-2">
+                                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide" :style="'background:' + n.tagBg + ';color:' + n.tagFg" x-text="n.tag"></span>
+                                                    <span class="text-[10.5px] text-slate-400" x-text="n.date"></span>
+                                                </span>
+                                                <span class="line-clamp-2 text-[12.5px] font-semibold leading-snug text-slate-700 dark:text-slate-200" x-text="n.title"></span>
+                                            </button>
+                                        </li>
                                     </template>
+                                    <template x-if="!latestNotices.length">
+                                        <li class="px-4 py-5 text-center text-[12px] text-slate-400">No announcements yet.</li>
+                                    </template>
+                                </ul>
+                            </section>
+
+                            {{-- Upcoming on the calendar --}}
+                            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                                <div class="mb-3 flex items-center gap-2">
+                                    <iconify-icon icon="solar:calendar-bold" width="17" class="text-mmsc-blue dark:text-mmsc-sky"></iconify-icon>
+                                    <h3 class="m-0 text-[14px] font-bold text-slate-900 dark:text-white">Upcoming on the calendar</h3>
                                 </div>
-                            </div>
+                                <ol class="relative m-0 flex list-none flex-col gap-3 p-0 before:absolute before:bottom-1 before:left-[5px] before:top-1 before:w-px before:bg-slate-200 dark:before:bg-slate-600">
+                                    <template x-for="d in calendarStrip.slice(0, 5)" :key="d.id">
+                                        <li class="relative flex items-start gap-3 pl-0">
+                                            <span class="relative z-10 mt-1 h-[11px] w-[11px] flex-none rounded-full ring-2 ring-white dark:ring-slate-800" :style="'background:#' + d.fill"></span>
+                                            <span class="min-w-0">
+                                                <span class="block text-[12.5px] font-semibold leading-snug text-slate-700 dark:text-slate-200" x-text="d.label"></span>
+                                                <span class="block text-[11px] text-slate-400" x-text="d.range_label"></span>
+                                            </span>
+                                        </li>
+                                    </template>
+                                    <template x-if="!calendarStrip.length">
+                                        <li class="pl-5 text-[12px] text-slate-400">Nothing coming up.</li>
+                                    </template>
+                                </ol>
+                            </section>
                         </div>
                     </div>
+
+                    {{-- Prefer your original combined widget? Uncomment it and delete the two cards above:
+                    <x-family-updates-widget announcements="announcements" calendar="calendarStrip" /> --}}
                 </div>
 
                 {{-- MY INFORMATION --}}

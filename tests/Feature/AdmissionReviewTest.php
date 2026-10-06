@@ -8,6 +8,7 @@ use App\Models\AdmissionDocument;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\AdmissionReviewPresenter;
 use App\Support\OnsiteScheduler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -60,6 +61,7 @@ class AdmissionReviewTest extends TestCase
             'step' => 0,
             'grade_level' => $gradeLevel,
             'applicant_type' => 'new',
+            'lrn' => '123456789012',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
             'school_year_completed' => 'SY 2025–2026',
@@ -107,6 +109,7 @@ class AdmissionReviewTest extends TestCase
             'step' => 0,
             'grade_level' => 'jhs',
             'applicant_type' => 'new',
+            'lrn' => '123456789012',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
             'school_year_completed' => 'SY 2025–2026',
@@ -145,6 +148,28 @@ class AdmissionReviewTest extends TestCase
             ->assertOk();
 
         return AdmissionApplication::with('documents')->sole();
+    }
+
+    public function test_bulk_verification_is_disabled_until_required_documents_are_uploaded(): void
+    {
+        $application = $this->submitApplication();
+        $application->documents()->where('doc_key', 'sf9')->update(['path' => null]);
+
+        $payload = AdmissionReviewPresenter::application($application->fresh('documents'));
+
+        $this->assertFalse($payload['can']['verify_all']);
+        $this->assertFalse($payload['primary_action']['enabled']);
+        $this->assertStringContainsString('Upload or replace', $payload['primary_action']['hint']);
+    }
+
+    public function test_bulk_verification_stays_enabled_when_uploaded_scans_are_available(): void
+    {
+        $application = $this->submitApplication();
+
+        $payload = AdmissionReviewPresenter::application($application->fresh('documents'));
+
+        $this->assertTrue($payload['can']['verify_all']);
+        $this->assertTrue($payload['primary_action']['enabled']);
     }
 
     /** Verify every uploaded document so screening is complete. */

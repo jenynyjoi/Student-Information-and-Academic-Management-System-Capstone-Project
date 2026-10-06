@@ -83,7 +83,7 @@ $navGroups = [
 
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false,
+                userMenuOpen: false, notificationOpen: false,
                 toast: '', toastTimer: null,
                 profile: { name: @json(auth()->user()?->name ?? 'Accounting'), email: @json(auth()->user()?->email ?? ''), ini: 'AC' },
 
@@ -102,6 +102,7 @@ $navGroups = [
                  * what the Cashier is mid-way through typing. */
                 query: '', ledgerFilter: 'All', clearanceFilter: 'All',
                 gradeFilter: 'All grade levels', sectionFilter: 'All sections',
+                clearancePage: 1, clearancePerPage: 25,
                 busy: false, error: '',
 
                 openSid: null, ledgerOpen: false,
@@ -131,6 +132,9 @@ $navGroups = [
                 adjId: null, adjAction: null, adjForm: { authority: '', authority_reference: '', note: '' },
 
                 init() {
+                    ['query', 'gradeFilter', 'sectionFilter', 'clearanceFilter'].forEach(key => {
+                        this.$watch(key, () => { this.clearancePage = 1; });
+                    });
                     if (!window.MMSCRealtime) return;
                     window.MMSCRealtime.onSync('accounting.workspace');
                     window.MMSCRealtime.sync.register('accounting:charges', () => this.syncLedger());
@@ -169,7 +173,7 @@ $navGroups = [
                     };
                 },
 
-                go(screen, extra) { this.screen = screen; this.userMenuOpen = false; this.mobileSidebarOpen = false; if (extra) Object.assign(this, extra); },
+                go(screen, extra) { this.screen = screen; this.userMenuOpen = false; this.notificationOpen = false; this.mobileSidebarOpen = false; if (extra) Object.assign(this, extra); },
                 flash(msg) { this.toast = msg; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toast = ''; }, 2600); },
 
                 get pageTitle() { return (TITLES[this.screen] || TITLES.dashboard)[0]; },
@@ -187,6 +191,17 @@ $navGroups = [
                         : n + ' applicants have been verified onsite and are waiting at the cashier.';
                 },
                 get chargeQueueCount() { return this.openCharges.length + this.canteenQueue.length; },
+                get notifications() {
+                    return [
+                        { key: 'admission', label: 'Applicants awaiting payment', count: this.admWaiting.length, screen: 'admission' },
+                        { key: 'charges', label: 'Open charges', count: this.openCharges.length, screen: 'charges' },
+                        { key: 'adjustments', label: 'Canteen adjustments to review', count: this.canteenQueue.length, screen: 'charges' },
+                        { key: 'clearance', label: 'Learners needing clearance review', count: this.clearancePending, screen: 'clearance' },
+                    ].filter(item => item.count > 0);
+                },
+                get notificationCount() {
+                    return this.notifications.reduce((total, item) => total + item.count, 0);
+                },
 
                 /* ============ The enrolled-learner ledger ============ */
 
@@ -421,6 +436,38 @@ $navGroups = [
 
                 get clearancePending() {
                     return this.learners.filter(l => l.clearance.state !== 'cleared').length;
+                },
+
+                get clearancePageCount() {
+                    return Math.max(1, Math.ceil(this.clearanceRows.length / this.clearancePerPage));
+                },
+                get clearancePageSafe() {
+                    return Math.min(Math.max(1, this.clearancePage), this.clearancePageCount);
+                },
+                get clearancePaged() {
+                    const start = (this.clearancePageSafe - 1) * this.clearancePerPage;
+                    return this.clearanceRows.slice(start, start + this.clearancePerPage);
+                },
+                get clearanceShowingFrom() {
+                    return this.clearanceRows.length ? (this.clearancePageSafe - 1) * this.clearancePerPage + 1 : 0;
+                },
+                get clearanceShowingTo() {
+                    return Math.min(this.clearancePageSafe * this.clearancePerPage, this.clearanceRows.length);
+                },
+                get clearancePageWindow() {
+                    const total = this.clearancePageCount, current = this.clearancePageSafe;
+                    let from = Math.max(1, current - 2), to = Math.min(total, from + 4);
+                    from = Math.max(1, to - 4);
+                    const pages = [];
+                    for (let page = from; page <= to; page++) pages.push(page);
+                    return pages;
+                },
+                clearanceGoPage(page) {
+                    this.clearancePage = Math.min(Math.max(1, page), this.clearancePageCount);
+                },
+                setClearancePerPage(value) {
+                    this.clearancePerPage = Number(value) || 25;
+                    this.clearancePage = 1;
                 },
 
                 openClear(l) { this.clearTarget = l; this.clearOverride = ''; this.clearNote = ''; this.error = ''; },
@@ -771,7 +818,7 @@ $navGroups = [
         }
     </script>
 
-    <div x-data="accountingPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="accountingPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         {{-- SIDEBAR BACKDROP (mobile only) --}}
@@ -872,10 +919,33 @@ $navGroups = [
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
                         </button>
-                        <button @click="go('drawer')" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
+                        <div class="relative" @click.outside="notificationOpen = false">
+                        <button @click="notificationOpen = !notificationOpen" :aria-expanded="notificationOpen" :aria-label="notificationCount ? `Notifications, ${notificationCount} items need attention` : 'Notifications'" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                            <span class="absolute right-1.75 top-1.75 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
+                            <span x-show="notificationCount" x-cloak class="absolute right-1.25 top-1.25 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#0D4C8F] bg-red-500 px-0.75 text-[9px] font-bold leading-none text-white" x-text="notificationCount > 99 ? '99+' : notificationCount"></span>
                         </button>
+                        <div x-show="notificationOpen" x-cloak x-transition @click.outside="notificationOpen = false" class="absolute right-0 top-11.5 z-[80] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_35px_-8px_rgba(15,23,42,.25)] dark:border-slate-700 dark:bg-slate-800">
+                            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-700">
+                                <span class="text-[13px] font-semibold text-slate-800 dark:text-slate-100">Notifications</span>
+                                <span class="text-[10.5px] text-slate-400" x-text="notificationCount ? `${notificationCount} item${notificationCount === 1 ? '' : 's'} need attention` : 'All caught up'"></span>
+                            </div>
+                            <div x-show="!notifications.length" class="px-4 py-6 text-center text-[12px] text-slate-500 dark:text-slate-300">
+                                No outstanding accounting actions.
+                            </div>
+                            <template x-for="item in notifications" :key="item.key">
+                                <button @click="go(item.screen)" class="flex w-full items-center gap-3 border-0 border-b border-slate-100 bg-white px-4 py-3 text-left last:border-b-0 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700">
+                                    <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-blue-50 text-mmsc-blue dark:bg-blue-950 dark:text-blue-200">
+                                        <iconify-icon :icon="item.key === 'admission' ? 'solar:users-group-rounded-linear' : item.key === 'clearance' ? 'solar:shield-warning-linear' : 'solar:bill-list-linear'" width="16"></iconify-icon>
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-[11.5px] font-semibold text-slate-700 dark:text-slate-100" x-text="item.label"></span>
+                                        <span class="mt-0.5 block text-[10.5px] text-slate-400">Open the relevant queue</span>
+                                    </span>
+                                    <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-200" x-text="item.count"></span>
+                                </button>
+                            </template>
+                        </div>
+                        </div>
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
@@ -891,9 +961,7 @@ $navGroups = [
                             <button @click="go('settings')" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
                                 <iconify-icon icon="solar:user-linear" width="15" class="flex-none"></iconify-icon>My profile
                             </button>
-                            <button @click="go('settings')" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
-                                <iconify-icon icon="solar:settings-linear" width="15" class="flex-none"></iconify-icon>Settings
-                            </button>
+                            <x-two-factor-menu-item />
                             <div class="my-1.25 h-px bg-slate-100 dark:bg-slate-700"></div>
                             <button type="submit" form="logout-form" class="flex w-full items-center gap-2.25 rounded-[7px] border-none bg-transparent px-2.5 py-2 text-left text-[12.5px] font-medium text-red-600">
                                 <iconify-icon icon="solar:logout-3-linear" width="15" class="flex-none"></iconify-icon>Sign out
@@ -903,11 +971,14 @@ $navGroups = [
                 </div>
             </header>
 
-            <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6" style="background:#F9FAFB">
+            <main class="nsb flex-1 overflow-y-auto bg-gray-50 p-3 sm:p-6 dark:bg-slate-900">
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {{-- Shared staff bulletin and school calendar widget. --}}
+                    <x-staff-announcements-widget />
+
+                    <div class="order-first grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
                             <div class="mb-3 flex items-center justify-between gap-2.5">
                                 <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-[#f0fdf4]">
@@ -959,7 +1030,7 @@ $navGroups = [
                     {{-- The batch-import connection, made visible. An imported
                          learner appears here because they exist for the school
                          year — nothing created a bill on their behalf. --}}
-                    <div x-show="stats.awaiting_assessment > 0" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
+                    <div x-show="stats.awaiting_assessment > 0" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-700 dark:bg-slate-800">
                         <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[9px] bg-[#f8fafc] dark:bg-slate-900">
                             <iconify-icon icon="solar:bill-list-bold" width="18" class="text-slate-500"></iconify-icon>
                         </div>
@@ -972,7 +1043,7 @@ $navGroups = [
                         <button @click="go('ledgers', { ledgerFilter: 'Not yet assessed' })" class="h-8.5 flex-none rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white cursor-pointer">Open assessment queue</button>
                     </div>
 
-                    <div x-show="admWaiting.length" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-gradient-to-b from-[#EDF5FF] to-white p-4.5 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
+                    <div x-show="admWaiting.length" x-cloak class="flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-700 dark:bg-slate-800">
                         <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[9px] bg-[#f8fafc] dark:bg-slate-900">
                             <iconify-icon icon="solar:user-plus-bold" width="18" class="text-slate-500"></iconify-icon>
                         </div>
@@ -1764,7 +1835,7 @@ $navGroups = [
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="l in clearanceRows" :key="l.id">
+                                <template x-for="l in clearancePaged" :key="l.id">
                                     <tr class="border-t border-slate-100 dark:border-slate-700">
                                         <td class="px-5 py-3">
                                             <div class="font-semibold text-slate-900 dark:text-white" x-text="l.name"></div>
@@ -1798,6 +1869,23 @@ $navGroups = [
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-700">
+                            <div class="flex flex-wrap items-center gap-2 text-[11.5px] text-slate-500 dark:text-slate-400">
+                                <select @change="setClearancePerPage($event.target.value)" class="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11.5px] text-slate-700 outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                    <option value="10">10</option>
+                                    <option value="25" selected>25</option>
+                                    <option value="50">50</option>
+                                </select>
+                                <span>per page · showing <span x-text="clearanceShowingFrom"></span>–<span x-text="clearanceShowingTo"></span> of <span x-text="clearanceRows.length"></span></span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button @click="clearanceGoPage(clearancePageSafe - 1)" :disabled="clearancePageSafe <= 1" :class="clearancePageSafe <= 1 ? 'cursor-not-allowed text-slate-300' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'" class="rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold">Previous</button>
+                                <template x-for="page in clearancePageWindow" :key="page">
+                                    <button @click="clearanceGoPage(page)" :class="page === clearancePageSafe ? 'bg-mmsc-blue text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'" class="min-w-7 rounded-md px-2 py-1.5 text-[11.5px] font-semibold" x-text="page"></button>
+                                </template>
+                                <button @click="clearanceGoPage(clearancePageSafe + 1)" :disabled="clearancePageSafe >= clearancePageCount" :class="clearancePageSafe >= clearancePageCount ? 'cursor-not-allowed text-slate-300' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'" class="rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold">Next</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2404,7 +2492,7 @@ $navGroups = [
                                 </label>
                                 <label class="flex min-w-0 flex-col gap-1.25">
                                     <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Payment plan</span>
-                                    <select x-model="admPlan" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                    <select x-model="admPlan" @change="admDown = admTarget.plan_options.find(p => p.value === admPlan)?.required_at_enrollment ?? ''" class="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[12.5px] text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                                         <template x-for="p in admTarget.plan_options" :key="p.value">
                                             <option :value="p.value" x-text="p.label"></option>
                                         </template>
@@ -2443,8 +2531,8 @@ $navGroups = [
 
                             <label class="flex flex-col gap-1.25">
                                 <span class="text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-400">Required at enrollment</span>
-                                <input type="number" min="0" x-model="admDown" class="h-9 rounded-lg border border-slate-200 px-2.75 text-[12.5px] font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                                <span class="text-[10.5px] leading-relaxed text-slate-400">Other fees in full plus the tuition down payment. Adjustable at the parent's request.</span>
+                                <input type="number" min="0" x-model="admDown" :disabled="admPlan === 'annual'" class="h-9 rounded-lg border border-slate-200 px-2.75 text-[12.5px] font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                                <span class="text-[10.5px] leading-relaxed text-slate-400" x-text="admPlan === 'annual' ? 'Annual one-time payment: the full net assessment is required and will be expected at enrollment.' : 'Default required payment for this plan. Adjustable at the parent\'s request.'"></span>
                             </label>
 
                             <label class="flex flex-col gap-1.25">
@@ -2549,7 +2637,7 @@ $navGroups = [
         </div>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 flex -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2.25 rounded-[10px] bg-slate-900 px-5 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_32px_rgba(15,23,42,.3)]">
             <iconify-icon icon="solar:check-circle-bold" width="16" class="text-emerald-400"></iconify-icon><span x-text="toast"></span>
         </div>
     </div>

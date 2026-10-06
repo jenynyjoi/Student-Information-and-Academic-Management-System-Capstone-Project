@@ -265,23 +265,23 @@ final class StudentRecordsPresenter
     private static function editable(Student $student): array
     {
         return [
-            'first_name' => $student->first_name,
-            'middle_name' => $student->middle_name,
-            'last_name' => $student->last_name,
-            'suffix' => $student->suffix,
+            'first_name' => StudentText::uppercase($student->first_name),
+            'middle_name' => StudentText::uppercase($student->middle_name),
+            'last_name' => StudentText::uppercase($student->last_name),
+            'suffix' => StudentText::uppercase($student->suffix),
             'lrn' => $student->lrn,
             'gender' => $student->gender,
             'date_of_birth' => $student->date_of_birth?->format('Y-m-d'),
 
-            'guardian_name' => $student->guardian_name,
+            'guardian_name' => StudentText::uppercase($student->guardian_name),
             'guardian_relation' => $student->guardian_relation,
             'guardian_mobile' => $student->guardian_mobile,
             'guardian_email' => $student->guardian_email,
 
-            'address_street' => $student->address_street,
-            'address_barangay' => $student->address_barangay,
-            'address_city' => $student->address_city,
-            'address_province' => $student->address_province,
+            'address_street' => StudentText::uppercase($student->address_street),
+            'address_barangay' => StudentText::uppercase($student->address_barangay),
+            'address_city' => StudentText::uppercase($student->address_city),
+            'address_province' => StudentText::uppercase($student->address_province),
             'address_zip' => $student->address_zip,
         ];
     }
@@ -446,34 +446,34 @@ final class StudentRecordsPresenter
         return [
             'personal' => array_filter([
                 'Full Name' => $student->fullName(),
-                'Date of Birth' => $student->date_of_birth?->format('F j, Y'),
-                'Sex' => $student->gender,
-                'Place of Birth' => $student->place_of_birth,
-                'Nationality' => $student->nationality,
-                'Religion' => $student->religion,
-                'Mother Tongue' => $student->mother_tongue,
+                'Date of Birth' => StudentText::uppercase($student->date_of_birth?->format('F j, Y')),
+                'Sex' => StudentText::uppercase($student->gender),
+                'Place of Birth' => StudentText::uppercase($student->place_of_birth),
+                'Nationality' => StudentText::uppercase($student->nationality),
+                'Religion' => StudentText::uppercase($student->religion),
+                'Mother Tongue' => StudentText::uppercase($student->mother_tongue),
             ], fn ($v) => filled($v)),
 
             'program' => array_filter([
                 'Student No.' => $student->student_no,
                 'LRN' => $student->lrn,
-                'Grade Level' => $student->grade_level,
+                'Grade Level' => StudentText::uppercase($student->grade_level),
                 // A draft placement is labelled as one here too — the record
                 // screen must not imply a class that could still change.
                 'Section' => $student->section
-                    ? $student->section->displayName().($student->section->is_finalized ? '' : ' (Draft)')
-                    : 'Not yet sectioned',
+                    ? StudentText::uppercase($student->section->displayName().($student->section->is_finalized ? '' : ' (Draft)'))
+                    : 'NOT YET SECTIONED',
                 'Track / Strand' => $student->strand ? strtoupper($student->strand) : null,
-                'Enrollment Type' => $student->enrollmentTypeLabel(),
-                'Enrollment Status' => $student->statusLabel(),
-                'Current Student Status' => $student->studentStatusLabel(),
+                'Enrollment Type' => StudentText::uppercase($student->enrollmentTypeLabel()),
+                'Enrollment Status' => StudentText::uppercase($student->statusLabel()),
+                'Current Student Status' => StudentText::uppercase($student->studentStatusLabel()),
             ], fn ($v) => filled($v)),
 
             'address' => array_filter([
-                'House / Street' => $student->address_street,
-                'Barangay' => $student->address_barangay,
-                'City / Municipality' => $student->address_city,
-                'Province' => $student->address_province,
+                'House / Street' => StudentText::uppercase($student->address_street),
+                'Barangay' => StudentText::uppercase($student->address_barangay),
+                'City / Municipality' => StudentText::uppercase($student->address_city),
+                'Province' => StudentText::uppercase($student->address_province),
                 'ZIP' => $student->address_zip,
             ], fn ($v) => filled($v)),
 
@@ -493,7 +493,7 @@ final class StudentRecordsPresenter
             return null;
         }
 
-        return collect([$name, $detail, $contact])->filter()->implode(' · ');
+        return StudentText::uppercase(collect([$name, $detail, $contact])->filter()->implode(' · '));
     }
 
     /**

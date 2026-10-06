@@ -488,7 +488,7 @@ final class AdmissionNotifier
             return ['delivered' => false, 'recipient' => null, 'error' => 'Turned off in Settings.'];
         }
 
-        $recipient = $application->guardian_email ?: $application->google_email;
+        $recipient = self::recipient($application);
 
         if (blank($recipient)) {
             return ['delivered' => false, 'recipient' => null, 'error' => 'No email address on file.'];
@@ -512,9 +512,31 @@ final class AdmissionNotifier
 
     private static function greeting(AdmissionApplication $application): string
     {
+        if ($application->filler_type === 'student') {
+            $name = collect([
+                $application->first_name,
+                $application->middle_name,
+                $application->last_name,
+                $application->suffix,
+            ])->filter()->implode(' ');
+
+            $name = $name ?: $application->google_name;
+
+            return $name ? "Dear {$name}," : 'Dear Applicant,';
+        }
+
         $name = $application->guardian_name ?: $application->google_name;
 
         return $name ? "Dear {$name}," : 'Dear Parent / Guardian,';
+    }
+
+    private static function recipient(AdmissionApplication $application): ?string
+    {
+        if ($application->filler_type === 'student') {
+            return $application->google_email;
+        }
+
+        return $application->guardian_email ?: $application->google_email;
     }
 
     /**

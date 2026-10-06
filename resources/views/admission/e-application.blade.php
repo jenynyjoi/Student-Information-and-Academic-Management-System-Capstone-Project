@@ -134,10 +134,11 @@
             margin-top: 1.2mm;
             min-height: 4mm;
             word-break: break-word;
+            text-transform: uppercase;
         }
 
         /* Second line inside a value box — the SHS track & strand. */
-        .val-sub { font-size: 8pt; font-weight: 700; margin-top: .6mm; }
+        .val-sub { font-size: 8pt; font-weight: 700; margin-top: .6mm; text-transform: uppercase; }
 
         .tag {
             display: inline-block;
@@ -161,6 +162,7 @@
             font-weight: 700;
             color: #000;
             min-height: 5mm;
+            text-transform: uppercase;
         }
 
         .siblings { display: flex; flex-wrap: wrap; gap: 1.5mm 8mm; margin-top: 2mm; }

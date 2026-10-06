@@ -37,7 +37,80 @@ class AdmissionApplicationTest extends TestCase
 
     public function test_apply_now_page_renders_for_guest(): void
     {
-        $this->get('/apply-now')->assertOk()->assertSee('MMSC Online Admissions');
+        $this->get('/apply-now')
+            ->assertOk()
+            ->assertSee('MMSC Online Admissions')
+            ->assertSee('Specify School Year Completed')
+            ->assertSee('Specify Last School Year Attended')
+            ->assertSee('Other');
+    }
+
+    public function test_other_school_year_is_saved_and_used_on_the_application_sheet(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'target_step' => 1,
+                'grade_level' => 'jhs',
+                'applicant_type' => 'new',
+                'prev_school_name' => 'Community Learning Center',
+                'prev_school_type' => 'Private',
+                'school_year_completed' => 'Other',
+                'school_year_completed_other' => 'SY 2018–2019',
+                'lrn' => '123456789012',
+                'voucher_status' => 'no',
+            ])
+            ->assertOk()
+            ->assertJsonPath('application.fields.school_year_completed', 'Other')
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018–2019');
+
+        $application = AdmissionApplication::sole();
+        $this->assertSame('SY 2018–2019', $application->school_year_completed_other);
+        $this->assertSame('SY 2018–2019', \App\Support\EApplicationSheet::fields($application)['last_school_year_completed']);
+    }
+
+    public function test_other_school_year_requires_a_value_before_advancing(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'target_step' => 1,
+                'grade_level' => 'jhs',
+                'applicant_type' => 'new',
+                'prev_school_name' => 'Community Learning Center',
+                'prev_school_type' => 'Private',
+                'school_year_completed' => 'Other',
+                'lrn' => '123456789012',
+                'voucher_status' => 'no',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('school_year_completed_other');
+
+        $this->assertSame('Other', AdmissionApplication::sole()->school_year_completed);
+        $this->assertSame(0, AdmissionApplication::sole()->current_step);
+    }
+
+    public function test_transferee_other_school_year_is_used_as_the_year_attended_on_the_application_sheet(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'target_step' => 1,
+                'grade_level' => 'jhs',
+                'applicant_type' => 'transferee',
+                'prev_school_name' => 'Community Learning Center',
+                'prev_school_type' => 'Private',
+                'last_grade_completed' => 'Grade 8',
+                'school_year_completed' => 'Other',
+                'school_year_completed_other' => 'SY 2017–2018',
+                'lrn' => '123456789012',
+                'voucher_status' => 'no',
+            ])
+            ->assertOk()
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2017–2018');
+
+        $application = AdmissionApplication::sole();
+        $this->assertSame('SY 2017–2018', \App\Support\EApplicationSheet::fields($application)['last_school_year_attended']);
     }
 
     public function test_saving_the_program_step_creates_a_draft(): void
@@ -177,7 +250,26 @@ class AdmissionApplicationTest extends TestCase
         $this->withSession($this->identity())
             ->postJson('/apply-now/step', ['step' => 0, 'lrn' => '123'])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('lrn');
+            ->assertJsonValidationErrors('lrn')
+            ->assertJsonPath('errors.lrn.0', 'The LRN must contain exactly 12 digits and numbers only.');
+    }
+
+    public function test_lrn_rejects_non_numeric_characters_even_when_it_contains_twelve_digits(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'lrn' => '12345678901A'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lrn')
+            ->assertJsonPath('errors.lrn.0', 'The LRN must contain exactly 12 digits and numbers only.');
+    }
+
+    public function test_lrn_rejects_more_than_twelve_digits(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', ['step' => 0, 'lrn' => '1234567890123'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lrn')
+            ->assertJsonPath('errors.lrn.0', 'The LRN must contain exactly 12 digits and numbers only.');
     }
 
     public function test_personal_step_normalises_mobiles_and_drops_blank_siblings(): void

@@ -130,7 +130,7 @@ final class EnrollmentStatusPresenter
             'lrn' => $student->lrn,
             'grade_level' => $student->grade_level,
             'section' => $student->section?->displayName(),
-            'guardian' => $student->guardian_name,
+            'guardian' => StudentText::uppercase($student->guardian_name),
             'guardian_email' => $student->guardian_email,
             'reference_code' => $application?->reference_code,
 

@@ -34,6 +34,62 @@
     display: none !important;
 }
 
+input[x-model$=".first_name"],
+input[x-model$=".middle_name"],
+input[x-model$=".last_name"],
+input[x-model$=".suffix"],
+input[x-model$=".guardian_name"],
+input[x-model$=".father_name"],
+input[x-model$=".mother_name"],
+input[x-model$=".prev_school_name"],
+input[x-model$=".school_year_completed_other"],
+input[x-model$=".place_of_birth"],
+input[x-model$=".religion"],
+input[x-model$=".mother_tongue"],
+input[x-model$=".ip_ethnic_group"],
+input[x-model$=".father_occupation"],
+input[x-model$=".mother_occupation"],
+input[x-model$=".address_street"],
+input[x-model$=".address_barangay"],
+input[x-model$=".address_city"],
+input[x-model$=".address_province"],
+textarea[x-model$=".address_street"],
+textarea[x-model$=".address_barangay"],
+textarea[x-model$=".address_city"],
+textarea[x-model$=".address_province"] {
+    text-transform: uppercase;
+}
+
+input[x-model$=".first_name"]::placeholder,
+input[x-model$=".middle_name"]::placeholder,
+input[x-model$=".last_name"]::placeholder,
+input[x-model$=".suffix"]::placeholder,
+input[x-model$=".guardian_name"]::placeholder,
+input[x-model$=".father_name"]::placeholder,
+input[x-model$=".mother_name"]::placeholder,
+input[x-model$=".prev_school_name"]::placeholder,
+input[x-model$=".school_year_completed_other"]::placeholder,
+input[x-model$=".place_of_birth"]::placeholder,
+input[x-model$=".religion"]::placeholder,
+input[x-model$=".mother_tongue"]::placeholder,
+input[x-model$=".ip_ethnic_group"]::placeholder,
+input[x-model$=".father_occupation"]::placeholder,
+input[x-model$=".mother_occupation"]::placeholder,
+input[x-model$=".address_street"]::placeholder,
+input[x-model$=".address_barangay"]::placeholder,
+input[x-model$=".address_city"]::placeholder,
+input[x-model$=".address_province"]::placeholder,
+textarea[x-model$=".address_street"]::placeholder,
+textarea[x-model$=".address_barangay"]::placeholder,
+textarea[x-model$=".address_city"]::placeholder,
+textarea[x-model$=".address_province"]::placeholder {
+    text-transform: none;
+}
+
+[data-admission-validation] [aria-invalid="true"] {
+    border-color: #d64545 !important;
+}
+
 .nsb::-webkit-scrollbar {
     width: 0;
     height: 0;
@@ -58,4 +114,144 @@
     --color-mmsc-sky: #55afe1;
     --color-mmsc-orange: #f29c35;
     --color-mmsc-orange-deep: #c97a1f;
+}
+
+.dark [data-portal-theme] {
+    color-scheme: dark;
+}
+
+.dark [data-portal-theme] [class~="bg-[#f8fafc]"],
+.dark [data-portal-theme] [class~="bg-[#f8fbff]"],
+.dark [data-portal-theme] [class~="bg-[#f7f9fb]"],
+.dark [data-portal-theme] [class~="bg-[#fafbfc]"],
+.dark [data-portal-theme] [class~="bg-[#fbfefc]"],
+.dark [data-portal-theme] [class~="bg-[#fcfdfe]"],
+.dark [data-portal-theme] [class~="bg-slate-50"],
+.dark [data-portal-theme] [class~="bg-slate-100"] {
+    background-color: #1e293b !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#eff6ff]"],
+.dark [data-portal-theme] [class~="bg-[#dbeafe]"],
+.dark [data-portal-theme] [class~="bg-[#eaf3fb]"] {
+    background-color: #172554 !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#f0fdf4]"],
+.dark [data-portal-theme] [class~="bg-[#dcfce7]"],
+.dark [data-portal-theme] [class~="bg-[#ecfdf5]"] {
+    background-color: #064e3b !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#fffbeb]"],
+.dark [data-portal-theme] [class~="bg-[#fef3c7]"],
+.dark [data-portal-theme] [class~="bg-[#fef9c3]"],
+.dark [data-portal-theme] [class~="bg-[#fff7ed]"],
+.dark [data-portal-theme] [class~="bg-[#ffedd5]"] {
+    background-color: #422006 !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#fef2f2]"],
+.dark [data-portal-theme] [class~="bg-[#fee2e2]"],
+.dark [data-portal-theme] [class~="bg-[#fdecec]"] {
+    background-color: #450a0a !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#faf5ff]"],
+.dark [data-portal-theme] [class~="bg-[#f5f3ff]"],
+.dark [data-portal-theme] [class~="bg-[#ede9fe]"] {
+    background-color: #2e1065 !important;
+}
+
+.dark [data-portal-theme] [class~="bg-[#fdf2f8]"] {
+    background-color: #500724 !important;
+}
+
+.dark [data-portal-theme] [class~="text-[#0d4c8f]"],
+.dark [data-portal-theme] [class~="text-[#0D4C8F]"],
+.dark [data-portal-theme] [class~="text-[#0a3e76]"],
+.dark [data-portal-theme] [class~="text-[#0b417a]"],
+.dark [data-portal-theme] [class~="text-[#0c4683]"],
+.dark [data-portal-theme] [class~="text-[#0d4a8c]"],
+.dark [data-portal-theme] [class~="text-[#1d4b7a]"],
+.dark [data-portal-theme] [class~="text-[#1e3a5f]"],
+.dark [data-portal-theme] [class~="text-[#1e40af]"],
+.dark [data-portal-theme] [class~="text-[#1d4ed8]"],
+.dark [data-portal-theme] [class~="text-[#2563eb]"],
+.dark [data-portal-theme] [class~="text-[#2080c2]"],
+.dark [data-portal-theme] [class~="text-[#509acb]"] {
+    color: #bfdbfe !important;
+}
+
+.dark [data-portal-theme] [class~="text-[#15803d]"],
+.dark [data-portal-theme] [class~="text-[#16a34a]"],
+.dark [data-portal-theme] [class~="text-[#166534]"] {
+    color: #86efac !important;
+}
+
+.dark [data-portal-theme] [class~="text-[#a16207]"],
+.dark [data-portal-theme] [class~="text-[#b45309]"],
+.dark [data-portal-theme] [class~="text-[#c2410c]"],
+.dark [data-portal-theme] [class~="text-[#d97706]"],
+.dark [data-portal-theme] [class~="text-[#78350f]"],
+.dark [data-portal-theme] [class~="text-[#92400e]"],
+.dark [data-portal-theme] [class~="text-[#9a3412]"],
+.dark [data-portal-theme] [class~="text-[#c2620c]"] {
+    color: #fde68a !important;
+}
+
+.dark [data-portal-theme] [class~="text-[#b91c1c]"],
+.dark [data-portal-theme] [class~="text-[#dc2626]"],
+.dark [data-portal-theme] [class~="text-[#991b1b]"],
+.dark [data-portal-theme] [class~="text-[#7f1d1d]"],
+.dark [data-portal-theme] [class~="text-[#c23434]"] {
+    color: #fca5a5 !important;
+}
+
+.dark [data-portal-theme] [class~="text-[#a855f7]"],
+.dark [data-portal-theme] [class~="text-[#db2777]"],
+.dark [data-portal-theme] [class~="text-[#6d28d9]"],
+.dark [data-portal-theme] [class~="text-[#4c1d95]"],
+.dark [data-portal-theme] [class~="text-[#6b21a8]"] {
+    color: #e9d5ff !important;
+}
+
+.dark [data-portal-theme] [style*="220, 252, 231"] {
+    background-color: #064e3b !important;
+}
+
+.dark [data-portal-theme] [style*="254, 243, 199"] {
+    background-color: #422006 !important;
+}
+
+.dark [data-portal-theme] [style*="254, 226, 226"] {
+    background-color: #450a0a !important;
+}
+
+.dark [data-portal-theme] [style*="239, 246, 255"] {
+    background-color: #172554 !important;
+}
+
+.dark [data-portal-theme] [style*="241, 245, 249"] {
+    background-color: #1e293b !important;
+}
+
+.dark [data-portal-theme] [style*="21, 128, 61"] {
+    color: #86efac !important;
+}
+
+.dark [data-portal-theme] [style*="161, 98, 7"] {
+    color: #fde68a !important;
+}
+
+.dark [data-portal-theme] [style*="185, 28, 28"] {
+    color: #fca5a5 !important;
+}
+
+.dark [data-portal-theme] [style*="13, 76, 143"] {
+    color: #bfdbfe !important;
+}
+
+.dark [data-portal-theme] [style*="71, 85, 105"] {
+    color: #cbd5e1 !important;
 }

@@ -681,7 +681,7 @@ $navGroups = [
         }
     </script>
 
-    <div x-data="adviserPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="adviserPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         {{-- SIDEBAR BACKDROP (mobile only) --}}
@@ -891,7 +891,7 @@ $navGroups = [
                     </div>
 
                     {{-- KPI tiles --}}
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="order-first grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <template x-for="s in [
                             { label: 'Advisory learners', value: stats.learners, sub: stats.sections + ' advisory ' + (stats.sections === 1 ? 'class' : 'classes'), icon: 'solar:users-group-rounded-bold', bg: '#eff6ff', fg: '#0d4c8f' },
                             { label: 'Temporarily Enrolled', value: stats.temporary, sub: 'with an outstanding requirement', icon: 'solar:clock-circle-bold', bg: '#fffbeb', fg: '#d97706' },
@@ -2049,7 +2049,7 @@ $navGroups = [
         </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
              :class="toastError ? 'bg-[#b91c1c]' : 'bg-slate-800'" x-text="toast"></div>
     </div>
 </x-layout>

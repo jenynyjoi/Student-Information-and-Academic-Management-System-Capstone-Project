@@ -257,24 +257,24 @@ final class FamilyPortalPresenter
         return [
             'id' => $student->id,
             'name' => $student->fullName(),
-            'display_name' => trim($student->first_name.' '.$student->last_name),
-            'first_name' => $student->first_name,
+            'display_name' => StudentText::uppercase(trim($student->first_name.' '.$student->last_name)),
+            'first_name' => StudentText::uppercase($student->first_name),
             'initials' => self::initials($student),
             'student_no' => $student->student_no,
             'lrn' => $student->lrn ?: 'Not yet issued',
             'grade_level' => $student->grade_level,
             'strand' => $student->strand,
-            'section' => $section?->name,
-            'section_label' => $section ? $section->displayName() : 'Not yet published',
-            'adviser' => $section?->adviser?->name ?: 'To be announced',
+            'section' => StudentText::uppercase($section?->name),
+            'section_label' => StudentText::uppercase($section ? $section->displayName() : 'Not yet published'),
+            'adviser' => StudentText::uppercase($section?->adviser?->name ?: 'To be announced'),
             'academic_year' => $student->academic_year,
             'band_label' => match ($student->gradeBand()) {
-                'shs' => 'Senior High School',
-                'jhs' => 'Junior High School',
-                default => 'Elementary',
+                'shs' => 'SENIOR HIGH SCHOOL',
+                'jhs' => 'JUNIOR HIGH SCHOOL',
+                default => 'ELEMENTARY',
             },
-            'date_of_birth' => $student->date_of_birth?->format('d F Y') ?: '—',
-            'sex' => $student->gender ?: '—',
+            'date_of_birth' => StudentText::uppercase($student->date_of_birth?->format('d F Y') ?: '—'),
+            'sex' => StudentText::uppercase($student->gender ?: '—'),
             'address' => self::address($student),
         ];
     }
@@ -316,9 +316,9 @@ final class FamilyPortalPresenter
                     ['label' => 'Full name', 'value' => $student->fullName(), 'locked' => true, 'field' => 'full_name'],
                     ['label' => 'LRN', 'value' => $student->lrn ?: 'Not yet issued', 'locked' => true, 'field' => 'lrn'],
                     ['label' => 'Student number', 'value' => $student->student_no, 'locked' => true, 'field' => null],
-                    ['label' => 'Date of birth', 'value' => $student->date_of_birth?->format('d F Y') ?: '—', 'locked' => true, 'field' => 'date_of_birth'],
-                    ['label' => 'Sex', 'value' => $student->gender ?: '—', 'locked' => true, 'field' => null],
-                    ['label' => 'Place of birth', 'value' => $student->place_of_birth ?: '—', 'locked' => false, 'field' => null],
+                    ['label' => 'Date of birth', 'value' => StudentText::uppercase($student->date_of_birth?->format('d F Y') ?: '—'), 'locked' => true, 'field' => 'date_of_birth'],
+                    ['label' => 'Sex', 'value' => StudentText::uppercase($student->gender ?: '—'), 'locked' => true, 'field' => null],
+                    ['label' => 'Place of birth', 'value' => StudentText::uppercase($student->place_of_birth ?: '—'), 'locked' => false, 'field' => null],
                     ['label' => 'Address', 'value' => self::address($student), 'locked' => false, 'field' => null],
                 ],
             ],
@@ -326,8 +326,8 @@ final class FamilyPortalPresenter
                 'title' => 'Parent / guardian',
                 'icon' => 'solar:users-group-rounded-bold',
                 'rows' => [
-                    ['label' => 'Father', 'value' => $student->father_name ?: '—', 'locked' => true, 'field' => 'father_name'],
-                    ['label' => 'Mother', 'value' => $student->mother_name ?: '—', 'locked' => true, 'field' => 'mother_name'],
+                    ['label' => 'Father', 'value' => StudentText::uppercase($student->father_name ?: '—'), 'locked' => true, 'field' => 'father_name'],
+                    ['label' => 'Mother', 'value' => StudentText::uppercase($student->mother_name ?: '—'), 'locked' => true, 'field' => 'mother_name'],
                     ['label' => 'Primary guardian', 'value' => self::guardianLine($student), 'locked' => true, 'field' => 'guardian_name'],
                     ['label' => 'Guardian contact', 'value' => $student->guardian_mobile ?: '—', 'locked' => false, 'field' => null],
                     ['label' => 'Email on file', 'value' => $student->guardian_email ?: '—', 'locked' => false, 'field' => null],
@@ -339,9 +339,9 @@ final class FamilyPortalPresenter
                 'rows' => [
                     ['label' => 'Current school year', 'value' => 'S.Y. '.$student->academic_year, 'locked' => false, 'field' => null],
                     ['label' => 'Grade level', 'value' => $student->grade_level, 'locked' => false, 'field' => null],
-                    ['label' => 'Section', 'value' => $student->officialSection()?->name ?: 'Not yet published', 'locked' => false, 'field' => null],
-                    ['label' => 'Class adviser', 'value' => $student->officialSection()?->adviser?->name ?: 'To be announced', 'locked' => false, 'field' => null],
-                    ['label' => 'Enrollment type', 'value' => $student->enrollmentTypeLabel(), 'locked' => false, 'field' => null],
+                    ['label' => 'Section', 'value' => StudentText::uppercase($student->officialSection()?->name ?: 'Not yet published'), 'locked' => false, 'field' => null],
+                    ['label' => 'Class adviser', 'value' => StudentText::uppercase($student->officialSection()?->adviser?->name ?: 'To be announced'), 'locked' => false, 'field' => null],
+                    ['label' => 'Enrollment type', 'value' => StudentText::uppercase($student->enrollmentTypeLabel()), 'locked' => false, 'field' => null],
                     ['label' => 'Records remark', 'value' => self::recordsRemark($student), 'locked' => false, 'field' => null],
                 ],
             ],
@@ -620,13 +620,13 @@ final class FamilyPortalPresenter
 
     private static function address(Student $student): string
     {
-        return collect([
+        return StudentText::uppercase(collect([
             $student->address_street,
             $student->address_barangay ? 'Brgy. '.$student->address_barangay : null,
             $student->address_city,
             $student->address_province,
             $student->address_zip,
-        ])->filter()->implode(', ') ?: '—';
+        ])->filter()->implode(', ') ?: '—');
     }
 
     private static function guardianLine(Student $student): string
@@ -635,9 +635,9 @@ final class FamilyPortalPresenter
             return '—';
         }
 
-        return $student->guardian_relation
+        return StudentText::uppercase($student->guardian_relation
             ? $student->guardian_name.' ('.$student->guardian_relation.')'
-            : $student->guardian_name;
+            : $student->guardian_name);
     }
 
     private static function recordsRemark(Student $student): string

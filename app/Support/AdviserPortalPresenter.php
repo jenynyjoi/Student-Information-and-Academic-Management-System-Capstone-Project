@@ -244,8 +244,8 @@ final class AdviserPortalPresenter
             'strand' => $student->strand,
             'section' => $student->section?->displayName(),
 
-            'guardian' => $student->guardian_name,
-            'guardian_relation' => $student->guardian_relation,
+            'guardian' => StudentText::uppercase($student->guardian_name),
+            'guardian_relation' => StudentText::uppercase($student->guardian_relation),
             'contact' => $student->guardian_mobile,
             'guardian_email' => $student->guardian_email,
             'address' => self::address($student),
@@ -846,6 +846,6 @@ final class AdviserPortalPresenter
             $student->address_province,
         ]);
 
-        return $parts === [] ? null : implode(', ', $parts);
+        return $parts === [] ? null : StudentText::uppercase(implode(', ', $parts));
     }
 }

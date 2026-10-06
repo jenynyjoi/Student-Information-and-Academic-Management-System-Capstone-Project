@@ -195,7 +195,7 @@ final class AdmissionEnroller
 
         foreach (self::accountTypesFor($application) as $type) {
             $account = match ($type) {
-                'student' => self::issueStudent($application, $student),
+                'student' => self::issueStudent($application),
                 'parent' => self::issueParent($application),
                 default => null,
             };
@@ -264,7 +264,7 @@ final class AdmissionEnroller
     /**
      * @return array{portal: string, username: string, email: string, password: string}|null
      */
-    private static function issueStudent(AdmissionApplication $application, ?Student $student): ?array
+    private static function issueStudent(AdmissionApplication $application): ?array
     {
         if ($application->student_user_id !== null) {
             return null;
@@ -290,9 +290,9 @@ final class AdmissionEnroller
 
         return [
             'portal' => 'student',
-            // The learner may sign in with either — the student number is what
-            // they know by heart, the address is what the school writes to.
-            'username' => $student?->student_no ?: $email,
+            // The institutional address is the issued username. Student-number
+            // sign-in remains available as a compatibility option.
+            'username' => $email,
             'email' => $email,
             'password' => $password,
         ];
@@ -347,8 +347,8 @@ final class AdmissionEnroller
     }
 
     /**
-     * lastname + firstname + middle-initial, e.g. Jenny Joy A. Orquiola ->
-     * orquiolajennyjoya@mmsc.edu.ph — no dots, no spaces, one run-on handle.
+     * lastname + firstname, e.g. Jenny Joy A. Orquiola ->
+     * orquiolajenny@mmsc.edu.ph — no dots, no spaces, one run-on handle.
      */
     private static function studentEmail(AdmissionApplication $application): string
     {
@@ -363,9 +363,7 @@ final class AdmissionEnroller
 
         $last = $clean($application->last_name);
         $first = $clean($application->first_name);
-        $middleInitial = mb_substr($clean($application->middle_name), 0, 1);
-
-        $handle = $last.$first.$middleInitial;
+        $handle = $last.$first;
 
         return ($handle ?: 'learner').'@'.$domain;
     }

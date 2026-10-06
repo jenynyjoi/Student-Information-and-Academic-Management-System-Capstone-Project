@@ -27,48 +27,53 @@ final class EApplicationSheet
     {
         $isTransferee = $application->applicant_type === 'transferee';
 
-        return [
-            'application_no' => $application->reference_code,
-            'grade_level' => AdmissionApplication::GRADE_LEVELS[$application->grade_level] ?? null,
-            'grade_level_detail' => self::strandLine($application),
-            'lrn' => $application->lrn,
-            'mode_of_payment' => null,
-            'esc_id_no' => null,
+        return array_map(
+            fn ($value) => is_string($value)
+                ? StudentText::uppercase($value)
+                : (is_array($value)
+                    ? array_map(fn ($item) => is_string($item) ? StudentText::uppercase($item) : $item, $value)
+                    : $value),
+            [
+                'application_no' => $application->reference_code,
+                'grade_level' => AdmissionApplication::GRADE_LEVELS[$application->grade_level] ?? null,
+                'grade_level_detail' => self::strandLine($application),
+                'lrn' => $application->lrn,
+                'mode_of_payment' => null,
+                'esc_id_no' => null,
 
-            'last_name' => $application->last_name,
-            'first_name' => $application->first_name,
-            'middle_name' => $application->middle_name,
-            'suffix' => $application->suffix,
+                'last_name' => $application->last_name,
+                'first_name' => $application->first_name,
+                'middle_name' => $application->middle_name,
+                'suffix' => $application->suffix,
 
-            'address' => self::address($application),
-            'telephone_no' => $application->telephone_no,
+                'address' => self::address($application),
+                'telephone_no' => $application->telephone_no,
 
-            'gender' => $application->gender,
-            'birthday' => $application->date_of_birth?->format('F j, Y'),
-            'birthplace' => $application->place_of_birth,
-            'nationality' => $application->nationality,
-            'religion' => $application->religion,
+                'gender' => $application->gender,
+                'birthday' => $application->date_of_birth?->format('F j, Y'),
+                'birthplace' => $application->place_of_birth,
+                'nationality' => $application->nationality,
+                'religion' => $application->religion,
 
-            // The paper form splits prior schooling into a transferee block and
-            // a new-student block; only the applicant's own block is filled.
-            'school_last_attended' => $isTransferee ? $application->prev_school_name : null,
-            'last_grade_completed' => $isTransferee ? $application->last_grade_completed : null,
-            'last_school_year_attended' => $isTransferee ? $application->school_year_completed : null,
-            'school_graduated' => $isTransferee ? null : $application->prev_school_name,
-            'last_school_year_completed' => $isTransferee ? null : $application->school_year_completed,
+                'school_last_attended' => $isTransferee ? $application->prev_school_name : null,
+                'last_grade_completed' => $isTransferee ? $application->last_grade_completed : null,
+                'last_school_year_attended' => $isTransferee ? self::schoolYearCompleted($application) : null,
+                'school_graduated' => $isTransferee ? null : $application->prev_school_name,
+                'last_school_year_completed' => $isTransferee ? null : self::schoolYearCompleted($application),
 
-            'father_name' => $application->father_name,
-            'father_occupation' => $application->father_occupation,
-            'mother_name' => $application->mother_name,
-            'mother_occupation' => $application->mother_occupation,
+                'father_name' => $application->father_name,
+                'father_occupation' => $application->father_occupation,
+                'mother_name' => $application->mother_name,
+                'mother_occupation' => $application->mother_occupation,
 
-            'guardian_name' => $application->guardian_name,
-            'guardian_relation' => $application->guardian_relation,
-            'guardian_mobile' => self::mobile($application->guardian_mobile),
+                'guardian_name' => $application->guardian_name,
+                'guardian_relation' => $application->guardian_relation,
+                'guardian_mobile' => self::mobile($application->guardian_mobile),
 
-            'siblings' => self::siblings($application),
-            'school_year' => self::schoolYear($application),
-        ];
+                'siblings' => self::siblings($application),
+                'school_year' => self::schoolYear($application),
+            ]
+        );
     }
 
     /**
@@ -107,6 +112,13 @@ final class EApplicationSheet
         $code = $strand ? Str::before($strand['label'], ' — ') : null;
 
         return collect([$track, $code])->filter()->implode(' — ');
+    }
+
+    private static function schoolYearCompleted(AdmissionApplication $application): ?string
+    {
+        return $application->school_year_completed === 'Other'
+            ? $application->school_year_completed_other
+            : $application->school_year_completed;
     }
 
     private static function address(AdmissionApplication $application): ?string

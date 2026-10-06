@@ -34,7 +34,7 @@ final class AdmissionTracker
 
         return [
             'reference_code' => $application->reference_code,
-            'name' => $application->full_name ?: ($application->google_name ?: 'Applicant'),
+            'name' => StudentText::uppercase($application->full_name ?: ($application->google_name ?: 'Applicant')),
             'grade_label' => self::gradeLabel($application),
             'submitted' => $application->submitted_at?->format('M j, Y'),
             'email' => $application->guardian_email ?: $application->google_email,

@@ -7,6 +7,7 @@ use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\OnsiteAvailability;
 use App\Models\SchoolCalendarDate;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Support\OnsiteScheduler;
 use Carbon\CarbonInterface;
@@ -18,8 +19,8 @@ use Tests\TestCase;
 
 /**
  * The scheduling rules behind "Approve & Schedule Onsite Verification":
- * the fixed preparation lead time, configured operational dates and a daily
- * cap the Registrar cannot talk their way past.
+ * the fixed preparation lead time, scheduling period, date-specific overrides
+ * and a daily cap the Registrar cannot talk their way past.
  */
 class OnsiteSchedulingTest extends TestCase
 {
@@ -29,8 +30,28 @@ class OnsiteSchedulingTest extends TestCase
     {
         parent::setUp();
 
+        SchoolYear::create([
+            'academic_year' => (string) config('mmsc.academic_year'),
+            'status' => SchoolYear::ACTIVE,
+            'onsite_starts_on' => '2026-01-01',
+            'onsite_ends_on' => '2027-12-31',
+            'onsite_daily_capacity' => (int) config('mmsc.admission.onsite_scheduling.max_per_day'),
+        ]);
+
         OnsiteScheduler::forgetCalendar();
         OnsiteScheduler::forgetOccupancy();
+    }
+
+    private function configureOnsitePeriod(string $start, string $end): void
+    {
+        SchoolYear::query()
+            ->where('academic_year', (string) config('mmsc.academic_year'))
+            ->firstOrFail()
+            ->forceFill([
+                'onsite_starts_on' => $start,
+                'onsite_ends_on' => $end,
+            ])
+            ->save();
     }
 
     private function registrar(): User
@@ -170,8 +191,89 @@ class OnsiteSchedulingTest extends TestCase
         $dates = $this->addAvailableDates(Carbon::parse('2026-08-21'), 3);
 
         $this->assertSame('2026-08-21', OnsiteScheduler::bufferFloor($approvedAt)->toDateString());
-        $this->assertSame($dates[0]->toDateString(), OnsiteScheduler::earliestAvailableDate($approvedAt)->toDateString());
-        $this->assertSame('2026-08-24', OnsiteScheduler::earliestAvailableDate($approvedAt)->toDateString());
+        $this->assertSame($dates[0]->toDateString(), OnsiteScheduler::earliestAvailableDate(OnsiteScheduler::bufferFloor($approvedAt))->toDateString());
+        $this->assertSame('2026-08-24', OnsiteScheduler::earliestAvailableDate(OnsiteScheduler::bufferFloor($approvedAt))->toDateString());
+    }
+
+    public function test_period_dates_are_recommended_in_date_order_not_override_creation_order(): void
+    {
+        Carbon::setTestNow('2026-10-05 09:00:00');
+        $this->configureOnsitePeriod('2026-10-12', '2026-11-01');
+        config([
+            'mmsc.admission.onsite_scheduling.buffer_days' => 0,
+            'mmsc.admission.onsite_scheduling.operating_days' => [1, 2, 3, 4],
+        ]);
+
+        try {
+            $this->addAvailability(Carbon::parse('2026-10-26'));
+            $this->addAvailability(Carbon::parse('2026-10-12'));
+
+            $this->assertSame(
+                '2026-10-12',
+                OnsiteScheduler::recommendation()['earliest_date'],
+                'the earliest saved appointment date must be selected even when it was added later',
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_regular_dates_in_the_period_are_available_without_individual_date_configuration(): void
+    {
+        Carbon::setTestNow('2026-10-06 09:00:00');
+        $this->configureOnsitePeriod('2026-10-01', '2026-11-01');
+        config([
+            'mmsc.admission.onsite_scheduling.buffer_days' => 7,
+            'mmsc.admission.onsite_scheduling.operating_days' => [1, 2, 3, 4],
+        ]);
+
+        try {
+            $this->addAvailability(Carbon::parse('2026-10-06'));
+            $this->addAvailability(Carbon::parse('2026-10-23'));
+
+            $recommendation = OnsiteScheduler::recommendation();
+
+            $this->assertSame('2026-10-13', $recommendation['earliest_date']);
+            $this->assertSame(
+                ['2026-10-13', '2026-10-14', '2026-10-15'],
+                array_column($recommendation['eligible_dates'], 'date'),
+            );
+
+            $application = $this->pendingApplication(60);
+            $this->actingAs($this->registrar())
+                ->postJson("/registrar/applications/{$application->id}/approve-onsite", [])
+                ->assertOk();
+
+            $this->assertSame('2026-10-13', $application->fresh()->onsite_scheduled_at->toDateString());
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_saved_date_is_retained_but_the_period_supplies_the_next_lead_time_eligible_day(): void
+    {
+        Carbon::setTestNow('2026-10-05 09:00:00');
+        $this->configureOnsitePeriod('2026-10-01', '2026-11-01');
+        config([
+            'mmsc.admission.onsite_scheduling.buffer_days' => 7,
+            'mmsc.admission.onsite_scheduling.operating_days' => [1, 2, 3, 4],
+        ]);
+
+        try {
+            $savedDate = Carbon::parse('2026-10-12');
+            $slot = $this->addAvailability($savedDate, 100);
+
+            $this->assertSame('2026-10-12', OnsiteScheduler::recommendation()['earliest_date']);
+            $this->assertSame('2026-10-12', $slot->fresh()->date->toDateString());
+
+            Carbon::setTestNow('2026-10-06 09:00:00');
+            $recommendation = OnsiteScheduler::recommendation();
+
+            $this->assertSame('2026-10-13', $recommendation['earliest_date']);
+            $this->assertSame('2026-10-12', $slot->fresh()->date->toDateString(), 'the configured date remains saved as an override');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_the_buffer_floor_remains_exact_even_when_it_falls_on_a_weekend(): void
@@ -265,6 +367,7 @@ class OnsiteSchedulingTest extends TestCase
 
         $registrar = $this->registrar();
         $date = $this->nextOperationalDay(OnsiteScheduler::bufferFloor());
+        $this->configureOnsitePeriod($date->toDateString(), $date->toDateString());
         $this->addAvailability($date, 1);
 
         $first = $this->pendingApplication(21);
@@ -302,7 +405,38 @@ class OnsiteSchedulingTest extends TestCase
             ->getJson("/registrar/applications/{$application->id}/onsite-capacity?date={$date->toDateString()}")
             ->assertOk()
             ->assertJsonPath('is_operational', true)
+            ->assertJsonPath('is_eligible', true)
             ->assertJsonPath('max', (int) config('mmsc.admission.onsite_scheduling.max_per_day'));
+    }
+
+    public function test_capacity_endpoint_distinguishes_an_operating_day_from_a_lead_time_eligible_date(): void
+    {
+        Carbon::setTestNow('2026-10-05 09:00:00');
+        config([
+            'mmsc.admission.onsite_scheduling.buffer_days' => 8,
+            'mmsc.admission.onsite_scheduling.operating_days' => [1, 2, 3, 4],
+        ]);
+        $this->configureOnsitePeriod('2026-10-01', '2026-11-01');
+        SchoolYear::query()
+            ->where('academic_year', (string) config('mmsc.academic_year'))
+            ->update(['onsite_min_lead_days' => 8]);
+        OnsiteScheduler::forgetCalendar();
+
+        try {
+            $registrar = $this->registrar();
+            $application = $this->pendingApplication(31);
+            $date = Carbon::parse('2026-10-12');
+            $this->addAvailability($date);
+
+            $this->actingAs($registrar)
+                ->getJson("/registrar/applications/{$application->id}/onsite-capacity?date={$date->toDateString()}")
+                ->assertOk()
+                ->assertJsonPath('is_operational', true)
+                ->assertJsonPath('is_eligible', false)
+                ->assertJsonPath('reason_if_blocked', 'Before the required preparation lead time.');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
@@ -345,6 +479,34 @@ class OnsiteSchedulingTest extends TestCase
             $html = $mail->render();
 
             return str_contains($html, 'system has assigned') && str_contains($html, $expectedLabel);
+        });
+    }
+
+    public function test_student_filled_application_notice_goes_to_and_addresses_the_applicant(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->pendingApplication(51);
+        $application->forceFill([
+            'filler_type' => 'student',
+            'google_email' => 'student.applicant@example.com',
+            'google_name' => 'Student Account',
+            'guardian_email' => 'guardian@example.com',
+            'guardian_name' => 'Guardian Name',
+        ])->save();
+        $this->addAvailableDates(OnsiteScheduler::bufferFloor());
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/approve-onsite")
+            ->assertOk();
+
+        Mail::assertSent(AdmissionNotice::class, function (AdmissionNotice $mail) {
+            $html = $mail->render();
+
+            return $mail->hasTo('student.applicant@example.com')
+                && ! $mail->hasTo('guardian@example.com')
+                && str_contains($html, 'Dear Juan Dela Cruz51,')
+                && ! str_contains($html, 'Dear Guardian Name,');
         });
     }
 }

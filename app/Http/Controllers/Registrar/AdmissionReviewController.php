@@ -363,12 +363,14 @@ class AdmissionReviewController extends Controller
         $operational = OnsiteScheduler::isOperationalDay($date);
         $bufferOk = ! $date->lt(OnsiteScheduler::bufferFloor());
         $capacity = OnsiteScheduler::capacityFor($date);
+        $eligible = $bufferOk && $operational && $capacity['remaining'] > 0;
 
         return response()->json([
             'scheduled' => $capacity['scheduled'],
             'max' => $capacity['max'],
             'remaining' => $capacity['remaining'],
             'is_operational' => $operational,
+            'is_eligible' => $eligible,
             'reason_if_blocked' => match (true) {
                 ! $bufferOk => 'Before the required preparation lead time.',
                 ! $operational => 'This is not an available configured appointment date.',
@@ -399,13 +401,17 @@ class AdmissionReviewController extends Controller
         }
 
         $validated = $request->validate([
+            'scheduled_at' => ['nullable', 'date_format:Y-m-d'],
             'instructions' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $startTime = (string) config('mmsc.admission.onsite_scheduling.operating_hours.start', '07:00');
         $instructions = ($validated['instructions'] ?? null) ?: config('mmsc.admission.onsite_scheduling.default_instructions');
+        $selectedDate = isset($validated['scheduled_at'])
+            ? CarbonImmutable::createFromFormat('Y-m-d', $validated['scheduled_at'])->startOfDay()
+            : null;
 
-        $date = DB::transaction(function () use ($application, $startTime, $instructions, $request) {
+        $date = DB::transaction(function () use ($application, $startTime, $instructions, $request, $selectedDate) {
             $lockedApplication = AdmissionApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             $this->assertStatus($lockedApplication, [AdmissionApplication::REVIEW_PENDING]);
 
@@ -415,7 +421,16 @@ class AdmissionReviewController extends Controller
                 ]);
             }
 
-            $date = OnsiteScheduler::lockEarliestAvailableDate();
+            if ($selectedDate !== null) {
+                try {
+                    OnsiteScheduler::validateSelection($selectedDate);
+                    $date = $selectedDate;
+                } catch (ValidationException) {
+                    $date = OnsiteScheduler::lockEarliestAvailableDate();
+                }
+            } else {
+                $date = OnsiteScheduler::lockEarliestAvailableDate();
+            }
 
             [$hour, $minute] = array_pad(explode(':', $startTime), 2, '0');
 

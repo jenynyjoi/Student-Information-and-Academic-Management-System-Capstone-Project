@@ -1400,7 +1400,7 @@ $titles = [
             </div>
         </div>
 
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-5 left-1/2 z-[300] -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-[12.5px] font-medium text-white shadow-xl">
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-5 left-1/2 z-[500] -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-[12.5px] font-medium text-white shadow-xl">
             <span x-text="toast"></span>
         </div>
     </div>

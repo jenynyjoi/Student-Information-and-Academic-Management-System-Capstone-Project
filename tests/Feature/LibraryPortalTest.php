@@ -124,7 +124,10 @@ class LibraryPortalTest extends TestCase
 
     public function test_the_librarian_reaches_their_own_portal(): void
     {
-        $this->actingAs($this->librarian())->get('/library')->assertOk();
+        $this->actingAs($this->librarian())->get('/library')
+            ->assertOk()
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('Overdue library loans', false);
     }
 
     /* ------------------------------------------------------------------

@@ -334,8 +334,8 @@ class SettingsController extends Controller
     {
         $validated = $request->validate([
             'academic_year' => ['required', 'string', 'exists:school_years,academic_year'],
-            'period_start' => ['nullable', 'date'],
-            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+            'period_start' => ['nullable', 'date', 'required_with:period_end'],
+            'period_end' => ['nullable', 'date', 'required_with:period_start', 'after_or_equal:period_start'],
             'daily_capacity' => ['required', 'integer', 'min:1', 'max:10000'],
             'working_days' => ['required', 'array', 'min:1'],
             'working_days.*' => ['required', 'integer', 'between:1,7', 'distinct'],
@@ -478,7 +478,11 @@ class SettingsController extends Controller
     private function validateOnsiteDate(SchoolYear $year, string $date, bool $workingDayOverride): void
     {
         $day = CarbonImmutable::parse($date);
-        if (($year->onsite_starts_on && $day->lt($year->onsite_starts_on->startOfDay()))
+        if (! $year->onsite_starts_on || ! $year->onsite_ends_on) {
+            throw ValidationException::withMessages(['date' => 'Set both scheduling period dates before adding a date-specific override.']);
+        }
+
+        if ($day->lt($year->onsite_starts_on->startOfDay())
             || ($year->onsite_ends_on && $day->gt($year->onsite_ends_on->endOfDay()))) {
             throw ValidationException::withMessages(['date' => 'The appointment date must fall within the configured scheduling period.']);
         }

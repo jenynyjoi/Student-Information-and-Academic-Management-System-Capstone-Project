@@ -25,11 +25,11 @@ final class AdmissionPaymentPresenter
         return [
             'id' => $application->id,
             'reference_code' => $application->reference_code,
-            'name' => $application->full_name ?: ($application->google_name ?: 'Applicant'),
+            'name' => StudentText::uppercase($application->full_name ?: ($application->google_name ?: 'Applicant')),
             'level' => AdmissionApplication::GRADE_LEVELS[$application->grade_level] ?? '—',
             'grade_band' => $application->grade_level,
             'type' => AdmissionApplication::APPLICANT_TYPES[$application->applicant_type] ?? '—',
-            'guardian' => $application->guardian_name,
+            'guardian' => StudentText::uppercase($application->guardian_name),
             'guardian_email' => $application->guardian_email ?: $application->google_email,
 
             'review_status' => $application->review_status,
@@ -40,7 +40,17 @@ final class AdmissionPaymentPresenter
 
             // Options the Cashier may change before saving the assessment.
             'grade_options' => AdmissionAssessor::gradeOptions($application),
-            'plan_options' => AdmissionAssessor::planOptions(),
+            'plan_options' => collect(AdmissionAssessor::planOptions())
+                ->map(function (array $plan) use ($application, $assessment): array {
+                    $plan['required_at_enrollment'] = AdmissionAssessor::compute($application, array_filter([
+                        'grade_label' => $assessment?->grade_label,
+                        'payment_plan' => $plan['value'],
+                        'shs_voucher_category' => $assessment?->shs_voucher_category,
+                    ], fn ($value) => $value !== null))['downpayment_required'];
+
+                    return $plan;
+                })
+                ->all(),
             'voucher_categories' => array_keys((array) config('mmsc.fees.subsidies.shs_voucher', [])),
             'declared_subsidy' => $application->voucher_status === 'yes' ? $application->voucher_type : null,
 

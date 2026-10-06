@@ -63,7 +63,7 @@ class ActivatePendingPortalAccounts extends Command
             $credentials = [];
 
             if ($student->user && $student->user->status === 'Pending Activation' && ! isset($this->processed[$student->user->id])) {
-                $credentials[] = $this->activate($student->user, 'student', $student->student_no, AdmissionEnroller::studentPassword($student->date_of_birth), $dryRun);
+                $credentials[] = $this->activate($student->user, 'student', $student->user->email, AdmissionEnroller::studentPassword($student->date_of_birth), $dryRun);
             }
 
             if ($student->parentUser && $student->parentUser->status === 'Pending Activation' && ! isset($this->processed[$student->parentUser->id])) {

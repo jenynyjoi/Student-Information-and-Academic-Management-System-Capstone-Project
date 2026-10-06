@@ -538,9 +538,9 @@ class Student extends Model
 
     public function fullName(): string
     {
-        return collect([$this->last_name.',', $this->first_name, $this->middle_name, $this->suffix])
+        return mb_strtoupper(collect([$this->last_name.',', $this->first_name, $this->middle_name, $this->suffix])
             ->filter()
-            ->implode(' ');
+            ->implode(' '));
     }
 
     /**

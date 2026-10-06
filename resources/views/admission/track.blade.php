@@ -399,42 +399,35 @@
                                  portal account has nowhere else to answer a flag or
                                  hand in a deferred document. --}}
                             <template x-if="app.actions.length">
-                                <div class="flex flex-col gap-3.5 rounded-2xl border-[1.5px] border-[#f2d9ad] bg-white px-7 py-6 shadow-[0_8px_24px_rgba(13,47,82,.07)]">
-                                    <div class="text-[11px] font-extrabold uppercase tracking-[.08em] text-[#7a5417]">Action needed from you</div>
+                                <div class="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_8px_24px_rgba(13,47,82,.07)]">
+                                    <div class="border-b border-[#e5e7eb] px-7 py-5 text-[11px] font-extrabold uppercase tracking-[.08em] text-mmsc-blue">Action needed from you</div>
                                     <template x-for="item in app.actions" :key="item.key">
-                                        <div class="flex flex-col gap-2 rounded-xl border border-[#f2d9ad] bg-[#fffaf1] px-4.5 py-4">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span class="text-[13.5px] font-bold text-[#0D2530]" x-text="item.name"></span>
-                                                <span class="rounded px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em]"
-                                                    :style="{ background: item.status_color.bg, color: item.status_color.fg }"
-                                                    x-text="item.status_label"></span>
-                                                <span x-show="item.overdue" class="rounded bg-[#fdecec] px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em] text-[#a12b2b]">PAST DUE</span>
-                                            </div>
+                                        <div class="border-b border-[#e5e7eb] last:border-b-0">
+                                            <div class="flex flex-col gap-3 px-7 py-5">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-[13.5px] font-bold text-[#0D2530]" x-text="item.name"></span>
+                                                    <span x-show="item.overdue" class="rounded bg-[#fdecec] px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em] text-[#a12b2b]">PAST DUE</span>
+                                                </div>
 
-                                            <div x-show="item.reason" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]" x-text="item.reason"></div>
-                                            <div x-show="item.kind === 'outstanding'" x-cloak class="text-[12.5px] leading-relaxed text-[#8a6a35]">
-                                                Approved for later submission<span x-show="item.deadline">, due <strong x-text="item.deadline"></strong></span>. Upload it as soon as your previous school releases it.
-                                            </div>
+                                                <div x-show="item.reason" x-cloak class="text-[12.5px] leading-relaxed text-[#374151]" x-text="item.reason"></div>
+                                                <div x-show="item.kind === 'outstanding'" x-cloak class="text-[12.5px] leading-relaxed text-[#374151]">
+                                                    Approved for later submission<span x-show="item.deadline">. Due <strong class="font-bold text-[#b42318]" x-text="item.deadline"></strong></span>. Upload it as soon as your previous school releases it.
+                                                </div>
 
-                                            {{-- A <label> forwards its clicks to the first labelable
-                                                 element inside it, so each one wraps its file input
-                                                 and nothing else clickable. --}}
-                                            <label class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
-                                                <span x-text="item.kind === 'replace' ? 'Upload replacement' : 'Upload document'"></span>
-                                                <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="upload(item.key, $event.target.files)">
-                                            </label>
+                                                <label class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-mmsc-blue px-4 py-2.5 text-[13px] font-bold text-white hover:bg-[#174d85] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-mmsc-blue">
+                                                    <span x-text="item.kind === 'replace' ? 'Upload replacement: ' + item.name : 'Upload ' + item.name"></span>
+                                                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="upload(item.key, $event.target.files)">
+                                                </label>
+                                            </div>
 
                                             <template x-if="item.needs_affidavit">
-                                                <div class="flex flex-col gap-2 border-t border-dashed border-[#f2d9ad] pt-3">
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        <span class="text-[12.5px] font-bold text-[#0D2530]">Affidavit of Undertaking</span>
-                                                        <span class="rounded bg-[#fff4e2] px-2 py-0.75 text-[10px] font-extrabold tracking-[.06em] text-[#a16207]" x-text="item.affidavit_label"></span>
-                                                    </div>
-                                                    <div class="text-[12.5px] leading-relaxed text-[#8a6a35]">
+                                                <div class="flex flex-col gap-3 border-t border-[#e5e7eb] px-7 py-5">
+                                                    <div class="text-[13.5px] font-bold text-[#0D2530]">Affidavit of Undertaking</div>
+                                                    <div class="text-[12.5px] leading-relaxed text-[#374151]">
                                                         <template x-if="item.affidavit_reason"><span x-text="item.affidavit_reason"></span></template>
                                                         <template x-if="!item.affidavit_reason"><span>MMSC asks for a signed Affidavit of Undertaking for this document before temporary enrollment can be finalised.</span></template>
                                                     </div>
-                                                    <label class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg bg-[#eaf3fb] px-4 py-2.25 text-[13px] font-bold text-mmsc-blue">
+                                                    <label class="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg border border-mmsc-blue bg-white px-4 py-2.5 text-[13px] font-bold text-mmsc-blue hover:bg-blue-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-mmsc-blue">
                                                         Upload signed affidavit
                                                         <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="upload(item.key, $event.target.files, 'affidavit')">
                                                     </label>

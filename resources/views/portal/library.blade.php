@@ -136,6 +136,14 @@ $navGroups = [
                 get materials() { return this._data.materials; },
                 get exitQueue() { return this._data.exit_queue; },
                 get priority() { return this._data.priority.map(p => ({ ...p, ...TONES[p.tone] })); },
+                get portalNotifications() {
+                    return [
+                        { key: 'overdue', title: 'Overdue library loans', detail: 'Follow up on materials past their due date.', count: this.stats.overdue, screen: 'loans', icon: 'solar:book-bookmark-linear' },
+                        { key: 'clearance', title: 'Clearance reviews pending', detail: 'Learners still awaiting a library sign-off.', count: this.stats.pending_clearance, screen: 'clearance', icon: 'solar:shield-warning-linear' },
+                        { key: 'exit', title: 'Learner exit tasks', detail: 'Review library items for departing learners.', count: this.exitQueue.length, screen: 'clearance', icon: 'solar:logout-2-linear' },
+                    ].filter(item => item.count > 0);
+                },
+                get portalNotificationCount() { return this.portalNotifications.reduce((sum, item) => sum + item.count, 0); },
 
                 find(id) { return this.learners.find(l => l.id === id) || null; },
                 get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
@@ -375,7 +383,7 @@ $navGroups = [
         }
     </script>
 
-    <div x-data="libraryPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="libraryPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         {{-- SIDEBAR BACKDROP (mobile only) --}}
@@ -472,9 +480,7 @@ $navGroups = [
                     <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                         <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
                     </button>
-                    <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200" aria-label="Notifications">
-                        <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                    </button>
+                    <x-portal-notification-menu items="portalNotifications" count="portalNotificationCount" />
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 rounded-full border border-white/22 bg-white/10 py-1 pl-1 pr-2 cursor-pointer">
@@ -509,7 +515,7 @@ $navGroups = [
                          this dashboard's own load. --}}
                     <x-staff-announcements-widget />
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div class="order-first grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         <template x-for="s in statCards" :key="s.label">
                             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-700 dark:bg-slate-800">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
@@ -1245,7 +1251,7 @@ $navGroups = [
         </template>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-95 -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] -translate-x-1/2 rounded-[10px] px-4.5 py-3 text-[12.5px] font-medium text-white shadow-lg"
              :class="toastError ? 'bg-[#b91c1c]' : 'bg-slate-800'" x-text="toast"></div>
     </div>
 </x-layout>

@@ -147,6 +147,14 @@ $navGroups = [
                 get academics() { return this._data.academics; },
                 get options() { return this._data.options; },
                 get calendarNotice() { return this._data.calendar_notice; },
+                get portalNotifications() {
+                    return [
+                        { key: 'ready', title: 'Clearances ready for sign-off', detail: 'All preceding offices have cleared these learners.', count: this.stats.ready, screen: 'clearance', icon: 'solar:shield-check-linear' },
+                        { key: 'held', title: 'Learners held by other offices', detail: 'Review the outstanding office holds.', count: this.stats.held, screen: 'monitoring', icon: 'solar:shield-warning-linear' },
+                        { key: 'approvals', title: 'Exceptions awaiting decision', detail: 'Review pending approval requests.', count: this.stats.pending_approvals, screen: 'escalations', icon: 'solar:clipboard-list-linear' },
+                    ].filter(item => item.count > 0);
+                },
+                get portalNotificationCount() { return this.portalNotifications.reduce((sum, item) => sum + item.count, 0); },
 
                 find(id) { return this.learners.find(l => l.id === id) || null; },
                 get drawer() { return this.drawerId ? this.find(this.drawerId) : null; },
@@ -411,7 +419,7 @@ $navGroups = [
         }
     </script>
 
-    <div x-data="schoolHeadPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="schoolHeadPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         {{-- SIDEBAR BACKDROP (mobile only) --}}
@@ -510,9 +518,7 @@ $navGroups = [
                         <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 cursor-pointer">
                             <iconify-icon :icon="dark ? 'solar:sun-2-linear' : 'solar:moon-linear'" width="18"></iconify-icon>
                         </button>
-                        <button class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200" aria-label="Notifications">
-                            <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
-                        </button>
+                        <x-portal-notification-menu items="portalNotifications" count="portalNotificationCount" />
                     </div>
                     <span class="w-px h-6 bg-white/22 flex-none"></span>
                     <div class="relative" @click.outside="userMenuOpen = false">
@@ -558,7 +564,7 @@ $navGroups = [
                          this dashboard's own load. --}}
                     <x-staff-announcements-widget />
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="order-first grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <template x-for="st in statCards" :key="st.label">
                             <div class="rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-700 dark:bg-slate-800">
                                 <div class="flex items-center gap-2.5">
@@ -1311,6 +1317,6 @@ $navGroups = [
         </div>
 
         {{-- TOAST --}}
-        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-90 -translate-x-1/2 rounded-xl px-4.5 py-3 text-[12.5px] font-semibold text-white shadow-2xl" :style="'background:' + (toastError ? '#b91c1c' : '#0f172a')" x-text="toast"></div>
+        <div x-show="toast" x-cloak x-transition class="fixed bottom-6 left-1/2 z-[500] -translate-x-1/2 rounded-xl px-4.5 py-3 text-[12.5px] font-semibold text-white shadow-2xl" :style="'background:' + (toastError ? '#b91c1c' : '#0f172a')" x-text="toast"></div>
     </div>
 </x-layout>

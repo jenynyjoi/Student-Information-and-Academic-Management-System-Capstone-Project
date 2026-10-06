@@ -148,8 +148,15 @@ class SchoolHeadPortalTest extends TestCase
         foreach ([$this->registrar(), $this->librarian(), $this->cashier(), $this->adviser()] as $user) {
             $this->actingAs($user)->get('/school-head')->assertForbidden();
         }
-
         $this->actingAs($this->principal())->get('/school-head')->assertOk();
+    }
+
+    public function test_the_school_head_portal_renders_live_notifications(): void
+    {
+        $this->actingAs($this->principal())->get('/school-head')
+            ->assertOk()
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('Clearances ready for sign-off', false);
     }
 
     public function test_a_school_head_with_no_assignment_covers_every_grade(): void

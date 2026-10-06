@@ -49,6 +49,7 @@ class WalkInApplicationTest extends TestCase
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
             'school_year_completed' => 'SY 2025–2026',
+            'lrn' => '123456789012',
             'voucher_status' => 'no',
         ];
     }
@@ -127,6 +128,24 @@ class WalkInApplicationTest extends TestCase
         $this->assertStringStartsWith('walkin-', $row->google_id);
         $this->assertStringStartsWith('walkin+', $row->google_email);
         $this->assertSame('draft', $application['status']);
+    }
+
+    public function test_walk_in_supports_an_other_school_year_with_a_description(): void
+    {
+        $registrar = $this->registrar();
+        [$id] = $this->startWalkIn($registrar);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$id}/walk-in/step", [
+                ...$this->programStep(),
+                'school_year_completed' => 'Other',
+                'school_year_completed_other' => 'SY 2018–2019',
+            ])
+            ->assertOk()
+            ->assertJsonPath('application.fields.school_year_completed', 'Other')
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018–2019');
+
+        $this->assertSame('SY 2018–2019', AdmissionApplication::findOrFail($id)->school_year_completed_other);
     }
 
     public function test_a_presented_document_with_no_file_is_not_missing(): void

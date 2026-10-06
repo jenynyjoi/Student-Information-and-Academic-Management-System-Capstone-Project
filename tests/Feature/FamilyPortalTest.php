@@ -74,7 +74,7 @@ class FamilyPortalTest extends TestCase
             'first_name' => 'Juan',
             'middle_name' => 'Santos',
             'last_name' => 'Cruz',
-            'lrn' => '136218090518',
+            'lrn' => '13621809'.str_pad((string) $n, 4, '0', STR_PAD_LEFT),
             'date_of_birth' => '2012-09-09',
             'gender' => 'Male',
             'academic_year' => '2026-2027',
@@ -114,7 +114,13 @@ class FamilyPortalTest extends TestCase
 
         $this->actingAs($user)->get('/student')
             ->assertOk()
-            ->assertSee($student->student_no);
+            ->assertSee($student->student_no)
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('portalNotifications', false)
+            ->assertSee('Family announcements')
+            ->assertSee('Upcoming school calendar')
+            ->assertSee('announcements.slice(0, 3)', false)
+            ->assertSee('calendarStrip.slice(0, 4)', false);
     }
 
     public function test_a_student_account_with_no_learner_record_still_renders(): void
@@ -137,6 +143,12 @@ class FamilyPortalTest extends TestCase
             ->assertOk()
             ->assertSee($a->student_no)
             ->assertSee($b->student_no)
+            ->assertSee('notificationMenuOpen', false)
+            ->assertSee('portalNotifications', false)
+            ->assertSee('Family announcements')
+            ->assertSee('Upcoming school calendar')
+            ->assertSee('announcements.slice(0, 3)', false)
+            ->assertSee('calendarStrip.slice(0, 4)', false)
             ->assertDontSee('Carlos');
     }
 

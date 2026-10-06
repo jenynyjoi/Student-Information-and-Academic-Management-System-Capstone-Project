@@ -37,6 +37,15 @@ final class AdmissionReviewPresenter
         $cleared = $documents->where('cleared', true)->count();
         $screeningComplete = $application->digitalScreeningComplete();
         $pendingToFollow = $application->hasPendingToFollow();
+        $missingRequiredUploads = $application->missingRequiredDocuments() !== [];
+        $hasVerifiableDigitalDocuments = $application->documents->contains(
+            fn (AdmissionDocument $document) => filled($document->path)
+                && ! $document->isDeferred()
+                && ! $document->isVerified()
+        );
+        $canVerifyAll = ! $screeningComplete
+            && ! $missingRequiredUploads
+            && $hasVerifiableDigitalDocuments;
 
         $ageDays = $application->submitted_at ? (int) $application->submitted_at->startOfDay()->diffInDays(now()->startOfDay()) : 0;
         $daysLeft = $application->expires_at ? (int) now()->startOfDay()->diffInDays($application->expires_at->startOfDay(), false) : null;
@@ -44,7 +53,7 @@ final class AdmissionReviewPresenter
         return [
             'id' => $application->id,
             'reference_code' => $application->reference_code,
-            'name' => $application->full_name ?: ($application->google_name ?: 'Unnamed applicant'),
+            'name' => StudentText::uppercase($application->full_name ?: ($application->google_name ?: 'Unnamed applicant')),
 
             'level' => self::programLabel($application),
             'grade_band' => $application->grade_level,
@@ -78,9 +87,9 @@ final class AdmissionReviewPresenter
             'lifecycle_fg' => ($application->last_reminder_day ?? 0) >= 7 ? '#a16207' : '#64748b',
             'shows_lifecycle' => in_array($application->review_status, AdmissionApplication::EXPIRABLE_REVIEW_STATUSES, true),
 
-            'guardian_name' => $application->guardian_name,
+            'guardian_name' => StudentText::uppercase($application->guardian_name),
             'guardian_email' => $application->guardian_email ?: $application->google_email,
-            'guardian_line' => trim(($application->guardian_name ? $application->guardian_name.' — ' : '')
+            'guardian_line' => trim(($application->guardian_name ? StudentText::uppercase($application->guardian_name).' — ' : '')
                 .($application->guardian_email ?: $application->google_email)),
 
             'fields' => self::fields($application),
@@ -132,7 +141,7 @@ final class AdmissionReviewPresenter
                 'verify_all' => in_array($application->review_status, [
                     AdmissionApplication::REVIEW_PENDING,
                     AdmissionApplication::REVIEW_FOR_RESUBMISSION,
-                ], true) && ! $screeningComplete,
+                ], true) && $canVerifyAll,
                 'approve_onsite' => $application->review_status === AdmissionApplication::REVIEW_PENDING
                     && $screeningComplete && ! $pendingToFollow,
                 'confirm_onsite' => $application->review_status === AdmissionApplication::REVIEW_AWAITING_ONSITE,
@@ -145,7 +154,13 @@ final class AdmissionReviewPresenter
                 'reactivate' => $application->review_status === AdmissionApplication::REVIEW_EXPIRED,
             ],
             'blockers' => self::blockers($application, $screeningComplete, $pendingToFollow),
-            'primary_action' => self::primaryAction($application, $screeningComplete, $pendingToFollow),
+            'primary_action' => self::primaryAction(
+                $application,
+                $screeningComplete,
+                $pendingToFollow,
+                $canVerifyAll,
+                $missingRequiredUploads
+            ),
         ];
     }
 
@@ -156,8 +171,13 @@ final class AdmissionReviewPresenter
      *
      * @return array{key: string, label: string, enabled: bool, hint: string}
      */
-    private static function primaryAction(AdmissionApplication $application, bool $screeningComplete, bool $pendingToFollow): array
-    {
+    private static function primaryAction(
+        AdmissionApplication $application,
+        bool $screeningComplete,
+        bool $pendingToFollow,
+        bool $canVerifyAll,
+        bool $missingRequiredUploads
+    ): array {
         return match ($application->review_status) {
             AdmissionApplication::REVIEW_PENDING, AdmissionApplication::REVIEW_FOR_RESUBMISSION => match (true) {
                 $pendingToFollow => [
@@ -169,8 +189,12 @@ final class AdmissionReviewPresenter
                 ! $screeningComplete => [
                     'key' => 'verify_all',
                     'label' => 'Verify All Digital Documents',
-                    'enabled' => true,
-                    'hint' => 'Review each uploaded scan, then verify them in one action.',
+                    'enabled' => $canVerifyAll,
+                    'hint' => $canVerifyAll
+                        ? 'Review each uploaded scan, then verify them in one action.'
+                        : ($missingRequiredUploads
+                            ? 'Upload or replace the required documents before verifying them.'
+                            : 'There are no uploaded scans awaiting verification.'),
                 ],
                 default => [
                     'key' => 'approve_onsite',
@@ -355,7 +379,12 @@ final class AdmissionReviewPresenter
                 $application->address_city, $application->address_province,
             ])->filter()->implode(', ')],
         ])
-            ->map(fn (array $field) => ['label' => $field['label'], 'value' => filled($field['value']) ? $field['value'] : '—'])
+            ->map(fn (array $field) => [
+                'label' => $field['label'],
+                'value' => filled($field['value'])
+                    ? ($field['label'] === 'Email on file' ? $field['value'] : StudentText::uppercase($field['value']))
+                    : '—',
+            ])
             ->all();
     }
 

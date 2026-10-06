@@ -133,6 +133,15 @@ class AdmissionApplication extends Model
         'transferee' => 'Transferee',
     ];
 
+    /** @var array<string, string> */
+    public const SCHOOL_TYPES = [
+        'Public' => 'Public',
+        'Private' => 'Private',
+        'International' => 'International',
+        'Homeschool' => 'Homeschool',
+        'ALS' => 'ALS',
+    ];
+
     /**
      * Subsidy routes offered on the program step, mapped to the document key
      * each one owes. Matched by exact value, never by substring — "Non-ESC"
@@ -264,6 +273,7 @@ class AdmissionApplication extends Model
             'voucherTypes' => array_keys(self::VOUCHER_TYPES),
             'schoolYears' => collect(range(1, 5))
                 ->map(fn (int $i) => sprintf('SY %d–%d', now()->year - $i - 1, now()->year - $i))
+                ->push('Other')
                 ->all(),
         ];
     }

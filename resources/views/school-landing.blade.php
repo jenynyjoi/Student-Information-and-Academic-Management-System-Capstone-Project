@@ -368,7 +368,7 @@
 
             {{-- THREE PHOTO CARDS — overlap the bottom of the hero --}}
             <section aria-label="Explore MMSC" class="relative z-20 bg-transparent px-4 sm:px-8 dark:bg-[#0A2540]">
-                <ul class="mx-auto -mt-16 grid max-w-6xl grid-cols-1 gap-6 md:-mt-20 md:grid-cols-3 lg:-mt-24">
+                <ul class="mx-auto -mt-24 grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-3 lg:-mt-32">
                     @foreach ($featureCards as $b)
                         <li class="flex">
                             <a href="{{ $b['href'] }}" class="group flex w-full flex-col bg-white shadow-2xl transition-transform duration-300 hover:-translate-y-1 {{ $focus }} dark:bg-[#123A63]">
@@ -416,6 +416,8 @@
 
                     <div class="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-3" x-data="{ featured: 0 }">
 
+
+                    
                         {{-- LEFT: featured story + news cards --}}
                         <div class="lg:col-span-2">
                             @if ($news->isNotEmpty())
@@ -432,7 +434,6 @@
                                                 <h3 class="mt-2 font-serif text-xl font-bold leading-snug text-[#0D4C8F] dark:text-white sm:text-2xl">{{ $n['headline'] }}</h3>
                                                 <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ $n['excerpt'] }}</p>
                                                 <div class="mt-auto flex flex-wrap items-center gap-4 pt-6">
-                                                    <a href="{{ route('apply.now') }}" class="bg-mmsc-orange px-7 py-3 text-sm font-bold uppercase tracking-wider text-white shadow-md transition-colors hover:bg-amber-600 {{ $focus }}">Apply Now</a>
                                                     <a href="{{ route('site.calendar') }}" class="text-sm font-bold text-mmsc-blue hover:underline dark:text-mmsc-sky {{ $focus }}">See the calendar →</a>
                                                 </div>
                                             </div>
