@@ -40,3 +40,6 @@ Thumbs.db
 # Laravel / local development
 Homestead.json
 Homestead.yaml
+
+# Render / deploy
+.env.render
