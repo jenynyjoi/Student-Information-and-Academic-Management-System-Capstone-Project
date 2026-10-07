@@ -338,9 +338,7 @@
                     <h1 class="mt-2 max-w-3xl font-serif text-3xl font-extrabold leading-tight drop-shadow-md min-[400px]:text-4xl sm:text-6xl lg:text-7xl">My Messiah School of Cavite</h1>
                     <p class="mt-4 max-w-xl text-sm text-slate-100 drop-shadow sm:mt-5 sm:text-lg">Building Future Leaders with Faith and Excellence. Empowering young minds through holistic Christian education.</p>
 
-                    <div class="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
-                        <a href="#gallery" class="border border-white/70 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-white hover:text-[#0D4C8F] sm:px-7 sm:py-3.5 {{ $focus }}">Explore Now</a>
-                    </div>
+                    
                 </div>
 
                 {{-- Slider arrows (left / right edge) — sm and up only; mobile uses the controls row below --}}
