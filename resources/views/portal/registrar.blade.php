@@ -4229,6 +4229,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"><template x-for="r in reactivationRows" :key="'req-' + r.id"><button @click="openReactivation(r.id)" class="flex w-full justify-between py-2 text-left text-xs"><span><strong x-text="r.name"></strong><span class="ml-2 text-slate-500" x-text="r.reference_code"></span></span><span class="font-semibold text-slate-500" x-text="r.status"></span></button></template></div>
                         </section>
                     </template>
+                    <template x-teleport="body">
                     <div x-show="reactivationOpen" x-cloak class="fixed inset-0 z-[120] flex justify-end bg-slate-950/40" @click.self="reactivationOpen=false">
                         <aside class="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900">
                             <div class="flex items-center justify-between"><h2 class="m-0 text-lg font-bold">Returning learner review</h2><button @click="reactivationOpen=false" class="text-slate-500">Close</button></div>
@@ -4241,6 +4242,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             </div></template>
                         </aside>
                     </div>
+                    </template>
 
                     {{-- DATA CORRECTION QUEUE — families asking the Registrar to
                          change a locked field. Hidden entirely when empty: an
