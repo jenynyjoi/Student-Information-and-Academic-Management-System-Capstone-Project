@@ -84,7 +84,8 @@
         <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     </x-slot:head>
 
-    <div x-data="{
+    {{-- overflow-x-clip stops stray horizontal scroll on mobile without breaking position: sticky --}}
+    <div class="overflow-x-clip" x-data="{
             heroSlide: 0,
             heroCount: {{ count($heroSlides) }},
             heroPaused: false,
@@ -204,10 +205,10 @@
             {{-- MAIN NAVIGATION: transparent over the hero, solid once the page scrolls --}}
             <div class="px-4 transition-colors duration-300 sm:px-8"
                  :class="scrolled ? 'bg-[#0A2540]/95 shadow-lg backdrop-blur' : 'bg-[#0A2540] lg:bg-transparent lg:bg-gradient-to-b lg:from-[#0A2540]/85 lg:to-transparent'">
-                <div class="mx-auto flex h-16 max-w-7xl items-center justify-between lg:h-20">
-                    <a href="{{ $home ? '#top' : url('/') }}" class="flex items-center gap-3 {{ $focus }}">
-                        <x-mmsc-logo class="h-10 w-10 sm:h-12 sm:w-12" />
-                        <span class="font-serif text-sm font-semibold uppercase tracking-wide text-white sm:text-lg">My Messiah School of Cavite</span>
+                <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 lg:h-20">
+                    <a href="{{ $home ? '#top' : url('/') }}" class="flex min-w-0 items-center gap-2.5 sm:gap-3 {{ $focus }}">
+                        <x-mmsc-logo class="h-10 w-10 flex-none sm:h-12 sm:w-12" />
+                        <span class="font-serif text-[13px] font-semibold uppercase leading-tight tracking-wide text-white min-[400px]:text-sm sm:text-lg">My Messiah School of Cavite</span>
                     </a>
 
                     <nav aria-label="Main" class="hidden items-center gap-8 lg:flex">
@@ -257,7 +258,7 @@
                     </nav>
 
                     {{-- Mobile controls --}}
-                    <div class="flex items-center gap-2 lg:hidden">
+                    <div class="flex flex-none items-center gap-2 lg:hidden">
                         <button type="button" @click="dark = !dark" :aria-pressed="dark.toString()" aria-label="Dark mode" class="flex h-11 w-11 items-center justify-center text-white/80 {{ $focus }}">
                             <svg aria-hidden="true" x-show="!dark" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z" fill="currentColor"/></svg>
                             <svg aria-hidden="true" x-show="dark" x-cloak width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5L3.6 3.6M20.4 20.4L19 19M5 19l-1.4 1.4M20.4 3.6L19 5M12 7a5 5 0 100 10 5 5 0 000-10z" fill="currentColor"/></svg>
@@ -321,7 +322,7 @@
         <main id="main" tabindex="-1" class="focus:outline-none">
 
             {{-- HERO — slides up under the transparent nav on desktop (h-20 nav = -mt-20) --}}
-            <section aria-roledescription="carousel" aria-label="Featured school photos" class="relative min-h-[460px] overflow-hidden sm:min-h-[540px] lg:-mt-20 lg:min-h-[700px]">
+            <section aria-roledescription="carousel" aria-label="Featured school photos" class="relative min-h-[560px] overflow-hidden sm:min-h-[600px] lg:-mt-20 lg:min-h-[700px]">
                 @foreach ($heroSlides as $slide)
                     <div class="absolute inset-0 transition-opacity duration-1000" x-show="heroSlide === {{ $loop->index }}" x-transition.opacity
                          role="group" aria-roledescription="slide" aria-label="Slide {{ $loop->iteration }} of {{ count($heroSlides) }}">
@@ -331,37 +332,49 @@
 
                 <div class="absolute inset-0 bg-gradient-to-r from-[#0A2540]/85 via-[#0A2540]/55 to-[#0A2540]/20"></div>
 
-                <div class="relative mx-auto flex max-w-7xl flex-col justify-center px-6 pb-32 pt-16 text-white sm:px-8 lg:min-h-[700px] lg:pb-44 lg:pt-36">
+                {{-- pb-44 keeps the text clear of the controls row (bottom-28) on mobile --}}
+                <div class="relative mx-auto flex max-w-7xl flex-col justify-center px-6 pb-44 pt-12 text-white sm:px-8 lg:min-h-[700px] lg:pb-44 lg:pt-36">
                     <p class="font-serif text-2xl italic drop-shadow sm:text-4xl">Welcome to</p>
-                    <h1 class="mt-2 max-w-3xl font-serif text-3xl font-extrabold leading-tight drop-shadow-md sm:text-6xl lg:text-7xl">My Messiah School of Cavite</h1>
-                    <p class="mt-5 max-w-xl text-sm text-slate-100 drop-shadow sm:text-lg">Building Future Leaders with Faith and Excellence. Empowering young minds through holistic Christian education.</p>
+                    <h1 class="mt-2 max-w-3xl font-serif text-3xl font-extrabold leading-tight drop-shadow-md min-[400px]:text-4xl sm:text-6xl lg:text-7xl">My Messiah School of Cavite</h1>
+                    <p class="mt-4 max-w-xl text-sm text-slate-100 drop-shadow sm:mt-5 sm:text-lg">Building Future Leaders with Faith and Excellence. Empowering young minds through holistic Christian education.</p>
 
-                    <div class="mt-8 flex flex-wrap items-center gap-3">
-                        <a href="#gallery" class="border border-white/70 px-7 py-3.5 text-sm font-bold text-white transition-colors hover:bg-white hover:text-[#0D4C8F] {{ $focus }}">Explore Now</a>
+                    <div class="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
+                        <a href="#gallery" class="border border-white/70 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-white hover:text-[#0D4C8F] sm:px-7 sm:py-3.5 {{ $focus }}">Explore Now</a>
                     </div>
                 </div>
 
-                {{-- Slider arrows (left / right edge) --}}
+                {{-- Slider arrows (left / right edge) — sm and up only; mobile uses the controls row below --}}
                 <button type="button" @click="heroSlide = (heroSlide - 1 + heroCount) % heroCount" aria-label="Previous slide"
-                        class="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center border border-white/40 bg-[#0A2540]/40 text-white backdrop-blur-sm transition-colors hover:border-mmsc-orange hover:bg-mmsc-orange sm:left-6 sm:h-14 sm:w-14 {{ $focus }}">
+                        class="absolute left-6 top-1/2 z-10 hidden h-14 w-14 -translate-y-1/2 items-center justify-center border border-white/40 bg-[#0A2540]/40 text-white backdrop-blur-sm transition-colors hover:border-mmsc-orange hover:bg-mmsc-orange sm:flex {{ $focus }}">
                     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button type="button" @click="heroSlide = (heroSlide + 1) % heroCount" aria-label="Next slide"
-                        class="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center border border-white/40 bg-[#0A2540]/40 text-white backdrop-blur-sm transition-colors hover:border-mmsc-orange hover:bg-mmsc-orange sm:right-6 sm:h-14 sm:w-14 {{ $focus }}">
+                        class="absolute right-6 top-1/2 z-10 hidden h-14 w-14 -translate-y-1/2 items-center justify-center border border-white/40 bg-[#0A2540]/40 text-white backdrop-blur-sm transition-colors hover:border-mmsc-orange hover:bg-mmsc-orange sm:flex {{ $focus }}">
                     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
 
-                {{-- Slider bullets + pause (kept above the overlapping cards) --}}
+                {{-- Slider controls (kept above the overlapping cards). On mobile: prev · bullets · pause · next --}}
                 <div class="absolute inset-x-0 bottom-28 z-10 flex items-center justify-center gap-1 lg:bottom-40">
+                    <button type="button" @click="heroSlide = (heroSlide - 1 + heroCount) % heroCount" aria-label="Previous slide"
+                            class="flex h-11 w-11 items-center justify-center text-white/90 hover:text-white sm:hidden {{ $focus }}">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+
                     @foreach ($heroSlides as $slide)
                         <button type="button" @click="heroSlide = {{ $loop->index }}" aria-label="Go to slide {{ $loop->iteration }}" :aria-current="heroSlide === {{ $loop->index }} ? 'true' : 'false'"
-                                class="group flex h-11 items-center px-1.5 {{ $focus }}">
-                            <span class="block h-[5px] transition-all duration-300" :class="heroSlide === {{ $loop->index }} ? 'w-10 bg-mmsc-orange' : 'w-5 bg-white/60 group-hover:bg-white'"></span>
+                                class="group flex h-11 items-center px-1 {{ $focus }}">
+                            <span class="block h-[5px] transition-all duration-300" :class="heroSlide === {{ $loop->index }} ? 'w-8 bg-mmsc-orange sm:w-10' : 'w-4 bg-white/60 group-hover:bg-white sm:w-5'"></span>
                         </button>
                     @endforeach
-                    <button type="button" @click="heroPaused = !heroPaused" :aria-label="heroPaused ? 'Play slideshow' : 'Pause slideshow'" class="ml-2 flex h-11 w-11 items-center justify-center text-white/80 hover:text-white {{ $focus }}">
+
+                    <button type="button" @click="heroPaused = !heroPaused" :aria-label="heroPaused ? 'Play slideshow' : 'Pause slideshow'" class="flex h-11 w-11 items-center justify-center text-white/80 hover:text-white sm:ml-2 {{ $focus }}">
                         <svg aria-hidden="true" x-show="!heroPaused" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>
                         <svg aria-hidden="true" x-show="heroPaused" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>
+                    </button>
+
+                    <button type="button" @click="heroSlide = (heroSlide + 1) % heroCount" aria-label="Next slide"
+                            class="flex h-11 w-11 items-center justify-center text-white/90 hover:text-white sm:hidden {{ $focus }}">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
                 </div>
             </section>
@@ -370,7 +383,7 @@
             <section aria-label="Explore MMSC" class="relative z-20 bg-transparent px-4 sm:px-8 dark:bg-[#0A2540]">
                 <ul class="mx-auto -mt-24 grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-3 lg:-mt-32">
                     @foreach ($featureCards as $b)
-                        <li class="flex">
+                        <li class="flex min-w-0">
                             <a href="{{ $b['href'] }}" class="group flex w-full flex-col bg-white shadow-2xl transition-transform duration-300 hover:-translate-y-1 {{ $focus }} dark:bg-[#123A63]">
                                 <span class="block h-44 overflow-hidden">
                                     <x-image-slot :label="$b['title'] . ' photo'" :src="$b['img']" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
@@ -416,10 +429,8 @@
 
                     <div class="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-3" x-data="{ featured: 0 }">
 
-
-                    
                         {{-- LEFT: featured story + news cards --}}
-                        <div class="lg:col-span-2">
+                        <div class="min-w-0 lg:col-span-2">
                             @if ($news->isNotEmpty())
                                 <div x-ref="featured" aria-live="polite">
                                     @foreach ($news as $i => $n)
@@ -429,9 +440,9 @@
                                                 <x-image-slot label="School news photo" :src="$newsImages[$i % count($newsImages)]" class="absolute inset-0 h-full w-full object-cover" />
                                                 <span class="absolute left-0 top-4 bg-mmsc-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">{{ $n['category_label'] }}</span>
                                             </div>
-                                            <div class="flex flex-col p-6 sm:p-8 md:col-span-3">
+                                            <div class="flex min-w-0 flex-col p-6 sm:p-8 md:col-span-3">
                                                 <p class="text-xs font-bold uppercase tracking-widest text-mmsc-orange-deep">Featured news</p>
-                                                <h3 class="mt-2 font-serif text-xl font-bold leading-snug text-[#0D4C8F] dark:text-white sm:text-2xl">{{ $n['headline'] }}</h3>
+                                                <h3 class="mt-2 break-words font-serif text-xl font-bold leading-snug text-[#0D4C8F] dark:text-white sm:text-2xl">{{ $n['headline'] }}</h3>
                                                 <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ $n['excerpt'] }}</p>
                                                 <div class="mt-auto flex flex-wrap items-center gap-4 pt-6">
                                                     <a href="{{ route('site.calendar') }}" class="text-sm font-bold text-mmsc-blue hover:underline dark:text-mmsc-sky {{ $focus }}">See the calendar →</a>
@@ -444,7 +455,7 @@
                                 @if ($news->count() > 1)
                                     <ul class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
                                         @foreach ($news as $i => $n)
-                                            <li x-show="featured !== {{ $i }}" @if ($i === 0) x-cloak @endif>
+                                            <li class="min-w-0" x-show="featured !== {{ $i }}" @if ($i === 0) x-cloak @endif>
                                                 <button type="button" @click="featured = {{ $i }}; $nextTick(() => $refs.featured.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))"
                                                         aria-label="Read: {{ $n['headline'] }}"
                                                         class="group flex h-full w-full flex-col bg-white text-left shadow-md transition-shadow hover:shadow-xl dark:bg-[#123A63] {{ $focus }}">
@@ -453,7 +464,7 @@
                                                         <span class="absolute left-0 top-3 bg-mmsc-orange px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">{{ $n['category_label'] }}</span>
                                                     </span>
                                                     <span class="flex flex-1 flex-col gap-2 border-b-4 border-mmsc-orange p-5">
-                                                        <span class="font-serif text-base font-bold leading-snug text-mmsc-blue dark:text-white">{{ $n['headline'] }}</span>
+                                                        <span class="break-words font-serif text-base font-bold leading-snug text-mmsc-blue dark:text-white">{{ $n['headline'] }}</span>
                                                         <span class="line-clamp-3 text-sm leading-relaxed text-[#5b6675] dark:text-slate-300">{{ $n['excerpt'] }}</span>
                                                         <span class="mt-auto pt-2 text-xs font-bold text-mmsc-blue dark:text-mmsc-sky">Read here →</span>
                                                     </span>
@@ -479,13 +490,13 @@
                         </div>
 
                         {{-- RIGHT: upcoming dates + enrollment --}}
-                        <div class="flex flex-col gap-8">
+                        <div class="flex min-w-0 flex-col gap-8">
                             <div class="flex flex-col border-t-4 border-mmsc-orange bg-white shadow-lg dark:bg-[#123A63]">
                                 <h3 class="px-5 py-4 font-serif text-xl font-bold text-mmsc-blue dark:text-white">Upcoming Dates</h3>
                                 @forelse ($keyDates->take(4) as $d)
                                     <div class="flex items-start gap-3 border-t border-slate-100 px-5 py-4 dark:border-white/10">
                                         <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center bg-mmsc-orange text-white"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="1" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg></span>
-                                        <div>
+                                        <div class="min-w-0">
                                             <div class="text-sm font-bold text-mmsc-blue dark:text-white">{{ $d['event'] }}</div>
                                             <div class="mt-0.5 text-xs text-[#697585] dark:text-slate-300">{{ $d['date'] }}</div>
                                         </div>
@@ -521,7 +532,7 @@
 
                     <ul class="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
                         @foreach ($stories as $s)
-                            <li class="group flex flex-col bg-white shadow-md dark:bg-[#123A63]">
+                            <li class="group flex min-w-0 flex-col bg-white shadow-md dark:bg-[#123A63]">
                                 <div class="relative overflow-hidden">
                                     <x-image-slot :label="$s['title']" :src="$s['image']" class="h-52 w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none" />
                                     <span class="absolute left-0 top-4 bg-mmsc-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">{{ $s['tag'] }}</span>
@@ -550,7 +561,7 @@
 
                     <div class="flex flex-col gap-3 lg:h-[480px] lg:flex-row">
                         @foreach ($programs as $i => $p)
-                            <article class="group relative overflow-hidden bg-[#0A2540] shadow-lg transition-all duration-500 ease-out motion-reduce:transition-none"
+                            <article class="group relative min-w-0 overflow-hidden bg-[#0A2540] shadow-lg transition-all duration-500 ease-out motion-reduce:transition-none"
                                      :class="active === {{ $i }} ? 'min-h-[30rem] lg:min-h-0 lg:flex-[4]' : 'h-24 lg:h-auto lg:flex-1'"
                                      @pointerenter="if ($event.pointerType === 'mouse') active = {{ $i }}">
                                 <div class="absolute inset-0">
@@ -561,19 +572,19 @@
                                 {{-- Collapsed label (also the control that opens the card) --}}
                                 <button type="button" x-show="active !== {{ $i }}" @click="active = {{ $i }}" @focus="active = {{ $i }}" :aria-expanded="(active === {{ $i }}).toString()"
                                         aria-label="Show details for {{ $p['title'] }}"
-                                        class="absolute inset-0 z-10 flex items-center justify-between px-5 text-left text-white lg:flex-col lg:items-center lg:justify-end lg:px-0 lg:pb-6 {{ $focus }}">
-                                    <span class="flex flex-col lg:flex-row lg:items-center lg:gap-3 lg:[writing-mode:vertical-rl] lg:rotate-180">
-                                        <span class="font-serif text-lg font-bold">{{ $p['title'] }}</span>
+                                        class="absolute inset-0 z-10 flex items-center justify-between gap-3 px-5 text-left text-white lg:flex-col lg:items-center lg:justify-end lg:px-0 lg:pb-6 {{ $focus }}">
+                                    <span class="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-3 lg:[writing-mode:vertical-rl] lg:rotate-180">
+                                        <span class="font-serif text-base font-bold leading-tight sm:text-lg">{{ $p['title'] }}</span>
                                         <span class="text-[11px] font-semibold uppercase tracking-widest text-mmsc-orange">{{ $p['ages'] }}</span>
                                     </span>
-                                    <span aria-hidden="true" class="flex h-9 w-9 items-center justify-center bg-mmsc-orange text-xl font-bold lg:mt-4">+</span>
+                                    <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center bg-mmsc-orange text-xl font-bold lg:mt-4">+</span>
                                 </button>
 
-                                {{-- Expanded details (fixed width so text does not reflow while the card grows) --}}
-                                <div x-show="active === {{ $i }}" class="absolute inset-x-0 bottom-0 z-10 p-6 text-white sm:p-8 lg:w-[34rem]">
+                                {{-- Expanded details (fixed width on desktop so text does not reflow while the card grows) --}}
+                                <div x-show="active === {{ $i }}" class="absolute inset-x-0 bottom-0 z-10 max-h-full overflow-y-auto p-5 text-white sm:p-8 lg:w-[34rem]">
                                     <div x-show="active === {{ $i }}" x-transition:enter="transition duration-500 delay-100" x-transition:enter-start="opacity-0 translate-y-6" x-transition:enter-end="opacity-100 translate-y-0">
                                         <span class="inline-block bg-mmsc-orange px-3 py-1 text-xs font-bold uppercase tracking-widest">{{ $p['ages'] }}</span>
-                                        <h3 class="mt-3 font-serif text-3xl font-bold">{{ $p['title'] }}</h3>
+                                        <h3 class="mt-3 font-serif text-2xl font-bold sm:text-3xl">{{ $p['title'] }}</h3>
                                         <p class="mt-3 max-w-md text-sm leading-relaxed text-sky-100">{{ $p['desc'] }}</p>
                                     </div>
                                     <div x-show="active === {{ $i }}" x-transition:enter="transition duration-500 delay-300" x-transition:enter-start="opacity-0 translate-y-6" x-transition:enter-end="opacity-100 translate-y-0">
@@ -594,7 +605,7 @@
                             </article>
                         @endforeach
                     </div>
-                    
+
                 </div>
             </section>
 
@@ -613,7 +624,7 @@
 
                     <ul class="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($campusExperience as $exp)
-                            <li class="group flex flex-col bg-white shadow-md dark:bg-[#123A63]">
+                            <li class="group flex min-w-0 flex-col bg-white shadow-md dark:bg-[#123A63]">
                                 <div class="overflow-hidden">
                                     <x-image-slot :label="$exp['title'] . ' photo'" :src="$exp['image']" class="h-[200px] w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none" />
                                 </div>
@@ -650,7 +661,7 @@
                     <div x-ref="track" tabindex="0" role="region" aria-label="Athletics photo carousel"
                          class="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         @foreach ($athletics as $a)
-                            <a href="{{ route('site.athletics') }}#{{ $a['slug'] }}" class="group relative block h-[380px] w-72 flex-none snap-start overflow-hidden bg-[#0A2540] shadow-lg sm:w-80 {{ $focus }}">
+                            <a href="{{ route('site.athletics') }}#{{ $a['slug'] }}" class="group relative block h-[380px] w-72 max-w-[85vw] flex-none snap-start overflow-hidden bg-[#0A2540] shadow-lg sm:w-80 {{ $focus }}">
                                 <div class="absolute inset-0">
                                     <x-image-slot :label="$a['title'] . ' photo'" :src="$a['image']" class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110 motion-reduce:transition-none" />
                                 </div>
@@ -689,7 +700,7 @@
                         @foreach ($scholarships as $s)
                             <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-2 md:gap-10">
                                 <x-image-slot :label="$s['label'] . ' flyer'" src="img8-ms0j5mv7-iyk9.jpg" class="h-[200px] w-full shadow-lg sm:h-[260px] {{ $s['imageFirst'] ? 'md:order-1' : 'md:order-2' }}" />
-                                <div class="border-l-4 border-mmsc-orange pl-6 {{ $s['imageFirst'] ? 'md:order-2' : 'md:order-1' }}">
+                                <div class="min-w-0 border-l-4 border-mmsc-orange pl-6 {{ $s['imageFirst'] ? 'md:order-2' : 'md:order-1' }}">
                                     <h3 class="font-serif text-xl font-extrabold text-mmsc-blue dark:text-white sm:text-2xl">{{ $s['label'] }}</h3>
                                     <div class="mt-1 text-sm font-medium text-mmsc-orange-deep">{{ $s['grade'] }} · {{ $s['range'] }}</div>
                                     <p class="mt-4 text-sm leading-relaxed text-[#697585] dark:text-slate-300">{{ $s['desc'] }}</p>
@@ -708,7 +719,7 @@
                     <div class="grid grid-cols-1 gap-10 lg:grid-cols-5 lg:gap-14">
 
                         {{-- Left: flyer + progress card --}}
-                        <div class="lg:col-span-2">
+                        <div class="min-w-0 lg:col-span-2">
                             <div class="lg:sticky lg:top-32">
                                 <div class="relative">
                                     <div class="absolute -bottom-3 -right-3 h-full w-full border-2 border-mmsc-orange" aria-hidden="true"></div>
@@ -737,21 +748,21 @@
                         </div>
 
                         {{-- Right: timeline --}}
-                        <ol class="relative flex flex-col gap-4 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-[#c7d4e3] dark:before:bg-white/20 lg:col-span-3">
+                        <ol class="relative flex min-w-0 flex-col gap-4 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-[#c7d4e3] dark:before:bg-white/20 lg:col-span-3">
                             @foreach ($admissionSteps as $i => $s)
-                                <li class="relative flex gap-4">
+                                <li class="relative flex gap-3 sm:gap-4">
                                     <span aria-hidden="true" class="relative z-10 flex h-12 w-12 flex-none items-center justify-center border-2 font-serif text-sm font-bold transition-all duration-300"
                                           :class="step === {{ $i }} ? 'scale-110 border-mmsc-orange bg-mmsc-orange text-white' : (step !== null && step > {{ $i }} ? 'border-mmsc-blue bg-mmsc-blue text-white' : 'border-mmsc-blue bg-white text-mmsc-blue dark:bg-[#0d2f52] dark:text-white')">{{ $s['n'] }}</span>
                                     <div class="min-w-0 flex-1 border-l-4 bg-white transition-all duration-300 dark:bg-white/5"
                                          :class="step === {{ $i }} ? 'border-mmsc-orange shadow-lg' : 'border-transparent shadow-sm hover:border-mmsc-blue/40'">
                                         <h3>
                                             <button type="button" @click="step = step === {{ $i }} ? null : {{ $i }}" :aria-expanded="(step === {{ $i }}).toString()" aria-controls="adm-step-{{ $i }}" id="adm-step-btn-{{ $i }}"
-                                                    class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left {{ $focus }}">
+                                                    class="flex w-full items-center justify-between gap-4 px-4 py-4 text-left sm:px-5 {{ $focus }}">
                                                 <span class="text-sm font-semibold text-[#0D2C51] dark:text-slate-100 sm:text-[15px]">{{ $s['title'] }}</span>
                                                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" class="flex-none text-mmsc-blue transition-transform duration-300 dark:text-white" :class="step === {{ $i }} && 'rotate-180'"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                             </button>
                                         </h3>
-                                        <div id="adm-step-{{ $i }}" role="region" aria-labelledby="adm-step-btn-{{ $i }}" x-show="step === {{ $i }}" x-collapse class="px-5 pb-5 text-[13.5px] leading-relaxed text-[#5b6675] dark:text-slate-300">{{ $s['desc'] }}</div>
+                                        <div id="adm-step-{{ $i }}" role="region" aria-labelledby="adm-step-btn-{{ $i }}" x-show="step === {{ $i }}" x-collapse class="px-4 pb-5 text-[13.5px] leading-relaxed text-[#5b6675] dark:text-slate-300 sm:px-5">{{ $s['desc'] }}</div>
                                     </div>
                                 </li>
                             @endforeach
@@ -785,7 +796,7 @@
                                             </div>
                                             <div role="cell" class="sm:col-span-3">
                                                 <span class="inline-flex items-center gap-2 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20">
-                                                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="1" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>
+                                                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="flex-none"><rect x="3" y="5" width="18" height="16" rx="1" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>
                                                     {{ $d['date'] }}
                                                 </span>
                                             </div>
@@ -804,7 +815,7 @@
             {{-- FAQ (white) --}}
             <section id="faq" aria-labelledby="faq-title" class="scroll-mt-24 bg-white px-4 py-14 sm:px-6 sm:py-[90px] dark:bg-[#0A2540] transition-colors">
                 <div class="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-5 lg:gap-14">
-                    <div class="lg:col-span-2">
+                    <div class="min-w-0 lg:col-span-2">
                         <div class="relative overflow-hidden bg-gradient-to-br from-[#0D4C8F] to-[#0A2540] p-8 text-white shadow-xl lg:sticky lg:top-32">
                             <span aria-hidden="true" class="pointer-events-none absolute -right-2 -top-8 select-none font-serif text-[11rem] font-black leading-none text-white/10">?</span>
                             <div class="relative">
@@ -820,13 +831,13 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-col gap-3 lg:col-span-3">
+                    <div class="flex min-w-0 flex-col gap-3 lg:col-span-3">
                         @foreach ($faqs as $i => $f)
                             <div class="border-l-4 transition-all duration-300"
                                  :class="openFaq === {{ $i }} ? 'border-mmsc-orange bg-white shadow-lg ring-1 ring-black/5 dark:bg-[#123A63] dark:ring-white/10' : 'border-transparent bg-[#F4F6F7] hover:border-mmsc-blue/40 dark:bg-white/5'">
                                 <h3>
                                     <button type="button" @click="openFaq = openFaq === {{ $i }} ? null : {{ $i }}" :aria-expanded="(openFaq === {{ $i }}).toString()" aria-controls="faq-panel-{{ $i }}" id="faq-btn-{{ $i }}"
-                                            class="flex w-full items-center gap-4 px-5 py-5 text-left {{ $focus }}">
+                                            class="flex w-full items-center gap-3 px-4 py-5 text-left sm:gap-4 sm:px-5 {{ $focus }}">
                                         <span aria-hidden="true" class="font-serif text-sm font-bold text-mmsc-orange-deep">Q{{ $i + 1 }}</span>
                                         <span class="flex-1 text-sm font-semibold text-[#0D2530] dark:text-slate-100 sm:text-[15px]">{{ $f['q'] }}</span>
                                         <span aria-hidden="true" class="flex h-8 w-8 flex-none items-center justify-center transition-all duration-300"
@@ -835,7 +846,7 @@
                                         </span>
                                     </button>
                                 </h3>
-                                <div id="faq-panel-{{ $i }}" role="region" aria-labelledby="faq-btn-{{ $i }}" x-show="openFaq === {{ $i }}" x-collapse class="px-5 pb-6 pl-[3.25rem] text-sm leading-relaxed text-[#5b6675] dark:text-slate-300">{{ $f['a'] }}</div>
+                                <div id="faq-panel-{{ $i }}" role="region" aria-labelledby="faq-btn-{{ $i }}" x-show="openFaq === {{ $i }}" x-collapse class="px-4 pb-6 pl-4 text-sm leading-relaxed text-[#5b6675] dark:text-slate-300 sm:pl-[3.25rem] sm:pr-5">{{ $f['a'] }}</div>
                             </div>
                         @endforeach
                     </div>
@@ -886,14 +897,14 @@
         {{-- QUICK LINKS --}}
         <section aria-labelledby="quick-links-title" class="bg-[#0D4C8F] px-4 py-14 text-white sm:px-6 sm:py-16 dark:bg-[#0d2f52]">
             <div class="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-12">
-                <div class="lg:col-span-2">
+                <div class="min-w-0 lg:col-span-2">
                     <h2 id="quick-links-title" class="font-serif text-2xl font-bold">Quick Links</h2>
                     <span class="mt-3 block h-[3px] w-14 bg-mmsc-orange"></span>
                     <ul class="mt-8 grid grid-cols-1 gap-px bg-white/15 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($quickLinks as $q)
                             <li class="bg-[#0D4C8F] dark:bg-[#0d2f52]">
                                 <a href="{{ $q['href'] }}" class="group flex h-full items-center justify-between gap-3 px-5 py-5 transition-colors hover:bg-mmsc-orange focus-visible:bg-mmsc-orange focus-visible:outline-none">
-                                    <span>
+                                    <span class="min-w-0">
                                         <span class="block font-serif text-base font-bold">{{ $q['label'] }}</span>
                                         <span class="mt-0.5 block text-xs text-sky-100 group-hover:text-white group-focus-visible:text-white">{{ $q['desc'] }}</span>
                                     </span>
@@ -904,13 +915,13 @@
                     </ul>
                 </div>
 
-                <div>
+                <div class="min-w-0">
                     <h2 class="font-serif text-2xl font-bold">Talk to Admissions</h2>
                     <span class="mt-3 block h-[3px] w-14 bg-mmsc-orange"></span>
                     <p class="mt-6 text-sm leading-relaxed text-sky-100">Questions about enrollment, requirements, or scholarships? Our team is happy to help your family.</p>
                     <ul class="mt-5 space-y-2 text-sm">
                         <li><a href="{{ $c['phone_href'] }}" class="font-semibold hover:underline {{ $focus }}">{{ $c['phone'] }}</a></li>
-                        <li><a href="mailto:{{ $c['email'] }}" class="font-semibold hover:underline {{ $focus }}">{{ $c['email'] }}</a></li>
+                        <li><a href="mailto:{{ $c['email'] }}" class="break-all font-semibold hover:underline {{ $focus }}">{{ $c['email'] }}</a></li>
                         @isset($social['facebook'])
                             <li><a href="{{ $social['facebook'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 font-semibold hover:underline {{ $focus }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="{{ $fbIcon }}" fill="currentColor"/></svg>Message us on Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
                         @endisset
@@ -923,7 +934,7 @@
         {{-- FOOTER --}}
         <footer class="bg-mmsc-blue-deep px-6 pb-8 pt-16 text-[#c7d4e3]">
             <div class="mx-auto grid max-w-6xl grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="flex flex-col gap-4">
+                <div class="flex min-w-0 flex-col gap-4">
                     <a href="{{ $root }}" class="flex items-center gap-3 {{ $focus }}">
                         <x-mmsc-logo class="h-12 w-12 flex-none" />
                         <span class="font-serif text-[15px] font-bold uppercase leading-snug text-white">My Messiah School of Cavite, Inc.</span>
@@ -931,7 +942,7 @@
                     <address class="flex flex-col gap-1 text-sm not-italic leading-relaxed">
                         @foreach ($c['address'] as $line)<span>{{ $line }}</span>@endforeach
                         <a href="{{ $c['phone_href'] }}" class="mt-2 text-[#BFCDDE] hover:text-white {{ $focus }}">{{ $c['phone'] }}</a>
-                        <a href="mailto:{{ $c['email'] }}" class="text-[#BFCDDE] hover:text-white {{ $focus }}">{{ $c['email'] }}</a>
+                        <a href="mailto:{{ $c['email'] }}" class="break-all text-[#BFCDDE] hover:text-white {{ $focus }}">{{ $c['email'] }}</a>
                         @isset($social['facebook'])
                             <a href="{{ $social['facebook'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-[#BFCDDE] hover:text-white {{ $focus }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="{{ $fbIcon }}" fill="currentColor"/></svg>Facebook<span class="sr-only"> (opens in a new tab)</span></a>
                         @endisset
@@ -939,7 +950,7 @@
                 </div>
 
                 @foreach ($columns as $heading => $items)
-                    <nav aria-label="{{ $heading }}">
+                    <nav aria-label="{{ $heading }}" class="min-w-0">
                         <h2 class="mb-3 font-serif text-base font-bold text-white">{{ $heading }}</h2>
                         <ul class="flex flex-col gap-2.5">
                             @foreach ($items as [$label, $href])
