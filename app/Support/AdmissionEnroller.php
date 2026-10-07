@@ -7,7 +7,6 @@ use App\Models\AdmissionApplication;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
-use App\Support\Lrn;
 use Illuminate\Support\Str;
 
 /**
@@ -24,6 +23,37 @@ use Illuminate\Support\Str;
  */
 final class AdmissionEnroller
 {
+    /** Reactivate the linked master record after Accounting has cleared payment. */
+    public static function reactivate(AdmissionApplication $application, string $grade): Student
+    {
+        $student = Student::whereKey($application->student_id)->firstOrFail();
+        $status = $application->enrollsTemporarily()
+            ? Student::TEMPORARILY_ENROLLED
+            : Student::OFFICIALLY_ENROLLED;
+
+        $student->forceFill([
+            'academic_year' => $application->academic_year,
+            'grade_level' => $grade,
+            'strand' => $grade === 'Grade 11' || $grade === 'Grade 12' ? $application->shs_strand : null,
+            'track' => $grade === 'Grade 11' || $grade === 'Grade 12' ? $application->shs_track : null,
+            'student_status' => Student::ACTIVE,
+            'enrollment_type' => Student::TYPE_BALIK_ARAL,
+            'enrollment_status' => $status,
+            'section_id' => null,
+            'eosy_status' => null,
+            'guardian_name' => $application->guardian_name,
+            'guardian_email' => $application->guardian_email,
+            'guardian_mobile' => $application->guardian_mobile,
+        ])->save();
+
+        $student->academicRecords()->updateOrCreate(
+            ['school_year' => $application->academic_year],
+            ['grade_level' => $grade, 'school' => config('mmsc.school.name', 'My Messiah School of Cavite'), 'source' => StudentAcademicRecord::SOURCE_MMSC, 'eosy_result' => null, 'average' => null]
+        );
+
+        return $student->fresh();
+    }
+
     /**
      * Enroll the applicant: create or update their student record, then issue
      * whatever portal accounts they are owed.

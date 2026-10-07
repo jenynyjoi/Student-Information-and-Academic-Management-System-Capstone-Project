@@ -109,8 +109,9 @@
 
                 // Balik-Aral / returning student lookup (still a front-end mockup)
                 lookupId: '', lookupDobMonth: '', lookupDobDay: '', lookupDobYear: '',
+                returningName: '', returningEmail: '', returningMobile: '', returningBusy: false, returningMessage: '',
                 returningVerified: false, reactivationSubmitted: false,
-                returningRecord: { name: 'Dela Cruz, Juan M.', firstEnrolled: 'SY 2019–2020' },
+                returningRecord: { name: '', firstEnrolled: '' },
 
                 consent: false,
                 refCodeCopied: false,
@@ -262,7 +263,7 @@
                 get fullName() { return [this.f.first_name, this.f.middle_name, this.f.last_name, this.f.suffix].filter(Boolean).join(' ') },
                 get stepHint() { return 'Step ' + (this.step + 1) + ' of 4' },
                 get canContinueGate() { return !!this.f.filler_type },
-                get canVerify() { return !!(this.lookupId && this.lookupDobMonth && this.lookupDobDay && this.lookupDobYear) },
+                get canVerify() { return /^\d{12}$/.test(this.lookupId) && !!(this.lookupDobMonth && this.lookupDobDay && this.lookupDobYear && this.returningName.trim() && this.returningEmail && this.returningMobile) },
                 get isRecordFoundStep() { return this.returningVerified && !this.reactivationSubmitted },
                 get isReactivationSubmitted() { return this.reactivationSubmitted },
                 get docList() { return this.docs },
@@ -565,8 +566,17 @@
                 addSibling() { this.f.siblings.push({ name: '', grade: '' }) },
                 removeSibling(i) { this.f.siblings.splice(i, 1) },
 
-                verifyReturning() { if (this.canVerify) this.returningVerified = true },
-                submitReactivation() { this.reactivationSubmitted = true },
+                async verifyReturning() {
+                    if (!this.canVerify || this.returningBusy) return;
+                    this.returningBusy = true; this.returningMessage = '';
+                    try {
+                        const birthdate = this.lookupDobYear + '-' + String(this.lookupDobMonth).padStart(2, '0') + '-' + String(this.lookupDobDay).padStart(2, '0');
+                        const res = await fetch('{{ route('reactivation.lookup') }}', { method: 'POST', headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content || ''}, body: JSON.stringify({lrn:this.lookupId,birthdate,requested_by:this.returningName,email:this.returningEmail,mobile:this.returningMobile}) });
+                        const data = await res.json(); this.returningMessage = data.message || 'If your record is eligible, your request has been submitted.'; this.reactivationSubmitted = true;
+                    } catch (e) { this.returningMessage = 'If your record is eligible, your request has been submitted.'; this.reactivationSubmitted = true; }
+                    finally { this.returningBusy = false; }
+                },
+                submitReactivation() {},
                 toggleConsent() { this.consent = !this.consent },
                 copyRefCode() {
                     try { navigator.clipboard.writeText(this.referenceCode); } catch (e) {}
@@ -690,8 +700,8 @@
 
                     <div x-show="!returningVerified" class="flex flex-col gap-4">
                         <div class="flex min-w-0 flex-col gap-1.5">
-                            <label class="text-xs font-semibold text-[#334153]">LRN / Old MMSC Student ID</label>
-                            <input type="text" x-model="lookupId" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                            <label class="text-xs font-semibold text-[#334153]">12-digit LRN</label>
+                            <input type="text" inputmode="numeric" maxlength="12" autocomplete="off" x-model="lookupId" placeholder="Enter your LRN" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                         </div>
                         <div class="flex min-w-0 flex-col gap-1.5">
                             <label class="text-xs font-semibold text-[#334153]">Birthdate</label>
@@ -710,8 +720,12 @@
                                 </select>
                             </div>
                         </div>
-                        <button type="button" @click="verifyReturning()" :disabled="!canVerify" class="rounded-[9px] py-3.5 text-sm font-bold text-white" :class="canVerify ? 'cursor-pointer bg-mmsc-blue' : 'cursor-not-allowed bg-[#d8dde3]'">Verify Record</button>
+                        <label class="flex flex-col gap-1.5 text-xs font-semibold text-[#334153]">Your name<input x-model="returningName" autocomplete="name" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm font-normal"></label>
+                        <label class="flex flex-col gap-1.5 text-xs font-semibold text-[#334153]">Current contact email<input type="email" x-model="returningEmail" autocomplete="email" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm font-normal"></label>
+                        <label class="flex flex-col gap-1.5 text-xs font-semibold text-[#334153]">Current mobile number<input type="tel" x-model="returningMobile" autocomplete="tel" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm font-normal"></label>
+                        <button type="button" @click="verifyReturning()" :disabled="!canVerify || returningBusy" class="rounded-[9px] py-3.5 text-sm font-bold text-white" :class="canVerify ? 'cursor-pointer bg-mmsc-blue' : 'cursor-not-allowed bg-[#d8dde3]'" x-text="returningBusy ? 'Submitting…' : 'Submit Reactivation Request'"></button>
                         <div class="text-center text-[13px] text-[#697585]">Don't know your old Student ID or LRN? <a href="{{ route('school.landing') }}" class="font-bold text-mmsc-blue">Contact the Registrar's Office</a></div>
+                        <p class="m-0 text-center text-[12px] leading-relaxed text-[#697585]">If your learner portal already has a return confirmation, use its Re-enrollment screen. If you transferred out of MMSC, <a href="{{ route('apply.now') }}" class="font-bold text-mmsc-blue">apply as a transferee</a>.</p>
                     </div>
 
                     <div x-show="isRecordFoundStep" x-cloak class="flex flex-col gap-4">
@@ -719,7 +733,7 @@
                         <div class="flex flex-col gap-2.5 rounded-xl border border-[#e5edf4] bg-[#f5f8fb] p-5">
                             <div class="flex justify-between text-[13.5px]"><span class="text-[#8a95a3]">Name</span><strong class="text-[#0D2530]" x-text="returningRecord.name"></strong></div>
                             <div class="flex justify-between text-[13.5px]"><span class="text-[#8a95a3]">LRN</span><strong class="text-[#0D2530]" x-text="lookupId"></strong></div>
-                            <div class="flex justify-between text-[13.5px]"><span class="text-[#8a95a3]">Last Grade Level Completed</span><strong class="text-[#0D2530]" x-text="returningRecord.firstEnrolled"></strong></div>
+                            <div class="flex justify-between text-[13.5px]"><span class="text-[#8a95a3]">Proposed Grade</span><strong class="text-[#0D2530]" x-text="returningRecord.firstEnrolled"></strong></div>
                         </div>
                         <button type="button" @click="submitReactivation()" class="rounded-[9px] py-3.5 text-[15px] font-bold text-white shadow-[0_4px_10px_rgba(217,154,61,.35)]" style="background:#F29C35">Submit Reactivation Request</button>
                         <p class="text-center text-[12.5px] text-[#8a95a3]">The Registrar's Office will review your request before your account is reactivated.</p>
@@ -730,7 +744,7 @@
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 4h.01" stroke="#F29C35" stroke-width="2.2" stroke-linecap="round" /><circle cx="12" cy="12" r="9" stroke="#F29C35" stroke-width="1.8" /></svg>
                         </div>
                         <div class="font-serif text-[19px] font-extrabold text-[#0D2530]">Reactivation Request Submitted</div>
-                        <p class="text-[13.5px] leading-relaxed text-[#697585]">The Registrar's Office is reviewing your request for <strong class="text-[#334153]" x-text="returningRecord.name"></strong>. You'll be notified once it's approved and your account is reactivated.</p>
+                        <p class="text-[13.5px] leading-relaxed text-[#697585]" x-text="returningMessage"></p>
                         <a href="{{ route('portal.login') }}" class="mt-1.5 w-full rounded-[9px] bg-mmsc-blue py-3 text-center text-sm font-bold text-white">Back to Login</a>
                     </div>
                 </div>

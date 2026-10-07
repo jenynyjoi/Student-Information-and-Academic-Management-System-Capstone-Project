@@ -165,6 +165,9 @@ final class AdmissionAssessor
      */
     public static function entryGrade(AdmissionApplication $application): string
     {
+        if ($application->source === 'balik_aral' && filled($application->balik_aral_grade)) {
+            return $application->balik_aral_grade;
+        }
         if ($application->applicant_type === 'transferee' && filled($application->last_grade_completed)) {
             $completed = (int) filter_var($application->last_grade_completed, FILTER_SANITIZE_NUMBER_INT);
 

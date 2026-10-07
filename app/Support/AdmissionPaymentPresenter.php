@@ -28,7 +28,8 @@ final class AdmissionPaymentPresenter
             'name' => StudentText::uppercase($application->full_name ?: ($application->google_name ?: 'Applicant')),
             'level' => AdmissionApplication::GRADE_LEVELS[$application->grade_level] ?? '—',
             'grade_band' => $application->grade_level,
-            'type' => AdmissionApplication::APPLICANT_TYPES[$application->applicant_type] ?? '—',
+            'type' => $application->source === 'balik_aral' ? 'Returning' : (AdmissionApplication::APPLICANT_TYPES[$application->applicant_type] ?? '—'),
+            'is_returning' => $application->source === 'balik_aral',
             'guardian' => StudentText::uppercase($application->guardian_name),
             'guardian_email' => $application->guardian_email ?: $application->google_email,
 

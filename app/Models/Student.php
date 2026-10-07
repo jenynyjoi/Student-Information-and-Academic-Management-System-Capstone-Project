@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
-use App\Support\Strand;
 use App\Support\Lrn;
+use App\Support\Strand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -232,6 +232,11 @@ class Student extends Model
     public function academicRecords(): HasMany
     {
         return $this->hasMany(StudentAcademicRecord::class);
+    }
+
+    public function reactivationRequests(): HasMany
+    {
+        return $this->hasMany(ReactivationRequest::class);
     }
 
     /**

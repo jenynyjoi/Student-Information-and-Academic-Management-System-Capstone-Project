@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Http\Controllers\Admission\ReactivationController;
 use App\Http\Controllers\Controller;
 use App\Support\DocumentRequestPresenter;
 use App\Support\EnrollmentStatusPresenter;
@@ -64,6 +65,7 @@ class RegistrarSyncController extends Controller
             'records' => StudentRecordsPresenter::payload(config('mmsc.academic_year', '2026-2027')),
             'corrections' => CorrectionReviewController::queuePayload(),
             'report_cards' => ReportCardReviewController::queuePayload(),
+            'reactivations' => app(ReactivationController::class)->index()->getData(true),
         ]);
     }
 

@@ -23,6 +23,28 @@ use Throwable;
  */
 final class AdmissionNotifier
 {
+    /** Returning learners retain their existing login address; deliver only to the contact the Registrar confirmed. */
+    public static function returningCredential(string $recipient, string $name, string $login, string $password, string $reference): array
+    {
+        try {
+            Mail::to($recipient)->send(new AdmissionNotice(
+                subjectLine: 'Your MMSC returning-student account is ready',
+                heading: 'Your account has been reactivated',
+                greeting: $name ? 'Dear '.$name.',' : 'Dear Parent / Guardian,',
+                paragraphs: ['The Registrar has confirmed your enrollment. Use this temporary credential to sign in, then choose a new password when prompted.'],
+                details: ['Login username' => $login, 'Temporary password' => $password],
+                referenceCode: $reference,
+                tone: 'success',
+            ));
+
+            return ['delivered' => true, 'recipient' => $recipient, 'error' => null];
+        } catch (Throwable $e) {
+            Log::warning('Returning-student credential email could not be delivered', ['recipient' => $recipient, 'reference' => $reference, 'error' => $e->getMessage()]);
+
+            return ['delivered' => false, 'recipient' => $recipient, 'error' => $e->getMessage()];
+        }
+    }
+
     public static function documentsFlagged(AdmissionApplication $application, Collection $documents, ?string $message = null): void
     {
         $names = $documents->map(fn (AdmissionDocument $doc) => $doc->doc_key)->all();

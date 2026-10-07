@@ -339,7 +339,9 @@ class AdmissionApplication extends Model
             $keys[] = 'esc';
         }
 
-        if ($this->isShsVoucherApplicant() && ! $this->hasAutomaticPublicJhsVoucher()) {
+        if ($this->source === 'balik_aral' && $this->voucherDocument() !== null && ! in_array($this->voucherDocument(), $keys, true)) {
+            $keys[] = $this->voucherDocument();
+        } elseif ($this->isShsVoucherApplicant() && ! $this->hasAutomaticPublicJhsVoucher()) {
             $keys[] = 'voucher';
         }
 

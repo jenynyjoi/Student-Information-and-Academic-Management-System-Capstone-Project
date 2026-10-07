@@ -19,6 +19,7 @@ use App\Http\Controllers\Admission\AdmissionApplicationController;
 use App\Http\Controllers\Admission\AdmissionPageController;
 use App\Http\Controllers\Admission\EApplicationController;
 use App\Http\Controllers\Admission\GoogleAuthController;
+use App\Http\Controllers\Admission\ReactivationController;
 use App\Http\Controllers\Admission\TrackingController;
 use App\Http\Controllers\Adviser\AdviserAcademicController;
 use App\Http\Controllers\Adviser\AdviserClearanceController;
@@ -84,18 +85,19 @@ use App\Http\Controllers\SchoolHead\SchoolHeadPortalController;
 use App\Http\Controllers\SchoolHead\SchoolHeadReportController;
 use App\Http\Controllers\SchoolHead\SchoolHeadSyncController;
 use App\Http\Controllers\SchoolLandingController;
+use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SuperAdmin\BackupController;
 use App\Http\Controllers\SuperAdmin\RolloverRecoveryController;
 use App\Http\Controllers\SuperAdmin\SecurityIncidentController;
 use App\Http\Controllers\SuperAdmin\SecurityPolicyController;
 use App\Http\Controllers\SuperAdmin\SuperAdminPortalController;
 use App\Http\Controllers\SuperAdmin\SuperAdminSyncController;
-use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [SchoolLandingController::class, 'index'])->name('school.landing');
 
 Route::get('/apply-now', [AdmissionPageController::class, 'index'])->name('apply.now');
+Route::post('/returning-student/lookup', [ReactivationController::class, 'lookup'])->middleware('throttle:6,1')->name('reactivation.lookup');
 
 Route::prefix('apply-now')->name('admission.')->group(function () {
     // The tracking portal renders its own signed-out state, so it sits outside
@@ -247,6 +249,14 @@ Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('ad
 
 Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('registrar.')->group(function () {
     Route::get('/', [RegistrarPortalController::class, 'index'])->name('portal');
+    Route::get('/reactivations', [ReactivationController::class, 'index'])->name('reactivations.index');
+    Route::get('/reactivations/search', [ReactivationController::class, 'search'])->name('reactivations.search');
+    Route::get('/reactivations/{reactivation}', [ReactivationController::class, 'show'])->name('reactivations.show');
+    Route::post('/reactivations/{reactivation}/approve', [ReactivationController::class, 'approve'])->name('reactivations.approve');
+    Route::post('/reactivations/{reactivation}/decline', [ReactivationController::class, 'decline'])->name('reactivations.decline');
+    Route::post('/reactivations/{reactivation}/confirm-enrollment', [ReactivationController::class, 'confirmEnrollment'])->name('reactivations.confirm-enrollment');
+    Route::post('/applications/{application}/reactivation-documents/{document}/verify', [ReactivationController::class, 'verifyDocument'])->name('reactivations.documents.verify');
+    Route::post('/records/students/{student}/reactivate', [ReactivationController::class, 'beginFromRecord'])->name('records.reactivate');
 
     // The header search box. Read-only across every record the portal holds —
     // it returns pointers and the portal navigates to the real screen.
@@ -282,6 +292,7 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     // Real-time sync background refetches — one GET per topic, see
     // App\Support\RealtimeSync and resources/js/realtime.js.
     Route::prefix('sync')->name('sync.')->group(function () {
+        Route::get('/reactivations', [ReactivationController::class, 'index'])->name('reactivations');
         Route::get('/admission-queue', [RegistrarSyncController::class, 'admissionQueue'])->name('admission-queue');
         Route::get('/sectioning', [RegistrarSyncController::class, 'sectioning'])->name('sectioning');
         Route::get('/enrollment-status', [RegistrarSyncController::class, 'enrollmentStatus'])->name('enrollment-status');

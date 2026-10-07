@@ -1428,6 +1428,7 @@ $navGroups = [
                                     <tr class="border-t border-slate-100 dark:border-slate-700" :style="'background:' + a.rowBg">
                                         <td class="px-5 py-3">
                                             <div class="font-semibold text-slate-900 dark:text-white" x-text="a.name"></div>
+                                            <span x-show="a.is_returning" class="mt-1 inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">Returning</span>
                                             <div class="text-[11px] text-slate-400">
                                                 <span x-text="a.reference_code"></span><span x-show="a.onsite_verified"> · verified <span x-text="a.onsite_verified"></span></span>
                                             </div>

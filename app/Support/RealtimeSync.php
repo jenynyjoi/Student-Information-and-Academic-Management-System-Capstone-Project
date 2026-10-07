@@ -33,6 +33,8 @@ class RealtimeSync
     // it; there is no separate `dashboard-stats` topic to keep in sync with it.
     public const ADMISSION_QUEUE = 'registrar:admission-queue';
 
+    public const REACTIVATIONS = 'registrar:reactivations';
+
     public const SECTIONING = 'registrar:sectioning';
 
     public const ENROLLMENT_STATUS = 'registrar:enrollment-status';

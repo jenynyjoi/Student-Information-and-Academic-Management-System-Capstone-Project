@@ -188,7 +188,9 @@ class AdmissionPaymentController extends Controller
 
         // The one Accounting action the Registrar's queue actually depends
         // on — `confirmEnrollment` is gated on this exact status change.
-        RealtimeSync::registrar([RealtimeSync::ADMISSION_QUEUE]);
+        RealtimeSync::registrar($application->source === 'balik_aral'
+            ? [RealtimeSync::REACTIVATIONS]
+            : [RealtimeSync::ADMISSION_QUEUE]);
 
         return $this->fresh($application, 'Payment cleared — returned to the Registrar queue');
     }

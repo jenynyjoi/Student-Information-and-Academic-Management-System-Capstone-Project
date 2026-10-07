@@ -428,6 +428,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 const sync = window.MMSCRealtime.sync;
                 window.MMSCRealtime.onSync('registrar.workspace');
                 sync.register('registrar:admission-queue', () => this.syncAdmissionQueue());
+                sync.register('registrar:reactivations', () => this.syncReactivations());
                 sync.register('registrar:sectioning', () => this.syncSectioning());
                 sync.register('registrar:enrollment-status', () => this.syncEnrollment());
                 sync.register('registrar:student-records', () => this.syncRecords());
@@ -518,10 +519,43 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 this.applyRecords(data.records);
                 this.corrQueue = data.corrections.rows;
                 this.reportCards = data.report_cards;
+                this.reactivationRows = data.reactivations.rows || [];
+                this.reactivationCount = data.reactivations.count || 0;
                 // The roster is now on screen, so the Student Records tab has
                 // nothing left to fetch when it is opened.
                 this.srcLoaded['syncRecords'] = true;
                 return true;
+            },
+
+            reactivationRows: [], reactivationCount: 0, reactivationQuery: '', reactivationResults: [], reactivationOpen: false, reactivationDetail: null, reactivationGrade: '', reactivationStrand: '', reactivationVoucher: '', reactivationNote: '', reactivationEmail: '', reactivationError: '',
+            async syncReactivations() {
+                const data = await this.syncGet('{{ route('registrar.sync.reactivations') }}');
+                if (!data) return false;
+                this.reactivationRows = data.rows || []; this.reactivationCount = data.count || 0; return true;
+            },
+            async searchReactivations() {
+                const data = await this.syncGet('{{ route('registrar.reactivations.search') }}?q=' + encodeURIComponent(this.reactivationQuery));
+                this.reactivationResults = data?.rows || [];
+            },
+            async openReactivation(id) {
+                const data = await this.syncGet('{{ url('registrar/reactivations') }}/' + id);
+                if (data) { this.reactivationDetail = data; this.reactivationGrade = data.request.confirmed_grade || data.request.proposed_grade || ''; this.reactivationOpen = true; this.reactivationError = ''; }
+            },
+            async reactivateFromRecord(id) {
+                const res = await fetch('{{ url('registrar/records/students') }}/' + id + '/reactivate', {method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content || ''}});
+                if (res.ok) { const d=await res.json(); await this.openReactivation(d.request.id); }
+            },
+            async decideReactivation(action) {
+                if (!this.reactivationDetail) return;
+                const id=this.reactivationDetail.request.id;
+                const payload=action==='approve'?{confirmed_grade:this.reactivationGrade,strand:this.reactivationStrand||null,voucher_type:this.reactivationVoucher||null,grade_note:this.reactivationNote||null}:{reason:this.reactivationNote};
+                const res=await fetch('{{ url('registrar/reactivations') }}/'+id+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content || ''},body:JSON.stringify(payload)});
+                const data=await res.json(); if(!res.ok){this.reactivationError=Object.values(data.errors||{}).flat().join(' ');return;} this.reactivationError=''; await this.syncReactivations(); await this.openReactivation(id);
+            },
+            async confirmReactivationEnrollment() {
+                const id=this.reactivationDetail.request.id;
+                const res=await fetch('{{ url('registrar/reactivations') }}/'+id+'/confirm-enrollment',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content || ''},body:JSON.stringify({confirmed_email:this.reactivationEmail})});
+                const data=await res.json(); if(!res.ok){this.reactivationError=Object.values(data.errors||{}).flat().join(' ');return;} this.reactivationOpen=false; await this.syncReactivations();
             },
 
             async syncCorrections() {
@@ -4182,6 +4216,30 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
                         </svg>
                         <span role="status">Checking the correction and promotion queues…</span>
+                    </div>
+
+                    <template x-if="reactivationCount">
+                        <section class="mt-5 rounded-xl border border-violet-200 bg-white p-5 shadow-sm dark:border-violet-900 dark:bg-slate-900">
+                            <div class="flex items-center justify-between gap-3">
+                                <div><h3 class="m-0 text-sm font-bold text-slate-900 dark:text-white">Balik-Aral / Reactivations</h3><p class="m-0 mt-1 text-xs text-slate-500">Requests waiting for review</p></div>
+                                <span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700" x-text="reactivationCount + ' open'"></span>
+                            </div>
+                            <div class="mt-4 flex gap-2"><input x-model="reactivationQuery" @keydown.enter="searchReactivations()" placeholder="Find a former learner by name, Student No. or LRN" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><button @click="searchReactivations()" class="rounded-lg bg-[#0d4c8f] px-3 py-2 text-xs font-semibold text-white">Search</button></div>
+                            <div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800"><template x-for="r in reactivationResults" :key="r.id"><button @click="reactivateFromRecord(r.id)" class="flex w-full justify-between py-2 text-left text-xs"><span><strong x-text="r.name"></strong><span class="ml-2 text-slate-500" x-text="r.student_no + ' · ' + r.grade"></span></span><span class="font-semibold text-violet-700">Reactivate</span></button></template></div>
+                            <div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"><template x-for="r in reactivationRows" :key="'req-' + r.id"><button @click="openReactivation(r.id)" class="flex w-full justify-between py-2 text-left text-xs"><span><strong x-text="r.name"></strong><span class="ml-2 text-slate-500" x-text="r.reference_code"></span></span><span class="font-semibold text-slate-500" x-text="r.status"></span></button></template></div>
+                        </section>
+                    </template>
+                    <div x-show="reactivationOpen" x-cloak class="fixed inset-0 z-[120] flex justify-end bg-slate-950/40" @click.self="reactivationOpen=false">
+                        <aside class="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900">
+                            <div class="flex items-center justify-between"><h2 class="m-0 text-lg font-bold">Returning learner review</h2><button @click="reactivationOpen=false" class="text-slate-500">Close</button></div>
+                            <div x-show="!reactivationDetail" class="mt-5"><p class="text-xs text-slate-500">Search eligible archived records by name, Student No. or LRN.</p><div class="flex gap-2"><input x-model="reactivationQuery" @keydown.enter="searchReactivations()" class="min-w-0 flex-1 rounded border p-2 text-xs" placeholder="Find a former learner"><button @click="searchReactivations()" class="rounded bg-[#0d4c8f] px-3 text-xs font-bold text-white">Search</button></div><template x-for="r in reactivationResults" :key="'arch-' + r.id"><button @click="reactivateFromRecord(r.id)" class="mt-2 flex w-full justify-between rounded border p-3 text-left text-xs"><span><strong x-text="r.name"></strong><span class="ml-2 text-slate-500" x-text="r.student_no + ' · ' + r.grade"></span></span><span class="font-semibold text-violet-700">Reactivate</span></button></template></div>
+                            <template x-if="reactivationDetail"><div class="mt-5 space-y-4 text-sm">
+                                <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><div class="font-bold" x-text="reactivationDetail.record.name"></div><div class="mt-1 text-xs text-slate-500" x-text="reactivationDetail.record.student_no + ' · ' + reactivationDetail.record.academic_year + ' · ' + reactivationDetail.record.grade"></div><div class="mt-3 text-xs">Prior year obligations: <strong x-text="'₱' + Number(reactivationDetail.record.prior_balance || 0).toLocaleString()"></strong><span class="ml-1 text-slate-500">(read only)</span></div><template x-for="(ob,i) in reactivationDetail.record.prior_obligations" :key="i"><div class="mt-1 flex justify-between text-[11px] text-slate-500"><span x-text="ob.label"></span><span x-text="'₱' + Number(ob.balance || 0).toLocaleString()"></span></div></template><div x-show="reactivationDetail.record.balance_blocking" class="mt-2 text-[11px] font-semibold text-red-600">Prior balance settlement is required by school configuration.</div></div>
+                                <div class="text-xs text-slate-500">Latest result history</div><template x-for="a in reactivationDetail.record.records" :key="a.school_year"><div class="text-xs" x-text="a.school_year + ' · ' + a.grade_level + ' · ' + (a.eosy_result || 'No result')"></div></template>
+                                <div x-show="reactivationDetail.request.status === 'pending'" class="space-y-3"><div class="text-xs text-slate-600">Academic proposal: <strong x-text="reactivationDetail.record.proposed_grade || 'No proposal — select a grade and explain the decision below.'"></strong></div><label class="block text-xs font-semibold">Confirmed entry grade<select x-model="reactivationGrade" class="mt-1 w-full rounded border p-2"><template x-for="n in 12" :key="n"><option :value="'Grade ' + n" x-text="'Grade ' + n"></option></template></select></label><label class="block text-xs font-semibold">SHS strand when required<select x-model="reactivationStrand" class="mt-1 w-full rounded border p-2"><option value="">Choose strand</option><option value="stem">STEM</option><option value="abm">ABM</option><option value="humss">HUMSS</option><option value="ict">ICT</option><option value="tourism">Tourism</option><option value="cookery">Cookery</option><option value="industrial-arts">Industrial Arts</option><option value="bread-pastry">Bread &amp; Pastry Production</option></select></label><label class="block text-xs font-semibold">Decision note / decline reason<textarea x-model="reactivationNote" class="mt-1 w-full rounded border p-2" rows="3"></textarea></label><label class="block text-xs font-semibold">Fresh subsidy declaration<select x-model="reactivationVoucher" class="mt-1 w-full rounded border p-2"><option value="">No subsidy declaration</option><option value="PEAC ESC Grantee">PEAC ESC Grantee</option><option value="Public JHS Graduate">Public JHS Graduate</option><option value="Private JHS Non-ESC Graduate (QVA Applicant)">Private JHS Non-ESC Graduate (QVA Applicant)</option></select></label><div x-show="reactivationError" class="text-xs text-red-600" x-text="reactivationError"></div><div class="flex gap-2"><button @click="decideReactivation('approve')" class="rounded bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Approve for payment</button><button @click="decideReactivation('decline')" class="rounded bg-red-700 px-3 py-2 text-xs font-bold text-white">Decline</button></div></div>
+                                <div x-show="reactivationDetail.request.review_status === 'payment_cleared'" class="space-y-3"><p class="text-xs text-slate-600">Approval authorizes the return. Enrollment remains gated on Accounting clearing payment.</p><label class="block text-xs font-semibold">Confirmed contact email for temporary credential<input type="email" x-model="reactivationEmail" class="mt-1 w-full rounded border p-2"></label><button @click="confirmReactivationEnrollment()" class="rounded bg-[#0d4c8f] px-3 py-2 text-xs font-bold text-white">Confirm enrollment</button></div>
+                            </div></template>
+                        </aside>
                     </div>
 
                     {{-- DATA CORRECTION QUEUE — families asking the Registrar to
@@ -9310,6 +9368,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         </select>
                         <button @click="impStart()" title="Batch-import learners from a DepEd SF1 or SF1-SHS register" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border-none bg-[#0d4c8f] px-3 text-[11.5px] font-semibold text-white">
                             <iconify-icon icon="solar:import-linear" width="14"></iconify-icon>Import Batch
+                        </button>
+                        <button @click="reactivationDetail=null; reactivationResults=[]; reactivationOpen=true" title="Find and reactivate an eligible former learner" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 text-[11.5px] font-semibold text-violet-700">
+                            <iconify-icon icon="solar:refresh-circle-bold" width="14"></iconify-icon>Find former learner
                         </button>
                         <button @click="rosterPickerOpen = true" title="Choose a class to view" class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:bg-slate-900">
                             <iconify-icon icon="solar:clipboard-list-linear" width="14"></iconify-icon>View Master List

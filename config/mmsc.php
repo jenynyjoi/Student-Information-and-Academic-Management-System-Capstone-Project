@@ -2,6 +2,10 @@
 
 return [
 
+    'balik_aral' => [
+        'require_prior_balance_settled' => (bool) env('MMSC_BALIK_ARAL_REQUIRE_PRIOR_BALANCE_SETTLED', false),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Active School Year

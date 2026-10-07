@@ -479,6 +479,7 @@ class AdmissionReviewController extends Controller
      */
     public function confirmEnrollment(Request $request, AdmissionApplication $application): JsonResponse
     {
+        abort_if($application->source === 'balik_aral', 404);
         // Awaiting Payment is Accounting's stage, not the Registrar's. Only the
         // Cashier can set `payment_cleared`, so enrollment can no longer be
         // confirmed for a family that has not actually paid.

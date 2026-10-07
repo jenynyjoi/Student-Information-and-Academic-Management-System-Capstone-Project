@@ -121,6 +121,7 @@ class RegistrarPortalController extends Controller
         $applications = AdmissionApplication::query()
             ->with(['documents', 'student'])
             ->whereNotNull('submitted_at')
+            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'balik_aral'))
             ->orderByDesc('submitted_at')
             ->get();
 
