@@ -39,13 +39,13 @@
 
     // Three photo cards overlapping the hero (Kingster: School Life / Academics / Athletics).
     $featureCards = [
-        ['title' => 'School Life', 'href' => route('site.life'), 'bg' => 'bg-[#0D6FA5]', 'img' => 'img6-ms0h608q-ummb.jpg',
+        ['title' => 'School Life', 'href' => route('site.life'), 'bg' => 'bg-[#0D6FA5]', 'img' => 'life.jpg',
          'desc' => 'Campus journalism, cook-outs, BizFest, and school-wide events that build friendships and character.',
          'icon' => 'M3 21h18 M5 21V9l7-5 7 5v12 M9 21v-6h6v6 M12 11h.01'],
         ['title' => 'Academics', 'href' => '#programs', 'bg' => 'bg-[#0D4C8F]', 'img' => 'hero-photo.jpg',
          'desc' => 'From Preschool to Senior High School, a strong academic core paired with values formation.',
          'icon' => 'M4 19V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zm0 0a2 2 0 002 2h13 M9 7h6 M9 11h6'],
-        ['title' => 'Athletics', 'href' => route('site.athletics'), 'bg' => 'bg-[#0A3A6E]', 'img' => 'img8-ms0j5mv7-iyk9.jpg',
+        ['title' => 'Athletics', 'href' => route('site.athletics'), 'bg' => 'bg-[#0A3A6E]', 'img' => 'sports-archer.jpg',
          'desc' => 'Basketball, volleyball, and football teams competing from municipal meets to city tournaments.',
          'icon' => 'M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18'],
     ];
@@ -412,7 +412,7 @@
                     </div>
                     <div class="relative">
                         <div class="absolute -bottom-4 -right-4 h-full w-full border-2 border-mmsc-orange" aria-hidden="true"></div>
-                        <x-image-slot label="Students at a school event" src="img6-ms0h608q-ummb.jpg" class="relative h-[260px] w-full sm:h-[340px]" />
+                        <x-image-slot label="Students at a school event" src="teacher life.jpg" class="relative h-[260px] w-full sm:h-[340px]" />
                     </div>
                 </div>
             </section>
@@ -697,7 +697,7 @@
                     <div class="mt-12 flex flex-col gap-12 sm:gap-16">
                         @foreach ($scholarships as $s)
                             <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-2 md:gap-10">
-                                <x-image-slot :label="$s['label'] . ' flyer'" src="img8-ms0j5mv7-iyk9.jpg" class="h-[200px] w-full shadow-lg sm:h-[260px] {{ $s['imageFirst'] ? 'md:order-1' : 'md:order-2' }}" />
+                                <x-image-slot :label="$s['label'] . ' flyer'" src="life 2.jpg" class="h-[200px] w-full shadow-lg sm:h-[260px] {{ $s['imageFirst'] ? 'md:order-1' : 'md:order-2' }}" />
                                 <div class="min-w-0 border-l-4 border-mmsc-orange pl-6 {{ $s['imageFirst'] ? 'md:order-2' : 'md:order-1' }}">
                                     <h3 class="font-serif text-xl font-extrabold text-mmsc-blue dark:text-white sm:text-2xl">{{ $s['label'] }}</h3>
                                     <div class="mt-1 text-sm font-medium text-mmsc-orange-deep">{{ $s['grade'] }} · {{ $s['range'] }}</div>
@@ -721,7 +721,7 @@
                             <div class="lg:sticky lg:top-32">
                                 <div class="relative">
                                     <div class="absolute -bottom-3 -right-3 h-full w-full border-2 border-mmsc-orange" aria-hidden="true"></div>
-                                    <x-image-slot label="Admission process flyer" src="img8-ms0j5mv7-iyk9.jpg" class="relative h-[220px] w-full object-cover" />
+                                    <x-image-slot label="Admission process flyer" src="life 4.jpg" class="relative h-[220px] w-full object-cover" />
                                 </div>
                                 <div class="relative mx-3 -mt-8 bg-gradient-to-br from-[#0A2540] to-[#0D4C8F] p-7 text-white shadow-xl">
                                     <div class="text-[13px] font-semibold uppercase tracking-[.1em] text-mmsc-orange">Admission Process</div>

@@ -104,13 +104,16 @@ final class GlobalSearch
         $rows = AdmissionApplication::query()
             ->whereNotNull('submitted_at')
             ->where(function ($q) use ($like) {
-                self::whereAnyLower($q, ['first_name', 'last_name', 'middle_name', 'reference_code'], $like);
+                self::whereAnyLower($q, [
+                    'first_name', 'last_name', 'middle_name', 'reference_code',
+                    'lrn', 'guardian_email', 'guardian_name',
+                ], $like);
             })
             ->orderByDesc('submitted_at')
             ->limit(self::PER_GROUP + 1)
             ->get();
 
-        return self::group('Applications', 'review', 'solar:document-add-bold', $rows, fn (AdmissionApplication $a) => [
+        return self::group('Applicants', 'review', 'solar:document-add-bold', $rows, fn (AdmissionApplication $a) => [
             'id' => $a->id,
             'title' => $a->fullName(),
             'subtitle' => $a->reference_code ?: 'No reference code yet',
