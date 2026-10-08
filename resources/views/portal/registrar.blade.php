@@ -1776,6 +1776,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
              | actually decides.
              */
             secNew: { grade_level: '', strand: '', name: '', adviser_id: '', capacity: '' },
+            secAdviserOpen: false,
             secAdviserQuery: '',
             secServerErrors: {},
 
@@ -1787,9 +1788,31 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     grade_level: '', strand: '', name: '', adviser_id: '',
                     capacity: String(this.secForm.capacity_default),
                 };
+                this.secAdviserOpen = false;
                 this.secAdviserQuery = '';
                 this.secServerErrors = {};
                 this.secNewOpen = true;
+            },
+
+            toggleSecAdviserDropdown() {
+                this.secAdviserOpen = !this.secAdviserOpen;
+                this.secAdviserQuery = '';
+                if (this.secAdviserOpen) {
+                    this.$nextTick(() => {
+                        if (this.$refs.secAdviserSearch) this.$refs.secAdviserSearch.focus();
+                    });
+                }
+            },
+
+            selectSecAdviser(id) {
+                this.secNew.adviser_id = id;
+                this.secAdviserOpen = false;
+                this.secAdviserQuery = '';
+            },
+
+            get secAdviserSelectedLabel() {
+                const adviser = (this.adviserOptions || []).find(a => String(a.id) === String(this.secNew.adviser_id));
+                return adviser ? adviser.label : 'Unassigned';
             },
 
             // Senior High streams by strand; nothing else does. Driven by the
@@ -6231,25 +6254,33 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                  sections before it has settled who teaches them. --}}
                             <div>
                                 <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Class adviser</div>
-                                <input x-model="secAdviserQuery" placeholder="Search a teacher by name..." class="mb-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                 {{-- Teachers recorded as taking this grade come first and say
                                      so. Nobody is filtered out: schools reassign teachers
                                      mid-year and run cohorts where one adviser holds two
                                      levels, so the list makes the appropriate choice obvious
                                      rather than making the unusual one impossible. --}}
-                                <select x-model="secNew.adviser_id" size="5" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    <option value="">Unassigned</option>
-                                    <template x-for="a in secAdviserMatches" :key="a.id">
-                                        <option
-                                            :value="a.id"
-                                            :style="{ color: (secNew.grade_level && !a.suits) ? '#94a3b8' : '' }"
-                                            x-text="a.label
-                                                + (a.teaches_label ? '  ·  teaches ' + a.teaches_label : '  ·  grades not recorded')
-                                                + ((secNew.grade_level && !a.suits) ? '  —  outside this grade' : '')"
-                                        ></option>
-                                    </template>
-                                </select>
-                                <div x-show="!secAdviserMatches.length && secAdviserQuery.trim()" x-cloak class="mt-1.25 text-[10.5px] text-slate-400">No teacher matches “<span x-text="secAdviserQuery"></span>”.</div>
+                                <div class="relative" @click.outside="secAdviserOpen = false" @keydown.escape.window="secAdviserOpen = false">
+                                    <button type="button" @click="toggleSecAdviserDropdown()" :aria-expanded="secAdviserOpen" aria-haspopup="listbox" aria-label="Choose class adviser" class="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                        <span x-text="secAdviserSelectedLabel"></span>
+                                        <iconify-icon icon="solar:alt-arrow-down-linear" width="15" class="text-slate-400"></iconify-icon>
+                                    </button>
+                                    <div x-show="secAdviserOpen" x-cloak x-transition class="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                                        <div class="border-b border-slate-100 p-2 dark:border-slate-700">
+                                            <input x-ref="secAdviserSearch" x-model="secAdviserQuery" @keydown.escape.stop="secAdviserOpen = false" role="searchbox" aria-label="Search class advisers" placeholder="Search a teacher by name..." class="h-9 w-full rounded-md border border-slate-200 px-2.5 text-[12px] text-slate-700 outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                        </div>
+                                        <div role="listbox" aria-label="Class advisers" class="nsb max-h-48 overflow-y-auto p-1">
+                                            <button type="button" role="option" :aria-selected="!secNew.adviser_id" @click="selectSecAdviser('')" class="w-full rounded-md px-2.5 py-2 text-left text-[12.5px] text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">Unassigned</button>
+                                            <template x-for="a in secAdviserMatches" :key="a.id">
+                                                <button type="button" role="option" :aria-selected="String(secNew.adviser_id) === String(a.id)" @click="selectSecAdviser(String(a.id))" class="w-full rounded-md px-2.5 py-2 text-left text-[12.5px] text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">
+                                                    <span x-text="a.label
+                                                        + (a.teaches_label ? '  ·  teaches ' + a.teaches_label : '  ·  grades not recorded')
+                                                        + ((secNew.grade_level && !a.suits) ? '  —  outside this grade' : '')"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="!secAdviserMatches.length && secAdviserQuery.trim()" x-cloak class="px-2.5 py-2 text-[11px] text-slate-400">No teacher matches “<span x-text="secAdviserQuery"></span>”.</div>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div x-show="secNew.grade_level && secAdviserOffGradeCount" x-cloak class="mt-1.25 text-[10.5px] text-slate-400">
                                     <span x-text="secAdviserOffGradeCount"></span> teacher(s) below the line are not recorded for <span x-text="secNew.grade_level"></span>. They can still be assigned.
                                 </div>
