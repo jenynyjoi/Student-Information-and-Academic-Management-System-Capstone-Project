@@ -314,6 +314,70 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             .dark #registrar-portal .queue-filter-fade-right {
                 background: linear-gradient(to left, #0f172a, transparent);
             }
+
+            #registrar-portal .registrar-review-main {
+                min-height: 0;
+                padding: 0 !important;
+                overflow: hidden !important;
+            }
+
+            #registrar-portal .admission-review-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+                gap: 24px;
+                align-items: stretch;
+                padding: 24px;
+                height: calc(100vh - 64px);
+                box-sizing: border-box;
+            }
+
+            #registrar-portal .admission-review-card {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                min-height: 0;
+                height: 100%;
+                overflow: hidden;
+                border-radius: 16px;
+                border: 1px solid #e5e9f0;
+                background: #fff;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+            }
+
+            #registrar-portal .admission-review-detail-header {
+                height: 200px;
+                min-height: 200px;
+                box-sizing: border-box;
+                overflow-y: auto;
+            }
+
+            #registrar-portal .admission-review-detail-scroll {
+                min-width: 0;
+                min-height: 0;
+                flex: 1 1 auto;
+                overflow-y: auto;
+            }
+
+            .dark #registrar-portal .admission-review-card {
+                border-color: #1e293b;
+                background: #0f172a;
+            }
+
+            @media (max-width: 1023px) {
+                #registrar-portal .admission-review-grid {
+                    grid-template-columns: minmax(0, 1fr) !important;
+                    height: auto;
+                    min-height: calc(100vh - 64px);
+                }
+
+                #registrar-portal .admission-review-card {
+                    height: calc(100vh - 64px - 48px);
+                }
+
+                #registrar-portal .registrar-review-main {
+                    overflow-y: auto !important;
+                }
+            }
         </style>
     </x-slot:head>
 
@@ -789,6 +853,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             reviewGrade: 'All grade levels',
             reviewFilterIdx: 0,
             queueMoreOpen: false,
+            queueMoreMenuStyle: {},
             queueFilterOverflow: false,
             queueFilterResizeObserver: null,
             queueFilterMutationObserver: null,
@@ -840,6 +905,38 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 return this.queueFilters.slice(1)
                     .filter(f => !visible.has(f))
                     .reduce((total, f) => total + f.count, 0);
+            },
+            toggleQueueMore() {
+                this.queueMoreOpen = !this.queueMoreOpen;
+                if (this.queueMoreOpen) this.$nextTick(() => this.positionQueueMoreMenu());
+            },
+            positionQueueMoreMenu() {
+                const button = this.$refs.queueMoreButton;
+                const menu = this.$refs.queueMoreMenu;
+                if (!button || !menu) return;
+
+                const rect = button.getBoundingClientRect();
+                const viewportPadding = 12;
+                const menuWidth = Math.min(320, window.innerWidth - viewportPadding * 2);
+                const maxHeight = Math.min(360, window.innerHeight - viewportPadding * 2);
+                const menuHeight = Math.min(menu.scrollHeight, maxHeight);
+                const left = Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - menuWidth - viewportPadding));
+                let top = rect.bottom + 8;
+                if (top + menuHeight > window.innerHeight - viewportPadding) {
+                    top = rect.top - menuHeight - 8 >= viewportPadding
+                        ? rect.top - menuHeight - 8
+                        : Math.max(viewportPadding, window.innerHeight - menuHeight - viewportPadding);
+                }
+
+                this.queueMoreMenuStyle = {
+                    position: 'fixed',
+                    left: `${left}px`,
+                    top: `${top}px`,
+                    width: `${menuWidth}px`,
+                    minWidth: `${Math.min(280, menuWidth)}px`,
+                    maxHeight: `${maxHeight}px`,
+                    zIndex: 1000,
+                };
             },
             queueFilterStage(label) {
                 if (['Pending Review', 'Pending Review — Resubmission', 'For Resubmission'].includes(label)) return 'Review';
@@ -4229,7 +4326,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 </div>
             </header>
 
-            <main class="nsb flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
+            <main :class="activeTab === 'review' ? 'registrar-review-main' : ''" class="nsb flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="activeTab === 'dashboard'">
@@ -4804,10 +4901,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 </div>
 
                 {{-- ================= ADMISSION REVIEW ================= --}}
-                <div x-show="activeTab === 'review'" class="grid gap-5" :class="selected === null ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-[1fr_1fr]'" style="align-items:start">
+                <div x-show="activeTab === 'review'" class="admission-review-grid"
+                    :style="selected === null ? 'grid-template-columns:minmax(0,1fr)' : ''">
 
-                    <div class="overflow-visible rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                    <div class="admission-review-card">
+                        <div class="h-[200px] flex-none overflow-y-auto border-b border-slate-100 dark:border-slate-800">
+                        <div class="admission-review-card-header flex flex-wrap flex-none items-center justify-between gap-2.5 px-6 py-4">
                             <div class="flex items-center gap-2.5">
                                 <iconify-icon icon="solar:document-add-linear" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
                                 <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Application Queue</h3>
@@ -4820,7 +4919,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 <button @click="cheatsOpen = true" title="Keyboard shortcuts" class="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900">?</button>
                             </div>
                         </div>
-                        <div class="border-b border-slate-100 px-5 pt-3 pb-3 dark:border-slate-800">
+                        <div class="flex-none px-6 pt-3 pb-3">
                             <div class="flex flex-nowrap items-center gap-2.5">
                                 <div class="flex h-9 min-w-0 flex-1 items-center gap-1.75 rounded-lg border border-slate-200 px-2.75 dark:border-slate-700">
                                     <iconify-icon icon="solar:magnifer-linear" width="14" class="flex-none text-slate-400"></iconify-icon>
@@ -4873,16 +4972,20 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             class="absolute right-0 top-1/2 z-[2] flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-base leading-none text-slate-500 shadow-sm transition-colors hover:text-[#0B4A8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">›</button>
                                     </template>
                                 </div>
-                                <div class="relative z-[50] flex-none" @click.outside="queueMoreOpen = false" @keydown.escape.stop="queueMoreOpen = false">
-                                    <button type="button" @click="queueMoreOpen = !queueMoreOpen" :aria-expanded="queueMoreOpen"
+                                <div class="relative z-[50] flex-none"
+                                    @click.window="if (queueMoreOpen && (!$refs.queueMoreButton || !$refs.queueMoreButton.contains($event.target)) && (!$refs.queueMoreMenu || !$refs.queueMoreMenu.contains($event.target))) queueMoreOpen = false"
+                                    @keydown.escape.window="queueMoreOpen = false">
+                                    <button x-ref="queueMoreButton" type="button" @click="toggleQueueMore()" :aria-expanded="queueMoreOpen"
                                         class="h-8 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                                         More statuses
                                         <span x-show="queueHiddenCount > 0" x-cloak x-text="queueHiddenCount"
                                             class="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-500 dark:bg-slate-800 dark:text-slate-400"></span>
                                         <span aria-hidden="true">▾</span>
                                     </button>
-                                    <div x-show="queueMoreOpen" x-cloak x-transition
-                                        class="nsb absolute left-0 top-full z-[50] mt-2 max-h-[360px] min-w-[280px] max-w-[calc(100vw-3rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.16)] dark:border-slate-700 dark:bg-slate-900">
+                                    <template x-teleport="body">
+                                    <div x-ref="queueMoreMenu" x-show="queueMoreOpen" x-cloak x-transition
+                                        :style="queueMoreMenuStyle"
+                                        class="nsb fixed max-h-[360px] min-w-[280px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.16)] dark:border-slate-700 dark:bg-slate-900">
                                         <template x-for="group in queueFilterGroups" :key="group.label">
                                             <section class="border-t border-slate-100 pt-2 first:border-t-0 first:pt-0 dark:border-slate-800">
                                                 <h4 class="m-0 px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400" x-text="group.label"></h4>
@@ -4897,10 +5000,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </section>
                                         </template>
                                     </div>
+                                    </template>
                                 </div>
                             </div>
                         </div>
-                        <div class="nsb overflow-x-auto">
+                        </div>
+                        <div class="nsb min-h-0 flex-1 overflow-auto">
                             <table class="w-full min-w-165 border-collapse text-left text-[12.5px]">
                                 <thead>
                                     <tr class="border-b border-slate-100 dark:border-slate-800">
@@ -4955,9 +5060,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
                     {{-- ---------- Detail panel ---------- --}}
                     <template x-if="selected">
-                        <div :class="expandDetail ? 'fixed inset-3 sm:inset-6 z-[250] shadow-2xl' : ''" class="nsb flex flex-col overflow-hidden overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                            <div>
-                                <div class="relative flex items-start gap-3.5 border-b border-slate-100 p-5 dark:border-slate-800">
+                        <div :class="expandDetail ? 'fixed inset-3 sm:inset-6 z-[250] shadow-2xl' : ''" class="admission-review-card">
+                            <div class="admission-review-detail-scroll nsb">
+                                <div class="admission-review-detail-header relative flex flex-none items-start gap-3.5 border-b border-slate-100 p-5 dark:border-slate-800">
                                     <div class="absolute right-3.5 top-3.5 flex gap-1.5">
                                         <button @click="toggleExpandDetail()" :title="expandDetail ? 'Exit full screen' : 'View full screen'" class="flex h-6.5 w-6.5 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900">
                                             <iconify-icon :icon="expandDetail ? 'solar:quit-full-screen-linear' : 'solar:full-screen-linear'" width="14"></iconify-icon>
