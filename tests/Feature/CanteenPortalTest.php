@@ -467,7 +467,7 @@ class CanteenPortalTest extends TestCase
             ->get('/accounting')
             ->assertOk()
             ->assertSee(CanteenAdjustmentRequest::first()->reference, false)
-            ->assertSee('Marisol', false);
+            ->assertSee('CRUZ, MARISOL', false);
     }
 
     public function test_a_waiver_approval_requires_a_named_authority(): void

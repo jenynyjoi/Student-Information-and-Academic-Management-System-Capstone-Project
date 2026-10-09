@@ -845,16 +845,88 @@ class SettingsTest extends TestCase
             $learners = collect($payload['groups'])->firstWhere('label', 'Learners');
 
             $this->assertNotNull($learners, "no learner group for '{$term}'");
-            $this->assertSame('Santos, Bernadette', $learners['rows'][0]['title']);
+            $this->assertSame('SANTOS, BERNADETTE', $learners['rows'][0]['title']);
             $this->assertSame('Grade 8 — St. Agnes', $learners['rows'][0]['meta']);
             $this->assertSame('records', $learners['tab'], 'a learner hit points at Student Records');
         }
     }
 
+    public function test_the_search_finds_an_unenrolled_applicant_and_opens_the_application(): void
+    {
+        $application = AdmissionApplication::create([
+            'google_id' => 'global-search-unenrolled-applicant',
+            'google_email' => 'applicant@example.com',
+            'reference_code' => 'MMSC-SEARCH-002',
+            'academic_year' => '2026-2027',
+            'status' => AdmissionApplication::STATUS_SUBMITTED,
+            'review_status' => AdmissionApplication::REVIEW_PENDING,
+            'first_name' => 'Jim',
+            'middle_name' => 'Joy',
+            'last_name' => 'Orquiola',
+            'submitted_at' => now(),
+        ]);
+
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/search?q=jim')
+            ->assertOk()
+            ->json();
+
+        $applicants = collect($payload['groups'])->firstWhere('label', 'Applicants');
+        $this->assertNotNull($applicants);
+        $applicant = collect($applicants['rows'])->firstWhere('id', $application->id);
+        $this->assertNotNull($applicant);
+        $this->assertSame('JIM JOY ORQUIOLA', $applicant['title']);
+        $this->assertSame('MMSC-SEARCH-002', $applicant['subtitle']);
+        $this->assertSame('Pending Review', $applicant['meta']);
+        $this->assertSame('review', $applicants['tab']);
+        $this->assertSame('openApplicant', $applicant['action']);
+    }
+
+    public function test_the_search_opens_an_enrolled_applications_application_not_its_student_record(): void
+    {
+        $application = AdmissionApplication::create([
+            'google_id' => 'global-search-applicant',
+            'google_email' => 'applicant@example.com',
+            'reference_code' => 'MMSC-SEARCH-001',
+            'academic_year' => '2026-2027',
+            'status' => AdmissionApplication::STATUS_SUBMITTED,
+            'review_status' => AdmissionApplication::REVIEW_OFFICIALLY_ENROLLED,
+            'first_name' => 'Mikaela',
+            'last_name' => 'Rivera',
+            'lrn' => '123456789012',
+            'submitted_at' => now(),
+        ]);
+        $student = Student::create([
+            'admission_application_id' => $application->id,
+            'student_no' => '2026-00991',
+            'lrn' => '123456789012',
+            'first_name' => 'Mikaela',
+            'last_name' => 'Rivera',
+            'academic_year' => '2026-2027',
+            'grade_level' => 'Grade 1',
+            'enrollment_status' => Student::OFFICIALLY_ENROLLED,
+            'student_status' => Student::ACTIVE,
+        ]);
+
+        $payload = $this->actingAs($this->registrar())
+            ->getJson('/registrar/search?q=Rivera')
+            ->assertOk()
+            ->json();
+
+        $applicants = collect($payload['groups'])->firstWhere('label', 'Applicants');
+        $this->assertNotNull($applicants);
+        $convertedApplicant = collect($applicants['rows'])->firstWhere('subtitle', 'MMSC-SEARCH-001');
+        $this->assertNotNull($convertedApplicant);
+        $this->assertSame('MIKAELA RIVERA', $convertedApplicant['title']);
+        $this->assertSame($application->id, $convertedApplicant['id']);
+        $this->assertSame('review', $applicants['tab']);
+        $this->assertSame('openApplicant', $convertedApplicant['action']);
+    }
+
     public function test_the_search_is_scoped_to_the_active_school_year(): void
     {
         Student::create([
-            'student_no' => '2019-00001', 'first_name' => 'Older', 'last_name' => 'Alumnus',
+            'student_no' => '2019-00001', 'lrn' => '123456789013', 'first_name' => 'Older', 'last_name' => 'Alumnus',
             'academic_year' => '2019-2020', 'grade_level' => 'Grade 8',
             'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
         ]);
@@ -870,7 +942,7 @@ class SettingsTest extends TestCase
     public function test_a_search_wildcard_is_escaped_rather_than_matching_everything(): void
     {
         Student::create([
-            'student_no' => '2026-00001', 'first_name' => 'Juan', 'last_name' => 'Cruz',
+            'student_no' => '2026-00001', 'lrn' => '123456789014', 'first_name' => 'Juan', 'last_name' => 'Cruz',
             'academic_year' => '2026-2027', 'grade_level' => 'Grade 8',
             'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
         ]);

@@ -122,7 +122,7 @@ $navGroups = [
 
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
-                userMenuOpen: false, searchQuery: '', openDept: 'cashier', annFilter: 'All',
+                userMenuOpen: false, searchQuery: '', searchOpen: false, openDept: 'cashier', annFilter: 'All',
 
                 // Set true (e.g. per-student, once a real backend feeds this) to show the read-only
                 // archive banner and disable active features for alumni/withdrawn/transferred learners.
@@ -534,9 +534,20 @@ $navGroups = [
 
                 get announcements() { return (this._rec && this._rec.announcements) || []; },
                 get calendarStrip() { return (this._rec && this._rec.calendar) || []; },
+                get studentSearchResults() {
+                    const q = this.searchQuery.trim().toLowerCase();
+                    if (q.length < 2) return [];
+                    return [
+                        ...this.announcements.filter(n => [n.headline, n.excerpt, n.category_label].some(v => String(v || '').toLowerCase().includes(q))).map(n => ({ title: n.headline, detail: n.category_label + (n.posted_label ? ' · ' + n.posted_label : ''), kind: 'announcement' })),
+                        ...this.calendarStrip.filter(d => [d.label, d.range_label].some(v => String(v || '').toLowerCase().includes(q))).map(d => ({ title: d.label, detail: d.range_label || 'School calendar', kind: 'calendar' })),
+                    ].slice(0, 8);
+                },
+                openStudentSearchResult() { this.screen = 'announcements'; this.annFilter = 'All'; this.searchOpen = false; },
                 get filteredNotices() {
+                    const q = this.searchQuery.trim().toLowerCase();
                     return this.announcements
                         .filter(n => this.annFilter === 'All' || n.category === this.annFilter)
+                        .filter(n => q.length < 2 || [n.headline, n.excerpt, n.category_label].some(v => String(v || '').toLowerCase().includes(q)))
                         .map(n => ({
                             tag: n.category_label, title: n.headline, body: n.excerpt, date: n.posted_label,
                             pin: !!n.pinned, cardBorder: n.pinned ? '#fde68a' : '#e2e8f0',
@@ -687,9 +698,18 @@ $navGroups = [
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-3">
-                    <div class="relative hidden h-9.5 w-67.5 max-w-full flex-none sm:block">
+                    <div class="relative h-9.5 w-67.5 max-w-full flex-none" @click.outside="searchOpen = false" @keydown.escape.window="searchOpen = false">
                         <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
-                        <input x-model="searchQuery" placeholder="Search announcements, documents.." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
+                        <input x-model="searchQuery" @input="searchOpen = searchQuery.trim().length >= 2" @focus="searchOpen = searchQuery.trim().length >= 2" @keydown.enter.prevent="if (studentSearchResults.length) openStudentSearchResult()" placeholder="Search announcements and calendar" aria-label="Search announcements and calendar" class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
+                        <div x-show="searchOpen" x-cloak class="absolute left-0 right-0 top-11.5 z-[90] max-h-[60vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                            <template x-for="(result, index) in studentSearchResults" :key="result.kind + index">
+                                <button type="button" @click="openStudentSearchResult()" class="flex w-full flex-col rounded-lg border-none bg-transparent px-2.5 py-2 text-left hover:bg-[#eff6ff] dark:hover:bg-slate-700">
+                                    <span class="w-full truncate text-[12.5px] font-semibold text-slate-700 dark:text-slate-200" x-text="result.title"></span>
+                                    <span class="w-full truncate text-[11px] text-slate-400" x-text="result.detail"></span>
+                                </button>
+                            </template>
+                            <div x-show="!studentSearchResults.length" class="px-3 py-3 text-center text-[11.5px] text-slate-500 dark:text-slate-300">No matching announcement or calendar entry.</div>
+                        </div>
                     </div>
                     <div class="hidden h-9.5 items-center gap-2 rounded-lg border border-white/22 bg-white/10 px-3 sm:inline-flex">
                         <iconify-icon icon="solar:calendar-bold" width="15" class="flex-none text-blue-200"></iconify-icon>

@@ -14,7 +14,6 @@ class ResetPasswordNotification extends BaseResetPassword
             ->view('emails.reset-password', [
                 'url' => $this->resetUrl($notifiable),
                 'userName' => $notifiable->name,
-                'logoUrl' => asset('images/messiah-logo-email.png'),
             ]);
     }
 }

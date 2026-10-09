@@ -103,6 +103,7 @@ final class GlobalSearch
 
         $rows = AdmissionApplication::query()
             ->whereNotNull('submitted_at')
+            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'balik_aral'))
             ->where(function ($q) use ($like) {
                 self::whereAnyLower($q, [
                     'first_name', 'last_name', 'middle_name', 'reference_code',
@@ -115,7 +116,7 @@ final class GlobalSearch
 
         return self::group('Applicants', 'review', 'solar:document-add-bold', $rows, fn (AdmissionApplication $a) => [
             'id' => $a->id,
-            'title' => $a->fullName(),
+            'title' => StudentText::uppercase($a->full_name ?: ($a->google_name ?: 'Unnamed applicant')),
             'subtitle' => $a->reference_code ?: 'No reference code yet',
             'meta' => $a->reviewStatusLabel(),
             'action' => 'openApplicant',

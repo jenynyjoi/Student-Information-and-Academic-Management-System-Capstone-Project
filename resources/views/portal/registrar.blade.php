@@ -420,6 +420,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             searchOpen: false,
             searchBusy: false,
             searchResult: null,
+            searchError: false,
             searchTimer: null,
             searchSeq: 0,
             mobileSearchOpen: false,
@@ -427,8 +428,11 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             onSearchInput() {
                 clearTimeout(this.searchTimer);
                 const q = this.searchQuery.trim();
+                this.searchSeq++;
+                this.searchResult = null;
+                this.searchError = false;
 
-                if (q.length < 2) { this.searchResult = null; this.searchOpen = false; this.searchBusy = false; return; }
+                if (q.length < 2) { this.searchOpen = false; this.searchBusy = false; return; }
 
                 this.searchOpen = true;
                 this.searchBusy = true;
@@ -437,36 +441,42 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
             async runSearch() {
                 const q = this.searchQuery.trim();
-                if (q.length < 2) { this.searchBusy = false; return; }
+                if (q.length < 2) { this.searchResult = null; this.searchError = false; this.searchBusy = false; return; }
 
                 // Every request carries a sequence number and only the newest
                 // one is allowed to write. Without it a slow early request can
                 // land after a fast later one and repaint the panel with
                 // results for a query the Registrar has already typed past.
                 const seq = ++this.searchSeq;
+                this.searchError = false;
 
                 try {
                     const res = await fetch('{{ route('registrar.search') }}?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
-                    const data = res.ok ? await res.json() : null;
+                    if (!res.ok) throw new Error('Search request failed.');
+                    const data = await res.json();
                     if (seq !== this.searchSeq) return;
                     this.searchResult = data;
-                } catch (e) {
-                    if (seq === this.searchSeq) this.searchResult = null;
+                } catch {
+                    if (seq === this.searchSeq) {
+                        this.searchResult = null;
+                        this.searchError = true;
+                    }
                 } finally {
                     if (seq === this.searchSeq) this.searchBusy = false;
                 }
             },
 
             closeSearch() { this.searchOpen = false; this.mobileSearchOpen = false; },
-            clearSearch() { this.searchQuery = ''; this.searchResult = null; this.searchOpen = false; this.mobileSearchOpen = false; },
+            clearSearch() { clearTimeout(this.searchTimer); this.searchSeq++; this.searchQuery = ''; this.searchResult = null; this.searchError = false; this.searchBusy = false; this.searchOpen = false; this.mobileSearchOpen = false; },
 
             /* Go to the record. The tab's own data may not have been fetched
              * yet -- ensureTab is awaited so the screen has its rows before we
              * ask it to open one. */
             async gotoResult(group, row) {
                 this.closeSearch();
-                this.activeTab = group.tab;
-                await this.ensureTab(group.tab);
+                const destinationTab = row.tab || group.tab;
+                this.activeTab = destinationTab;
+                await this.ensureTab(destinationTab);
 
                 if (row.action === 'openRecord') { this.openRecord(row.id); return; }
                 if (row.action === 'openApplicant') { this.openApplicant(row.id); return; }
@@ -4147,7 +4157,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             x-ref="desktopSearchInput"
                             x-model="searchQuery"
                             @input="onSearchInput()"
-                            @focus="if (searchResult) searchOpen = true"
+                            @focus="if (searchResult || searchError) searchOpen = true"
                             @keydown.enter.prevent="clearTimeout(searchTimer); runSearch()"
                             placeholder="Search learners, applications, sections…"
                             class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-8 text-[12.5px] text-white placeholder:text-blue-200 outline-none"
@@ -4163,6 +4173,11 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
                                 </svg>
                                 Searching…
+                            </div>
+
+                            <div x-show="searchError" role="status" class="flex items-center justify-between gap-3 px-3 py-3 text-[12px] text-slate-500 dark:text-slate-300">
+                                <span>Search is unavailable right now.</span>
+                                <button @click="runSearch()" class="flex-none rounded-md px-2 py-1 font-semibold text-[#0d4c8f] hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700">Try again</button>
                             </div>
 
                             <template x-if="!searchBusy && searchResult && !searchResult.total">
@@ -4219,8 +4234,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 <iconify-icon icon="solar:close-circle-bold" width="15"></iconify-icon>
                             </button>
                         </div>
-                        <div x-show="searchResult || searchBusy" x-cloak class="mt-1.5 max-h-[65vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.28)] dark:border-slate-700 dark:bg-slate-800">
+                        <div x-show="searchResult || searchBusy || searchError" x-cloak class="mt-1.5 max-h-[65vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_44px_-10px_rgba(15,23,42,.28)] dark:border-slate-700 dark:bg-slate-800">
                             <div x-show="searchBusy" class="px-3 py-3 text-[12px] text-slate-500">Searching…</div>
+                            <div x-show="searchError" role="status" class="flex items-center justify-between gap-3 px-3 py-3 text-[12px] text-slate-500 dark:text-slate-300">
+                                <span>Search is unavailable right now.</span>
+                                <button @click="runSearch()" class="flex-none rounded-md px-2 py-1 font-semibold text-[#0d4c8f] hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700">Try again</button>
+                            </div>
                             <template x-if="!searchBusy && searchResult && !searchResult.total">
                                 <div class="px-3 py-4 text-center text-[12.5px] text-slate-500 dark:text-slate-300">Nothing found</div>
                             </template>

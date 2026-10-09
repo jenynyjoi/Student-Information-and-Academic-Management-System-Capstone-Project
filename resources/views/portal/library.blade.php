@@ -383,7 +383,7 @@ $navGroups = [
         }
     </script>
 
-    <div data-portal-theme x-data="libraryPortalData()" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div data-portal-theme x-data="libraryPortalData()" @portal-learner-search="drawerId = $event.detail.id" class="flex h-screen overflow-hidden bg-[#f8fafc] text-slate-800 dark:bg-slate-900 dark:text-slate-200">
         <form id="logout-form" method="POST" action="{{ route('logout') }}" class="hidden">@csrf</form>
 
         {{-- SIDEBAR BACKDROP (mobile only) --}}
@@ -461,10 +461,7 @@ $navGroups = [
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-3">
-                    <div class="relative hidden h-9.5 w-55 max-w-full flex-none sm:block">
-                        <iconify-icon icon="solar:magnifer-linear" width="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-blue-200"></iconify-icon>
-                        <input x-model="query" placeholder="Search learners, applications, sections..." class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-3 text-[12.5px] text-white placeholder:text-blue-200 outline-none">
-                    </div>
+                    <x-portal-learner-search :rows="$portal['learners']" />
                     <div class="relative hidden sm:block" x-data="{ schoolYearOpen: false }">
                         <button @click="schoolYearOpen = !schoolYearOpen" class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-white/25 bg-white/12 px-3">
                             <iconify-icon icon="solar:calendar-bold" width="15" class="text-white"></iconify-icon>

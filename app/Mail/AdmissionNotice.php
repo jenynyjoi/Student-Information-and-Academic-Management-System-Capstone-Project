@@ -80,7 +80,6 @@ class AdmissionNotice extends Mailable
                     'success' => '#15803D',
                     default => '#0D4C8F',
                 },
-                'logoUrl' => asset('images/messiah-logo-email.png'),
             ],
         );
     }

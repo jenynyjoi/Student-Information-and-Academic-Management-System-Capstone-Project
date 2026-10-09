@@ -216,42 +216,118 @@ textarea[x-model$=".address_province"]::placeholder {
     color: #e9d5ff !important;
 }
 
-.dark [data-portal-theme] [style*="220, 252, 231"] {
+.dark [data-portal-theme] [style*="background: rgb(220, 252, 231)"],
+.dark [data-portal-theme] [style*="background-color: rgb(220, 252, 231)"],
+.dark [data-portal-theme] [style*="background:#dcfce7"],
+.dark [data-portal-theme] [style*="background: #dcfce7"] {
     background-color: #064e3b !important;
 }
 
-.dark [data-portal-theme] [style*="254, 243, 199"] {
+.dark [data-portal-theme] [style*="background: rgb(204, 251, 241)"],
+.dark [data-portal-theme] [style*="background-color: rgb(204, 251, 241)"],
+.dark [data-portal-theme] [style*="background:#ccfbf1"],
+.dark [data-portal-theme] [style*="background: #ccfbf1"] {
+    background-color: #134e4a !important;
+}
+
+.dark [data-portal-theme] [style*="background: rgb(255, 237, 213)"],
+.dark [data-portal-theme] [style*="background-color: rgb(255, 237, 213)"],
+.dark [data-portal-theme] [style*="background:#ffedd5"],
+.dark [data-portal-theme] [style*="background: #ffedd5"],
+.dark [data-portal-theme] [style*="background: rgb(254, 249, 195)"],
+.dark [data-portal-theme] [style*="background-color: rgb(254, 249, 195)"],
+.dark [data-portal-theme] [style*="background:#fef9c3"],
+.dark [data-portal-theme] [style*="background: #fef9c3"] {
     background-color: #422006 !important;
 }
 
-.dark [data-portal-theme] [style*="254, 226, 226"] {
+.dark [data-portal-theme] [style*="background: rgb(237, 233, 254)"],
+.dark [data-portal-theme] [style*="background-color: rgb(237, 233, 254)"],
+.dark [data-portal-theme] [style*="background:#ede9fe"],
+.dark [data-portal-theme] [style*="background: #ede9fe"] {
+    background-color: #2e1065 !important;
+}
+
+.dark [data-portal-theme] [style*="background: rgb(254, 243, 199)"],
+.dark [data-portal-theme] [style*="background-color: rgb(254, 243, 199)"],
+.dark [data-portal-theme] [style*="background:#fef3c7"],
+.dark [data-portal-theme] [style*="background: #fef3c7"] {
+    background-color: #422006 !important;
+}
+
+.dark [data-portal-theme] [style*="background: rgb(254, 226, 226)"],
+.dark [data-portal-theme] [style*="background-color: rgb(254, 226, 226)"],
+.dark [data-portal-theme] [style*="background:#fee2e2"],
+.dark [data-portal-theme] [style*="background: #fee2e2"] {
     background-color: #450a0a !important;
 }
 
-.dark [data-portal-theme] [style*="239, 246, 255"] {
+.dark [data-portal-theme] [style*="background: rgb(239, 246, 255)"],
+.dark [data-portal-theme] [style*="background-color: rgb(239, 246, 255)"],
+.dark [data-portal-theme] [style*="background:#eff6ff"],
+.dark [data-portal-theme] [style*="background: #eff6ff"],
+.dark [data-portal-theme] [style*="background:#dbeafe"],
+.dark [data-portal-theme] [style*="background: #dbeafe"] {
     background-color: #172554 !important;
 }
 
-.dark [data-portal-theme] [style*="241, 245, 249"] {
+.dark [data-portal-theme] [style*="background: rgb(241, 245, 249)"],
+.dark [data-portal-theme] [style*="background-color: rgb(241, 245, 249)"],
+.dark [data-portal-theme] [style*="background:#f1f5f9"],
+.dark [data-portal-theme] [style*="background: #f1f5f9"] {
     background-color: #1e293b !important;
 }
 
-.dark [data-portal-theme] [style*="21, 128, 61"] {
+.dark [data-portal-theme] [style*="color: rgb(21, 128, 61)"],
+.dark [data-portal-theme] [style*="color:#15803d"],
+.dark [data-portal-theme] [style*="color: #15803d"] {
     color: #86efac !important;
 }
 
-.dark [data-portal-theme] [style*="161, 98, 7"] {
+.dark [data-portal-theme] [style*="color: rgb(15, 118, 110)"],
+.dark [data-portal-theme] [style*="color:#0f766e"],
+.dark [data-portal-theme] [style*="color: #0f766e"] {
+    color: #5eead4 !important;
+}
+
+.dark [data-portal-theme] [style*="color: rgb(194, 65, 12)"],
+.dark [data-portal-theme] [style*="color:#c2410c"],
+.dark [data-portal-theme] [style*="color: #c2410c"] {
+    color: #fdba74 !important;
+}
+
+.dark [data-portal-theme] [style*="color: rgb(161, 98, 7)"],
+.dark [data-portal-theme] [style*="color:#a16207"],
+.dark [data-portal-theme] [style*="color: #a16207"] {
     color: #fde68a !important;
 }
 
-.dark [data-portal-theme] [style*="185, 28, 28"] {
+.dark [data-portal-theme] [style*="color: rgb(185, 28, 28)"],
+.dark [data-portal-theme] [style*="color:#b91c1c"],
+.dark [data-portal-theme] [style*="color: #b91c1c"] {
     color: #fca5a5 !important;
 }
 
-.dark [data-portal-theme] [style*="13, 76, 143"] {
+.dark [data-portal-theme] [style*="color: rgb(13, 76, 143)"],
+.dark [data-portal-theme] [style*="color:#0d4c8f"],
+.dark [data-portal-theme] [style*="color: #0d4c8f"] {
     color: #bfdbfe !important;
 }
 
-.dark [data-portal-theme] [style*="71, 85, 105"] {
+.dark [data-portal-theme] [style*="color: rgb(109, 40, 217)"],
+.dark [data-portal-theme] [style*="color:#6d28d9"],
+.dark [data-portal-theme] [style*="color: #6d28d9"] {
+    color: #c4b5fd !important;
+}
+
+.dark [data-portal-theme] [style*="color: rgb(2, 132, 199)"],
+.dark [data-portal-theme] [style*="color:#0284c7"],
+.dark [data-portal-theme] [style*="color: #0284c7"] {
+    color: #7dd3fc !important;
+}
+
+.dark [data-portal-theme] [style*="color: rgb(71, 85, 105)"],
+.dark [data-portal-theme] [style*="color:#475569"],
+.dark [data-portal-theme] [style*="color: #475569"] {
     color: #cbd5e1 !important;
 }

@@ -69,6 +69,26 @@ class ReactivationTest extends TestCase
         $this->postJson('/returning-student/lookup', array_merge($payload, ['lrn' => '999999999999']))->assertStatus(429);
     }
 
+    public function test_registrar_dashboard_search_opens_a_reactivation_request_for_an_eligible_former_learner(): void
+    {
+        $student = $this->learner();
+        $registrar = $this->user();
+
+        $this->actingAs($registrar)
+            ->getJson('/registrar/reactivations/search?q=Ana')
+            ->assertOk()
+            ->assertJsonPath('rows.0.id', $student->id)
+            ->assertJsonPath('rows.0.name', 'SANTOS, ANA');
+
+        $response = $this->postJson('/registrar/records/students/'.$student->id.'/reactivate');
+
+        $response->assertOk()->assertJsonPath('request.status', ReactivationRequest::PENDING);
+        $this->assertDatabaseHas('reactivation_requests', [
+            'student_id' => $student->id,
+            'status' => ReactivationRequest::PENDING,
+        ]);
+    }
+
     public function test_transferred_out_open_candidate_open_withdrawal_and_completer_are_ineligible(): void
     {
         $transferred = $this->learner(['student_no' => '2022-00002', 'lrn' => '123456789013', 'student_status' => Student::TRANSFERRED_OUT]);
