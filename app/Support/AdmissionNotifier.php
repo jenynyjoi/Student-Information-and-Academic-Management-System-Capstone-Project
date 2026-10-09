@@ -118,6 +118,8 @@ final class AdmissionNotifier
 
     public static function onsiteVerified(AdmissionApplication $application): void
     {
+        $application->assertWalkInContactEmail();
+
         self::send($application, new AdmissionNotice(
             subjectLine: 'MMSC onsite verification complete — proceed to payment',
             heading: 'Documents verified — proceed to the cashier',
@@ -554,11 +556,15 @@ final class AdmissionNotifier
 
     private static function recipient(AdmissionApplication $application): ?string
     {
+        if ($application->is_walk_in) {
+            return $application->contactEmail();
+        }
+
         if ($application->filler_type === 'student') {
             return $application->google_email;
         }
 
-        return $application->guardian_email ?: $application->google_email;
+        return $application->contactEmail();
     }
 
     /**

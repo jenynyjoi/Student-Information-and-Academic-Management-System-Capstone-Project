@@ -456,6 +456,7 @@ class AdmissionReviewController extends Controller
 
     public function confirmOnsite(Request $request, AdmissionApplication $application): JsonResponse
     {
+        $application->assertWalkInContactEmail();
         $this->assertStatus($application, [AdmissionApplication::REVIEW_AWAITING_ONSITE]);
 
         $application->forceFill([
@@ -659,7 +660,7 @@ class AdmissionReviewController extends Controller
     {
         AuditLog::record(
             $action,
-            $application->reference_code.' — '.($application->full_name ?: $application->google_email),
+            $application->reference_code.' — '.($application->full_name ?: $application->contactEmail()),
             'admission',
             $severity
         );

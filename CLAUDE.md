@@ -57,7 +57,8 @@ php artisan migrate:fresh --seed
 # Supabase local CLI
   http://127.0.0.1:54323/project/default/editor/18855?schema=public
 
-Seeded users (see `database/seeders/DatabaseSeeder.php`) all use password `password`: `student@mmsc.edu.ph`, `parent@gmail.com`, `registrar@mmsc.edu.ph`, `admin@mmsc.edu.ph`, `superadmin@mmsc.edu.ph`, `adviser@mmsc.edu.ph`, `accounting@mmsc.edu.ph`, `canteen@mmsc.edu.ph`, `guidance@mmsc.edu.ph`, `library@mmsc.edu.ph`, `principal@mmsc.edu.ph` (School Head). A few more `User` rows (`msy@mmsc.edu.ph` and others) have `role => null` — no login, but they still appear in the Admin Portal's account roster via `staff_title`.
+Seeded users (see `database/seeders/DatabaseSeeder.php`) all use password `password`: `student@mmsc.edu.ph`, `
+`, `registrar@mmsc.edu.ph`, `admin@mmsc.edu.ph`, `superadmin@mmsc.edu.ph`, `adviser@mmsc.edu.ph`, `accounting@mmsc.edu.ph`, `canteen@mmsc.edu.ph`, `guidance@mmsc.edu.ph`, `library@mmsc.edu.ph`, `principal@mmsc.edu.ph` (School Head). A few more `User` rows (`msy@mmsc.edu.ph` and others) have `role => null` — no login, but they still appear in the Admin Portal's account roster via `staff_title`.
 
 **DB connectivity**: `DB_CONNECTION=pgsql` against Supabase. This machine cannot reach IPv6-only direct hosts (`db.<ref>.supabase.co`) — `.env` must point at the Supabase **session pooler** host instead, or `migrate`/`serve` will fail with an "Unknown host" error that looks like a config problem but is a network-layer one.
 

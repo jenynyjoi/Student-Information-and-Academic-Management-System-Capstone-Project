@@ -213,7 +213,7 @@ class AdmissionPaymentController extends Controller
     {
         AuditLog::record(
             $action,
-            $application->reference_code.' — '.($application->full_name ?: $application->google_email),
+            $application->reference_code.' — '.($application->full_name ?: $application->contactEmail()),
             'admission',
             $severity
         );

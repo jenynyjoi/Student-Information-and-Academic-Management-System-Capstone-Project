@@ -6,9 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Walk-in intake: an application the Registrar fills in at the counter for a
- * family with no Google account tied to it. Purely additive — `google_id`/
- * `google_email` stay NOT NULL and get a synthetic, unique value instead, so
- * nothing that assumes they're set anywhere else in the system breaks.
+ * family with no Google account tied to it. `google_id` remains a synthetic,
+ * unique internal identity; `google_email` is made nullable by a later migration.
  */
 return new class extends Migration
 {

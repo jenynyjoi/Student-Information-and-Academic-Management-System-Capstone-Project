@@ -131,6 +131,11 @@ return [
     ],
 
     'admission' => [
+        'email_dns_validation' => (bool) env(
+            'MMSC_EMAIL_DNS_VALIDATION',
+            ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+        ),
+
         'documents' => [
             // Collected from transferees. Add e.g. 'shs:new' only if MMSC
             // decides to ask incoming Grade 11 learners for it too.

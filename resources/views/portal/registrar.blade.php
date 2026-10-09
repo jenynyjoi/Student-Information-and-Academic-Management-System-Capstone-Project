@@ -1090,8 +1090,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         errors.push(this.wiIsTransferee ? 'Enter the school last attended.' : 'Enter the school graduated from.');
                     }
                     if (this.wiForm.applicant_type && !this.wiForm.school_year_completed) errors.push('Select the last school year.');
-                    if (this.wiForm.school_year_completed === 'Other' && !String(this.wiForm.school_year_completed_other || '').trim()) {
-                        errors.push('Enter the school year completed.');
+                    if (this.wiForm.school_year_completed === 'Other' && this.wiSchoolYearOtherInvalid) {
+                        errors.push(this.wiSchoolYearOtherError);
                     }
                     if (this.wiForm.applicant_type && !this.wiForm.prev_school_type) errors.push('Select the school type.');
                     if (this.wiIsTransferee && !this.wiForm.last_grade_completed) errors.push('Select the last grade/level completed.');
@@ -1126,7 +1126,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     if (!this.wiForm.no_middle_name && !String(this.wiForm.middle_name || '').trim()) {
                         errors.push('Enter a middle name, or select No middle name.');
                     }
-                    if (this.wiForm.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email)) {
+                    if (this.wiForm.guardian_email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email) || /@mmsc\.local$/i.test(this.wiForm.guardian_email))) {
                         errors.push('Enter a valid guardian email address.');
                     }
                     const mobile = String(this.wiForm.guardian_mobile || '').replace(/\D/g, '');
@@ -1150,7 +1150,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 const value = String(this.wiForm[field] || '').trim();
                 if (field === 'lrn') return !!this.wiLrnError;
                 if (field === 'school_year_completed_other') {
-                    return this.wiForm.school_year_completed === 'Other' && !value;
+                    return this.wiForm.school_year_completed === 'Other' && this.wiSchoolYearOtherInvalid;
                 }
                 if (this.wiStep === 0) {
                     const invalid = {
@@ -1181,12 +1181,23 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         address_province: !String(this.wiForm.address_province || '').trim(),
                         guardian_name: !String(this.wiForm.guardian_name || '').trim(),
                         guardian_relation: !this.wiForm.guardian_relation,
-                        guardian_email: !this.wiForm.guardian_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email),
+                        guardian_email: !this.wiForm.guardian_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.wiForm.guardian_email) || /@mmsc\.local$/i.test(this.wiForm.guardian_email),
                         guardian_mobile: String(this.wiForm.guardian_mobile || '').replace(/\D/g, '').length !== 11,
                     };
                     return !!invalid[field];
                 }
                 return false;
+            },
+            get wiSchoolYearOtherInvalid() {
+                const value = String(this.wiForm.school_year_completed_other || '').trim().replace(/[–—]/g, '-');
+                const match = value.match(/^SY (\d{4})-(\d{4})$/);
+                return !match || Number(match[2]) !== Number(match[1]) + 1;
+            },
+            get wiSchoolYearOtherError() {
+                return this.wiErrors.school_year_completed_other?.[0]
+                    || (this.wiSchoolYearOtherInvalid
+                        ? 'Use the format SY 0000-0000, for example SY 2025-2026.'
+                        : '');
             },
             get wiLastGradeOptions() { return this.wiOptions.lastGradesByLevel?.[this.wiForm.grade_level] || []; },
             get wiStrandOptions() { return this.wiOptions.shsStrands?.[this.wiForm.shs_track] || []; },
@@ -5453,8 +5464,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </label>
                                             <label x-show="wiForm.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'Specify Last School Year Attended *' : 'Specify School Year Completed *'"></span>
-                                                <input type="text" maxlength="30" placeholder="Enter the school year" x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" aria-describedby="walk-in-school-year-other-error" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                <span id="walk-in-school-year-other-error" data-form-error x-show="wiFieldInvalid('school_year_completed_other')" class="mt-1 min-h-5 text-[13px] leading-5 text-red-600 dark:text-red-400">Enter the school year completed.</span>
+                                                <input type="text" maxlength="30" placeholder="SY 0000-0000" pattern="SY [0-9]{4}[-–—][0-9]{4}" title="Use the format SY 0000-0000, for example SY 2025-2026." x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" aria-describedby="walk-in-school-year-other-error" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <span id="walk-in-school-year-other-error" data-form-error x-show="wiFieldInvalid('school_year_completed_other')" class="mt-1 min-h-5 text-[13px] leading-5 text-red-600 dark:text-red-400" x-text="wiSchoolYearOtherError"></span>
                                             </label>
                                             <label class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'School Last Attended *' : 'School Graduated From *'"></span>

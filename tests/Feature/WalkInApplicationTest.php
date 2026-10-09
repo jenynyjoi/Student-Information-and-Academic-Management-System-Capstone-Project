@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\AdmissionNotice;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -48,7 +49,7 @@ class WalkInApplicationTest extends TestCase
             'applicant_type' => 'new',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
-            'school_year_completed' => 'SY 2025–2026',
+            'school_year_completed' => 'SY 2025-2026',
             'lrn' => '123456789012',
             'voucher_status' => 'no',
         ];
@@ -126,8 +127,54 @@ class WalkInApplicationTest extends TestCase
         $this->assertNotNull($row->walked_in_at);
         $this->assertSame(AdmissionApplication::STATUS_DRAFT, $row->status);
         $this->assertStringStartsWith('walkin-', $row->google_id);
-        $this->assertStringStartsWith('walkin+', $row->google_email);
+        $this->assertNull($row->google_email);
         $this->assertSame('draft', $application['status']);
+    }
+
+    public function test_walk_in_school_year_options_follow_the_active_school_year(): void
+    {
+        SchoolYear::create([
+            'academic_year' => '2026-2027',
+            'status' => SchoolYear::ACTIVE,
+        ]);
+
+        $this->actingAs($this->registrar())
+            ->postJson('/registrar/applications/walk-in')
+            ->assertOk()
+            ->assertJsonPath('options.schoolYears.0', 'SY 2025-2026')
+            ->assertJsonPath('options.schoolYears.5', 'Other');
+    }
+
+    public function test_walk_in_submission_rejects_a_missing_guardian_email_server_side(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->fullyPreparedWalkIn($registrar);
+        $application->forceFill(['guardian_email' => null])->save();
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/walk-in/submit", ['consent' => true])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('guardian_email');
+
+        $this->assertSame(AdmissionApplication::STATUS_DRAFT, $application->fresh()->status);
+        Mail::assertNothingSent();
+    }
+
+    public function test_walk_in_submission_rejects_the_internal_placeholder_email_domain(): void
+    {
+        Mail::fake();
+        $registrar = $this->registrar();
+        $application = $this->fullyPreparedWalkIn($registrar);
+        $application->forceFill(['guardian_email' => 'parent@MMSC.LOCAL'])->save();
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$application->id}/walk-in/submit", ['consent' => true])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('guardian_email');
+
+        $this->assertSame(AdmissionApplication::STATUS_DRAFT, $application->fresh()->status);
+        Mail::assertNothingSent();
     }
 
     public function test_walk_in_supports_an_other_school_year_with_a_description(): void
@@ -143,9 +190,24 @@ class WalkInApplicationTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('application.fields.school_year_completed', 'Other')
-            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018–2019');
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018-2019');
 
-        $this->assertSame('SY 2018–2019', AdmissionApplication::findOrFail($id)->school_year_completed_other);
+        $this->assertSame('SY 2018-2019', AdmissionApplication::findOrFail($id)->school_year_completed_other);
+    }
+
+    public function test_walk_in_rejects_an_invalid_custom_school_year(): void
+    {
+        $registrar = $this->registrar();
+        [$id] = $this->startWalkIn($registrar);
+
+        $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$id}/walk-in/step", [
+                ...$this->programStep(),
+                'school_year_completed' => 'Other',
+                'school_year_completed_other' => 'SY 2025-2027',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('school_year_completed_other');
     }
 
     public function test_online_and_walk_in_program_steps_share_lrn_and_grade_band_validation(): void
@@ -158,7 +220,7 @@ class WalkInApplicationTest extends TestCase
             'applicant_type' => 'transferee',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
-            'school_year_completed' => 'SY 2025–2026',
+            'school_year_completed' => 'SY 2025-2026',
             'last_grade_completed' => 'Grade 6',
             'lrn' => '123456789012',
         ];
@@ -303,7 +365,7 @@ class WalkInApplicationTest extends TestCase
         $response->assertJsonPath('review_row.review_status', AdmissionApplication::REVIEW_AWAITING_PAYMENT);
         $response->assertJsonPath('review_row.is_walk_in', true);
 
-        Mail::assertSent(AdmissionNotice::class);
+        Mail::assertSent(AdmissionNotice::class, fn (AdmissionNotice $mail) => $mail->hasTo('marites.cruz@gmail.com'));
     }
 
     public function test_destroy_removes_an_unsubmitted_draft_but_not_a_submitted_one(): void
@@ -365,12 +427,15 @@ class WalkInApplicationTest extends TestCase
 
         $fresh = $application->fresh();
         $student = User::find($fresh->student_user_id);
+        $parent = User::find($fresh->parent_user_id);
 
-        // Juan "Dela" Cruz -> lastname + firstname + middle initial, run on, no dots.
-        $this->assertSame('cruzjuand@mmsc.edu.ph', $student->email);
+        // Institutional username is the run-on surname + first name handle.
+        $this->assertSame('cruzjuan@mmsc.edu.ph', $student->email);
+        $this->assertSame('marites.cruz@gmail.com', $parent->email);
 
         Mail::assertSent(AdmissionNotice::class, function (AdmissionNotice $mail) use ($fresh) {
             return $mail->referenceCode === $fresh->reference_code
+                && $mail->hasTo('marites.cruz@gmail.com')
                 && array_key_exists('Student Portal — username', $mail->details)
                 && array_key_exists('Student Portal — temporary password', $mail->details);
         });

@@ -45,7 +45,7 @@ class WalkInApplicationController extends Controller
     {
         $application = AdmissionApplication::create([
             'google_id' => 'walkin-'.Str::uuid(),
-            'google_email' => 'walkin+'.Str::uuid().'@mmsc.local',
+            'google_email' => null,
             'is_walk_in' => true,
             'walked_in_by' => $request->user()->id,
             'walked_in_at' => now(),
@@ -77,7 +77,7 @@ class WalkInApplicationController extends Controller
 
         $data = match ($step) {
             0 => AdmissionApplicationController::validateProgramStep($request, $application),
-            1 => AdmissionApplicationController::validatePersonalStep($request),
+            1 => AdmissionApplicationController::validatePersonalStep($request, $application),
             default => [],
         };
 
@@ -142,6 +142,7 @@ class WalkInApplicationController extends Controller
         }
 
         AdmissionApplicationController::validateForSubmission($application);
+        $application->assertWalkInContactEmail();
 
         DB::transaction(function () use ($application, $request) {
             $submittedAt = now();

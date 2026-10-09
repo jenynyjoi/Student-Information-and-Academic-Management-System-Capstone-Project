@@ -64,7 +64,7 @@ class AdmissionReviewTest extends TestCase
             'lrn' => '123456789012',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
-            'school_year_completed' => 'SY 2025–2026',
+            'school_year_completed' => 'SY 2025-2026',
         ])->assertOk();
 
         $this->withSession($this->identity())->postJson('/apply-now/step', [
@@ -112,7 +112,7 @@ class AdmissionReviewTest extends TestCase
             'lrn' => '123456789012',
             'prev_school_name' => 'Molino Elementary School',
             'prev_school_type' => 'Public',
-            'school_year_completed' => 'SY 2025–2026',
+            'school_year_completed' => 'SY 2025-2026',
             'voucher_status' => 'yes',
             'voucher_type' => 'PEAC ESC Grantee',
         ])->assertOk();

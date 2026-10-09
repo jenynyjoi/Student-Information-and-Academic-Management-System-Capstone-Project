@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\AdmissionAssessor;
 use App\Support\Lrn;
 use App\Support\OnsiteScheduler;
+use App\Support\SchoolCalendar;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,9 +13,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdmissionApplication extends Model
 {
+    public const PLACEHOLDER_EMAIL_DOMAIN = 'mmsc.local';
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_SUBMITTED = 'submitted';
@@ -231,6 +235,26 @@ class AdmissionApplication extends Model
         $this->attributes['lrn'] = Lrn::normalize($value);
     }
 
+    public function getSchoolYearCompletedAttribute(?string $value): ?string
+    {
+        return self::normalizeSchoolYearLabel($value);
+    }
+
+    public function setSchoolYearCompletedAttribute(?string $value): void
+    {
+        $this->attributes['school_year_completed'] = self::normalizeSchoolYearLabel($value);
+    }
+
+    public function getSchoolYearCompletedOtherAttribute(?string $value): ?string
+    {
+        return self::normalizeSchoolYearLabel($value);
+    }
+
+    public function setSchoolYearCompletedOtherAttribute(?string $value): void
+    {
+        $this->attributes['school_year_completed_other'] = self::normalizeSchoolYearLabel($value);
+    }
+
     protected function casts(): array
     {
         return [
@@ -265,6 +289,9 @@ class AdmissionApplication extends Model
      */
     public static function formOptions(): array
     {
+        preg_match('/^(\d{4})-\d{4}$/', SchoolCalendar::activeAcademicYear(), $matches);
+        $activeStartYear = (int) ($matches[1] ?? 0);
+
         return [
             'gradeLevels' => self::GRADE_LEVELS,
             'shsTracks' => self::SHS_TRACKS,
@@ -280,10 +307,32 @@ class AdmissionApplication extends Model
             'religions' => ['Roman Catholic', 'Christian / Born Again', 'Iglesia ni Cristo', 'Islam'],
             'motherTongues' => ['Tagalog', 'English', 'Cebuano / Bisaya', 'Ilocano', 'Hiligaynon', 'Bicolano', 'Waray', 'Kapampangan', 'Pangasinan'],
             'schoolYears' => collect(range(1, 5))
-                ->map(fn (int $i) => sprintf('SY %d–%d', now()->year - $i - 1, now()->year - $i))
+                ->map(fn (int $yearsAgo) => sprintf(
+                    'SY %d-%d',
+                    $activeStartYear - $yearsAgo,
+                    $activeStartYear - $yearsAgo + 1,
+                ))
                 ->push('Other')
                 ->all(),
         ];
+    }
+
+    public static function normalizeSchoolYearLabel(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return preg_replace('/\s*[-–—]\s*/u', '-', trim($value)) ?? trim($value);
+    }
+
+    public static function isSchoolYearLabel(mixed $value): bool
+    {
+        if (! is_string($value) || ! preg_match('/^SY (\d{4})-(\d{4})$/', $value, $matches)) {
+            return false;
+        }
+
+        return (int) $matches[2] === (int) $matches[1] + 1;
     }
 
     /**
@@ -680,6 +729,45 @@ class AdmissionApplication extends Model
     public function enrollsTemporarily(): bool
     {
         return $this->outstandingToFollow()->isNotEmpty();
+    }
+
+    /**
+     * The contact address used for family-facing notices and Parent Portal
+     * credentials. A walk-in never has a Google address to fall back to.
+     */
+    public function contactEmail(): ?string
+    {
+        if ($this->is_walk_in) {
+            return filled($this->guardian_email) ? $this->guardian_email : null;
+        }
+
+        return $this->guardian_email ?: $this->google_email;
+    }
+
+    public static function isPlaceholderEmail(?string $email): bool
+    {
+        return filled($email)
+            && str_ends_with(strtolower(trim($email)), '@'.self::PLACEHOLDER_EMAIL_DOMAIN);
+    }
+
+    /** Guard every walk-in boundary that can notify or create a parent login. */
+    public function assertWalkInContactEmail(): void
+    {
+        if (! $this->is_walk_in) {
+            return;
+        }
+
+        if (blank($this->guardian_email)) {
+            throw ValidationException::withMessages([
+                'guardian_email' => 'Enter the guardian\'s email address before continuing.',
+            ]);
+        }
+
+        if (self::isPlaceholderEmail($this->guardian_email)) {
+            throw ValidationException::withMessages([
+                'guardian_email' => 'Use a real guardian email address, not an internal placeholder address.',
+            ]);
+        }
     }
 
     /**

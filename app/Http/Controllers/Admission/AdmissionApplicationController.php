@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Admission;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admission\AdmissionAddressStepRequest;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
-use App\Http\Requests\Admission\AdmissionAddressStepRequest;
 use App\Support\AdmissionSession;
 use App\Support\Lrn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -157,6 +158,14 @@ class AdmissionApplicationController extends Controller
      */
     public static function validateProgramStep(Request $request, ?AdmissionApplication $application = null): array
     {
+        if ($request->input('school_year_completed') === 'Other') {
+            $request->merge([
+                'school_year_completed_other' => AdmissionApplication::normalizeSchoolYearLabel(
+                    $request->input('school_year_completed_other')
+                ),
+            ]);
+        }
+
         $lastGradeRule = ['nullable', 'string', 'max:30'];
         if ($request->input('applicant_type') === 'transferee') {
             $gradeRanges = [
@@ -183,7 +192,7 @@ class AdmissionApplicationController extends Controller
             'last_grade_completed' => $lastGradeRule,
             'school_year_completed' => ['nullable', 'string', 'max:30'],
             'school_year_completed_other' => ['nullable', 'string', 'max:30'],
-            'lrn' => ['required', 'digits:12'],
+            'lrn' => ['nullable', 'digits:12'],
             'transfer_reason' => ['nullable', 'string', 'max:60'],
             'voucher_status' => ['nullable', Rule::in(['no', 'yes'])],
             'voucher_type' => ['nullable', Rule::in(array_keys(AdmissionApplication::VOUCHER_TYPES))],
@@ -192,8 +201,17 @@ class AdmissionApplicationController extends Controller
             'lrn.digits' => 'The LRN must contain exactly 12 digits and numbers only.',
         ]);
 
-        if (Lrn::taken($validated['lrn'], applicationId: $application?->id)) {
+        if (filled($validated['lrn'] ?? null)
+            && Lrn::taken($validated['lrn'], applicationId: $application?->id)) {
             throw ValidationException::withMessages(['lrn' => Lrn::message($validated['lrn'])]);
+        }
+
+        if (($validated['school_year_completed'] ?? null) === 'Other'
+            && filled($validated['school_year_completed_other'] ?? null)
+            && ! AdmissionApplication::isSchoolYearLabel($validated['school_year_completed_other'])) {
+            throw ValidationException::withMessages([
+                'school_year_completed_other' => 'Use the format SY 0000-0000, for example SY 2025-2026.',
+            ]);
         }
 
         if (($validated['school_year_completed'] ?? null) !== 'Other') {
@@ -245,7 +263,7 @@ class AdmissionApplicationController extends Controller
      *
      * @return array<string, mixed>
      */
-    public static function validatePersonalStep(Request $request): array
+    public static function validatePersonalStep(Request $request, ?AdmissionApplication $application = null): array
     {
         foreach (['address_street', 'address_barangay', 'address_city', 'address_province', 'address_zip', 'telephone_no'] as $field) {
             if (is_string($request->input($field))) {
@@ -293,11 +311,12 @@ class AdmissionApplicationController extends Controller
 
             'guardian_name' => ['nullable', 'string', 'max:120'],
             'guardian_relation' => ['nullable', Rule::in(['Mother', 'Father', 'Grandparent', 'Sibling', 'Legal Guardian', 'Other'])],
-            'guardian_email' => ['nullable', 'email', 'max:255'],
+            'guardian_email' => self::guardianEmailRules((bool) $application?->is_walk_in),
             'guardian_mobile' => ['nullable', 'string', 'max:20'],
         ], [
             'date_of_birth.date' => 'Enter a valid date of birth.',
             'date_of_birth.before' => 'Date of birth must be before today.',
+            'guardian_email.required' => 'Enter the guardian\'s email address.',
             'guardian_email.email' => 'Enter a valid guardian email address.',
         ]);
 
@@ -593,6 +612,8 @@ class AdmissionApplicationController extends Controller
      */
     public static function validateForSubmission(AdmissionApplication $application): void
     {
+        $application->assertWalkInContactEmail();
+
         $errors = array_merge(
             self::programStepErrors($application),
             self::personalStepErrors($application),
@@ -660,8 +681,14 @@ class AdmissionApplicationController extends Controller
             ]);
         }
 
-        if ($application->school_year_completed === 'Other' && blank($application->school_year_completed_other)) {
-            $errors['school_year_completed_other'] = 'Enter the school year completed.';
+        if ($application->school_year_completed === 'Other') {
+            if (blank($application->school_year_completed_other)) {
+                $errors['school_year_completed_other'] = 'Enter the school year completed.';
+            } elseif (! AdmissionApplication::isSchoolYearLabel(
+                AdmissionApplication::normalizeSchoolYearLabel($application->school_year_completed_other)
+            )) {
+                $errors['school_year_completed_other'] = 'Use the format SY 0000-0000, for example SY 2025-2026.';
+            }
         }
 
         if ($application->applicant_type === 'transferee') {
@@ -707,8 +734,25 @@ class AdmissionApplicationController extends Controller
             'address_province' => 'Enter a province or region.',
             'guardian_name' => 'Enter the guardian\'s full name.',
             'guardian_relation' => 'Select the guardian\'s relationship to the student.',
-            'guardian_email' => 'Enter the guardian\'s email address.',
         ]);
+
+        if ($application->is_walk_in && blank($application->guardian_email)) {
+            $errors['guardian_email'] = 'Enter the guardian\'s email address.';
+        }
+
+        if (filled($application->guardian_email)) {
+            $emailErrors = Validator::make(
+                ['guardian_email' => $application->guardian_email],
+                ['guardian_email' => self::guardianEmailRules((bool) $application->is_walk_in)],
+                [
+                    'guardian_email.email' => 'Enter a valid guardian email address.',
+                ],
+            )->errors()->messages();
+
+            if (isset($emailErrors['guardian_email'])) {
+                $errors['guardian_email'] = $emailErrors['guardian_email'][0];
+            }
+        }
 
         if (! $application->no_middle_name && blank($application->middle_name)) {
             $errors['middle_name'] = 'Enter a middle name, or tick "No middle name".';
@@ -732,6 +776,33 @@ class AdmissionApplicationController extends Controller
         }
 
         return $errors;
+    }
+
+    /**
+     * Guardian addresses must be syntactically real and may never use the
+     * application's internal placeholder domain. DNS is configurable because
+     * it is unsuitable for local/offline validation.
+     *
+     * @return array<int, mixed>
+     */
+    private static function guardianEmailRules(bool $required): array
+    {
+        $emailRules = ['rfc'];
+
+        if (config('mmsc.admission.email_dns_validation', false)) {
+            $emailRules[] = 'dns';
+        }
+
+        return [
+            $required ? 'required' : 'nullable',
+            'email:'.implode(',', $emailRules),
+            'max:255',
+            function (string $attribute, mixed $value, \Closure $fail): void {
+                if (AdmissionApplication::isPlaceholderEmail(is_string($value) ? $value : null)) {
+                    $fail('Use a real email address, not an internal placeholder address.');
+                }
+            },
+        ];
     }
 
     /**
@@ -869,7 +940,7 @@ class AdmissionApplicationController extends Controller
 
                 'guardian_name' => $application->guardian_name,
                 'guardian_relation' => $application->guardian_relation,
-                'guardian_email' => $application->guardian_email ?? $application->google_email,
+                'guardian_email' => $application->contactEmail(),
                 'guardian_mobile' => $application->guardian_mobile,
             ],
 

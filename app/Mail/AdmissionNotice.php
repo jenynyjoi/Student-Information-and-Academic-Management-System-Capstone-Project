@@ -80,19 +80,8 @@ class AdmissionNotice extends Mailable
                     'success' => '#15803D',
                     default => '#0D4C8F',
                 },
-                'logoPath' => $this->logoPath(),
+                'logoUrl' => asset('images/messiah-logo-email.png'),
             ],
         );
-    }
-
-    /**
-     * Return the local image path so the email view can embed it as a CID
-     * resource, which email clients support more reliably than data URIs.
-     */
-    private function logoPath(): ?string
-    {
-        $path = public_path('images/messiah-logo-email.png');
-
-        return is_file($path) ? $path : null;
     }
 }

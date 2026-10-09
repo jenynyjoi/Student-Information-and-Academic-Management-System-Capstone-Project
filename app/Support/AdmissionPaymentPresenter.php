@@ -31,7 +31,7 @@ final class AdmissionPaymentPresenter
             'type' => $application->source === 'balik_aral' ? 'Returning' : (AdmissionApplication::APPLICANT_TYPES[$application->applicant_type] ?? '—'),
             'is_returning' => $application->source === 'balik_aral',
             'guardian' => StudentText::uppercase($application->guardian_name),
-            'guardian_email' => $application->guardian_email ?: $application->google_email,
+            'guardian_email' => $application->contactEmail(),
 
             'review_status' => $application->review_status,
             'status_label' => $application->reviewStatusLabel(),

@@ -134,8 +134,8 @@ class TrackingController extends Controller
         $updated = $updated->fresh('documents');
         AuditLog::record(
             'Applicant rescheduled onsite verification from '.$previousDate.' to '.$date->format('F j, Y')
-                .' — '.$updated->reference_code.' — '.($updated->full_name ?: $updated->google_email),
-            $updated->reference_code.' — '.($updated->full_name ?: $updated->google_email),
+                .' — '.$updated->reference_code.' — '.($updated->full_name ?: $updated->contactEmail()),
+            $updated->reference_code.' — '.($updated->full_name ?: $updated->contactEmail()),
             'admission',
             'info',
         );

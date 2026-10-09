@@ -12,9 +12,7 @@
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(13,76,143,.12);">
 <tr>
 <td style="background:#0D4C8F;padding:26px 32px;text-align:center;">
-@if ($logoPath)
-<img src="{{ $message->embed($logoPath) }}" width="44" height="44" alt="MMSC" style="display:block;margin:0 auto 10px;border-radius:8px;">
-@endif
+<img src="{{ $logoUrl }}" width="64" height="64" alt="My Messiah School of Cavite" style="display:block;margin:0 auto 10px;">
 <div style="font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;color:#ffffff;">My Messiah School of Cavite</div>
 <div style="font-size:11px;font-weight:600;letter-spacing:.04em;color:#bcd3ea;margin-top:2px;">ONLINE ADMISSION &bull; OFFICE OF THE REGISTRAR</div>
 </td>

@@ -88,9 +88,11 @@ final class AdmissionReviewPresenter
             'shows_lifecycle' => in_array($application->review_status, AdmissionApplication::EXPIRABLE_REVIEW_STATUSES, true),
 
             'guardian_name' => StudentText::uppercase($application->guardian_name),
-            'guardian_email' => $application->guardian_email ?: $application->google_email,
-            'guardian_line' => trim(($application->guardian_name ? StudentText::uppercase($application->guardian_name).' — ' : '')
-                .($application->guardian_email ?: $application->google_email)),
+            'guardian_email' => $application->contactEmail(),
+            'guardian_line' => collect([
+                $application->guardian_name ? StudentText::uppercase($application->guardian_name) : null,
+                $application->contactEmail(),
+            ])->filter()->implode(' — '),
 
             'fields' => self::fields($application),
             'documents' => $documents->all(),
@@ -373,7 +375,7 @@ final class AdmissionReviewPresenter
             ['label' => $isTransferee ? 'School last attended' : 'School graduated from', 'value' => $application->prev_school_name],
             ['label' => 'Guardian', 'value' => $application->guardian_name],
             ['label' => 'Contact', 'value' => self::mobile($application->guardian_mobile)],
-            ['label' => 'Email on file', 'value' => $application->guardian_email ?: $application->google_email],
+            ['label' => 'Email on file', 'value' => $application->contactEmail()],
             ['label' => 'Address', 'value' => collect([
                 $application->address_street, $application->address_barangay,
                 $application->address_city, $application->address_province,

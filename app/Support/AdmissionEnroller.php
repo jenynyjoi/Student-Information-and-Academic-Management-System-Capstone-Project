@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Turns an approved application into an enrolled learner.
@@ -67,6 +68,8 @@ final class AdmissionEnroller
      */
     public static function enroll(AdmissionApplication $application, string $enrollmentStatus): array
     {
+        $application->assertWalkInContactEmail();
+
         $student = self::upsertStudent($application, $enrollmentStatus);
 
         $credentials = self::issuePortalAccounts($application, $student);
@@ -115,7 +118,7 @@ final class AdmissionEnroller
             'guardian_name' => $application->guardian_name,
             'guardian_relation' => $application->guardian_relation,
             'guardian_mobile' => $application->guardian_mobile,
-            'guardian_email' => $application->guardian_email ?: $application->google_email,
+            'guardian_email' => $application->contactEmail(),
             'address_street' => $application->address_street,
             'address_barangay' => $application->address_barangay,
             'address_city' => $application->address_city,
@@ -337,9 +340,15 @@ final class AdmissionEnroller
             return null;
         }
 
-        $email = $application->guardian_email ?: $application->google_email;
+        $email = $application->contactEmail();
 
         if (blank($email)) {
+            if ($application->is_walk_in) {
+                throw ValidationException::withMessages([
+                    'guardian_email' => 'Enter the guardian\'s email address before creating the Parent Portal account.',
+                ]);
+            }
+
             return null;
         }
 

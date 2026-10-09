@@ -37,7 +37,7 @@ final class AdmissionTracker
             'name' => StudentText::uppercase($application->full_name ?: ($application->google_name ?: 'Applicant')),
             'grade_label' => self::gradeLabel($application),
             'submitted' => $application->submitted_at?->format('M j, Y'),
-            'email' => $application->guardian_email ?: $application->google_email,
+            'email' => $application->contactEmail(),
 
             'status' => $status,
             'status_label' => $application->reviewStatusLabel(),

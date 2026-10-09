@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
 use App\Models\DocumentRequirement;
+use App\Models\SchoolYear;
+use App\Support\EApplicationSheet;
 use App\Support\PdfRenderer;
 use App\Support\SchoolCalendar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,6 +17,8 @@ use Tests\TestCase;
 class AdmissionApplicationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private static int $lrnSequence = 100000000000;
 
     /** @return array<string, mixed> */
     private function identity(): array
@@ -54,6 +58,43 @@ class AdmissionApplicationTest extends TestCase
         $this->assertSame(['Grade 11', 'Grade 12'], $options['shs']);
     }
 
+    public function test_school_year_options_follow_the_active_school_year(): void
+    {
+        SchoolYear::create([
+            'academic_year' => '2026-2027',
+            'status' => SchoolYear::ACTIVE,
+        ]);
+
+        $this->assertSame([
+            'SY 2025-2026',
+            'SY 2024-2025',
+            'SY 2023-2024',
+            'SY 2022-2023',
+            'SY 2021-2022',
+            'Other',
+        ], AdmissionApplication::formOptions()['schoolYears']);
+
+        SchoolYear::query()->update(['status' => SchoolYear::CLOSED]);
+        SchoolYear::create([
+            'academic_year' => '2027-2028',
+            'status' => SchoolYear::ACTIVE,
+        ]);
+
+        $this->assertSame('SY 2026-2027', AdmissionApplication::formOptions()['schoolYears'][0]);
+        SchoolCalendar::forget();
+    }
+
+    public function test_existing_school_year_values_are_normalized_to_the_new_format(): void
+    {
+        $application = new AdmissionApplication([
+            'school_year_completed' => 'SY 2025–2026',
+            'school_year_completed_other' => 'SY 2018–2019',
+        ]);
+
+        $this->assertSame('SY 2025-2026', $application->school_year_completed);
+        $this->assertSame('SY 2018-2019', $application->school_year_completed_other);
+    }
+
     public function test_personal_dropdown_options_are_shared_with_walk_in_intake(): void
     {
         $options = AdmissionApplication::formOptions();
@@ -80,11 +121,11 @@ class AdmissionApplicationTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('application.fields.school_year_completed', 'Other')
-            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018–2019');
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2018-2019');
 
         $application = AdmissionApplication::sole();
-        $this->assertSame('SY 2018–2019', $application->school_year_completed_other);
-        $this->assertSame('SY 2018–2019', \App\Support\EApplicationSheet::fields($application)['last_school_year_completed']);
+        $this->assertSame('SY 2018-2019', $application->school_year_completed_other);
+        $this->assertSame('SY 2018-2019', EApplicationSheet::fields($application)['last_school_year_completed']);
     }
 
     public function test_other_school_year_requires_a_value_before_advancing(): void
@@ -108,6 +149,24 @@ class AdmissionApplicationTest extends TestCase
         $this->assertSame(0, AdmissionApplication::sole()->current_step);
     }
 
+    public function test_other_school_year_must_use_the_school_year_format(): void
+    {
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/step', [
+                'step' => 0,
+                'target_step' => 1,
+                'grade_level' => 'jhs',
+                'applicant_type' => 'new',
+                'prev_school_name' => 'Community Learning Center',
+                'prev_school_type' => 'Private',
+                'school_year_completed' => 'Other',
+                'school_year_completed_other' => '2025-2027',
+                'lrn' => '123456789012',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('school_year_completed_other');
+    }
+
     public function test_transferee_other_school_year_is_used_as_the_year_attended_on_the_application_sheet(): void
     {
         $this->withSession($this->identity())
@@ -125,10 +184,10 @@ class AdmissionApplicationTest extends TestCase
                 'voucher_status' => 'no',
             ])
             ->assertOk()
-            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2017–2018');
+            ->assertJsonPath('application.fields.school_year_completed_other', 'SY 2017-2018');
 
         $application = AdmissionApplication::sole();
-        $this->assertSame('SY 2017–2018', \App\Support\EApplicationSheet::fields($application)['last_school_year_attended']);
+        $this->assertSame('SY 2017-2018', EApplicationSheet::fields($application)['last_school_year_attended']);
     }
 
     public function test_saving_the_program_step_creates_a_draft(): void
@@ -393,7 +452,8 @@ class AdmissionApplicationTest extends TestCase
             'applicant_type' => 'new',
             'prev_school_name' => 'Little Learners Academy',
             'prev_school_type' => 'Private',
-            'school_year_completed' => 'SY 2024–2025',
+            'school_year_completed' => 'SY 2024-2025',
+            'lrn' => '123456789012',
         ])->assertOk();
 
         // Step 2 is still empty, so the applicant cannot reach the documents.
@@ -413,7 +473,8 @@ class AdmissionApplicationTest extends TestCase
             'applicant_type' => 'new',
             'prev_school_name' => 'Little Learners Academy',
             'prev_school_type' => 'Private',
-            'school_year_completed' => 'SY 2024–2025',
+            'school_year_completed' => 'SY 2024-2025',
+            'lrn' => '123456789012',
         ])->assertOk();
 
         $this->withSession($this->identity())
@@ -723,6 +784,30 @@ class AdmissionApplicationTest extends TestCase
         $this->assertSame('Juan Dela Cruz', $application->full_name);
     }
 
+    public function test_online_google_applicant_can_submit_without_a_guardian_email(): void
+    {
+        Storage::fake('local');
+
+        $this->completeDraft();
+        AdmissionApplication::sole()->forceFill(['guardian_email' => null])->save();
+
+        $this->withSession($this->identity())
+            ->postJson('/apply-now/submit', ['consent' => true])
+            ->assertOk()
+            ->assertJsonPath('application.status', 'submitted');
+
+        $this->assertNull(AdmissionApplication::sole()->guardian_email);
+    }
+
+    public function test_online_applicant_cannot_use_an_internal_placeholder_guardian_email(): void
+    {
+        $this->withSession($this->identity())->postJson('/apply-now/step', [
+            'step' => 1,
+            'guardian_email' => 'parent@MMSC.LOCAL',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('guardian_email');
+    }
+
     public function test_a_submitted_application_can_no_longer_be_edited(): void
     {
         Storage::fake('local');
@@ -877,7 +962,8 @@ class AdmissionApplicationTest extends TestCase
             'applicant_type' => 'new',
             'prev_school_name' => 'Little Learners Academy',
             'prev_school_type' => 'Private',
-            'school_year_completed' => 'SY 2024–2025',
+            'school_year_completed' => 'SY 2024-2025',
+            'lrn' => (string) ++self::$lrnSequence,
         ])->assertOk();
 
         $this->withSession($session)->postJson('/apply-now/step', [

@@ -140,6 +140,17 @@
                 // ---- computed ----
                 init() { this.syncPublicJhsVoucher() },
                 get schoolYearOptions() { return this.options.schoolYears },
+                get schoolYearOtherInvalid() {
+                    const value = String(this.f.school_year_completed_other || '').trim().replace(/[–—]/g, '-');
+                    const match = value.match(/^SY (\d{4})-(\d{4})$/);
+                    return !match || Number(match[2]) !== Number(match[1]) + 1;
+                },
+                get schoolYearOtherError() {
+                    return this.errors.school_year_completed_other?.[0]
+                        || (this.schoolYearOtherInvalid
+                            ? 'Use the format SY 0000-0000, for example SY 2025-2026.'
+                            : '');
+                },
                 get lastGradeOptions() { return this.options.lastGradesByLevel[this.f.grade_level] || [] },
                 get gradeLabels() { return this.options.gradeLevels },
                 get trackLabels() { return this.options.shsTracks },
@@ -179,8 +190,8 @@
                         errors.push(this.isTransferee ? 'Enter the school last attended.' : 'Enter the school graduated from.');
                     }
                     if (this.f.applicant_type && !this.f.school_year_completed) errors.push('Select the last school year.');
-                    if (this.f.school_year_completed === 'Other' && !String(this.f.school_year_completed_other || '').trim()) {
-                        errors.push('Enter the school year completed.');
+                    if (this.f.school_year_completed === 'Other' && this.schoolYearOtherInvalid) {
+                        errors.push(this.schoolYearOtherError);
                     }
                     if (this.f.applicant_type && !this.f.prev_school_type) errors.push('Select the school type.');
                     if (this.isTransferee && !this.f.last_grade_completed) errors.push('Select the last grade/level completed.');
@@ -439,7 +450,7 @@
                     const value = String(this.f[field] || '').trim();
                     if (field === 'lrn') return !!this.lrnError;
                     if (field === 'school_year_completed_other') {
-                        return this.f.school_year_completed === 'Other' && !value;
+                        return this.f.school_year_completed === 'Other' && this.schoolYearOtherInvalid;
                     }
                     if (this.step === 0) {
                         const invalid = {
@@ -599,7 +610,7 @@
                     const messages = {
                         grade_level: 'Select a program level.', applicant_type: 'Select an applicant type.',
                         prev_school_name: this.isTransferee ? 'Enter the school last attended.' : 'Enter the school graduated from.',
-                        school_year_completed: 'Select the last school year.', school_year_completed_other: 'Enter the school year completed.',
+                        school_year_completed: 'Select the last school year.', school_year_completed_other: this.schoolYearOtherError,
                         prev_school_type: 'Select the school type.', last_grade_completed: 'Select the last grade/level completed.',
                         shs_track: 'Select an SHS track.', shs_strand: 'Select an SHS strand.', voucher_type: 'Select a voucher type.',
                         lrn: this.lrnError, first_name: 'Enter the first name.', middle_name: 'Enter a middle name or tick "No middle name".',
@@ -1008,7 +1019,7 @@
 
                                 <div x-show="f.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.5">
                                     <label class="text-xs font-semibold text-[#334153]"><span x-text="isTransferee ? 'Specify Last School Year Attended' : 'Specify School Year Completed'"></span> <span class="text-[#d64545]">*</span></label>
-                                    <input type="text" maxlength="30" placeholder="Enter the school year" x-model="f.school_year_completed_other" :required="f.school_year_completed === 'Other'" :aria-invalid="fieldInvalid('school_year_completed_other')" aria-describedby="school-year-completed-other-error" :class="fieldInvalid('school_year_completed_other') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
+                                    <input type="text" maxlength="30" placeholder="SY 0000-0000" pattern="SY [0-9]{4}[-–—][0-9]{4}" title="Use the format SY 0000-0000, for example SY 2025-2026." x-model="f.school_year_completed_other" :required="f.school_year_completed === 'Other'" :aria-invalid="fieldInvalid('school_year_completed_other')" aria-describedby="school-year-completed-other-error" :class="fieldInvalid('school_year_completed_other') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     <x-form-error name="school_year_completed_other" expression="fieldInvalid('school_year_completed_other')" text="clientFieldMessage('school_year_completed_other')" />
                                 </div>
 
