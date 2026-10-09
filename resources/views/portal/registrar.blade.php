@@ -296,6 +296,24 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             .dark #registrar-portal [class~="bg-[#fffbeb]"][class~="text-[#a16207]"] {
                 color: #fcd34d !important;
             }
+
+            #registrar-portal .queue-filter-scroll {
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+                scroll-snap-type: x mandatory;
+            }
+
+            #registrar-portal .queue-filter-scroll::-webkit-scrollbar {
+                display: none;
+            }
+
+            .dark #registrar-portal .queue-filter-fade-left {
+                background: linear-gradient(to right, #0f172a, transparent);
+            }
+
+            .dark #registrar-portal .queue-filter-fade-right {
+                background: linear-gradient(to left, #0f172a, transparent);
+            }
         </style>
     </x-slot:head>
 
@@ -770,6 +788,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             reviewQuery: '',
             reviewGrade: 'All grade levels',
             reviewFilterIdx: 0,
+            queueMoreOpen: false,
+            queueFilterOverflow: false,
+            queueFilterResizeObserver: null,
+            queueFilterMutationObserver: null,
             selectedId: null,
             busy: false,
             expandDetail: false,
@@ -778,6 +800,95 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
             get selected() { return this.apps.find(a => a.id === this.selectedId) || null; },
             get activeFilter() { return this.queueFilters[this.reviewFilterIdx] || this.queueFilters[0]; },
+            get queueMainFilters() {
+                const popular = this.queueFilters.slice(1)
+                    .filter(f => f.count > 0)
+                    .slice()
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 3);
+                const visible = new Set(popular);
+                const active = this.activeFilter;
+                if (active && active.status !== null && !visible.has(active)) visible.add(active);
+                return this.queueFilters.slice(1)
+                    .filter(f => visible.has(f))
+                    .sort((a, b) => {
+                        if ((a.count > 0) !== (b.count > 0)) return a.count > 0 ? -1 : 1;
+                        return this.queueFilters.indexOf(a) - this.queueFilters.indexOf(b);
+                    });
+            },
+            get queueFilterGroups() {
+                const groups = [
+                    { label: 'Review', filters: [] },
+                    { label: 'Onsite/Payment', filters: [] },
+                    { label: 'Enrolled', filters: [] },
+                    { label: 'Closed', filters: [] },
+                ];
+                const visible = new Set(this.queueMainFilters);
+                this.queueFilters.slice(1).forEach(f => {
+                    if (visible.has(f)) return;
+                    const group = groups.find(g => g.label === this.queueFilterStage(f.label));
+                    if (group) group.filters.push(f);
+                });
+                groups.forEach(g => g.filters.sort((a, b) => {
+                    if ((a.count > 0) !== (b.count > 0)) return a.count > 0 ? -1 : 1;
+                    return this.queueFilters.indexOf(a) - this.queueFilters.indexOf(b);
+                }));
+                return groups.filter(g => g.filters.length);
+            },
+            get queueHiddenCount() {
+                const visible = new Set(this.queueMainFilters);
+                return this.queueFilters.slice(1)
+                    .filter(f => !visible.has(f))
+                    .reduce((total, f) => total + f.count, 0);
+            },
+            queueFilterStage(label) {
+                if (['Pending Review', 'Pending Review — Resubmission', 'For Resubmission'].includes(label)) return 'Review';
+                if (['Approved – Awaiting Onsite', 'Awaiting Payment', 'Payment Cleared'].includes(label)) return 'Onsite/Payment';
+                if (['Temporarily Enrolled', 'Officially Enrolled'].includes(label)) return 'Enrolled';
+                return 'Closed';
+            },
+            queueFilterDivider(filter, index) {
+                return index > 0 && this.queueFilterStage(this.queueMainFilters[index - 1].label) !== this.queueFilterStage(filter.label);
+            },
+            setReviewFilter(index) {
+                this.reviewFilterIdx = index;
+                this.queueMoreOpen = false;
+                this.$nextTick(() => {
+                    const scroller = this.$refs.queueFilterScroller;
+                    const active = scroller && scroller.querySelector('.queue-filter-active');
+                    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+                });
+            },
+            measureQueueFilterOverflow() {
+                const scroller = this.$refs.queueFilterScroller;
+                this.queueFilterOverflow = !!scroller && scroller.scrollWidth > scroller.clientWidth;
+            },
+            initQueueFilterScroller() {
+                this.$nextTick(() => {
+                    const scroller = this.$refs.queueFilterScroller;
+                    if (!scroller) return;
+
+                    this.measureQueueFilterOverflow();
+                    if (typeof ResizeObserver !== 'undefined') {
+                        this.queueFilterResizeObserver = new ResizeObserver(() => this.measureQueueFilterOverflow());
+                        this.queueFilterResizeObserver.observe(scroller);
+                        Array.from(scroller.children).forEach(child => this.queueFilterResizeObserver.observe(child));
+                    }
+                    if (typeof MutationObserver !== 'undefined') {
+                        this.queueFilterMutationObserver = new MutationObserver(() => {
+                            if (this.queueFilterResizeObserver) {
+                                Array.from(scroller.children).forEach(child => this.queueFilterResizeObserver.observe(child));
+                            }
+                            this.measureQueueFilterOverflow();
+                        });
+                        this.queueFilterMutationObserver.observe(scroller, { childList: true, subtree: true, characterData: true });
+                    }
+                });
+            },
+            scrollQueueFilters(direction) {
+                const scroller = this.$refs.queueFilterScroller;
+                if (scroller) scroller.scrollBy({ left: direction * 180, behavior: 'smooth' });
+            },
 
             get filteredApps() {
                 const q = this.reviewQuery.trim().toLowerCase();
@@ -4695,7 +4806,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 {{-- ================= ADMISSION REVIEW ================= --}}
                 <div x-show="activeTab === 'review'" class="grid gap-5" :class="selected === null ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-[1fr_1fr]'" style="align-items:start">
 
-                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                    <div class="overflow-visible rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                             <div class="flex items-center gap-2.5">
                                 <iconify-icon icon="solar:document-add-linear" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
@@ -4709,28 +4820,85 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 <button @click="cheatsOpen = true" title="Keyboard shortcuts" class="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900">?</button>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-                            <div class="flex flex-1 items-center gap-1.75 rounded-lg border border-slate-200 px-2.75 py-1.75 dark:border-slate-700" style="min-width:180px">
-                                <iconify-icon icon="solar:magnifer-linear" width="14" class="flex-none text-slate-400"></iconify-icon>
-                                <input x-model="reviewQuery" placeholder="Search name or reference code" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-300">
+                        <div class="border-b border-slate-100 px-5 pt-3 pb-3 dark:border-slate-800">
+                            <div class="flex flex-nowrap items-center gap-2.5">
+                                <div class="flex h-9 min-w-0 flex-1 items-center gap-1.75 rounded-lg border border-slate-200 px-2.75 dark:border-slate-700">
+                                    <iconify-icon icon="solar:magnifer-linear" width="14" class="flex-none text-slate-400"></iconify-icon>
+                                    <input x-model="reviewQuery" placeholder="Search name or reference code" class="w-full border-none bg-transparent text-xs text-slate-700 outline-none dark:text-slate-300">
+                                </div>
+                                <select x-model="reviewGrade" class="h-9 max-w-[45%] flex-none rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                    @foreach ($gradeOptions as $g)
+                                        <option value="{{ $g }}">{{ $g }}</option>
+                                    @endforeach
+                                </select>
                             </div>
-                            <select x-model="reviewGrade" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.75 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                                @foreach ($gradeOptions as $g)
-                                    <option value="{{ $g }}">{{ $g }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        {{-- Every workflow state gets a chip. "Pending Review —
-                             Resubmission" filters on the secondary flag rather than
-                             on a status of its own. --}}
-                        <div class="flex flex-wrap gap-1.75 border-b border-slate-100 px-5 pb-3 dark:border-slate-800">
-                            <template x-for="(f, fi) in queueFilters" :key="f.label">
-                                <button @click="reviewFilterIdx = fi"
-                                    :class="reviewFilterIdx === fi ? 'bg-[#0d4c8f] text-white border-[#0d4c8f]' : 'bg-white text-slate-500 border-slate-200 dark:bg-slate-900'"
-                                    class="rounded-full border px-3 py-1.5 text-[11.5px] font-medium">
-                                    <span x-text="f.label"></span> &middot; <span x-text="f.count"></span>
-                                </button>
-                            </template>
+                            <div class="relative z-10 mt-4 flex min-w-0 items-center gap-2 overflow-visible">
+                                <div class="relative min-w-0 flex-none" style="width:max-content;max-width:calc(100% - 11rem)">
+                                    <div x-ref="queueFilterScroller" x-init="initQueueFilterScroller()" @resize.window="measureQueueFilterOverflow()"
+                                        :class="queueFilterOverflow ? 'px-8' : 'px-0'"
+                                        class="queue-filter-scroll nsb flex items-center gap-2 overflow-x-auto py-1">
+                                        <button @click="setReviewFilter(0)"
+                                            :class="[reviewFilterIdx === 0 ? 'queue-filter-active border-[#0B4A8F] bg-[#0B4A8F] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300', queueFilters[0].count === 0 ? 'opacity-50' : '']"
+                                            class="h-8 flex-none snap-start whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] focus-visible:ring-offset-2"
+                                            :aria-pressed="reviewFilterIdx === 0">
+                                            <span>All</span>
+                                            <span :class="reviewFilterIdx === 0 ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'"
+                                                class="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+                                                x-text="queueFilters[0].count"></span>
+                                        </button>
+                                        <span class="h-5 w-px flex-none bg-slate-200 dark:bg-slate-700"></span>
+                                        <template x-for="(f, fi) in queueMainFilters" :key="f.label">
+                                            <div class="flex h-8 flex-none items-center gap-2">
+                                                <span x-show="queueFilterDivider(f, fi)" class="mx-0.5 h-5 w-px flex-none bg-slate-200 dark:bg-slate-700"></span>
+                                                <button @click="setReviewFilter(queueFilters.indexOf(f))"
+                                                    :class="[reviewFilterIdx === queueFilters.indexOf(f) ? 'queue-filter-active border-[#0B4A8F] bg-[#0B4A8F] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300', f.count === 0 ? 'opacity-50' : '']"
+                                                    class="h-8 flex-none snap-start whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] focus-visible:ring-offset-2"
+                                                    :aria-pressed="reviewFilterIdx === queueFilters.indexOf(f)">
+                                                    <span x-text="f.label"></span>
+                                                    <span :class="reviewFilterIdx === queueFilters.indexOf(f) ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'"
+                                                        class="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+                                                        x-text="f.count"></span>
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <span x-show="queueFilterOverflow" x-cloak class="queue-filter-fade-left pointer-events-none absolute inset-y-0 left-7 z-[1] w-5 bg-gradient-to-r from-white to-transparent dark:from-slate-900"></span>
+                                    <span x-show="queueFilterOverflow" x-cloak class="queue-filter-fade-right pointer-events-none absolute inset-y-0 right-7 z-[1] w-5 bg-gradient-to-l from-white to-transparent dark:from-slate-900"></span>
+                                    <template x-if="queueFilterOverflow">
+                                        <button type="button" @click="scrollQueueFilters(-1)" aria-label="Scroll status filters left"
+                                            class="absolute left-0 top-1/2 z-[2] flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-base leading-none text-slate-500 shadow-sm transition-colors hover:text-[#0B4A8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">‹</button>
+                                    </template>
+                                    <template x-if="queueFilterOverflow">
+                                        <button type="button" @click="scrollQueueFilters(1)" aria-label="Scroll status filters right"
+                                            class="absolute right-0 top-1/2 z-[2] flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-base leading-none text-slate-500 shadow-sm transition-colors hover:text-[#0B4A8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">›</button>
+                                    </template>
+                                </div>
+                                <div class="relative z-[50] flex-none" @click.outside="queueMoreOpen = false" @keydown.escape.stop="queueMoreOpen = false">
+                                    <button type="button" @click="queueMoreOpen = !queueMoreOpen" :aria-expanded="queueMoreOpen"
+                                        class="h-8 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4A8F] focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                        More statuses
+                                        <span x-show="queueHiddenCount > 0" x-cloak x-text="queueHiddenCount"
+                                            class="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-500 dark:bg-slate-800 dark:text-slate-400"></span>
+                                        <span aria-hidden="true">▾</span>
+                                    </button>
+                                    <div x-show="queueMoreOpen" x-cloak x-transition
+                                        class="nsb absolute left-0 top-full z-[50] mt-2 max-h-[360px] min-w-[280px] max-w-[calc(100vw-3rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.16)] dark:border-slate-700 dark:bg-slate-900">
+                                        <template x-for="group in queueFilterGroups" :key="group.label">
+                                            <section class="border-t border-slate-100 pt-2 first:border-t-0 first:pt-0 dark:border-slate-800">
+                                                <h4 class="m-0 px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400" x-text="group.label"></h4>
+                                                <template x-for="f in group.filters" :key="f.label">
+                                                    <button type="button" @click="setReviewFilter(queueFilters.indexOf(f))"
+                                                        :class="[reviewFilterIdx === queueFilters.indexOf(f) ? 'bg-[#eff6ff] text-[#0B4A8F] dark:bg-slate-800 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800', f.count === 0 ? 'opacity-50' : '']"
+                                                        class="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B4A8F]">
+                                                        <span class="whitespace-nowrap" x-text="f.label"></span>
+                                                        <span class="inline-flex min-w-6 flex-none items-center justify-center rounded-full bg-slate-100 px-1.5 py-1 text-[10px] leading-none text-slate-500 dark:bg-slate-800 dark:text-slate-400" x-text="f.count"></span>
+                                                    </button>
+                                                </template>
+                                            </section>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="nsb overflow-x-auto">
                             <table class="w-full min-w-165 border-collapse text-left text-[12.5px]">
