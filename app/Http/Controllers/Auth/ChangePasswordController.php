@@ -41,9 +41,15 @@ class ChangePasswordController extends Controller
             // Same rules as the reset form, and the same live checklist beside
             // the field — one password policy, stated identically wherever a
             // password is set.
-            'password' => ['required', 'confirmed', 'min:8', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
+            'password' => ['required', 'min:8', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
+            'password_confirmation' => ['required', 'same:password'],
         ], [
-            'password.regex' => 'Your new password needs at least one capital letter and one number.',
+            'current_password.required' => 'Temporary Password is required.',
+            'password.required' => 'New Password is required.',
+            'password.min' => 'New Password must be at least 8 characters.',
+            'password.regex' => 'New Password must include an uppercase letter and a number.',
+            'password_confirmation.required' => 'Confirm New Password is required.',
+            'password_confirmation.same' => 'Password confirmation does not match.',
         ]);
 
         if (! Hash::check($request->string('current_password'), $user->password)) {

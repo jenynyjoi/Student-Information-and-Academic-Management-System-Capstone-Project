@@ -25,6 +25,9 @@ class AuthController extends Controller
         $request->validate([
             'email' => ['required', 'string'],
             'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'Email is required.',
+            'password.required' => 'Password is required.',
         ]);
 
         $login = trim((string) $request->input('email'));

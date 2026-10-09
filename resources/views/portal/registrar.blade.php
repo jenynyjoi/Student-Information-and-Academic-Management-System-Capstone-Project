@@ -913,7 +913,6 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 errors.push(...Object.values(this.wiErrors).flat());
                 return [...new Set(errors)];
             },
-            get wiValidationSummary() { return this.wiValidationAttempted ? this.wiCurrentStepErrors : []; },
             get wiCanAdvance() { return this.wiCurrentStepErrors.length === 0; },
             wiFieldInvalid(field) {
                 if (!this.wiValidationAttempted && !this.wiErrors[field]?.length) return false;
@@ -988,7 +987,6 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     const data = await res.json().catch(() => ({}));
                     if (res.status === 422) {
                         this.wiErrors = data.errors || {};
-                        this.flash(Object.values(data.errors || {}).flat()[0] || 'Please review the highlighted fields.', 'error');
                         return null;
                     }
                     if (!res.ok) {
@@ -5108,12 +5106,6 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             </div>
                         </div>
                         <div @input="clearWiValidation()" @change="clearWiValidation()" data-admission-validation class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5.5 py-5">
-                            <div x-show="wiValidationSummary.length" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-                                <div class="mb-1 font-bold">Please resolve these items before continuing:</div>
-                                <ul class="list-disc pl-4">
-                                    <template x-for="(message, index) in wiValidationSummary" :key="index"><li x-text="message"></li></template>
-                                </ul>
-                            </div>
                             {{-- Step 1: Program & Education — same fields as apply-now.blade.php's Program step --}}
                             <template x-if="wiStep === 0">
                                 <div class="flex flex-col gap-3.5">
@@ -5174,8 +5166,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </label>
                                             <label x-show="wiForm.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'Specify Last School Year Attended *' : 'Specify School Year Completed *'"></span>
-                                                <input type="text" maxlength="30" placeholder="Enter the school year" x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                <span x-show="wiFieldInvalid('school_year_completed_other')" class="text-[11px] text-red-600">Enter the school year completed.</span>
+                                                <input type="text" maxlength="30" placeholder="Enter the school year" x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" aria-describedby="walk-in-school-year-other-error" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <span id="walk-in-school-year-other-error" data-form-error x-show="wiFieldInvalid('school_year_completed_other')" class="mt-1 min-h-5 text-sm text-red-600 dark:text-red-400">Enter the school year completed.</span>
                                             </label>
                                             <label class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'School Last Attended *' : 'School Graduated From *'"></span>
@@ -5191,7 +5183,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             <label class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">LRN <span x-show="wiIsTransferee" class="text-red-600">*</span></span>
                                                 <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" @input="wiLrnInput($event)" required inputmode="numeric" pattern="[0-9]{12}" minlength="12" autocomplete="off" :aria-invalid="wiFieldInvalid('lrn')" :aria-describedby="wiLrnError ? 'walk-in-lrn-error' : null" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                <span x-show="wiFieldInvalid('lrn')" x-cloak id="walk-in-lrn-error" class="text-[11px] text-red-600" x-text="wiLrnError"></span>
+                                                <span x-show="wiFieldInvalid('lrn')" x-cloak id="walk-in-lrn-error" data-form-error class="mt-1 min-h-5 text-sm text-red-600 dark:text-red-400" x-text="wiLrnError"></span>
                                             </label>
                                             <label x-show="wiIsTransferee" class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason for Transfer</span>

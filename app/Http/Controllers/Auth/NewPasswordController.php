@@ -27,7 +27,16 @@ class NewPasswordController extends Controller
         $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', 'min:8', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
+            'password' => ['required', 'min:8', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
+            'password_confirmation' => ['required', 'same:password'],
+        ], [
+            'email.required' => 'Email is required.',
+            'email.email' => 'Enter a valid email.',
+            'password.required' => 'New Password is required.',
+            'password.min' => 'New Password must be at least 8 characters.',
+            'password.regex' => 'New Password must include an uppercase letter and a number.',
+            'password_confirmation.required' => 'Confirm Password is required.',
+            'password_confirmation.same' => 'Password confirmation does not match.',
         ]);
 
         $status = Password::reset(

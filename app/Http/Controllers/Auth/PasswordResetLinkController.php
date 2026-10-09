@@ -17,7 +17,10 @@ class PasswordResetLinkController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate(['email' => ['required', 'email']]);
+        $request->validate(['email' => ['required', 'email']], [
+            'email.required' => 'Email is required.',
+            'email.email' => 'Enter a valid email.',
+        ]);
 
         // Always report success, whether or not the address is registered,
         // so this form can't be used to enumerate accounts.

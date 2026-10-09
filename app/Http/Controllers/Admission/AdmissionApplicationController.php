@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admission;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionDocument;
+use App\Http\Requests\Admission\AdmissionAddressStepRequest;
 use App\Support\AdmissionSession;
 use App\Support\Lrn;
 use Illuminate\Http\JsonResponse;
@@ -103,7 +104,7 @@ class AdmissionApplicationController extends Controller
         return substr(preg_replace('/\D/', '', $value), 0, 11) ?: null;
     }
 
-    public function saveStep(Request $request): JsonResponse
+    public function saveStep(AdmissionAddressStepRequest $request): JsonResponse
     {
         $application = $this->application();
         $this->guardEditable($application);
@@ -246,6 +247,12 @@ class AdmissionApplicationController extends Controller
      */
     public static function validatePersonalStep(Request $request): array
     {
+        foreach (['address_street', 'address_barangay', 'address_city', 'address_province', 'address_zip', 'telephone_no'] as $field) {
+            if (is_string($request->input($field))) {
+                $request->merge([$field => trim($request->input($field))]);
+            }
+        }
+
         $validated = $request->validate([
             'first_name' => ['nullable', 'string', 'max:80'],
             'middle_name' => ['nullable', 'string', 'max:80'],
@@ -265,12 +272,12 @@ class AdmissionApplicationController extends Controller
             // recognised groups is long, regional, and not ours to shorten.
             'ip_ethnic_group' => ['nullable', 'string', 'max:80'],
 
-            'address_street' => ['nullable', 'string', 'max:200'],
-            'address_barangay' => ['nullable', 'string', 'max:120'],
+            'address_street' => ['nullable', 'string', 'max:255'],
+            'address_barangay' => ['nullable', 'string', 'max:100'],
             'address_city' => ['nullable', 'string', 'max:120'],
             'address_province' => ['nullable', 'string', 'max:120'],
-            'address_zip' => ['nullable', 'string', 'max:10'],
-            'telephone_no' => ['nullable', 'string', 'max:30'],
+            'address_zip' => ['nullable', 'string', 'regex:/^\d{4}$/'],
+            'telephone_no' => ['nullable', 'string', 'regex:/^\d{1,15}$/'],
 
             'has_sibling' => ['nullable', 'boolean'],
             'siblings' => ['nullable', 'array', 'max:10'],
@@ -288,6 +295,10 @@ class AdmissionApplicationController extends Controller
             'guardian_relation' => ['nullable', Rule::in(['Mother', 'Father', 'Grandparent', 'Sibling', 'Legal Guardian', 'Other'])],
             'guardian_email' => ['nullable', 'email', 'max:255'],
             'guardian_mobile' => ['nullable', 'string', 'max:20'],
+        ], [
+            'date_of_birth.date' => 'Enter a valid date of birth.',
+            'date_of_birth.before' => 'Date of birth must be before today.',
+            'guardian_email.email' => 'Enter a valid guardian email address.',
         ]);
 
         // "No middle name" is authoritative over whatever is in the box.
@@ -536,6 +547,13 @@ class AdmissionApplicationController extends Controller
         $application = $this->application();
         $this->guardEditable($application);
 
+        foreach (['address_street', 'address_barangay', 'address_city', 'address_province', 'address_zip', 'telephone_no'] as $field) {
+            if (is_string($application->{$field})) {
+                $application->{$field} = trim($application->{$field});
+            }
+        }
+        $application->save();
+
         if (! $request->boolean('consent')) {
             throw ValidationException::withMessages([
                 'consent' => 'You must agree to the Data Privacy Terms and Conditions.',
@@ -686,7 +704,7 @@ class AdmissionApplicationController extends Controller
             'address_street' => 'Enter the house no. / street / subdivision.',
             'address_barangay' => 'Enter the barangay.',
             'address_city' => 'Enter the city / municipality.',
-            'address_province' => 'Enter the province.',
+            'address_province' => 'Enter a province or region.',
             'guardian_name' => 'Enter the guardian\'s full name.',
             'guardian_relation' => 'Select the guardian\'s relationship to the student.',
             'guardian_email' => 'Enter the guardian\'s email address.',
@@ -700,6 +718,13 @@ class AdmissionApplicationController extends Controller
             $errors['guardian_mobile'] = 'Enter the guardian\'s contact number.';
         } elseif (strlen($application->guardian_mobile) !== 11) {
             $errors['guardian_mobile'] = 'Enter a valid 11-digit mobile number.';
+        }
+
+        if (filled($application->address_zip) && ! preg_match('/^\d{4}$/', (string) $application->address_zip)) {
+            $errors['address_zip'] = 'Zip code must be exactly 4 digits.';
+        }
+        if (filled($application->telephone_no) && ! preg_match('/^\d{1,15}$/', (string) $application->telephone_no)) {
+            $errors['telephone_no'] = 'Telephone number may contain up to 15 digits only.';
         }
 
         if ($application->has_sibling && blank($application->siblings)) {

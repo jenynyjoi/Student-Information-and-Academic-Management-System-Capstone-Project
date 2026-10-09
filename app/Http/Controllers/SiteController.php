@@ -61,7 +61,13 @@ class SiteController extends Controller
             'topic'   => ['required', 'string', 'max:80'],
             'message' => ['required', 'string', 'min:10', 'max:3000'],
         ], [
+            'name.required' => 'Full name is required.',
+            'email.required' => 'Email is required.',
+            'email.email' => 'Enter a valid email.',
             'phone.regex' => 'Please enter a valid mobile number.',
+            'topic.required' => 'Topic is required.',
+            'message.required' => 'Message is required.',
+            'message.min' => 'Message must be at least 10 characters.',
         ]);
 
         try {

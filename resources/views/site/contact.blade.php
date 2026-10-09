@@ -81,41 +81,41 @@
                             <div>
                                 <label for="name" class="{{ $label }}">Full name <span class="text-red-600" aria-hidden="true">*</span></label>
                                 <input id="name" name="name" type="text" value="{{ old('name') }}" required autocomplete="name" maxlength="120"
-                                       @error('name') aria-invalid="true" aria-describedby="name-error" @enderror class="{{ $field }}">
-                                @error('name')<p id="name-error" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                       aria-describedby="name-error" @error('name') aria-invalid="true" @enderror class="{{ $field }}">
+                                <x-form-error name="name" />
                             </div>
                             <div>
                                 <label for="email" class="{{ $label }}">Email <span class="text-red-600" aria-hidden="true">*</span></label>
                                 <input id="email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email" maxlength="160"
-                                       @error('email') aria-invalid="true" aria-describedby="email-error" @enderror class="{{ $field }}">
-                                @error('email')<p id="email-error" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                       aria-describedby="email-error" @error('email') aria-invalid="true" @enderror class="{{ $field }}">
+                                <x-form-error name="email" />
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div>
                                 <label for="phone" class="{{ $label }}">Mobile number <span class="font-normal text-slate-500">(optional)</span></label>
-                                <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX"
-                                       @error('phone') aria-invalid="true" aria-describedby="phone-error" @enderror class="{{ $field }}">
-                                @error('phone')<p id="phone-error" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" autocomplete="tel" maxlength="30" pattern="[0-9+()\s-]{7,30}" data-pattern-message="Please enter a valid mobile number." placeholder="09XX XXX XXXX"
+                                       aria-describedby="phone-error" @error('phone') aria-invalid="true" @enderror class="{{ $field }}">
+                                <x-form-error name="phone" />
                             </div>
                             <div>
                                 <label for="topic" class="{{ $label }}">Topic <span class="text-red-600" aria-hidden="true">*</span></label>
-                                <select id="topic" name="topic" required @error('topic') aria-invalid="true" aria-describedby="topic-error" @enderror class="{{ $field }}">
+                                <select id="topic" name="topic" required aria-describedby="topic-error" @error('topic') aria-invalid="true" @enderror class="{{ $field }}">
                                     <option value="" disabled @selected(! old('topic'))>Choose a topic</option>
                                     @foreach ($topics as $t)
                                         <option value="{{ $t }}" @selected(old('topic') === $t)>{{ $t }}</option>
                                     @endforeach
                                 </select>
-                                @error('topic')<p id="topic-error" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                <x-form-error name="topic" />
                             </div>
                         </div>
 
                         <div>
                             <label for="message" class="{{ $label }}">Message <span class="text-red-600" aria-hidden="true">*</span></label>
                             <textarea id="message" name="message" rows="6" required minlength="10" maxlength="3000"
-                                      @error('message') aria-invalid="true" aria-describedby="message-error" @enderror class="{{ $field }}">{{ old('message') }}</textarea>
-                            @error('message')<p id="message-error" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                      aria-describedby="message-error" @error('message') aria-invalid="true" @enderror class="{{ $field }}">{{ old('message') }}</textarea>
+                            <x-form-error name="message" />
                         </div>
 
                         <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">By sending this form you agree that MMSC may use your details only to reply to your inquiry, in line with the Data Privacy Act of 2012.</p>

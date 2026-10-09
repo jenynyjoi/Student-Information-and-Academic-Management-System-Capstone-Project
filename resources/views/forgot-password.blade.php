@@ -51,7 +51,8 @@
                     @csrf
                     <div class="flex flex-col gap-1.5">
                         <label class="text-[13px] font-semibold text-[#334153]">Email Address</label>
-                        <input type="email" name="email" value="{{ old('email') }}" required autofocus placeholder="you@mmsc.edu.ph" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm outline-none">
+                        <input type="email" name="email" value="{{ old('email') }}" required autofocus placeholder="you@mmsc.edu.ph" aria-describedby="email-error" @error('email') aria-invalid="true" @enderror class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm outline-none">
+                        <x-form-error name="email" />
                     </div>
 
                     <button type="submit" class="rounded-[9px] bg-mmsc-blue py-3.5 text-[15px] font-bold text-white">Send Reset Link</button>

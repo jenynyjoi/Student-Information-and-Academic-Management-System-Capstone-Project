@@ -50,23 +50,26 @@
 
             <div class="flex flex-col gap-1">
                 <label class="text-[13px] font-semibold text-[#334153]">Temporary Password</label>
-                <input :type="showPassword ? 'text' : 'password'" name="current_password" required placeholder="The password from your email" class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-2.5 text-sm outline-none">
+                <input :type="showPassword ? 'text' : 'password'" name="current_password" required placeholder="The password from your email" aria-label="Temporary Password" aria-describedby="current-password-error" @error('current_password') aria-invalid="true" @enderror class="rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-2.5 text-sm outline-none">
+                <x-form-error name="current_password" />
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-3">
                 <div class="flex flex-col gap-1 sm:col-span-2">
                     <label class="text-[13px] font-semibold text-[#334153]">New Password</label>
                     <div class="relative flex items-center">
-                        <input :type="showPassword ? 'text' : 'password'" name="password" x-model="password" required placeholder="••••••••••••" class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-2.5 pl-3.5 pr-10 text-sm outline-none">
+                        <input :type="showPassword ? 'text' : 'password'" name="password" x-model="password" required minlength="8" pattern="(?=.*[A-Z])(?=.*[0-9]).{8,}" data-pattern-message="New Password must include an uppercase letter and a number." aria-label="New Password" placeholder="••••••••••••" aria-describedby="password-error" @error('password') aria-invalid="true" @enderror class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-2.5 pl-3.5 pr-10 text-sm outline-none">
                         <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 flex items-center p-1 text-[#8a95a3]" aria-label="Toggle password visibility">
                             <svg x-show="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="#8a95a3" stroke-width="1.8" /><circle cx="12" cy="12" r="3" stroke="#8a95a3" stroke-width="1.8" /></svg>
                             <svg x-show="showPassword" x-cloak width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 3l18 18" stroke="#8a95a3" stroke-width="1.8" stroke-linecap="round" /><path d="M9.9 5.2A10.6 10.6 0 0112 5c6.5 0 10 7 10 7a15.6 15.6 0 01-3.3 4.1M6.5 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.4 0 2.6-.3 3.7-.8" stroke="#8a95a3" stroke-width="1.8" stroke-linecap="round" /><path d="M9.9 14.1a3 3 0 004.2-4.2" stroke="#8a95a3" stroke-width="1.8" stroke-linecap="round" /></svg>
                         </button>
                     </div>
+                    <x-form-error name="password" />
                 </div>
                 <div class="flex flex-col gap-1">
                     <label class="text-[13px] font-semibold text-[#334153]">Confirm New Password</label>
-                    <input :type="showPassword ? 'text' : 'password'" name="password_confirmation" x-model="confirmation" required placeholder="••••••••••••" class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-2.5 pl-3.5 pr-10 text-sm outline-none">
+                    <input :type="showPassword ? 'text' : 'password'" name="password_confirmation" x-model="confirmation" required data-match-field="password" data-match-message="Password confirmation does not match." aria-label="Confirm New Password" placeholder="••••••••••••" aria-describedby="password-confirmation-error" @error('password_confirmation') aria-invalid="true" @enderror class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-2.5 pl-3.5 pr-10 text-sm outline-none">
+                    <x-form-error name="password_confirmation" />
                 </div>
             </div>
 

@@ -36,9 +36,10 @@
                 </div>
             @endif
 
-            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" autofocus
-                   placeholder="000000"
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required data-validation-message="Enter the code from your authenticator, or one of your recovery codes." autofocus
+                   placeholder="000000" aria-describedby="code-error" @error('code') aria-invalid="true" @enderror
                    class="w-full rounded-[9px] border border-[#dde3ea] px-3.5 py-3.5 text-center font-mono text-[22px] font-bold tracking-[.3em] text-[#0f172a] outline-none focus:border-mmsc-blue">
+            <x-form-error name="code" />
 
             <button type="submit" class="rounded-[9px] bg-mmsc-blue py-3.5 text-[15px] font-bold text-white">Verify &amp; Continue</button>
 

@@ -1,6 +1,7 @@
 import './bootstrap';
 import './realtime';
 import Alpine from 'alpinejs';
+import './form-validation.js';
 import persist from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
 import { addCollection } from 'iconify-icon';

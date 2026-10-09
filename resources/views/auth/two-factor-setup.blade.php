@@ -108,22 +108,23 @@
                     </li>
                     <li class="flex gap-3">
                         <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-mmsc-blue text-[12px] font-bold text-white">2</span>
-                        <span class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1">
                             <span class="block text-[13px] leading-relaxed text-[#3f4a59]">Scan this with the app:</span>
                             <span class="mt-2.5 block w-fit rounded-[9px] border border-[#eef0f2] bg-white p-2.5">{!! $qr !!}</span>
                             <span class="mt-2.5 block text-[12px] text-[#697585]">
                                 No camera? Add an account by hand under <strong>{{ $issuer }}</strong> with this key:
                             </span>
                             <span class="mt-1 block break-all rounded-[7px] bg-[#f8fafc] px-3 py-2 font-mono text-[13px] font-bold tracking-wide text-[#0f172a]">{{ $manualKey }}</span>
-                        </span>
+                        </div>
                     </li>
                     <li class="flex gap-3">
                         <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-mmsc-blue text-[12px] font-bold text-white">3</span>
                         <span class="min-w-0 flex-1">
                             <label class="block text-[13px] leading-relaxed text-[#3f4a59]">Enter the six-digit code it shows:</label>
-                            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" autofocus
-                                   placeholder="000000"
+                            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required data-validation-message="Enter the six-digit code your authenticator is showing." autofocus
+                                   placeholder="000000" aria-describedby="code-error" @error('code') aria-invalid="true" @enderror
                                    class="mt-2 w-full rounded-[9px] border border-[#dde3ea] px-3.5 py-3 text-center font-mono text-[20px] font-bold tracking-[.3em] text-[#0f172a] outline-none focus:border-mmsc-blue">
+                            <x-form-error name="code" />
                         </span>
                     </li>
                 </ol>
