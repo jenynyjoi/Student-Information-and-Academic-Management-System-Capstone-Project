@@ -69,6 +69,7 @@ use App\Http\Controllers\Registrar\EnrollmentStatusController;
 use App\Http\Controllers\Registrar\GlobalSearchController;
 use App\Http\Controllers\Registrar\LearnerImportController;
 use App\Http\Controllers\Registrar\RecordTransferController;
+use App\Http\Controllers\Registrar\RegistrarNotificationController;
 use App\Http\Controllers\Registrar\RegistrarPortalController;
 use App\Http\Controllers\Registrar\RegistrarSyncController;
 use App\Http\Controllers\Registrar\ReportCardReviewController;
@@ -261,6 +262,10 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     // The header search box. Read-only across every record the portal holds —
     // it returns pointers and the portal navigates to the real screen.
     Route::get('/search', GlobalSearchController::class)->name('search');
+
+    Route::get('/notifications', [RegistrarNotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read', [RegistrarNotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/notifications/read-all', [RegistrarNotificationController::class, 'readAll'])->name('notifications.read-all');
 
     /*
      * Settings — school-wide rules the rest of the system reads.

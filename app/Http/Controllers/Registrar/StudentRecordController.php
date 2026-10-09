@@ -194,8 +194,6 @@ class StudentRecordController extends Controller
 
         $this->log($student, ($nowVerified ? 'Document verified — ' : 'Document verification undone — ').$name);
 
-        RealtimeSync::registrar([RealtimeSync::STUDENT_RECORDS]);
-
         return $this->fresh($student, $nowVerified ? "{$name} marked verified" : "{$name} verification undone");
     }
 
@@ -539,6 +537,7 @@ class StudentRecordController extends Controller
     private function fresh(Student $student, string $message): JsonResponse
     {
         $student->refresh();
+        RealtimeSync::registrar([RealtimeSync::STUDENT_RECORDS]);
 
         return response()->json([
             'ok' => true,

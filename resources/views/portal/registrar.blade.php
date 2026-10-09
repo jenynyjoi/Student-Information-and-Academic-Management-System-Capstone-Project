@@ -36,14 +36,6 @@ $navGroups = [
 // The header's school-year menu reads $settingsRaw now — the fixture list of
 // four hardcoded years is gone with it.
 
-$notifItems = [
-    ['icon' => 'solar:danger-triangle-bold', 'tint' => '#fef3c7', 'fg' => '#a16207', 'title' => 'Withdrawal clearance overdue', 'detail' => 'Ezekiel J. Domingo — Guidance sign-off pending 4 days.', 'time' => '2 hours ago', 'unread' => true],
-    ['icon' => 'solar:document-add-bold', 'tint' => '#eff6ff', 'fg' => '#0d4c8f', 'title' => 'New document request logged', 'detail' => 'Good Moral Certificate requested by St. Dominic School.', 'time' => '3 hours ago', 'unread' => true],
-    ['icon' => 'solar:medal-ribbons-star-bold', 'tint' => '#f0fdf4', 'fg' => '#15803d', 'title' => 'Section awaiting your approval', 'detail' => 'Grade 10 — St. Dominic reached 100% clearance.', 'time' => 'Yesterday', 'unread' => false],
-    ['icon' => 'solar:widget-4-bold', 'tint' => '#fff7ed', 'fg' => '#c2410c', 'title' => '4 sections still unassigned', 'detail' => 'Sectioning has learners waiting in the unassigned pool.', 'time' => 'Yesterday', 'unread' => false],
-    ['icon' => 'solar:import-bold', 'tint' => '#f1f5f9', 'fg' => '#475569', 'title' => 'Batch import completed', 'detail' => '8 learners imported via SF1_Grade7_Batch_2026.xlsx.', 'time' => '2 days ago', 'unread' => false],
-];
-
 /*
  | The account menu. `go` is the Alpine expression each item runs — the first
  | two used to carry none at all and rendered as buttons that did nothing when
@@ -399,10 +391,11 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             activeTab: 'dashboard',
             syMenuOpen: false,
             notifMenuOpen: false,
-            notifItems: {{ Illuminate\Support\Js::from($notifItems) }},
+            notifItems: [],
+            notifLoaded: false,
+            notifBusy: false,
+            notifError: false,
             get unreadNotifCount() { return this.notifItems.filter(n => n.unread).length; },
-            markNotifRead(i) { this.notifItems[i].unread = false; },
-            markAllNotifsRead() { this.notifItems.forEach(n => n.unread = false); },
             userMenuOpen: false,
             /* ============ GLOBAL SEARCH ============
              * The header box, across every record the portal holds. It finds
@@ -515,6 +508,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                  * opened. See tabSources below. */
                 this.ensureTab(this.activeTab);
                 this.$watch('activeTab', tab => this.ensureTab(tab));
+                this.syncRegistrarNotifications();
+                window.setInterval(() => {
+                    if (!document.hidden) this.syncRegistrarNotifications();
+                }, 60000);
 
                 if (!window.MMSCRealtime) return;
                 const sync = window.MMSCRealtime.sync;
@@ -533,6 +530,66 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 sync.register('registrar:report-cards', () => this.syncReportCards());
                 sync.register('registrar:document-requests', () => this.syncDocRequests());
                 sync.register('registrar:record-transfers', () => this.syncRecordTransfers());
+                sync.register([
+                    'registrar:document-requests',
+                    'registrar:record-transfers',
+                    'registrar:student-records',
+                    'registrar:sectioning',
+                ], () => this.syncRegistrarNotifications());
+            },
+            async syncRegistrarNotifications() {
+                this.notifBusy = !this.notifLoaded;
+                const data = await this.syncGet('{{ route('registrar.notifications.index') }}');
+                this.notifBusy = false;
+                if (!data || !Array.isArray(data.notifications)) {
+                    this.notifError = true;
+                    return false;
+                }
+                this.notifItems = data.notifications;
+                this.notifLoaded = true;
+                this.notifError = false;
+                return true;
+            },
+            async postNotification(path, body = {}) {
+                try {
+                    const response = await fetch(path, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify(body),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        this.flash(data.message || 'Could not update notifications.');
+                        return false;
+                    }
+                    this.notifItems = data.notifications || [];
+                    this.notifLoaded = true;
+                    this.notifError = false;
+                    return true;
+                } catch (e) {
+                    this.flash('Could not reach the server to update notifications.');
+                    return false;
+                }
+            },
+            async markNotifRead(notification) {
+                return this.postNotification('{{ route('registrar.notifications.read') }}', {
+                    notification_key: notification.id,
+                });
+            },
+            async markAllNotifsRead() {
+                await this.postNotification('{{ route('registrar.notifications.read-all') }}');
+            },
+            async openNotification(notification) {
+                if (!await this.markNotifRead(notification)) return;
+                this.notifMenuOpen = false;
+                if (notification.target) this.activeTab = notification.target;
+                if (notification.subtab !== null && notification.subtab !== undefined) {
+                    this.reqTab = notification.subtab;
+                }
             },
             async syncGet(path) {
                 try {
@@ -806,6 +863,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             get dashCalLabel() { return new Date(this.dashCalYear, this.dashCalMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); },
             dashCalPrev() { this.dashCalMonth--; if (this.dashCalMonth < 0) { this.dashCalMonth = 11; this.dashCalYear--; } this.dashSelDay = 1; },
             dashCalNext() { this.dashCalMonth++; if (this.dashCalMonth > 11) { this.dashCalMonth = 0; this.dashCalYear++; } this.dashSelDay = 1; },
+            dashCalToday() { const today = new Date(); this.dashCalMonth = today.getMonth(); this.dashCalYear = today.getFullYear(); this.dashSelDay = today.getDate(); },
+            dashCalIsToday(d) { const today = new Date(); return this.dashCalYear === today.getFullYear() && this.dashCalMonth === today.getMonth() && d === today.getDate(); },
             get dashCalDaysInMonth() { return new Date(this.dashCalYear, this.dashCalMonth + 1, 0).getDate(); },
             get dashCalFirstWeekday() { return new Date(this.dashCalYear, this.dashCalMonth, 1).getDay(); },
             /* One row per DAY a multi-day entry covers, not just its start --
@@ -2285,6 +2344,32 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             // student profile drawer (shared across tabs)
             recOpen: false,
             recTab: 1,
+            recMoreOpen: false,
+            get recInitials() {
+                return String(this.recData?.header?.name || '').trim().split(/[\s,]+/)
+                    .filter(Boolean).slice(0, 2).map(part => part.charAt(0)).join('');
+            },
+            get recDocsAlert() {
+                return (this.recData?.documents || []).some(document => document.hard_copy?.label !== 'Received');
+            },
+            get recClearanceAlert() {
+                return (this.recData?.clearance || []).some(item => item.status !== 'cleared');
+            },
+            nameClean(value) {
+                return String(value || '').split(',').map(part => part.trim()).filter(Boolean).join(', ');
+            },
+            titleCase(value) {
+                const acronyms = new Set(['STEM', 'ABM', 'HUMSS', 'ICT', 'TVL', 'SHS', 'JHS', 'LRN', 'SF10', 'PSA', 'ESC', 'QVA']);
+                return String(value || '').toLocaleLowerCase().replace(/\b[\p{L}\p{N}]+\b/gu, word => {
+                    const upper = word.toLocaleUpperCase();
+                    if (acronyms.has(upper) || /^[ivx]+$/i.test(word) || /^[a-z]$/i.test(word)) return upper;
+                    return word.charAt(0).toLocaleUpperCase() + word.slice(1);
+                });
+            },
+            async copyRecordValue(value) {
+                await navigator.clipboard.writeText(String(value || ''));
+                this.flash('Copied');
+            },
 
             /*
              | CLEARANCE SIGN-OFF — monitoring and consolidation only.
@@ -2354,6 +2439,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 if (!data || !data.settings) return false;
                 this.setData = data.settings;
                 this.setLoadCalendar();
+                this.setLoadOnsite();
                 return true;
             },
 
@@ -3286,7 +3372,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
             async setDeleteRequirement(r) { await this.setPost('/requirements/' + r.id, null, 'DELETE'); },
 
-            async setToggleNotification(n) { await this.setPost('/notifications', { setting_key: n.key, enabled: !n.enabled }); },
+            async setToggleNotification(n) {
+                const data = await this.setPost('/notifications', { setting_key: n.key, enabled: !n.enabled });
+                if (data) await this.syncRegistrarNotifications();
+            },
 
             async setChangePassword() {
                 const data = await this.setPost('/password', this.setPwd);
@@ -3889,6 +3978,44 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 preview: { created: [], created_count: 0, skipped: [], skipped_count: 0 },
                 stats: { candidates: 0, awaiting_family: 0, confirmed: 0, declined: 0, enrolled: 0, ready_to_enrol: 0 },
             },
+            yeAwaitQuery: '',
+            yeAwaitOpen: {},
+            get yeAwaitingGroups() {
+                const groups = [];
+                const query = this.yeAwaitQuery.trim().toLocaleLowerCase();
+                (this.ye.results.awaiting || []).forEach(a => {
+                    const section = a.section || 'No section';
+                    let group = groups.find(g => g.section === section);
+                    if (!group) {
+                        const sectionRow = this.ye.sections.find(s => s.name === section);
+                        group = {
+                            section,
+                            adviser: sectionRow && sectionRow.adviser && sectionRow.adviser !== 'No adviser' ? sectionRow.adviser : 'No adviser',
+                            learners: [],
+                            recorded: sectionRow ? sectionRow.recorded : 0,
+                            total: sectionRow ? sectionRow.learners : 0,
+                            missing: sectionRow ? sectionRow.pending : 0,
+                            percent: sectionRow ? sectionRow.percent : 0,
+                        };
+                        groups.push(group);
+                    }
+                    const displayName = String(a.name || '').toLocaleLowerCase()
+                        .replace(/(^|[\s'-])(\p{L})/gu, (_, prefix, letter) => prefix + letter.toLocaleUpperCase());
+                    group.learners.push({ ...a, displayName });
+                });
+                groups.forEach(group => {
+                    group.learners.sort((a, b) => a.displayName.localeCompare(b.displayName));
+                    if (!group.total) group.total = group.learners.length;
+                    if (!group.missing) group.missing = group.learners.length;
+                });
+                return groups
+                    .map(group => ({
+                        ...group,
+                        learners: group.learners.filter(a => !query || a.displayName.toLocaleLowerCase().includes(query)),
+                    }))
+                    .filter(group => group.learners.length)
+                    .sort((a, b) => a.section.localeCompare(b.section));
+            },
             yeLoaded: false,
             yeTabs: ['Promotion', 'Clearance', 'Rollover', 'Confirmation'],
             yeTab: 1,
@@ -4159,7 +4286,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             @input="onSearchInput()"
                             @focus="if (searchResult || searchError) searchOpen = true"
                             @keydown.enter.prevent="clearTimeout(searchTimer); runSearch()"
-                            placeholder="Search learners, applications, sections…"
+                            placeholder="Search learners, applications…"
                             class="h-full w-full rounded-lg border border-white/22 bg-white/10 pl-8.5 pr-8 text-[12.5px] text-white placeholder:text-blue-200 outline-none"
                         >
                         <button x-show="searchQuery" x-cloak @click="clearSearch()" class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-blue-100" title="Clear">
@@ -4227,7 +4354,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 x-model="searchQuery"
                                 @input="onSearchInput()"
                                 @keydown.enter.prevent="clearTimeout(searchTimer); runSearch()"
-                                placeholder="Search learners, applications, sections…"
+                                placeholder="Search learners, applications…"
                                 class="h-full w-full rounded-lg border border-white/20 bg-white/10 pl-10 pr-9 text-[12.5px] text-white placeholder:text-blue-200 outline-none"
                             >
                             <button @click="clearSearch()" class="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-blue-100" aria-label="Close search">
@@ -4294,11 +4421,11 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         </div>
                     </div>
                     <div class="order-3 flex items-center gap-0.5 lg:order-none">
-                        <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200">
+                        <button @click="dark = !dark" class="flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                             <iconify-icon :icon="dark ? 'solar:sun-2-bold' : 'solar:moon-stars-bold'" width="18"></iconify-icon>
                         </button>
                         <div class="relative">
-                            <button @click="notifMenuOpen = !notifMenuOpen" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200">
+                            <button @click="notifMenuOpen = !notifMenuOpen" class="relative flex h-9 w-9 items-center justify-center rounded-lg border-none bg-transparent text-blue-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                                 <iconify-icon icon="solar:bell-linear" width="18"></iconify-icon>
                                 <span x-show="unreadNotifCount > 0" x-cloak class="absolute right-1.5 top-1.5 h-1.75 w-1.75 rounded-full border-[1.5px] border-white bg-red-500"></span>
                             </button>
@@ -4308,8 +4435,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     <button @click="markAllNotifsRead()" x-show="unreadNotifCount > 0" class="border-none bg-transparent p-0 text-[11px] font-semibold text-[#0d4c8f]">Mark all read</button>
                                 </div>
                                 <div class="nsb max-h-90 overflow-y-auto" style="scrollbar-width:none;-ms-overflow-style:none">
-                                    <template x-for="(nf, nfi) in notifItems" :key="nfi">
-                                        <button @click="markNotifRead(nfi)" class="flex w-full gap-2.5 border-b border-slate-100 px-3.5 py-3 text-left dark:border-slate-700" :class="nf.unread ? 'bg-[#f8fafc] dark:bg-slate-800' : 'bg-white dark:bg-slate-800'">
+                                    <template x-for="nf in notifItems" :key="nf.id">
+                                        <button @click="openNotification(nf)" class="flex w-full gap-2.5 border-b border-slate-100 px-3.5 py-3 text-left dark:border-slate-700" :class="nf.unread ? 'bg-[#f8fafc] dark:bg-slate-800' : 'bg-white dark:bg-slate-800'">
                                             <span class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-lg" :style="{ background: nf.tint }">
                                                 <iconify-icon :icon="nf.icon" width="15" :style="{ color: nf.fg }"></iconify-icon>
                                             </span>
@@ -4323,7 +4450,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             </span>
                                         </button>
                                     </template>
-                                    <div x-show="notifItems.length === 0" class="px-3.5 py-6 text-center text-[12px] text-slate-400">No notifications</div>
+                                    <div x-show="notifBusy && !notifLoaded" class="px-3.5 py-6 text-center text-[12px] text-slate-400">Loading notifications…</div>
+                                    <div x-show="notifError && !notifLoaded" class="px-3.5 py-6 text-center text-[12px] text-slate-500">
+                                        Could not load notifications.
+                                        <button @click="syncRegistrarNotifications()" class="ml-1 font-semibold text-[#0d4c8f]">Try again</button>
+                                    </div>
+                                    <div x-show="notifLoaded && notifItems.length === 0" class="px-3.5 py-6 text-center text-[12px] text-slate-400">No current alerts</div>
                                 </div>
                             </div>
                         </div>
@@ -4360,10 +4492,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="activeTab === 'dashboard'">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
                         @foreach ($stats as $s)
                             @php $syncedLabel = in_array($s['label'], ['Total Enrolled', 'Temporarily Enrolled'], true) ? $s['label'] : null; @endphp
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] dark:border-slate-800 dark:bg-slate-900">
+                            <button type="button"
+                                @click="{{ $s['label'] === 'Total Enrolled' ? "activeTab = 'records'" : ($s['label'] === 'Temporarily Enrolled' ? "activeTab = 'enrollment'" : "activeTab = 'review'; reviewFilterIdx = queueFilters.findIndex(f => f.label === '".($s['label'] === 'Hard Copy Pending' ? 'Approved – Awaiting Onsite' : $s['label'])."')") }}"
+                                class="w-full rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_2px_10px_-3px_rgba(6,81,237,.08)] transition hover:border-[#0d4c8f] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-3 flex items-center justify-between gap-2.5">
                                     <div class="flex h-10 w-10 flex-none items-center justify-center rounded-lg" style="background:{{ $s['tileBg'] }}">
                                         <iconify-icon icon="{{ $s['icon'] }}" width="21" style="color:{{ $s['tileFg'] }}"></iconify-icon>
@@ -4378,9 +4512,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                              hold the space rather than printing a 0 the figure
                                              is about to contradict. --}}
                                         <div x-show="loadingRoster()" x-cloak class="h-[30px] w-14 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
-                                        <h3 x-show="!loadingRoster()" class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100" x-text="{{ $syncedLabel === 'Total Enrolled' ? 'totalEnrolledCount' : 'temporarilyEnrolledCount' }}">{{ $s['value'] }}</h3>
+                                        <h3 x-show="!loadingRoster()" class="m-0 text-[30px] font-bold leading-none tracking-tight" :class="{{ $syncedLabel === 'Temporarily Enrolled' ? 'temporarilyEnrolledCount === 0' : 'false' }} ? 'text-slate-300 dark:text-slate-600' : 'text-slate-900 dark:text-slate-100'" x-text="{{ $syncedLabel === 'Total Enrolled' ? 'totalEnrolledCount' : 'temporarilyEnrolledCount' }}">{{ $s['value'] }}</h3>
                                     @else
-                                        <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight text-slate-900 dark:text-slate-100">{{ $s['value'] }}</h3>
+                                        <h3 class="m-0 text-[30px] font-bold leading-none tracking-tight {{ (int) $s['value'] === 0 && $s['label'] !== 'Total Enrolled' ? 'text-slate-300 dark:text-slate-600' : 'text-slate-900 dark:text-slate-100' }}">{{ $s['value'] }}</h3>
                                     @endif
                                 </div>
                                 <p class="m-0 text-[13.5px] font-medium text-slate-700 dark:text-slate-300">{{ $s['label'] }}</p>
@@ -4395,11 +4529,29 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                         <iconify-icon icon="{{ $s['deltaIcon'] }}" width="12"></iconify-icon>{{ $s['delta'] }}
                                     </p>
                                 @endif
-                            </div>
+                            </button>
                         @endforeach
                     </div>
 
-                    <div class="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[2fr_1fr]">
+                    <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        @foreach ($quickActions as $i => $q)
+                            @php
+                                $quickActionClick = match ($i) {
+                                    0 => "activeTab = 'records'; rosterPickerOpen = true",
+                                    1 => "activeTab = 'records'; reactivationDetail = null; reactivationResults = []; reactivationOpen = true",
+                                    default => "activeTab = 'requests'; reqTab = 1",
+                                };
+                            @endphp
+                            <button type="button" @click="{{ $quickActionClick }}"
+                                class="flex h-11 w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-[12.5px] font-semibold text-slate-700 transition hover:border-[#0d4c8f] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                                <iconify-icon icon="{{ $q['icon'] }}" width="16" class="flex-none" style="color:{{ $q['fg'] }}"></iconify-icon>
+                                <span class="min-w-0 flex-1 truncate">{{ $q['label'] }}</span>
+                                <iconify-icon icon="solar:arrow-right-linear" width="13" class="flex-none text-slate-400"></iconify-icon>
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <div class="mt-5 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[2fr_1fr]">
                         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                             <div class="mb-4 flex items-center justify-between">
                                 <div class="flex items-center gap-2.5">
@@ -4410,6 +4562,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     Open queue <iconify-icon icon="solar:arrow-right-linear" width="11"></iconify-icon>
                                 </button>
                             </div>
+                            @if (count($dashQueue))
                             <div class="nsb overflow-x-auto">
                             <table class="w-full min-w-125 border-collapse text-left text-[12.5px]">
                                 <thead>
@@ -4422,7 +4575,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse ($dashQueue as $q)
+                                    @foreach ($dashQueue as $q)
                                         <tr class="border-b border-slate-100 dark:border-slate-800">
                                             <td class="py-2.75">
                                                 <div class="font-medium uppercase tracking-wide text-slate-700 dark:text-slate-300">{{ $q['name'] }}</div>
@@ -4441,17 +4594,20 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                                 </div>
                                             </td>
                                         </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="5" class="py-8 text-center text-[12px] text-slate-400">Nothing is waiting for review — the queue is clear.</td>
-                                        </tr>
-                                    @endforelse
+                                    @endforeach
                                 </tbody>
                             </table>
                             </div>
+                            @else
+                                <div class="flex flex-col items-center justify-center py-8 text-center">
+                                    <iconify-icon icon="solar:check-circle-bold" width="24" class="mb-2 text-emerald-600"></iconify-icon>
+                                    <p class="m-0 text-[12px] text-slate-500 dark:text-slate-400">Nothing is waiting for review — the queue is clear.</p>
+                                </div>
+                            @endif
                         </div>
 
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                        <div class="flex flex-col gap-5">
+                        <div class="flex-1 rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                             <div class="mb-4 flex items-center gap-2.5">
                                 <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
                                     <iconify-icon icon="solar:danger-triangle-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
@@ -4476,6 +4632,38 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     </div>
                                 @endforelse
                             </div>
+                        </div>
+                        <div class="flex-1 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-3 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5">
+                                    <iconify-icon icon="solar:chart-square-bold" width="17" class="text-slate-700 dark:text-slate-300"></iconify-icon>
+                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Enrollment Status Breakdown</h3>
+                                </div>
+                                <span class="flex-none text-[11px] text-slate-400">{{ $statusOverview['total'] }} {{ Str::plural('application', $statusOverview['total']) }}</span>
+                            </div>
+                            <div class="flex flex-col gap-2.5">
+                                @forelse ($bars as $b)
+                                    <div>
+                                        <div class="mb-1 flex items-center justify-between gap-2">
+                                            <span class="truncate text-[11.5px] text-slate-500">{{ $b['label'] }}</span>
+                                            <span class="flex-none text-[11.5px] font-bold text-slate-900 dark:text-slate-100">{{ $b['value'] }}</span>
+                                        </div>
+                                        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                            <div class="h-full rounded-full" style="width:{{ $b['pct'] }}%;background:{{ $b['color'] }}"></div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="py-4 text-center text-[11.5px] text-slate-400">No submitted applications yet this school year.</div>
+                                @endforelse
+                            </div>
+                            @php $temporarySlice = collect($statusSlices)->firstWhere('label', 'Temporarily Enrolled'); @endphp
+                            @if ($temporarySlice)
+                                <div class="mt-3 flex items-start gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                    <iconify-icon icon="solar:info-circle-bold" width="15" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
+                                    <p class="m-0 text-[10.5px] leading-relaxed text-slate-500">{{ $temporarySlice['value'] }} learner{{ $temporarySlice['value'] === 1 ? ' is' : 's are' }} <strong class="text-slate-700 dark:text-slate-300">Temporarily Enrolled</strong> — on the class roster with provisional grades, SF10 release on hold until the outstanding credential arrives.</p>
+                                </div>
+                            @endif
+                        </div>
                         </div>
                     </div>
 
@@ -4639,67 +4827,10 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         </div>
                     </template>
 
-                    <div class="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_2fr]">
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                            <div class="mb-4 flex items-center gap-2.5">
-                                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                                    <iconify-icon icon="solar:bolt-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
-                                </div>
-                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Quick Actions</h3>
-                            </div>
-                            <div class="flex flex-col gap-2.5">
-                                @foreach ($quickActions as $i => $q)
-                                    <button @click="{{ $i === 2 ? "activeTab = 'requests'" : '' }}" class="flex w-full items-center justify-center gap-2 rounded-lg border bg-white px-2.5 py-2.5 text-[13px] font-medium dark:bg-slate-900" style="border-color:{{ $q['border'] }};color:{{ $q['fg'] }}">
-                                        <iconify-icon icon="{{ $q['icon'] }}" width="16"></iconify-icon>{{ $q['label'] }}
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                            <div class="mb-4 flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <iconify-icon icon="solar:chart-square-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
-                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Enrollment Status Breakdown</h3>
-                                </div>
-                                <span class="text-[11px] text-slate-400">{{ $statusOverview['total'] }} {{ Str::plural('application', $statusOverview['total']) }}</span>
-                            </div>
-                            <div class="flex flex-col gap-3.5">
-                                @forelse ($bars as $b)
-                                    <div>
-                                        <div class="mb-1.5 flex justify-between">
-                                            <span class="text-xs text-slate-500">{{ $b['label'] }}</span>
-                                            <span class="text-xs font-bold text-slate-900 dark:text-slate-100">{{ $b['value'] }}</span>
-                                        </div>
-                                        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                            <div class="h-2 rounded-full" style="width:{{ $b['pct'] }}%;background:{{ $b['color'] }}"></div>
-                                        </div>
-                                    </div>
-                                @empty
-                                    <div class="py-6 text-center text-[11.5px] text-slate-400">No submitted applications yet this school year.</div>
-                                @endforelse
-                            </div>
-                            @php $temporarySlice = collect($statusSlices)->firstWhere('label', 'Temporarily Enrolled'); @endphp
-                            @if ($temporarySlice)
-                                <div class="mt-4 flex items-start gap-2.5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                                    <iconify-icon icon="solar:info-circle-bold" width="16" class="mt-0.5 flex-none text-[#0d4c8f]"></iconify-icon>
-                                    <p class="m-0 text-[11.5px] leading-relaxed text-slate-500">{{ $temporarySlice['value'] }} learner{{ $temporarySlice['value'] === 1 ? ' is' : 's are' }} <strong class="text-slate-700 dark:text-slate-300">Temporarily Enrolled</strong> — on the class roster with provisional grades, SF10 release on hold until the outstanding credential arrives.</p>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                        {{-- Enrollment Status and Student Status are two
-                             independent axes — see the four-status-axes rule
-                             everywhere else in this portal — and must not
-                             share one chart the way the old "Student Status
-                             Overview" donut did (it was actually admission
-                             review-status, mislabeled). Two charts, stacked in
-                             this one column, each reactive off Student
-                             Records' own live data. --}}
-                        <div class="flex flex-col gap-5">
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                    <div class="mt-5 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
+                        {{-- These independent status axes each retain their own
+                             chart, alongside the gender distribution card. --}}
+                        <div class="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-4 flex items-center justify-between">
                                     <div class="flex items-center gap-2.5">
                                         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
@@ -4711,22 +4842,22 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 </div>
                                 {{-- The roster arrives just after paint; show the shape of
                                      the chart rather than an empty ring reading 0. --}}
-                                <div x-show="loadingRoster()" x-cloak class="flex flex-wrap items-center gap-6">
-                                    <div class="h-30 w-30 flex-none animate-pulse rounded-full bg-slate-100 dark:bg-slate-800"></div>
+                                <div x-show="loadingRoster()" x-cloak class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                                    <div class="h-24 w-24 flex-none animate-pulse rounded-full bg-slate-100 dark:bg-slate-800"></div>
                                     <div class="flex min-w-0 flex-1 flex-col gap-2.5">
                                         <div class="h-3 w-2/3 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                         <div class="h-3 w-1/2 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                         <div class="h-3 w-3/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                     </div>
                                 </div>
-                                <div x-show="!loadingRoster()" class="flex flex-wrap items-center gap-6">
-                                    <div class="relative h-30 w-30 flex-none rounded-full" :style="{ background: 'conic-gradient(' + enrollmentStatusChart.gradient + ')' }">
-                                        <div class="absolute inset-5.5 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
+                                <div x-show="!loadingRoster()" class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                                    <div class="relative h-24 w-24 flex-none rounded-full" :style="{ background: 'conic-gradient(' + enrollmentStatusChart.gradient + ')' }">
+                                        <div class="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
                                             <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100" x-text="enrollmentStatusChart.total"></span>
                                             <span class="mt-0.5 text-[9.5px] text-slate-400">learners</span>
                                         </div>
                                     </div>
-                                    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+                                    <div class="flex w-full min-w-0 flex-1 flex-col gap-2.5">
                                         <template x-for="x in enrollmentStatusChart.slices" :key="x.label">
                                             <div class="flex items-center gap-2.25">
                                                 <span class="h-2.25 w-2.25 flex-none rounded-[3px]" :style="{ background: x.color }"></span>
@@ -4739,8 +4870,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     </div>
                                 </div>
                             </div>
-
-                            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                                 <div class="mb-4 flex items-center justify-between">
                                     <div class="flex items-center gap-2.5">
                                         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
@@ -4752,22 +4882,29 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 </div>
                                 {{-- The roster arrives just after paint; show the shape of
                                      the chart rather than an empty ring reading 0. --}}
-                                <div x-show="loadingRoster()" x-cloak class="flex flex-wrap items-center gap-6">
-                                    <div class="h-30 w-30 flex-none animate-pulse rounded-full bg-slate-100 dark:bg-slate-800"></div>
+                                <div x-show="loadingRoster()" x-cloak class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                                    <div class="h-24 w-24 flex-none animate-pulse rounded-full bg-slate-100 dark:bg-slate-800"></div>
                                     <div class="flex min-w-0 flex-1 flex-col gap-2.5">
                                         <div class="h-3 w-2/3 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                         <div class="h-3 w-1/2 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                         <div class="h-3 w-3/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800"></div>
                                     </div>
                                 </div>
-                                <div x-show="!loadingRoster()" class="flex flex-wrap items-center gap-6">
-                                    <div class="relative h-30 w-30 flex-none rounded-full" :style="{ background: 'conic-gradient(' + studentStatusChart.gradient + ')' }">
-                                        <div class="absolute inset-5.5 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
+                                <div x-show="!loadingRoster()" class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                                    <div x-show="studentStatusChart.slices.length !== 1" class="relative h-24 w-24 flex-none rounded-full" :style="{ background: 'conic-gradient(' + studentStatusChart.gradient + ')' }">
+                                        <div class="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
                                             <span class="text-xl font-bold leading-none text-slate-900 dark:text-slate-100" x-text="studentStatusChart.total"></span>
                                             <span class="mt-0.5 text-[9.5px] text-slate-400">learners</span>
                                         </div>
                                     </div>
-                                    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+                                    <div x-show="studentStatusChart.slices.length === 1" class="flex h-24 w-24 flex-none items-center justify-center rounded-full border-[7px] border-emerald-500 bg-white dark:bg-slate-900">
+                                        <iconify-icon icon="solar:check-circle-bold" width="28" class="text-emerald-600"></iconify-icon>
+                                    </div>
+                                    <div x-show="studentStatusChart.slices.length === 1" class="flex min-w-0 flex-1 items-center gap-2 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
+                                        <iconify-icon icon="solar:check-circle-bold" width="16" class="flex-none text-emerald-600"></iconify-icon>
+                                        <span x-text="'All ' + studentStatusChart.total + ' learners are ' + studentStatusChart.slices[0].label"></span>
+                                    </div>
+                                    <div x-show="studentStatusChart.slices.length !== 1" class="flex w-full min-w-0 flex-1 flex-col gap-2.5">
                                         <template x-for="x in studentStatusChart.slices" :key="x.label">
                                             <div class="flex items-center gap-2.25">
                                                 <span class="h-2.25 w-2.25 flex-none rounded-[3px]" :style="{ background: x.color }"></span>
@@ -4780,9 +4917,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                        <div class="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
                             <div class="mb-4.5 flex items-center justify-between">
                                 <div class="flex items-center gap-2.5">
                                     <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
@@ -4792,9 +4928,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 </div>
                                 <span class="text-[11px] text-slate-400">{{ $genderTotal }} enrolled</span>
                             </div>
-                            <div class="mb-5 flex items-center gap-5.5">
-                                <div class="relative h-28 w-28 flex-none">
-                                    <svg width="112" height="112" viewBox="0 0 112 112" style="transform:rotate(-90deg)">
+                            <div class="mb-5 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                                <div class="relative h-24 w-24 flex-none">
+                                    <svg width="96" height="96" viewBox="0 0 112 112" style="transform:rotate(-90deg)">
                                         <circle cx="56" cy="56" r="46" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
                                         <circle cx="56" cy="56" r="46" fill="none" stroke="#ec4899" stroke-width="14" stroke-dasharray="{{ $genderRingCircumference }}" stroke-dashoffset="0" stroke-linecap="round"></circle>
                                         <circle cx="56" cy="56" r="46" fill="none" stroke="#2563eb" stroke-width="14" stroke-dasharray="{{ $genderRingCircumference }}" stroke-dashoffset="{{ $genderRingCircumference - $genderRingMaleDash }}" stroke-linecap="round"></circle>
@@ -4804,7 +4940,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                         <span class="mt-0.5 text-[9px] text-slate-400">enrolled</span>
                                     </div>
                                 </div>
-                                <div class="flex flex-1 flex-col gap-3">
+                                <div class="flex w-full flex-1 flex-col gap-3 sm:w-auto">
                                     <div class="flex items-center gap-3">
                                         <div class="flex h-8.5 w-8.5 flex-none items-center justify-center rounded-[9px] bg-[#eff6ff]">
                                             <iconify-icon icon="solar:men-bold" width="18" class="text-[#2563eb]"></iconify-icon>
@@ -4834,98 +4970,117 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                             <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                                 <div class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">By level</div>
                                 @foreach ($genderByLevel as $g)
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="w-19 flex-none text-[11.5px] text-slate-500">{{ $g['level'] }}</span>
-                                        <span class="flex h-2 flex-1 gap-0.5 overflow-hidden rounded-[5px] bg-slate-100 dark:bg-slate-800">
-                                            <span class="rounded-[4px] bg-[#2563eb]" style="width:{{ $g['malePct'] }}"></span>
-                                            <span class="rounded-[4px] bg-[#db2777]" style="width:{{ $g['femalePct'] }}"></span>
-                                        </span>
-                                        <span class="w-15.5 flex-none text-right text-[10.5px] text-slate-400">{{ $g['counts'] }}</span>
-                                    </div>
+                                    @php
+                                        $levelCounts = preg_split('/\s*\/\s*/', (string) ($g['counts'] ?? '0 / 0')) ?: ['0', '0'];
+                                        $levelMale = (int) ($g['male'] ?? $levelCounts[0] ?? 0);
+                                        $levelFemale = (int) ($g['female'] ?? $levelCounts[1] ?? 0);
+                                        $levelTotal = $levelMale + $levelFemale;
+                                    @endphp
+                                    @if ($levelTotal > 0)
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="w-19 flex-none text-[11.5px] text-slate-500">{{ $g['level'] }}</span>
+                                            <span class="flex h-1.5 flex-1 gap-0.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                <span class="rounded-full bg-[#2563eb]" style="width:{{ $g['malePct'] }}"></span>
+                                                <span class="rounded-full bg-[#db2777]" style="width:{{ $g['femalePct'] }}"></span>
+                                            </span>
+                                            <span class="flex w-20 flex-none justify-end gap-2 text-[10.5px] font-semibold tabular-nums">
+                                                <span class="text-[#2563eb]">M {{ $levelMale }}</span>
+                                                <span class="text-[#db2777]">F {{ $levelFemale }}</span>
+                                            </span>
+                                        </div>
+                                    @else
+                                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                                            <span>{{ $g['level'] }}</span><span>No learners</span>
+                                        </div>
+                                    @endif
                                 @endforeach
                             </div>
                         </div>
                     </div>
 
-                    <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
-                        <div class="mb-4 flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                                    <iconify-icon icon="solar:calendar-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
-                                </div>
-                                <div>
-                                    <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Registrar Calendar</h3>
-                                    <p class="m-0 mt-0.5 text-[11px] text-slate-400">Enrollment periods, deadlines, and school events</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <button @click="dashCalPrev()" class="flex h-7.5 w-7.5 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-                                    <iconify-icon icon="solar:alt-arrow-left-bold" width="14"></iconify-icon>
-                                </button>
-                                <span class="min-w-32 text-center text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="dashCalLabel"></span>
-                                <button @click="dashCalNext()" class="flex h-7.5 w-7.5 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-                                    <iconify-icon icon="solar:alt-arrow-right-bold" width="14"></iconify-icon>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="mb-1.25 grid grid-cols-7 gap-1.25">
-                            @foreach ($weekdays as $w)
-                                <div class="p-1 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $w }}</div>
-                            @endforeach
-                        </div>
-                        <div class="grid grid-cols-7 gap-1.25">
-                            <template x-for="n in dashCalFirstWeekday" :key="'pad-' + n">
-                                <div></div>
-                            </template>
-                            <template x-for="d in dashCalDaysInMonth" :key="d">
-                                <button
-                                    @click="dashSelDay = d"
-                                    :class="dashSelDay === d ? 'border-[#0d4c8f] bg-[#eff6ff]' : 'border-slate-200 bg-white dark:bg-slate-900'"
-                                    :style="dashDayEvents(d).length ? (dark ? 'background-color:#12324a' : 'background-color:#eff6ff') : ''"
-                                    class="flex h-9 sm:h-13.5 flex-col items-start justify-between rounded-lg border p-1 sm:p-1.5 dark:border-slate-800"
-                                >
-                                    <span class="text-xs font-medium text-slate-700 dark:text-slate-300" x-text="d"></span>
-                                    <span x-show="dashDayEvents(d).length" class="hidden max-w-full items-center truncate rounded-md bg-[#0d4c8f] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white dark:bg-mmsc-sky dark:text-slate-950 sm:inline-flex" x-text="dashDayEvents(d)[0].label + (dashDayEvents(d).length > 1 ? ' +' + (dashDayEvents(d).length - 1) : '')"></span>
-                                    <span class="flex gap-0.75 sm:hidden">
-                                        <template x-for="ev in dashDayEvents(d)" :key="ev.id">
-                                            <span class="h-1.25 w-1.25 rounded-full" :style="'background:#' + ev.fill"></span>
-                                        </template>
-                                    </span>
-                                </button>
-                            </template>
-                        </div>
-                        <div class="mt-3.5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-                            <div class="flex flex-wrap gap-4">
-                                <template x-for="l in dashCalLegend" :key="l.key">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="h-1.75 w-1.75 rounded-full" :style="'background:#' + l.fill"></span>
-                                        <span class="text-[11px] text-slate-500" x-text="l.label"></span>
+                    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+                        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                                        <iconify-icon icon="solar:calendar-bold" width="18" class="text-slate-700 dark:text-slate-300"></iconify-icon>
                                     </div>
+                                    <div>
+                                        <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Registrar Calendar</h3>
+                                        <p class="m-0 mt-0.5 text-[11px] text-slate-400">Enrollment periods, deadlines, and school events</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" @click="dashCalPrev()" aria-label="Previous month" class="flex h-7.5 w-7.5 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900">
+                                        <iconify-icon icon="solar:alt-arrow-left-bold" width="14"></iconify-icon>
+                                    </button>
+                                    <span class="min-w-28 text-center text-[12.5px] font-semibold text-slate-700 dark:text-slate-300" x-text="dashCalLabel"></span>
+                                    <button type="button" @click="dashCalNext()" aria-label="Next month" class="flex h-7.5 w-7.5 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900">
+                                        <iconify-icon icon="solar:alt-arrow-right-bold" width="14"></iconify-icon>
+                                    </button>
+                                    <button type="button" @click="dashCalToday()" class="h-7.5 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[10.5px] font-semibold text-slate-600 hover:border-[#0d4c8f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Today</button>
+                                </div>
+                            </div>
+                            <div class="mb-1 grid grid-cols-7 gap-1">
+                                @foreach ($weekdays as $w)
+                                    <div class="p-1 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $w }}</div>
+                                @endforeach
+                            </div>
+                            <div class="grid grid-cols-7 gap-1">
+                                <template x-for="n in dashCalFirstWeekday" :key="'pad-' + n">
+                                    <div></div>
                                 </template>
-                                <span x-show="!dashCalLegend.length" class="text-[11px] text-slate-400">Nothing scheduled this month.</span>
-                            </div>
-                            <button @click="activeTab = 'announcements'" class="flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900">
-                                <iconify-icon icon="solar:settings-linear" width="14"></iconify-icon>Manage announcements &amp; calendar
-                            </button>
-                        </div>
-                        <div class="mt-3.5 rounded-[10px] border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-                            <div class="mb-2.5 flex items-baseline justify-between gap-2.5">
-                                <span class="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100">Incoming events this month</span>
-                                <span class="text-[11px] text-slate-400" x-text="dashUpcomingEvents.length + (dashUpcomingEvents.length === 1 ? ' event' : ' events')"></span>
-                            </div>
-                            <div class="flex max-h-56 flex-col gap-1.75 overflow-y-auto">
-                                <template x-for="e in dashUpcomingEvents" :key="'upcoming-' + e.id">
-                                    <button
-                                        @click="dashSelDay = Number(e.visible_date.slice(8, 10))"
-                                        class="flex w-full items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-2.25 text-left hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
-                                    >
-                                        <span class="h-1.75 w-1.75 flex-none rounded-full" :style="'background:#' + e.fill"></span>
-                                        <span class="min-w-0 flex-1 truncate text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="e.label"></span>
-                                        <span class="flex-none text-[10.5px] text-slate-500 dark:text-slate-400" x-text="e.upcoming_label"></span>
+                                <template x-for="d in dashCalDaysInMonth" :key="d">
+                                    <button type="button" @click="dashSelDay = d"
+                                        :class="[dashSelDay === d ? 'border-[#0d4c8f] bg-[#eff6ff]' : 'border-slate-200 bg-white dark:bg-slate-900', dashCalIsToday(d) ? 'ring-2 ring-[#0d4c8f] ring-offset-1 dark:ring-offset-slate-900' : '']"
+                                        :style="dashDayEvents(d).length ? (dark ? 'background-color:#12324a' : 'background-color:#eff6ff') : ''"
+                                        class="relative flex h-9 flex-col items-start justify-between rounded-lg border p-1 dark:border-slate-800 sm:h-10 sm:p-1.5">
+                                        <span class="flex w-full items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                                            <span x-text="d"></span>
+                                            <span x-show="dashCalIsToday(d)" class="h-1.5 w-1.5 rounded-full bg-[#0d4c8f]"></span>
+                                        </span>
+                                        <span x-show="dashDayEvents(d).length" class="hidden max-w-full items-center truncate rounded-md bg-[#0d4c8f] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white dark:bg-mmsc-sky dark:text-slate-950 sm:inline-flex" x-text="dashDayEvents(d)[0].label + (dashDayEvents(d).length > 1 ? ' +' + (dashDayEvents(d).length - 1) : '')"></span>
+                                        <span class="flex gap-0.75 sm:hidden">
+                                            <template x-for="ev in dashDayEvents(d)" :key="ev.id">
+                                                <span class="h-1.25 w-1.25 rounded-full" :style="'background:#' + ev.fill"></span>
+                                            </template>
+                                        </span>
                                     </button>
                                 </template>
-                                <div x-show="!dashUpcomingEvents.length" class="py-3 text-center text-[11.5px] text-slate-400">No upcoming events this month.</div>
                             </div>
+                        </div>
+                        <div class="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-slate-800 dark:bg-slate-900">
+                            <div>
+                                <h3 class="m-0 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">Calendar legend</h3>
+                                <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                                    <template x-for="l in dashCalLegend" :key="l.key">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="h-1.75 w-1.75 rounded-full" :style="'background:#' + l.fill"></span>
+                                            <span class="text-[11px] text-slate-500" x-text="l.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="mt-5 min-h-0 flex-1 border-t border-slate-100 pt-4 dark:border-slate-800">
+                                <div class="mb-2.5 flex items-baseline justify-between gap-2.5">
+                                    <span class="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100">Incoming events this month</span>
+                                    <span class="text-[11px] text-slate-400" x-text="dashUpcomingEvents.length + (dashUpcomingEvents.length === 1 ? ' event' : ' events')"></span>
+                                </div>
+                                <div class="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+                                    <template x-for="e in dashUpcomingEvents" :key="'upcoming-' + e.id">
+                                        <button type="button" @click="dashSelDay = Number(e.visible_date.slice(8, 10))"
+                                            class="flex w-full items-center gap-2.25 rounded-lg border border-slate-200 bg-white px-2.75 py-2 text-left hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800">
+                                            <span class="h-1.75 w-1.75 flex-none rounded-full" :style="'background:#' + e.fill"></span>
+                                            <span class="min-w-0 flex-1 truncate text-[12px] font-medium text-slate-700 dark:text-slate-300" x-text="e.label"></span>
+                                            <span class="flex-none text-[10.5px] text-slate-500 dark:text-slate-400" x-text="e.upcoming_label"></span>
+                                        </button>
+                                    </template>
+                                    <div x-show="!dashUpcomingEvents.length" class="py-8 text-center text-[11.5px] text-slate-400">No events this month</div>
+                                </div>
+                            </div>
+                            <button type="button" @click="activeTab = 'announcements'" class="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-[#0d4c8f] hover:border-[#0d4c8f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f] dark:border-slate-700 dark:bg-slate-900">
+                                <iconify-icon icon="solar:settings-linear" width="14"></iconify-icon>Manage announcements &amp; calendar
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -7048,88 +7203,146 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     <div @click.stop class="flex h-full w-280 max-w-full flex-col bg-[#f8fafc] shadow-[-16px_0_48px_-12px_rgba(15,23,42,.35)] dark:bg-slate-900">
                         <template x-if="recData">
                         <div class="flex h-full min-h-0 flex-col">
-                        <div class="flex-none bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-7 py-5.5">
-                            <div class="flex items-start justify-between gap-5">
-                                <div class="flex min-w-0 flex-1 items-start gap-4.5">
-                                    <div class="flex h-23 w-19 flex-none flex-col items-center justify-center gap-1 rounded-[10px] border border-white/22 bg-white/12">
-                                        <iconify-icon icon="solar:user-bold" width="26" class="text-white/55"></iconify-icon>
-                                        <span class="text-[9.5px] text-white/50">2x2</span>
+                        <div class="flex-none bg-gradient-to-br from-[#0a3a6e] to-[#0a2540] px-7 py-4">
+                            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div class="flex min-w-0 items-start gap-3.5">
+                                    <div class="flex h-16 w-14 flex-none items-center justify-center rounded-[10px] border border-white/22 bg-white/12 text-lg font-bold uppercase tracking-wide text-white">
+                                        <span x-text="recInitials"></span>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="text-[22px] font-bold uppercase leading-snug tracking-wide text-white" x-text="recData.header.name"></div>
-                                        <div class="mt-1 text-[12.5px] text-[#8fb3d9]">
-                                            Student No. <span x-text="recData.header.student_no"></span>
-                                            <template x-if="recData.header.lrn"><span> &middot; LRN <span x-text="recData.header.lrn"></span></span></template>
+                                        <div class="text-2xl font-bold capitalize leading-snug tracking-[0.025em] text-white"
+                                             x-text="String(recData.header.name || '').toLocaleLowerCase()"></div>
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-x-6 gap-y-1.5">
+                                            <div class="inline-flex items-center gap-2">
+                                                <span class="text-[10px] font-semibold uppercase tracking-wide text-[#8fb3d9]">Student No.</span>
+                                                <span class="text-[12px] font-semibold tabular-nums text-white" x-text="recData.header.student_no"></span>
+                                                <button type="button" @click="copyRecordValue(recData.header.student_no)" title="Copy Student No."
+                                                        class="rounded p-1 text-[#8fb3d9] hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                                    <iconify-icon icon="solar:copy-linear" width="13"></iconify-icon>
+                                                </button>
+                                            </div>
+                                            <div x-show="recData.header.lrn" class="inline-flex items-center gap-2">
+                                                <span class="text-[10px] font-semibold uppercase tracking-wide text-[#8fb3d9]">LRN</span>
+                                                <span class="text-[12px] font-semibold tabular-nums text-white" x-text="recData.header.lrn"></span>
+                                                <button type="button" @click="copyRecordValue(recData.header.lrn)" title="Copy LRN"
+                                                        class="rounded p-1 text-[#8fb3d9] hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                                    <iconify-icon icon="solar:copy-linear" width="13"></iconify-icon>
+                                                </button>
+                                            </div>
                                         </div>
-                                        <div class="mt-0.5 text-xs text-[#8fb3d9]">
+                                        <div class="mt-1 text-[12.5px] text-[#c7d4e3]">
                                             <span x-text="recData.header.sex || 'Sex not recorded'"></span>
                                             <template x-if="recData.header.birth_date">
-                                                <span> &middot; Born <span x-text="recData.header.birth_date"></span> (<span x-text="recData.header.age"></span> yrs)</span>
-                                            </template>
-                                        </div>
-                                        <div class="mt-2.5 flex flex-wrap items-center gap-3.5">
-                                            <span class="text-[13px] font-semibold text-slate-200" x-text="recData.header.section || (recData.header.grade_level + ' — not yet sectioned')"></span>
-                                            <template x-if="recData.header.adviser">
-                                                <span class="flex items-center gap-3.5">
-                                                    <span class="h-1 w-1 rounded-full bg-white/30"></span>
-                                                    <span class="text-[12.5px] text-[#c7d4e3]">Adviser: <span x-text="recData.header.adviser"></span></span>
-                                                </span>
+                                                <span> &middot; <span x-text="recData.header.birth_date"></span> &middot; Age <span x-text="recData.header.age"></span></span>
                                             </template>
                                             <template x-if="recData.header.program">
-                                                <span class="flex items-center gap-3.5">
-                                                    <span class="h-1 w-1 rounded-full bg-white/30"></span>
-                                                    <span class="text-[12.5px] text-[#c7d4e3]" x-text="recData.header.program"></span>
-                                                </span>
+                                                <span> &middot; <span x-text="recData.header.program"></span></span>
                                             </template>
-                                            {{-- Provenance, not a status — only named when it
-                                                 isn't the common case (admission). --}}
                                             <template x-if="recData.header.source_label">
-                                                <span class="flex items-center gap-3.5">
-                                                    <span class="h-1 w-1 rounded-full bg-white/30"></span>
-                                                    <span class="text-[12.5px] text-[#c7d4e3]">Source: <span x-text="recData.header.source_label"></span></span>
+                                                <span> &middot; Source: <span x-text="recData.header.source_label"></span></span>
+                                            </template>
+                                        </div>
+                                        <div class="mt-2">
+                                            <div class="flex flex-wrap gap-1.75">
+                                                <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.student_status_bg, color: recData.header.student_status_fg }" x-text="recData.header.student_status"></span>
+                                                <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.enrollment_bg, color: recData.header.enrollment_fg }" x-text="recData.header.enrollment_status"></span>
+                                                <template x-if="recData.header.enrollment_type">
+                                                    <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.enrollment_type_bg, color: recData.header.enrollment_type_fg }" x-text="recData.header.enrollment_type"></span>
+                                                </template>
+                                                <template x-if="recData.header.eosy_status">
+                                                    <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.eosy_bg, color: recData.header.eosy_fg }" x-text="recData.header.eosy_status"></span>
+                                                </template>
+                                                <template x-if="recData.header.post_school_status">
+                                                    <span class="rounded-full bg-[#f1f5f9] px-2.5 py-0.75 text-[10.5px] font-bold text-[#475569]" x-text="recData.header.post_school_status"></span>
+                                                </template>
+                                                <span class="inline-flex items-center gap-1.25 rounded-full px-2.5 py-0.75 text-[10.5px] font-bold"
+                                                      :class="recData.header.sf10_key === 'not_on_file' ? 'bg-[#fee2e2] text-[#b91c1c]' : 'bg-white/12 text-white'"
+                                                      :style="recData.header.sf10_key === 'not_on_file' ? '' : { color: recData.header.sf10_fg }">
+                                                    <iconify-icon x-show="recData.header.sf10_key === 'not_on_file'" icon="solar:danger-triangle-bold" width="12"></iconify-icon>
+                                                    <span x-text="recData.header.sf10"></span>
                                                 </span>
-                                            </template>
+                                            </div>
                                         </div>
-                                        {{-- Status badges: what the learner actually is. Never a
-                                             clearance state — a hold sits in its own row below. --}}
-                                        <div class="mt-3 flex flex-wrap gap-1.75">
-                                            <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.student_status_bg, color: recData.header.student_status_fg }" x-text="recData.header.student_status"></span>
-                                            <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.enrollment_bg, color: recData.header.enrollment_fg }" x-text="recData.header.enrollment_status"></span>
-                                            <template x-if="recData.header.enrollment_type">
-                                                <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.enrollment_type_bg, color: recData.header.enrollment_type_fg }" x-text="recData.header.enrollment_type"></span>
-                                            </template>
-                                            <template x-if="recData.header.eosy_status">
-                                                <span class="rounded-full px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ background: recData.header.eosy_bg, color: recData.header.eosy_fg }" x-text="recData.header.eosy_status"></span>
-                                            </template>
-                                            <template x-if="recData.header.post_school_status">
-                                                <span class="rounded-full bg-[#f1f5f9] px-2.5 py-0.75 text-[10.5px] font-bold text-[#475569]" x-text="recData.header.post_school_status"></span>
-                                            </template>
-                                            <span class="rounded-full bg-white/12 px-2.5 py-0.75 text-[10.5px] font-bold" :style="{ color: recData.header.sf10_fg }" x-text="recData.header.sf10"></span>
-                                        </div>
-
-
+                                    </div>
                                 </div>
-                                </div>
-                                <div class="flex flex-none items-center gap-2.25">
-                                    <template x-if="recData.header.section_id">
-                                        <button @click="openRoster(recData.header.section_id)" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:clipboard-list-linear" width="15"></iconify-icon>Master List</button>
-                                    </template>
-                                    <button @click="openEditInfo()" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white"><iconify-icon icon="solar:pen-2-bold" width="15"></iconify-icon>Edit Info</button>
-                                    <template x-if="recData.withdrawal.can_file">
-                                        <button @click="openWithdrawal()" title="Initiate student withdrawal" class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-red-300/55 bg-red-600/18 px-3.75 text-[12.5px] font-semibold text-red-200 hover:bg-red-600/32 hover:text-white">
-                                            <iconify-icon icon="solar:forbidden-circle-linear" width="15"></iconify-icon>Initiate Withdrawal
+                                <div class="flex flex-none items-start gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <template x-if="recData.header.section_id">
+                                            <button @click="openRoster(recData.header.section_id)"
+                                                    class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white/28 bg-white/10 px-3.75 text-[12.5px] font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                                <iconify-icon icon="solar:clipboard-list-linear" width="15"></iconify-icon>Master List
+                                            </button>
+                                        </template>
+                                        <button @click="openEditInfo()"
+                                                class="flex h-9 items-center gap-1.75 whitespace-nowrap rounded-lg border border-white bg-white px-3.75 text-[12.5px] font-semibold text-[#0a3a6e] hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                            <iconify-icon icon="solar:pen-2-bold" width="15"></iconify-icon>Edit Info
                                         </button>
-                                    </template>
-                                    <button @click="closeRecord()" title="Close record" class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/12 text-white hover:border-yellow-300 hover:bg-yellow-300/20 hover:text-yellow-300">
+                                        <div x-show="recData.withdrawal.can_file" class="relative">
+                                            <button type="button" @click="recMoreOpen = !recMoreOpen" aria-label="More actions"
+                                                    class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/28 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                                <iconify-icon icon="solar:menu-dots-bold" width="17"></iconify-icon>
+                                            </button>
+                                            <div x-show="recMoreOpen" x-cloak @click.outside="recMoreOpen = false"
+                                                 class="absolute right-0 top-full z-10 mt-1 min-w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                                                <button @click="recMoreOpen = false; openWithdrawal()"
+                                                        class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[12px] font-semibold text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-red-400 dark:hover:bg-slate-800">
+                                                    <iconify-icon icon="solar:forbidden-circle-linear" width="15"></iconify-icon>Initiate Withdrawal
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button @click="closeRecord()" title="Close record"
+                                            class="flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-white/25 bg-white/12 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                                         <iconify-icon icon="solar:close-circle-linear" width="16"></iconify-icon>
                                     </button>
                                 </div>
                             </div>
                         </div>
 
+                        <div class="grid flex-none grid-cols-2 divide-x divide-slate-100 border-b border-slate-200 bg-white sm:grid-cols-4 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                            <div class="border-b border-slate-100 px-4 py-2.5 sm:border-b-0 dark:border-slate-800">
+                                <div class="text-[9px] font-semibold uppercase tracking-widest text-slate-400">Grade &amp; Section</div>
+                                <div class="mt-1 flex items-center gap-1.5 truncate text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                                    <span class="h-1.5 w-1.5 flex-none rounded-full" :class="recData.header.section_id ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+                                    <span class="truncate" x-text="recData.header.section || recData.header.grade_level"></span>
+                                </div>
+                            </div>
+                            <div class="border-b border-slate-100 px-4 py-2.5 sm:border-b-0 dark:border-slate-800">
+                                <div class="text-[9px] font-semibold uppercase tracking-widest text-slate-400">Adviser</div>
+                                <div class="mt-1 flex items-center gap-1.5 truncate text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                                    <span class="h-1.5 w-1.5 flex-none rounded-full" :class="recData.header.adviser ? 'bg-emerald-500' : 'bg-slate-300'"></span>
+                                    <span class="truncate" :class="recData.header.adviser ? '' : 'text-slate-500 dark:text-slate-400'" x-text="recData.header.adviser || 'No adviser'"></span>
+                                </div>
+                            </div>
+                            <div class="border-b border-slate-100 px-4 py-2.5 sm:border-b-0 dark:border-slate-800">
+                                <div class="text-[9px] font-semibold uppercase tracking-widest text-slate-400">Clearance</div>
+                                <div class="mt-1 flex items-center gap-1.5 truncate text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                                    <span class="h-1.5 w-1.5 flex-none rounded-full"
+                                          :class="recData.clearance.filter(item => item.status === 'cleared').length === recData.clearance.length ? 'bg-emerald-500' : (recData.clearance.some(item => item.status === 'uncleared') ? 'bg-red-500' : 'bg-amber-500')"></span>
+                                    <span x-text="recData.clearance.filter(item => item.status === 'cleared').length + ' / ' + recData.clearance.length + ' offices cleared'"></span>
+                                </div>
+                            </div>
+                            <div class="px-4 py-2.5">
+                                <div class="text-[9px] font-semibold uppercase tracking-widest text-slate-400">SF10</div>
+                                <div class="mt-1 flex items-center gap-1.5 truncate text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                                    <span class="h-1.5 w-1.5 flex-none rounded-full"
+                                          :class="recData.sf10.status === 'on_file' ? 'bg-emerald-500' : (recData.sf10.status === 'requested' ? 'bg-amber-500' : 'bg-red-500')"></span>
+                                    <span class="truncate" x-text="recData.sf10.label"></span>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="flex flex-none gap-1.5 border-b border-slate-200 bg-white px-7 dark:border-slate-800 dark:bg-slate-950">
                             @foreach (['Basic Information', 'Documents & Compliance', 'Academic History', 'Clearance & Audit'] as $ti => $tl)
-                                <button @click="recTab = {{ $ti + 1 }}" :class="recTab === {{ $ti + 1 }} ? 'text-[#0d4c8f] border-[#0d4c8f]' : 'text-slate-400 border-transparent'" class="mx-2 border-b-[2.5px] bg-transparent px-1 py-3 text-[11.5px] font-semibold">{{ $tl }}</button>
+                                <button @click="recTab = {{ $ti + 1 }}" :class="recTab === {{ $ti + 1 }} ? 'text-[#0d4c8f] border-[#0d4c8f]' : 'text-slate-400 border-transparent'"
+                                        class="mx-2 inline-flex items-center gap-1.5 border-b-[3px] rounded-b-sm bg-transparent px-1 py-3 text-[11.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4c8f]">
+                                    {{ $tl }}
+                                    @if ($ti === 1)
+                                        <span x-show="recDocsAlert" class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
+                                    @elseif ($ti === 3)
+                                        <span x-show="recClearanceAlert" class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                                    @endif
+                                </button>
                             @endforeach
                         </div>
 
@@ -7221,44 +7434,51 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
 
                             {{-- ---------- Basic Information ---------- --}}
                             <template x-if="recTab === 1">
-                                <div class="flex flex-col gap-4.5">
+                                <div class="space-y-4.5">
+                                    <div class="grid grid-cols-1 gap-4.5 lg:grid-cols-2 lg:auto-rows-fr">
                                     <template x-for="group in [
-                                        { key: 'personal', title: 'Personal Details', data: recData.basic.personal },
-                                        { key: 'program', title: 'Program & Enrollment Details', data: recData.basic.program },
-                                        { key: 'address', title: 'Home Address', data: recData.basic.address },
-                                        { key: 'family', title: 'Family / Guardian Information', data: recData.basic.family }
+                                        { key: 'personal', title: 'Personal Details', icon: 'solar:user-bold', data: recData.basic.personal, fields: ['Date of Birth', 'Sex', 'Place of Birth', 'Nationality', 'Religion', 'Mother Tongue'] },
+                                        { key: 'address', title: 'Home Address', icon: 'solar:home-2-bold', data: recData.basic.address, fields: ['House / Street', 'Barangay', 'City / Municipality', 'Province', ...(Object.prototype.hasOwnProperty.call(recData.basic.address, 'ZIP') ? ['ZIP'] : [])] },
+                                        { key: 'family', title: 'Family / Guardian Information', icon: 'solar:users-group-rounded-bold', data: recData.basic.family, fields: ['Father', 'Mother', 'Guardian', 'Guardian Email', 'Telephone'] },
+                                        { key: 'program', title: 'Program & Enrollment Details', icon: 'solar:diploma-verified-bold', data: recData.basic.program, fields: ['Grade Level', 'Section', 'Enrollment Status', 'Current Student Status'] }
                                     ]" :key="group.key">
-                                        <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-800 dark:bg-slate-900">
-                                            <div class="mb-4 text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="group.title"></div>
-                                            <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
-                                                <template x-for="(value, label) in group.data" :key="label">
-                                                    <div>
+                                        <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4.5 dark:border-slate-800 dark:bg-slate-900">
+                                            <div class="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                                                <iconify-icon :icon="group.icon" width="16" class="text-[#0d4c8f] dark:text-slate-300"></iconify-icon>
+                                                <div class="text-[13px] font-semibold text-slate-900 dark:text-slate-100" x-text="group.title"></div>
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-x-4 gap-y-3"
+                                                 :class="group.key === 'personal' ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'">
+                                                <template x-for="label in group.fields" :key="label">
+                                                    <div class="min-w-0">
                                                         <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400" x-text="label"></div>
-                                                        <div class="mt-0.75 text-[12.5px] font-medium text-slate-700 dark:text-slate-300" x-text="value"></div>
+                                                        <div class="mt-0.75 break-words text-[13px] font-medium text-slate-800 dark:text-slate-200"
+                                                             :class="group.data[label] ? '' : 'text-slate-400 dark:text-slate-500'"
+                                                             x-text="!group.data[label] ? 'Not recorded' : (['Father', 'Mother', 'Guardian'].includes(label) ? titleCase(nameClean(group.data[label])) : (['ZIP', 'Telephone', 'Guardian Email'].includes(label) ? group.data[label] : titleCase(group.data[label])))"></div>
                                                     </div>
                                                 </template>
-                                                <div x-show="!Object.keys(group.data).length" class="text-[12.5px] text-slate-400">Not recorded at admission.</div>
                                             </div>
                                         </div>
                                     </template>
+                                    </div>
 
                                     {{-- Each axis is set on its own, because each answers a
                                          different question about the learner. --}}
-                                    <div class="rounded-xl border border-slate-200 bg-white p-5.5 dark:border-slate-800 dark:bg-slate-900">
+                                    <div class="rounded-xl border border-slate-200 border-l-4 border-l-[#0d4c8f] bg-white p-5.5 dark:border-slate-800 dark:border-l-[#0d4c8f] dark:bg-slate-900">
                                         <div class="mb-1 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Registrar Actions</div>
-                                        <div class="mb-4 text-[11.5px] text-slate-400">Enrollment Status follows the admission and document workflow. The three below are the Registrar's to set.</div>
+                                        <div class="mb-4 text-[11.5px] text-slate-500 dark:text-slate-400">Enrollment Status follows the admission and document workflow. The three below are the Registrar's to set.</div>
                                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                             <div>
-                                                <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Current Student Status</label>
-                                                <select @change="setStudentStatus($event.target.value)" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                                <label class="mb-1.25 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Current Student Status</label>
+                                                <select @change="setStudentStatus($event.target.value)" class="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                                     <template x-for="(label, key) in recordsStudentStatuses" :key="key">
                                                         <option :value="key" :selected="key === recData.header.student_status_key" x-text="label"></option>
                                                     </template>
                                                 </select>
                                             </div>
                                             <div>
-                                                <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">EOSY Status</label>
-                                                <select @change="setEosyStatus($event.target.value)" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                                <label class="mb-1.25 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">EOSY Status</label>
+                                                <select @change="setEosyStatus($event.target.value)" class="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                                     <option value="" :selected="!recData.header.eosy_key">Not yet recorded</option>
                                                     <template x-for="(label, key) in recordsEosyStatuses" :key="key">
                                                         <option :value="key" :selected="key === recData.header.eosy_key" x-text="label"></option>
@@ -7266,26 +7486,26 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                                 </select>
                                             </div>
                                             <div>
-                                                <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Post-School Status</label>
+                                                <label class="mb-1.25 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Post-School Status</label>
                                                 {{-- Disabled client-side rather than left to the server's
                                                      refusal — the endpoint still re-checks
                                                      (StudentRecordController::updatePostSchoolStatus), this
                                                      just stops the Registrar hitting that error at all. --}}
                                                 <select @change="setPostSchoolStatus($event.target.value)" :disabled="recData.header.eosy_key !== 'completer'"
-                                                        class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                                        class="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                                     <option value="" :selected="!recData.header.post_school_status">None</option>
                                                     <option value="alumni" :selected="recData.header.post_school_status === 'Alumni'">Alumni</option>
                                                 </select>
-                                                <div class="mt-1 text-[10px] text-slate-400">Available once EOSY is Completer / Graduated.</div>
+                                                <div class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Available once EOSY is Completer / Graduated.</div>
                                             </div>
                                             <div>
-                                                <label class="mb-1.25 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">SF10 (Permanent Record)</label>
-                                                <select @change="setSf10Status($event.target.value)" class="h-9 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                                <label class="mb-1.25 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">SF10 (Permanent Record)</label>
+                                                <select @change="setSf10Status($event.target.value)" class="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-[12px] text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                                                     <template x-for="(label, key) in recordsSf10Statuses" :key="key">
                                                         <option :value="key" :selected="key === recData.header.sf10_key" x-text="label"></option>
                                                     </template>
                                                 </select>
-                                                <div class="mt-1 text-[10px] text-slate-400">Whether MMSC holds the record. Independent of clearance — release status is on the Clearance &amp; Audit tab.</div>
+                                                <div class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Whether MMSC holds the record. Independent of clearance — release status is on the Clearance &amp; Audit tab.</div>
                                             </div>
                                         </div>
                                     </div>
@@ -8895,16 +9115,77 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                 {{-- Awaiting a result. The adviser's job, named so
                                      the Registrar knows who to chase. --}}
                                 <template x-if="ye.results.pending">
-                                    <div class="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-5 py-4">
-                                        <div class="text-[12.5px] font-bold text-[#92400e]"><span x-text="ye.results.pending"></span> learner(s) still have no end-of-year result</div>
-                                        <div class="mt-2 flex flex-wrap gap-1.5">
-                                            <template x-for="a in ye.results.awaiting" :key="a.student_id">
-                                                <span class="rounded-full border border-[#fde68a] bg-white px-2.25 py-0.75 text-[10.5px] text-[#a16207]">
-                                                    <span x-text="a.name"></span><span x-show="a.section" class="text-[#d97706]"> · <span x-text="a.section"></span></span>
-                                                </span>
-                                            </template>
+                                    <div x-init="if (!Object.keys(yeAwaitOpen).length && yeAwaitingGroups.length) yeAwaitOpen[yeAwaitingGroups[0].section] = { open: true, all: false }"
+                                         class="rounded-xl border border-amber-200 bg-white px-4 py-4 dark:border-slate-700 dark:bg-slate-900">
+                                        <div class="-mx-4 -mt-4 flex flex-col gap-2 rounded-t-xl border-b border-amber-100 bg-amber-50 px-4 py-3 dark:border-slate-800 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+                                            <div class="flex min-w-0 items-center gap-2 text-[12.5px] font-bold text-amber-900 dark:text-amber-200">
+                                                <iconify-icon icon="solar:danger-triangle-bold" width="16" class="shrink-0 text-amber-600 dark:text-amber-400"></iconify-icon>
+                                                <span x-text="ye.results.pending + ' learner(s) still have no end-of-year result'"></span>
+                                            </div>
+                                            <div class="shrink-0 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                                                 x-text="yeAwaitingGroups.length + ' section' + (yeAwaitingGroups.length === 1 ? '' : 's') + ' affected'"></div>
                                         </div>
-                                        <div class="mt-2.5 text-[11px] text-[#a16207]">The Class Adviser encodes and submits these; the rollover holds them back until they exist.</div>
+                                        <label class="relative mt-3 block">
+                                            <iconify-icon icon="solar:magnifer-linear" width="14" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></iconify-icon>
+                                            <input x-model="yeAwaitQuery" type="search" placeholder="Search learners by name"
+                                                   class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-[11.5px] text-slate-700 placeholder:text-slate-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        </label>
+                                        <div class="mt-3 overflow-hidden rounded-lg border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                            <template x-for="group in yeAwaitingGroups" :key="group.section">
+                                                <div class="min-w-0 border-t border-slate-100 bg-white first:border-t-0 dark:border-slate-800 dark:bg-slate-900">
+                                                    <button type="button"
+                                                            @click="yeAwaitOpen[group.section] = { open: !(yeAwaitOpen[group.section]?.open || false), all: yeAwaitOpen[group.section]?.all || false }"
+                                                            :aria-expanded="yeAwaitQuery.trim() || (yeAwaitOpen[group.section] && yeAwaitOpen[group.section].open) ? 'true' : 'false'"
+                                                            class="flex w-full min-w-0 flex-col gap-2 p-2 text-left hover:bg-amber-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-inset sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900 dark:hover:bg-slate-800">
+                                                        <div class="min-w-0 flex-1">
+                                                            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                                                <iconify-icon icon="solar:alt-arrow-down-bold" width="12"
+                                                                              :class="yeAwaitQuery.trim() || (yeAwaitOpen[group.section] && yeAwaitOpen[group.section].open) ? 'rotate-180' : ''"
+                                                                              class="shrink-0 text-slate-400 transition-transform"></iconify-icon>
+                                                                <span class="min-w-0 truncate text-[11.5px] font-bold text-slate-900 dark:text-slate-100" x-text="group.section"></span>
+                                                                <span class="text-[10.5px]"
+                                                                      :class="group.adviser === 'No adviser' ? 'text-slate-400 italic' : 'text-slate-600 dark:text-slate-300'"
+                                                                      x-text="group.adviser"></span>
+                                                            </div>
+                                                            <div class="mt-1.5 flex items-center gap-2 pl-5">
+                                                                <div class="h-1 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                                                                    <div class="h-full min-w-[2px] rounded-full"
+                                                                         :class="group.recorded === group.total ? 'bg-emerald-500' : 'bg-amber-500'"
+                                                                         :style="'width:' + group.percent + '%'"></div>
+                                                                </div>
+                                                                <span class="text-[10px] text-slate-500 dark:text-slate-400"><span x-text="group.recorded"></span> / <span x-text="group.total"></span> recorded</span>
+                                                            </div>
+                                                        </div>
+                                                        <span class="shrink-0 self-start rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 sm:self-center dark:bg-amber-900/40 dark:text-amber-200">
+                                                            <span x-text="yeAwaitQuery.trim() ? group.learners.length + ' match' + (group.learners.length === 1 ? '' : 'es') : group.missing + ' of ' + group.total + ' missing'"></span>
+                                                        </span>
+                                                    </button>
+                                                    <div x-show="yeAwaitQuery.trim() || (yeAwaitOpen[group.section] && yeAwaitOpen[group.section].open)"
+                                                         class="grid grid-cols-1 border-t border-slate-100 sm:grid-cols-2 xl:grid-cols-3 dark:border-slate-800">
+                                                        <template x-for="a in group.learners.slice(0, yeAwaitOpen[group.section]?.all ? group.learners.length : 12)"
+                                                                  :key="a.student_id">
+                                                            <button type="button" @click="openRecord(a.student_id)" :title="a.displayName"
+                                                                    class="flex min-w-0 items-center gap-2 truncate p-2 text-left text-[11.5px] font-medium text-slate-700 hover:bg-amber-50 hover:text-[#0d4c8f] dark:text-slate-200 dark:hover:bg-slate-800">
+                                                                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"></span>
+                                                                <span class="truncate" x-text="a.displayName"></span>
+                                                            </button>
+                                                        </template>
+                                                        <button type="button"
+                                                                x-show="group.learners.length > 12"
+                                                                @click="yeAwaitOpen[group.section] = { open: yeAwaitOpen[group.section]?.open || false, all: !(yeAwaitOpen[group.section]?.all || false) }"
+                                                                class="p-2 text-left text-[11px] font-semibold text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-slate-800"
+                                                                x-text="yeAwaitOpen[group.section]?.all ? 'Show less' : 'Show all ' + group.learners.length">
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <div x-show="yeAwaitQuery.trim() && !yeAwaitingGroups.length"
+                                                 class="p-4 text-center text-[11.5px] text-slate-500 dark:text-slate-400">No learners match your search.</div>
+                                        </div>
+                                        <div class="mt-2.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                            <iconify-icon icon="solar:info-circle-linear" width="14" class="shrink-0"></iconify-icon>
+                                            <span>The Class Adviser encodes and submits these; the rollover holds them back until they exist.</span>
+                                        </div>
                                     </div>
                                 </template>
 
@@ -9488,7 +9769,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         <template x-if="setTab === 5">
                             <div class="p-5.5">
                                 <div class="mb-1 text-[13px] font-semibold text-slate-900 dark:text-slate-100">Notifications</div>
-                                <p class="m-0 mb-4 text-[11.5px] leading-relaxed text-slate-500">Which notices the school sends. Switching one off stops that email going out — the decision behind it is still recorded, and the Registrar's own manual send buttons keep working.</p>
+                                <p class="m-0 mb-4 text-[11.5px] leading-relaxed text-slate-500">Email switches control family messages; Registrar in-app alert switches control which live work items appear in the bell. Manual send actions remain available where stated.</p>
 
                                 <div class="flex flex-col gap-2.5">
                                     <template x-for="n in setData.notifications" :key="n.key">

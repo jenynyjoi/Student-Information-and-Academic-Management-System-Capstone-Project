@@ -66,6 +66,26 @@ class NotificationSetting extends Model
             'label' => 'Portal account invitations',
             'note' => 'The email carrying a new student or parent their temporary credentials. Off means an account is created with nobody told how to reach it.',
         ],
+        'registrar_clearance_alerts' => [
+            'group' => 'Registrar in-app alerts',
+            'label' => 'Withdrawal clearance alerts',
+            'note' => 'Show live pending withdrawal clearances in the Registrar notification bell.',
+        ],
+        'registrar_document_request_alerts' => [
+            'group' => 'Registrar in-app alerts',
+            'label' => 'Document and record request alerts',
+            'note' => 'Show recent family document requests and inbound school-record requests in the Registrar notification bell.',
+        ],
+        'registrar_sectioning_alerts' => [
+            'group' => 'Registrar in-app alerts',
+            'label' => 'Sectioning alerts',
+            'note' => 'Show learners awaiting section placement and recently finalized sections in the Registrar notification bell.',
+        ],
+        'registrar_import_alerts' => [
+            'group' => 'Registrar in-app alerts',
+            'label' => 'Batch import alerts',
+            'note' => 'Show recently completed learner imports in the Registrar notification bell.',
+        ],
     ];
 
     protected $guarded = [];
