@@ -803,7 +803,7 @@ class FamilyPortalTest extends TestCase
     public function test_an_unknown_student_number_fails_like_any_bad_credential(): void
     {
         $this->post('/login', ['email' => '2026-99999', 'password' => 'whatever'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('login');
 
         $this->assertGuest();
     }

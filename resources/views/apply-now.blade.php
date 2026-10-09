@@ -53,9 +53,9 @@
             if (!fields.guardian_email && boot.identity) fields.guardian_email = boot.identity.email;
             if (!fields.siblings || !fields.siblings.length) fields.siblings = [{ name: '', grade: '' }];
 
-            const NATIONALITIES = ['Filipino', 'American', 'Australian', 'Canadian', 'Chinese', 'Indian', 'Japanese', 'Korean', 'Singaporean'];
-            const MOTHER_TONGUES = ['Tagalog', 'English', 'Cebuano / Bisaya', 'Ilocano', 'Hiligaynon', 'Bicolano', 'Waray', 'Kapampangan', 'Pangasinan'];
-            const KNOWN_RELIGIONS = ['Roman Catholic', 'Christian / Born Again', 'Iglesia ni Cristo', 'Islam'];
+            const NATIONALITIES = boot.options.nationalities;
+            const MOTHER_TONGUES = boot.options.motherTongues;
+            const KNOWN_RELIGIONS = boot.options.religions;
             const hasKnownReligion = KNOWN_RELIGIONS.includes(fields.religion);
 
             const PROGRAM_FIELDS = ['grade_level', 'applicant_type', 'prev_school_name', 'school_year_completed', 'school_year_completed_other', 'prev_school_type', 'last_grade_completed', 'shs_track', 'shs_strand', 'voucher_type', 'lrn'];
@@ -140,6 +140,7 @@
                 // ---- computed ----
                 init() { this.syncPublicJhsVoucher() },
                 get schoolYearOptions() { return this.options.schoolYears },
+                get lastGradeOptions() { return this.options.lastGradesByLevel[this.f.grade_level] || [] },
                 get gradeLabels() { return this.options.gradeLevels },
                 get trackLabels() { return this.options.shsTracks },
                 get applicantLabels() { return this.options.applicantTypes },
@@ -188,7 +189,7 @@
                     if (this.showVoucherSection && this.f.voucher_status === 'yes' && !this.autoPublicJhsVoucher && !this.f.voucher_type) {
                         errors.push('Select a voucher type.');
                     }
-                    if (this.f.applicant_type && this.lrnError) errors.push(this.lrnError);
+                    if (this.lrnError) errors.push(this.lrnError);
                     return errors;
                 },
                 get personalValidationErrors() {
@@ -991,7 +992,7 @@
                                     <label class="text-xs font-semibold text-[#334153]">Last Grade/Level Completed <span class="text-[#d64545]">*</span></label>
                                     <select x-model="f.last_grade_completed" :aria-invalid="fieldInvalid('last_grade_completed')" aria-describedby="last-grade-completed-error" :class="fieldInvalid('last_grade_completed') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                         <option value="">— Select Grade Level —</option>
-                                        <option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option>
+                                        <template x-for="grade in lastGradeOptions" :key="grade"><option :value="grade" x-text="grade"></option></template>
                                     </select>
                                     <x-form-error name="last_grade_completed" expression="fieldInvalid('last_grade_completed')" text="clientFieldMessage('last_grade_completed')" />
                                 </div>
@@ -1096,7 +1097,7 @@
                                 <x-form-error name="first_name" expression="fieldInvalid('first_name')" text="clientFieldMessage('first_name')" />
                             </div>
                             <div class="flex min-w-0 flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-[#334153]">Middle Name</label>
+                                <label class="text-xs font-semibold text-[#334153]">Middle Name <span x-show="!f.no_middle_name" class="text-[#d64545]">*</span></label>
                                 <input type="text" placeholder="Middle Name" x-model="f.middle_name" @input="onNameInput($event, 'middle_name')" :disabled="f.no_middle_name" :aria-invalid="fieldInvalid('middle_name')" aria-describedby="middle-name-error" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm" :class="fieldInvalid('middle_name') ? 'border-[#d64545]' : (f.no_middle_name ? 'bg-[#eef1f4] text-[#8a95a3]' : '')">
                                 <label class="mt-0.5 flex items-center gap-1.5 text-xs text-[#697585]"><input type="checkbox" x-model="f.no_middle_name" @change="if (f.no_middle_name) f.middle_name = ''" class="h-3.5 w-3.5">No middle name</label>
                                 <x-form-error name="middle_name" expression="fieldInvalid('middle_name')" text="clientFieldMessage('middle_name')" />
@@ -1138,7 +1139,7 @@
                             <div class="flex min-w-0 flex-col gap-1.5">
                                 <label class="text-xs font-semibold text-[#334153]">Nationality <span class="text-[#d64545]">*</span></label>
                                 <select x-model="nationalityChoice" @change="onNationalityChange()" :aria-invalid="fieldInvalid('nationality')" :class="fieldInvalid('nationality') ? 'border-[#d64545]' : ''" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm text-[#334153]">
-                                    <option>Filipino</option><option>American</option><option>Australian</option><option>Canadian</option><option>Chinese</option><option>Indian</option><option>Japanese</option><option>Korean</option><option>Singaporean</option><option>Other</option>
+                                    <template x-for="nationality in nationalities" :key="nationality"><option :value="nationality" x-text="nationality"></option></template><option>Other</option>
                                 </select>
                                 <input x-show="nationalityChoice === 'Other'" x-cloak type="text" placeholder="Please specify" x-model="f.nationality" :aria-invalid="fieldInvalid('nationality')" aria-describedby="nationality-error" :class="fieldInvalid('nationality') ? 'border-[#d64545]' : ''" class="mt-1.5 w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                 <x-form-error name="nationality" expression="fieldInvalid('nationality')" text="clientFieldMessage('nationality')" />
@@ -1150,10 +1151,7 @@
                                 <label class="text-xs font-semibold text-[#334153]">Religion</label>
                                 <select x-model="religionChoice" @change="onReligionChoiceChange()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                                     <option value="">— Select —</option>
-                                    <option value="Roman Catholic">Roman Catholic</option>
-                                    <option value="Christian / Born Again">Christian / Born Again</option>
-                                    <option value="Iglesia ni Cristo">Iglesia ni Cristo</option>
-                                    <option value="Islam">Islam</option>
+                                    <template x-for="religion in options.religions" :key="religion"><option :value="religion" x-text="religion"></option></template>
                                     <option value="other">Other</option>
                                 </select>
                                 <input x-show="religionChoice === 'other'" x-cloak type="text" maxlength="60" placeholder="Please specify your religion" x-model="customReligion" @input="f.religion = customReligion.trim()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
@@ -1161,7 +1159,7 @@
                             <div class="flex min-w-0 flex-col gap-1.5">
                                 <label class="text-xs font-semibold text-[#334153]">Mother tongue</label>
                                 <select x-model="motherTongueChoice" @change="onMotherTongueChange()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
-                                    <option value="">— Select —</option><option>Tagalog</option><option>English</option><option>Cebuano / Bisaya</option><option>Ilocano</option><option>Hiligaynon</option><option>Bicolano</option><option>Waray</option><option>Kapampangan</option><option>Pangasinan</option><option>Other</option>
+                                    <option value="">— Select —</option><template x-for="tongue in options.motherTongues" :key="tongue"><option :value="tongue" x-text="tongue"></option></template><option>Other</option>
                                 </select>
                                 <input x-show="motherTongueChoice === 'Other'" x-cloak type="text" maxlength="60" placeholder="Please specify your mother tongue" x-model="customMotherTongue" @input="f.mother_tongue = customMotherTongue.trim()" class="w-full min-w-0 rounded-[9px] border-[1.5px] border-[#e0e2e6] px-3.5 py-3 text-sm">
                             </div>
@@ -1351,7 +1349,7 @@
                                     </div>
                                     <input type="file" accept=".jpg,.jpeg,.png,.pdf" class="hidden" @change="uploadDocument(doc.key, $event.target.files)">
                                 </label>
-                                <p x-show="validationAttempted && step === 2 && doc.required && !doc.file && !(doc.to_follow && doc.allow_to_follow)" x-cloak class="text-sm text-red-600 dark:text-red-400" x-text="doc.name + ' is required.'"></p>
+                                <p x-show="validationAttempted && step === 2 && doc.required && !doc.file && !(doc.to_follow && doc.allow_to_follow)" x-cloak class="text-[13px] leading-5 text-red-600 dark:text-red-400" x-text="doc.name + ' is required.'"></p>
                                 <button type="button" x-show="doc.allow_to_follow && !doc.file" x-cloak @click="toggleToFollow(doc)" class="self-start rounded-md border border-[#e0e2e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#556170]" x-text="doc.to_follow ? 'Undo To Follow request' : 'Mark as To Follow'"></button>
                                 <div x-show="doc.to_follow && doc.to_follow_reason" x-cloak class="rounded-lg border border-[#f2d9ad] bg-[#fffaf1] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#7a5417]">
                                     <div class="font-bold">To Follow — Pending Approval</div>

@@ -667,11 +667,11 @@ class SecurityTest extends TestCase
         }
 
         $this->post('/login', ['email' => 'privileged@mmsc.edu.ph', 'password' => 'wrong'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('login');
 
         $this->assertStringContainsString(
             'Too many sign-in attempts',
-            session('errors')->first('email'),
+            session('errors')->first('login'),
         );
     }
 
@@ -700,9 +700,9 @@ class SecurityTest extends TestCase
 
         // ...and the address is stopped anyway.
         $this->post('/login', ['email' => 'staff1@mmsc.edu.ph', 'password' => 'Summer2026'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('login');
 
-        $this->assertStringContainsString('Too many sign-in attempts', session('errors')->first('email'));
+        $this->assertStringContainsString('Too many sign-in attempts', session('errors')->first('login'));
     }
 
     public function test_only_failures_are_counted(): void
@@ -757,24 +757,85 @@ class SecurityTest extends TestCase
         }
 
         // Refused for the right reason — a bad password, never a throttle.
-        $this->assertStringNotContainsString('Too many', session('errors')->first('email'));
+        $this->assertStringNotContainsString('Too many', session('errors')->first('login'));
     }
 
     /* ================================================================
      | Login hygiene
      |================================================================ */
 
+    public function test_login_starts_without_required_errors_and_shows_each_once_after_an_empty_submit(): void
+    {
+        $initialPage = $this->get('/portal-login')->assertOk()->getContent();
+
+        $this->assertStringContainsString("emailError: ''", $initialPage);
+        $this->assertStringContainsString("passwordError: ''", $initialPage);
+        $this->assertStringContainsString('id="email-error" data-form-error x-cloak x-show="emailError"', $initialPage);
+        $this->assertStringContainsString('id="password-error" data-form-error x-cloak x-show="passwordError"', $initialPage);
+
+        $submittedPage = $this->followingRedirects()
+            ->from('/portal-login')
+            ->post('/login', [])
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(2, substr_count($submittedPage, 'Email is required.'));
+        $this->assertSame(2, substr_count($submittedPage, 'Password is required.'));
+    }
+
+    public function test_login_role_tabs_do_not_submit_the_form(): void
+    {
+        $page = $this->get('/portal-login')->assertOk()->getContent();
+
+        $this->assertSame(
+            3,
+            preg_match_all('/<button type="button" @click="role = \'(?:student|parent|staff)\'"/', $page),
+        );
+    }
+
+    public function test_invalid_email_is_rejected_before_authentication_with_field_errors(): void
+    {
+        $this->from('/portal-login')
+            ->post('/login', ['email' => 'ASDD@DADSADASD', 'password' => ''])
+            ->assertRedirect('/portal-login')
+            ->assertSessionHasErrors(['email', 'password']);
+
+        $this->assertSame('Please enter a valid email address.', session('errors')->first('email'));
+        $this->assertSame('Password is required.', session('errors')->first('password'));
+        $this->assertFalse(session('errors')->has('login'));
+        $this->assertGuest();
+    }
+
+    public function test_rejected_credentials_render_as_a_general_alert_and_keep_only_the_email(): void
+    {
+        $this->from('/portal-login')
+            ->post('/login', ['email' => 'nobody@school.com', 'password' => 'wrong'])
+            ->assertRedirect('/portal-login')
+            ->assertSessionHasErrors('login');
+
+        $this->assertSame('Those credentials don\'t match our records.', session('errors')->first('login'));
+        $this->assertFalse(session('errors')->has('email'));
+        $this->assertFalse(session('errors')->has('password'));
+        $page = $this->get('/portal-login')->assertOk()->getContent();
+
+        $this->assertStringContainsString('loginError:', $page);
+        $this->assertStringContainsString('x-text="loginError"', $page);
+        $this->assertStringContainsString('value="nobody@school.com"', $page);
+        $this->assertStringNotContainsString('name="password" value=', $page);
+        $this->assertStringContainsString('role="alert"', $page);
+    }
+
     public function test_an_unknown_account_and_a_wrong_password_fail_identically(): void
     {
         $this->user('registrar', 'privileged@mmsc.edu.ph');
 
         $this->post('/login', ['email' => 'privileged@mmsc.edu.ph', 'password' => 'wrong']);
-        $wrongPassword = session('errors')->first('email');
+        $wrongPassword = session('errors')->first('login');
 
         $this->app['session']->flush();
 
         $this->post('/login', ['email' => 'nobody@mmsc.edu.ph', 'password' => 'wrong']);
-        $noSuchAccount = session('errors')->first('email');
+        $noSuchAccount = session('errors')->first('login');
 
         // Never "no such account" versus "wrong password" — the difference is
         // an enumeration oracle for anybody who cares to read it.

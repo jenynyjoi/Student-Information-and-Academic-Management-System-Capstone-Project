@@ -148,6 +148,57 @@ class WalkInApplicationTest extends TestCase
         $this->assertSame('SY 2018–2019', AdmissionApplication::findOrFail($id)->school_year_completed_other);
     }
 
+    public function test_online_and_walk_in_program_steps_share_lrn_and_grade_band_validation(): void
+    {
+        $registrar = $this->registrar();
+        $payload = [
+            'step' => 0,
+            'target_step' => 1,
+            'grade_level' => 'jhs',
+            'applicant_type' => 'transferee',
+            'prev_school_name' => 'Molino Elementary School',
+            'prev_school_type' => 'Public',
+            'school_year_completed' => 'SY 2025–2026',
+            'last_grade_completed' => 'Grade 6',
+            'lrn' => '123456789012',
+        ];
+
+        $online = $this->withSession([
+            'admission_applicant' => [
+                'google_id' => 'google-123',
+                'email' => 'maria.santos@gmail.com',
+                'name' => 'Maria Santos',
+                'avatar' => null,
+            ],
+        ])->postJson('/apply-now/step', $payload)->assertUnprocessable();
+
+        [$id] = $this->startWalkIn($registrar);
+        $walkIn = $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$id}/walk-in/step", $payload)
+            ->assertUnprocessable();
+
+        $this->assertSame(
+            $online->json('errors.last_grade_completed'),
+            $walkIn->json('errors.last_grade_completed'),
+        );
+
+        unset($payload['last_grade_completed']);
+        $online = $this->withSession([
+            'admission_applicant' => [
+                'google_id' => 'google-456',
+                'email' => 'ana.cruz@gmail.com',
+                'name' => 'Ana Cruz',
+                'avatar' => null,
+            ],
+        ])->postJson('/apply-now/step', $payload)->assertUnprocessable();
+
+        $walkIn = $this->actingAs($registrar)
+            ->postJson("/registrar/applications/{$id}/walk-in/step", $payload)
+            ->assertUnprocessable();
+
+        $this->assertSame($online->json('errors.lrn'), $walkIn->json('errors.lrn'));
+    }
+
     public function test_a_presented_document_with_no_file_is_not_missing(): void
     {
         $registrar = $this->registrar();

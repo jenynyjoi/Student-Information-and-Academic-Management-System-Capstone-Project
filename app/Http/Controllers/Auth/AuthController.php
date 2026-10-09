@@ -23,7 +23,21 @@ class AuthController extends Controller
         // unused. Staff and parents only ever have an address, so the lookup
         // falls through to the email path untouched for them.
         $request->validate([
-            'email' => ['required', 'string'],
+            'email' => [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $login = trim((string) $value);
+                    if (! str_contains($login, '@')) {
+                        return;
+                    }
+
+                    $domain = substr(strrchr($login, '@') ?: '', 1);
+                    if (! filter_var($login, FILTER_VALIDATE_EMAIL) || ! str_contains($domain, '.')) {
+                        $fail('Please enter a valid email address.');
+                    }
+                },
+            ],
             'password' => ['required', 'string'],
         ], [
             'email.required' => 'Email is required.',
@@ -49,7 +63,7 @@ class AuthController extends Controller
          */
         if ($wait = $this->throttled($request, $login)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many sign-in attempts. Try again in '.$wait.' second'.($wait === 1 ? '' : 's').'.',
+                'login' => 'Too many sign-in attempts. Try again in '.$wait.' second'.($wait === 1 ? '' : 's').'.',
             ]);
         }
 
@@ -74,7 +88,7 @@ class AuthController extends Controller
             $this->recordThrottleHit($request, $login);
 
             return back()
-                ->withErrors(['email' => 'Those credentials don\'t match our records.'])
+                ->withErrors(['login' => 'Those credentials don\'t match our records.'])
                 ->onlyInput('email');
         }
 
@@ -88,7 +102,7 @@ class AuthController extends Controller
             Auth::logout();
 
             return back()
-                ->withErrors(['email' => 'This account isn\'t active yet. You\'ll be emailed as soon as your portal access is opened.'])
+                ->withErrors(['login' => 'This account isn\'t active yet. You\'ll be emailed as soon as your portal access is opened.'])
                 ->onlyInput('email');
         }
 
@@ -96,7 +110,7 @@ class AuthController extends Controller
             Auth::logout();
 
             return back()
-                ->withErrors(['email' => "This account is {$user->status}. Contact your administrator."])
+                ->withErrors(['login' => "This account is {$user->status}. Contact your administrator."])
                 ->onlyInput('email');
         }
 
@@ -130,7 +144,7 @@ class AuthController extends Controller
             $request->session()->regenerateToken();
 
             return redirect()->route('portal.login')
-                ->withErrors(['email' => 'That portal isn\'t available yet — check back soon.']);
+                ->withErrors(['login' => 'That portal isn\'t available yet — check back soon.']);
         }
 
         return redirect()->route($portal['route']);

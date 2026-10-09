@@ -271,6 +271,14 @@ class AdmissionApplication extends Model
             'shsStrands' => self::SHS_STRANDS,
             'applicantTypes' => self::APPLICANT_TYPES,
             'voucherTypes' => array_keys(self::VOUCHER_TYPES),
+            'lastGradesByLevel' => [
+                'elem' => collect(range(1, 6))->map(fn (int $grade) => 'Grade '.$grade)->all(),
+                'jhs' => collect(range(7, 10))->map(fn (int $grade) => 'Grade '.$grade)->all(),
+                'shs' => collect(range(11, 12))->map(fn (int $grade) => 'Grade '.$grade)->all(),
+            ],
+            'nationalities' => ['Filipino', 'American', 'Australian', 'Canadian', 'Chinese', 'Indian', 'Japanese', 'Korean', 'Singaporean'],
+            'religions' => ['Roman Catholic', 'Christian / Born Again', 'Iglesia ni Cristo', 'Islam'],
+            'motherTongues' => ['Tagalog', 'English', 'Cebuano / Bisaya', 'Ilocano', 'Hiligaynon', 'Bicolano', 'Waray', 'Kapampangan', 'Pangasinan'],
             'schoolYears' => collect(range(1, 5))
                 ->map(fn (int $i) => sprintf('SY %d–%d', now()->year - $i - 1, now()->year - $i))
                 ->push('Other')

@@ -400,7 +400,7 @@ class AdmissionTrackingTest extends TestCase
         $this->post('/logout');
 
         $this->post('/login', ['email' => $student->email, 'password' => 'whatever'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('login');
 
         $this->assertGuest();
     }
@@ -416,7 +416,7 @@ class AdmissionTrackingTest extends TestCase
         ]);
 
         $this->post('/login', ['email' => 'reserved.parent@gmail.com', 'password' => 'password'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('login');
 
         $this->assertGuest();
     }

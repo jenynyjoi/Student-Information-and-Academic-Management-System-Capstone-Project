@@ -809,6 +809,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             // online. Still a front-end mockup — it has no backend yet.
             walkInOpen: false, wiStep: 0, wiBusy: false, wiId: null,
             wiForm: {}, wiDocs: [], wiOptions: {}, wiConsent: false,
+            wiNationalityChoice: 'Filipino', wiReligionChoice: '', wiMotherTongueChoice: '',
+            wiCustomReligion: '', wiCustomMotherTongue: '',
             wiErrors: {},
             wiLrnFormatError: false, wiValidationAttempted: false,
             async openWalkIn() {
@@ -826,12 +828,12 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) { this.flash(data.message || 'Could not start a walk-in application.', 'error'); return; }
                     this.wiId = data.id;
-                    this.wiForm = data.application.fields;
+                    this.wiOptions = data.options;
+                    this.wiSetFormFields(data.application.fields);
                     this.wiErrors = {};
                     this.wiLrnFormatError = false;
                     this.wiValidationAttempted = false;
                     this.wiDocs = data.application.documents;
-                    this.wiOptions = data.options;
                     this.wiConsent = false;
                     this.wiStep = 0;
                     this.walkInOpen = true;
@@ -840,6 +842,26 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 } finally {
                     this.wiBusy = false;
                 }
+            },
+            wiSetFormFields(fields) {
+                this.wiForm = fields;
+                const nationalities = this.wiOptions.nationalities || [];
+                const religions = this.wiOptions.religions || [];
+                const motherTongues = this.wiOptions.motherTongues || [];
+                this.wiNationalityChoice = nationalities.includes(fields.nationality) ? fields.nationality : (fields.nationality ? 'Other' : 'Filipino');
+                this.wiReligionChoice = religions.includes(fields.religion) ? fields.religion : (fields.religion ? 'other' : '');
+                this.wiCustomReligion = religions.includes(fields.religion) ? '' : (fields.religion || '');
+                this.wiMotherTongueChoice = motherTongues.includes(fields.mother_tongue) ? fields.mother_tongue : (fields.mother_tongue ? 'Other' : '');
+                this.wiCustomMotherTongue = motherTongues.includes(fields.mother_tongue) ? '' : (fields.mother_tongue || '');
+            },
+            wiNationalityChanged() {
+                this.wiForm.nationality = this.wiNationalityChoice === 'Other' ? '' : this.wiNationalityChoice;
+            },
+            wiReligionChanged() {
+                this.wiForm.religion = this.wiReligionChoice === 'other' ? this.wiCustomReligion.trim() : this.wiReligionChoice;
+            },
+            wiMotherTongueChanged() {
+                this.wiForm.mother_tongue = this.wiMotherTongueChoice === 'Other' ? this.wiCustomMotherTongue.trim() : this.wiMotherTongueChoice;
             },
             get wiIsSHS() { return this.wiForm.grade_level === 'shs'; },
             get wiIsTransferee() { return this.wiForm.applicant_type === 'transferee'; },
@@ -870,7 +892,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     if (this.wiShowVoucherSection && this.wiForm.voucher_status === 'yes' && !this.wiForm.voucher_type) {
                         errors.push('Select a voucher type.');
                     }
-                    if (this.wiForm.applicant_type && this.wiLrnError) errors.push(this.wiLrnError);
+                    if (this.wiLrnError) errors.push(this.wiLrnError);
                 } else if (this.wiStep === 1) {
                     const required = [
                         ['first_name', 'Enter the first name.'],
@@ -958,15 +980,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 }
                 return false;
             },
-            get wiLastGradeOptions() {
-                const ranges = {
-                    elem: [1, 6],
-                    jhs: [7, 10],
-                    shs: [11, 12],
-                };
-                const range = ranges[this.wiForm.grade_level];
-                return range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => 'Grade ' + (range[0] + i)) : [];
-            },
+            get wiLastGradeOptions() { return this.wiOptions.lastGradesByLevel?.[this.wiForm.grade_level] || []; },
             get wiStrandOptions() { return this.wiOptions.shsStrands?.[this.wiForm.shs_track] || []; },
             get wiShowVoucherSection() { return ['jhs', 'shs'].includes(this.wiForm.grade_level); },
             addWiSibling() { this.wiForm.siblings.push({ name: '', grade: '' }); },
@@ -995,7 +1009,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                     }
                     this.wiErrors = {};
                     if (data.application) {
-                        this.wiForm = data.application.fields;
+                        this.wiSetFormFields(data.application.fields);
                         this.wiDocs = data.application.documents;
                     }
                     return data;
@@ -5167,7 +5181,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                             <label x-show="wiForm.school_year_completed === 'Other'" x-cloak class="flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'Specify Last School Year Attended *' : 'Specify School Year Completed *'"></span>
                                                 <input type="text" maxlength="30" placeholder="Enter the school year" x-model="wiForm.school_year_completed_other" :required="wiForm.school_year_completed === 'Other'" :aria-invalid="wiFieldInvalid('school_year_completed_other')" aria-describedby="walk-in-school-year-other-error" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                <span id="walk-in-school-year-other-error" data-form-error x-show="wiFieldInvalid('school_year_completed_other')" class="mt-1 min-h-5 text-sm text-red-600 dark:text-red-400">Enter the school year completed.</span>
+                                                <span id="walk-in-school-year-other-error" data-form-error x-show="wiFieldInvalid('school_year_completed_other')" class="mt-1 min-h-5 text-[13px] leading-5 text-red-600 dark:text-red-400">Enter the school year completed.</span>
                                             </label>
                                             <label class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400" x-text="wiIsTransferee ? 'School Last Attended *' : 'School Graduated From *'"></span>
@@ -5181,9 +5195,9 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                                 </select>
                                             </label>
                                             <label class="flex min-w-0 flex-col gap-1.25">
-                                                <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">LRN <span x-show="wiIsTransferee" class="text-red-600">*</span></span>
+                                                <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">LRN <span class="text-red-600">*</span></span>
                                                 <input type="text" placeholder="12-digit LRN" x-model="wiForm.lrn" @input="wiLrnInput($event)" required inputmode="numeric" pattern="[0-9]{12}" minlength="12" autocomplete="off" :aria-invalid="wiFieldInvalid('lrn')" :aria-describedby="wiLrnError ? 'walk-in-lrn-error' : null" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                <span x-show="wiFieldInvalid('lrn')" x-cloak id="walk-in-lrn-error" data-form-error class="mt-1 min-h-5 text-sm text-red-600 dark:text-red-400" x-text="wiLrnError"></span>
+                                                <span x-show="wiFieldInvalid('lrn')" x-cloak id="walk-in-lrn-error" data-form-error class="mt-1 min-h-5 text-[13px] leading-5 text-red-600 dark:text-red-400" x-text="wiLrnError"></span>
                                             </label>
                                             <label x-show="wiIsTransferee" class="col-span-2 flex min-w-0 flex-col gap-1.25">
                                                 <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Reason for Transfer</span>
@@ -5264,15 +5278,30 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                                     <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
                                         <label class="flex min-w-0 flex-col gap-1.25">
                                             <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Nationality <span class="text-red-600">*</span></span>
-                                            <input x-model="wiForm.nationality" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <select x-model="wiNationalityChoice" @change="wiNationalityChanged()" :aria-invalid="wiFieldInvalid('nationality')" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <template x-for="nationality in wiOptions.nationalities || []" :key="nationality"><option :value="nationality" x-text="nationality"></option></template>
+                                                <option>Other</option>
+                                            </select>
+                                            <input x-show="wiNationalityChoice === 'Other'" x-cloak x-model="wiForm.nationality" maxlength="60" placeholder="Please specify" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <span x-show="wiFieldInvalid('nationality')" x-cloak class="min-h-5 text-[13px] leading-5 text-red-600 dark:text-red-400" x-text="wiErrors.nationality?.[0] || 'Select a nationality.'"></span>
                                         </label>
                                         <label class="flex min-w-0 flex-col gap-1.25">
                                             <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Religion</span>
-                                            <input x-model="wiForm.religion" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <select x-model="wiReligionChoice" @change="wiReligionChanged()" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <option value="">— Select —</option>
+                                                <template x-for="religion in wiOptions.religions || []" :key="religion"><option :value="religion" x-text="religion"></option></template>
+                                                <option value="other">Other</option>
+                                            </select>
+                                            <input x-show="wiReligionChoice === 'other'" x-cloak x-model="wiCustomReligion" @input="wiForm.religion = wiCustomReligion.trim()" maxlength="60" placeholder="Please specify your religion" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                         </label>
                                         <label class="flex min-w-0 flex-col gap-1.25">
                                             <span class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Mother Tongue</span>
-                                            <input x-model="wiForm.mother_tongue" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <select x-model="wiMotherTongueChoice" @change="wiMotherTongueChanged()" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <option value="">— Select —</option>
+                                                <template x-for="tongue in wiOptions.motherTongues || []" :key="tongue"><option :value="tongue" x-text="tongue"></option></template>
+                                                <option>Other</option>
+                                            </select>
+                                            <input x-show="wiMotherTongueChoice === 'Other'" x-cloak x-model="wiCustomMotherTongue" @input="wiForm.mother_tongue = wiCustomMotherTongue.trim()" maxlength="60" placeholder="Please specify your mother tongue" class="box-border h-9 w-full rounded-lg border border-slate-200 px-2.75 text-[12.5px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                         </label>
                                         {{-- SF1 asks every learner for this; optional, and free
                                              text because the recognised groups are regional and

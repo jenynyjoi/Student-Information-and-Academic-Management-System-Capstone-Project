@@ -45,6 +45,24 @@ class AdmissionApplicationTest extends TestCase
             ->assertSee('Other');
     }
 
+    public function test_transferee_grade_options_are_limited_to_the_selected_program_band(): void
+    {
+        $options = AdmissionApplication::formOptions()['lastGradesByLevel'];
+
+        $this->assertSame(['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'], $options['elem']);
+        $this->assertSame(['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'], $options['jhs']);
+        $this->assertSame(['Grade 11', 'Grade 12'], $options['shs']);
+    }
+
+    public function test_personal_dropdown_options_are_shared_with_walk_in_intake(): void
+    {
+        $options = AdmissionApplication::formOptions();
+
+        $this->assertSame(['Filipino', 'American', 'Australian', 'Canadian', 'Chinese', 'Indian', 'Japanese', 'Korean', 'Singaporean'], $options['nationalities']);
+        $this->assertSame(['Roman Catholic', 'Christian / Born Again', 'Iglesia ni Cristo', 'Islam'], $options['religions']);
+        $this->assertSame(['Tagalog', 'English', 'Cebuano / Bisaya', 'Ilocano', 'Hiligaynon', 'Bicolano', 'Waray', 'Kapampangan', 'Pangasinan'], $options['motherTongues']);
+    }
+
     public function test_other_school_year_is_saved_and_used_on_the_application_sheet(): void
     {
         $this->withSession($this->identity())
