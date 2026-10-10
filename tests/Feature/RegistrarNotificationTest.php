@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\NotificationSetting;
 use App\Models\SchoolRecordRequest;
 use App\Models\Student;
 use App\Models\StudentWithdrawal;
@@ -74,18 +73,36 @@ class RegistrarNotificationTest extends TestCase
     {
         $registrar = $this->registrar();
         $this->inboundRequest();
-        NotificationSetting::create([
-            'setting_key' => 'registrar_document_request_alerts',
-            'enabled' => false,
-            'updated_by' => $registrar->id,
-        ]);
-        SchoolCalendar::forget();
+
+        $this->actingAs($registrar)
+            ->getJson('/registrar/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'notifications');
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/notifications', [
+                'setting_key' => 'registrar_document_request_alerts',
+                'enabled' => false,
+            ])
+            ->assertOk();
 
         $this->actingAs($registrar)
             ->getJson('/registrar/notifications')
             ->assertOk()
             ->assertJsonCount(0, 'notifications')
             ->assertJsonPath('unread_count', 0);
+
+        $this->actingAs($registrar)
+            ->postJson('/registrar/settings/notifications', [
+                'setting_key' => 'registrar_document_request_alerts',
+                'enabled' => true,
+            ])
+            ->assertOk();
+
+        $this->actingAs($registrar)
+            ->getJson('/registrar/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'notifications');
     }
 
     public function test_pending_withdrawal_is_an_actionable_live_alert_until_completed(): void
