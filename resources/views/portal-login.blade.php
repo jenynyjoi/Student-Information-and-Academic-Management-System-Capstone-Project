@@ -47,7 +47,7 @@
         x-data="portalLoginData()"
         class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0A2A50] p-4 sm:p-10"
     >
-        <x-image-slot label="Students in uniform" src="login_bg.jpg" object-position="center 20%" class="absolute inset-0 h-full w-full" />
+        <x-image-slot label="Students in uniform" src="gate-front.jpg" object-position="center 20%" class="absolute inset-0 h-full w-full" />
         <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(circle at 50% 40%, rgba(10,42,80,.35) 0%, rgba(6,24,48,.88) 75%)"></div>
         <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(100deg, #22222C2F, #1E303AEB, #3C361797)"></div>
 
@@ -57,11 +57,11 @@
 
             <a href="{{ route('school.landing') }}" class="flex items-center gap-1.5 text-[13px] font-extralight text-[#8a95a3]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                Return to website
+                Return
             </a>
 
             <div>
-                <h1 class="mb-1.5 font-serif text-[25px] font-extrabold text-mmsc-blue">Welcome back</h1>
+                <h1 class="mb-1.5 font-serif text-[26px] font-extrabold text-mmsc-blue">Welcome back</h1>
                 <p class="text-sm text-[#697585]">Secure access to enrollment, clearance, document requests, and school services.</p>
             </div>
 
