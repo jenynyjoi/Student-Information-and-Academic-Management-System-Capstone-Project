@@ -54,12 +54,19 @@ final class SchoolHeadReporter
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public static function build(User $head, string $key, string $academicYear, array $filters = []): array
+    public static function build(?User $head, string $key, string $academicYear, array $filters = []): array
     {
-        $students = self::filtered(
-            SchoolHeadPortalPresenter::students($head, $academicYear),
-            $filters,
-        );
+        abort_unless($head !== null || $key !== self::EXCEPTION, 404);
+        $students = $head === null
+            ? Student::query()
+                ->with(['section', 'clearances', 'reportCards', 'withdrawals', 'escalations'])
+                ->where('academic_year', $academicYear)
+                ->orderBy('grade_level')
+                ->orderBy('last_name')
+                ->orderBy('first_name')
+                ->get()
+            : SchoolHeadPortalPresenter::students($head, $academicYear);
+        $students = self::filtered($students, $filters);
 
         $report = match ($key) {
             self::WITHDRAWAL => self::withdrawalReport($students),
@@ -73,11 +80,14 @@ final class SchoolHeadReporter
             'title' => self::label($key),
             'note' => (string) config('mmsc.school_head.reports.'.$key.'.note', ''),
             'school' => (string) config('mmsc.school.name', 'My Messiah School of Cavite'),
+            'office_label' => 'Office of the School Head',
             'academic_year' => $academicYear,
-            'scope_label' => SchoolHeadScope::describe($head),
-            'prepared_by' => $head->name,
+            'scope_label' => $head === null ? 'Whole school' : SchoolHeadScope::describe($head),
+            'prepared_by' => $head?->name ?? '—',
             'prepared_at' => now()->format('F d, Y · g:i A'),
             'filters' => self::describeFilters($filters),
+            'registrar_name' => config('mmsc.school.registrar_name'),
+            'principal_name' => config('mmsc.school.principal_name'),
         ]);
     }
 
@@ -214,8 +224,9 @@ final class SchoolHeadReporter
      * @param  Collection<int, Student>  $students
      * @return array<string, mixed>
      */
-    private static function exceptionReport(User $head, string $academicYear, Collection $students): array
+    private static function exceptionReport(?User $head, string $academicYear, Collection $students): array
     {
+        abort_unless($head !== null, 404);
         $escalations = ClearanceEscalation::query()
             ->with(['student', 'requestedBy', 'decidedBy'])
             ->where('academic_year', $academicYear)
@@ -293,7 +304,7 @@ final class SchoolHeadReporter
         });
 
         return [
-            'columns' => ['Learner', 'Student No.', 'Grade / Section', 'Cycle', 'Final grades', 'Adviser sign-off', 'Clearance'],
+            'columns' => ['Learner', 'Student No.', 'Grade / Section', 'Cycle', 'Record status', 'Adviser sign-off', 'Clearance'],
             'rows' => $rows->all(),
             'wide' => true,
 
@@ -334,11 +345,15 @@ final class SchoolHeadReporter
             ->when(filled($filters['grade_level'] ?? null),
                 fn (Collection $c) => $c->where('grade_level', $filters['grade_level']))
             ->when(filled($filters['strand'] ?? null),
-                fn (Collection $c) => $c->where('strand', $filters['strand']))
+                fn (Collection $c) => $c->filter(
+                    fn (Student $s) => Strand::normalise($s->strand) === Strand::normalise($filters['strand'])
+                ))
             ->when(filled($filters['section'] ?? null),
                 fn (Collection $c) => $c->filter(
-                    fn (Student $s) => $s->section?->displayName() === $filters['section']
+                    fn (Student $s) => (string) $s->section_id === (string) $filters['section']
                 ))
+            ->when(filled($filters['status'] ?? null),
+                fn (Collection $c) => $c->where('student_status', $filters['status']))
             ->values();
     }
 

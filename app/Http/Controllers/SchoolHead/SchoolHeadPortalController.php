@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Support\RealtimeSync;
+use App\Support\SchoolCalendar;
 use App\Support\SchoolHeadPortalPresenter;
 use App\Support\SchoolHeadScope;
 use Illuminate\Contracts\View\View;
@@ -37,7 +38,7 @@ class SchoolHeadPortalController extends Controller
 
     public static function academicYear(): string
     {
-        return (string) config('mmsc.academic_year', '2026-2027');
+        return SchoolCalendar::activeAcademicYear();
     }
 
     /**

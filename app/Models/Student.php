@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Support\AcademicTerm;
 use App\Support\AdmissionEnroller;
 use App\Support\Lrn;
+use App\Support\SchoolCalendar;
 use App\Support\Strand;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -40,6 +42,22 @@ class Student extends Model
     public const TEMPORARILY_ENROLLED = 'temporarily_enrolled';
 
     public const OFFICIALLY_ENROLLED = 'officially_enrolled';
+
+    /**
+     * The active-year roster definition used by dashboards and reports.
+     * A learner who has left the school is not enrolled, even if the
+     * enrollment-status column still records how their year began.
+     *
+     * @param  Builder<Student>  $query
+     * @return Builder<Student>
+     */
+    public function scopeCountsAsEnrolled(Builder $query): Builder
+    {
+        return $query
+            ->where('students.academic_year', SchoolCalendar::activeAcademicYear())
+            ->whereIn('students.enrollment_status', [self::TEMPORARILY_ENROLLED, self::OFFICIALLY_ENROLLED])
+            ->whereIn('students.student_status', [self::ACTIVE, self::SUSPENDED]);
+    }
 
     /** @var array<string, string> */
     public const STATUS_LABELS = [

@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Http\Controllers\Registrar;
+
+use App\Http\Controllers\Controller;
+use App\Models\AdmissionApplication;
+use App\Models\AuditLog;
+use App\Models\Section;
+use App\Models\Student;
+use App\Support\EnrollmentReporter;
+use App\Support\EnrollmentReportExcelExporter;
+use App\Support\PdfRenderer;
+use App\Support\SchoolCalendar;
+use App\Support\SchoolHeadReporter;
+use App\Support\Strand;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class RegistrarReportController extends Controller
+{
+    private const CLEARANCE_REPORTS = [
+        SchoolHeadReporter::CLEARANCE,
+        SchoolHeadReporter::WITHDRAWAL,
+        SchoolHeadReporter::ACADEMIC,
+    ];
+
+    public function metadata(): JsonResponse
+    {
+        $year = SchoolCalendar::activeAcademicYear();
+        $enrollment = EnrollmentReporter::metadata(null, $year);
+        $clearanceReports = collect(self::CLEARANCE_REPORTS)->map(fn (string $key) => [
+            'key' => $key,
+            'label' => SchoolHeadReporter::label($key),
+            'note' => (string) config('mmsc.school_head.reports.'.$key.'.note', ''),
+        ])->all();
+
+        return response()->json([
+            'academic_year' => $year,
+            'scope_label' => 'Whole school',
+            'groups' => [
+                ['label' => 'Enrollment', 'reports' => $enrollment['reports']],
+                ['label' => 'Clearance & Academic', 'reports' => $clearanceReports],
+            ],
+            'grade_levels' => $enrollment['grade_levels'],
+            'strands' => $enrollment['strands'],
+            'sections' => $enrollment['sections'],
+            'statuses' => $enrollment['statuses'],
+            'status_options' => $enrollment['status_options'],
+        ]);
+    }
+
+    public function preview(Request $request, string $report): JsonResponse
+    {
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if (! $data['empty']) {
+            $this->audit($request, $data);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'empty' => $data['empty'],
+            'message' => $data['empty'] ? $data['empty_message'] : null,
+            'report' => $data,
+        ]);
+    }
+
+    public function download(Request $request, string $report): Response|JsonResponse
+    {
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if ($data['empty']) {
+            return response()->json([
+                'ok' => false,
+                'empty' => true,
+                'title' => $data['title'],
+                'message' => $data['empty_message'],
+            ], 422);
+        }
+
+        $pdf = app(PdfRenderer::class)->render(view('reports.school-head.report', ['r' => $data])->render());
+        if ($pdf === null) {
+            return response()->json([
+                'ok' => false,
+                'empty' => false,
+                'fallback' => route('registrar.reports.print', [
+                    'report' => $data['key'],
+                    ...$request->only(['grade_level', 'strand', 'section', 'status', 'hide_empty_grades']),
+                ]),
+                'message' => 'PDF rendering is not available on this server. Opening the printable version — '
+                    .'use your browser\'s Print dialog to save it as a PDF.',
+            ], 422);
+        }
+
+        $this->audit($request, $data);
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$this->filename($data).'"',
+        ]);
+    }
+
+    public function print(Request $request, string $report): View|JsonResponse
+    {
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if ($data['empty']) {
+            return response()->json([
+                'ok' => false,
+                'empty' => true,
+                'title' => $data['title'],
+                'message' => $data['empty_message'],
+            ], 422);
+        }
+
+        $this->audit($request, $data);
+
+        return view('reports.school-head.report', ['r' => $data, 'standalone' => true]);
+    }
+
+    public function excel(Request $request, string $report): BinaryFileResponse|JsonResponse
+    {
+        abort_unless(in_array($report, [EnrollmentReporter::SUMMARY, EnrollmentReporter::REQUIREMENTS], true), 404);
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if ($data['empty']) {
+            return response()->json([
+                'ok' => false,
+                'empty' => true,
+                'title' => $data['title'],
+                'message' => $data['empty_message'],
+            ], 422);
+        }
+
+        $this->audit($request, $data);
+        $path = EnrollmentReportExcelExporter::make($data);
+
+        return response()->download(
+            $path,
+            $this->filename($data, 'xlsx'),
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        )->deleteFileAfterSend(true);
+    }
+
+    public function learners(Request $request, string $report): JsonResponse
+    {
+        abort_unless($report === EnrollmentReporter::SUMMARY, 404);
+        $metadata = EnrollmentReporter::metadata(null, SchoolCalendar::activeAcademicYear());
+        $filters = $this->validatedFilters($request, $metadata);
+        $cell = Validator::make($request->only([
+            'grade_level', 'strand_key', 'enrollment_status', 'student_status', 'gender', 'enrollment_type', 'band', 'population',
+        ]), [
+            'strand_key' => ['nullable', Rule::in(['__not_recorded', ...$metadata['strands']])],
+            'enrollment_status' => ['nullable', Rule::in([Student::OFFICIALLY_ENROLLED, Student::TEMPORARILY_ENROLLED])],
+            'student_status' => ['nullable', Rule::in(array_keys(Student::STUDENT_STATUS_LABELS))],
+            'gender' => ['nullable', Rule::in(['male', 'female', 'unrecorded'])],
+            'enrollment_type' => ['nullable', Rule::in(['__not_classified', ...array_keys(Student::ENROLLMENT_TYPE_LABELS)])],
+            'band' => ['nullable', Rule::in(array_keys((array) config('mmsc.school_head.scopes', [])))],
+            'population' => ['nullable', Rule::in(['left'])],
+        ])->validate();
+        $combined = [...$filters, ...array_filter($cell, fn (mixed $value) => $value !== null && $value !== '')];
+
+        return response()->json(EnrollmentReporter::drilldown(null, SchoolCalendar::activeAcademicYear(), $combined));
+    }
+
+    /** @return array<string, mixed> */
+    private function dataset(Request $request, string $report): array
+    {
+        $enrollmentReport = array_key_exists($report, EnrollmentReporter::definitions());
+        abort_unless($enrollmentReport || in_array($report, self::CLEARANCE_REPORTS, true), 404);
+
+        $year = SchoolCalendar::activeAcademicYear();
+        $metadata = EnrollmentReporter::metadata(null, $year);
+        $filters = $this->validatedFilters($request, $metadata);
+
+        if ($enrollmentReport) {
+            return EnrollmentReporter::build(null, $report, $year, $filters);
+        }
+
+        return SchoolHeadReporter::build(null, $report, $year, $filters);
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>
+     */
+    private function validatedFilters(Request $request, array $metadata): array
+    {
+        $allowedStatuses = array_merge(
+            array_keys(Student::STUDENT_STATUS_LABELS),
+            [Section::DRAFT, Section::FINALIZED],
+            array_keys(AdmissionApplication::REVIEW_STATUSES),
+        );
+        $validator = Validator::make($request->only(['grade_level', 'strand', 'section', 'status', 'hide_empty_grades']), [
+            'grade_level' => ['nullable', 'string', Rule::in($metadata['grade_levels'])],
+            'strand' => ['nullable', 'string', Rule::in($metadata['strands'])],
+            'section' => ['nullable', 'integer', Rule::exists('sections', 'id')->where('academic_year', $metadata['academic_year'])],
+            'status' => ['nullable', 'string', Rule::in(array_unique($allowedStatuses))],
+            'hide_empty_grades' => ['nullable', 'boolean'],
+        ]);
+        $filters = $validator->validate();
+
+        if (filled($filters['grade_level'] ?? null) && filled($filters['strand'] ?? null)
+            && ! in_array($filters['grade_level'], ['Grade 11', 'Grade 12'], true)) {
+            abort(422, 'A strand filter applies only to Senior High.');
+        }
+        if (filled($filters['strand'] ?? null) && Strand::normalise($filters['strand']) !== $filters['strand']) {
+            abort(422, 'Choose a recognized Senior High strand.');
+        }
+
+        return array_filter($filters, fn (mixed $value) => $value !== null && $value !== '');
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function audit(Request $request, array $data): void
+    {
+        AuditLog::record(
+            'Registrar report generated — '.$data['title'].' ('.count($data['rows']).' rows)',
+            'Whole school · S.Y. '.$data['academic_year'].' · Filters: '.$data['filters'],
+            'reports',
+        );
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function auditReconciliation(array $data): void
+    {
+        if (($data['key'] ?? null) !== EnrollmentReporter::SUMMARY || ($data['reconciliation']['ok'] ?? true)) {
+            return;
+        }
+
+        AuditLog::record(
+            'Enrollment Summary reconciliation failed',
+            'Whole school · S.Y. '.$data['academic_year'].' · '.implode(' ', $data['reconciliation']['errors'] ?? []),
+            'reports',
+            'warning',
+        );
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function filename(array $data, string $extension = 'pdf'): string
+    {
+        return 'MMSC-'.str_replace(' ', '-', $data['title']).'-'.$data['academic_year'].'.'.$extension;
+    }
+}

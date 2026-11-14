@@ -10,16 +10,13 @@
                     loginError: @js($errors->first('login')),
                     isSubmitting: false,
                     get emailPlaceholder() {
-                        return this.role === 'parent' ? 'parent@gmail.com' : (this.role === 'student' ? 'student@mmsc.edu.ph' : 'you@mmsc.edu.ph')
-                    },
-                    get roleLabel() {
-                        return this.role === 'parent' ? 'Parent' : (this.role === 'staff' ? 'Staff' : 'Student')
+                        return this.role === 'student' ? 'Student number or email' : 'Email address'
                     },
                     submitLogin(event) {
                         const email = this.$refs.email.value.trim();
                         const password = this.$refs.password.value;
                         const validEmail = /^[^\s@]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email)
-                            || (this.role === 'student' && /^\d{4}-\d{5}$/.test(email));
+                            || /^\d{4}-\d{5}$/.test(email);
 
                         this.emailError = !email
                             ? 'Email is required.'
@@ -53,7 +50,6 @@
 
         <form method="POST" action="{{ route('login') }}" data-login-form data-validate-on-submit-only @submit.prevent="submitLogin($event)" class="relative flex w-full max-w-md flex-col gap-5.5 rounded-[18px] bg-white p-6 sm:p-10 shadow-[0_24px_60px_rgba(0,0,0,.35)]">
             @csrf
-            <input type="hidden" name="role" :value="role">
 
             <a href="{{ route('school.landing') }}" class="flex items-center gap-1.5 text-[13px] font-extralight text-[#8a95a3]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -75,8 +71,8 @@
 
             <div class="flex flex-col gap-3.5">
                 <div class="flex flex-col gap-1.5">
-                    <label class="text-[13px] font-semibold text-[#334153]">Email</label>
-                    <input x-ref="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="username" autocapitalize="off" spellcheck="false" :placeholder="emailPlaceholder" aria-describedby="email-error" :aria-invalid="emailError ? 'true' : 'false'" :class="emailError ? '!border-red-500' : ''" @input="emailError = ''; loginError = ''" class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-3 pl-3.5 pr-12 text-sm outline-none">
+                    <label class="text-[13px] font-semibold text-[#334153]" x-text="role === 'student' ? 'Student number or email' : 'Email'"></label>
+                    <input x-ref="email" type="text" inputmode="email" name="email" value="{{ old('email') }}" required autocomplete="username" autocapitalize="off" spellcheck="false" :placeholder="emailPlaceholder" aria-describedby="email-error" :aria-invalid="emailError ? 'true' : 'false'" :class="emailError ? '!border-red-500' : ''" @input="emailError = ''; loginError = ''" class="w-full rounded-[9px] border-[1.5px] border-[#e0e2e6] py-3 pl-3.5 pr-12 text-sm outline-none">
                     <div class="min-h-5" aria-live="polite"><p id="email-error" data-form-error x-cloak x-show="emailError" x-text="emailError" class="text-[13px] leading-5 text-red-600"></p></div>
                 </div>
                 <div class="flex flex-col gap-1.5">
@@ -104,7 +100,7 @@
                 type="submit"
                 :disabled="isSubmitting"
                 class="mt-2.5 rounded-[9px] bg-mmsc-blue py-3.5 text-[15px] font-bold text-white disabled:cursor-wait disabled:opacity-70"
-            ><span x-text="isSubmitting ? 'Signing in…' : 'Log in as ' + roleLabel"></span></button>
+            ><span x-text="isSubmitting ? 'Signing in…' : 'Log in'"></span></button>
 
             <div class="text-center text-[13px] text-[#8a95a3]">
                 Returning Student? <a href="{{ route('apply.now') }}#returning" class="font-bold text-mmsc-blue">Verify Your Account</a>

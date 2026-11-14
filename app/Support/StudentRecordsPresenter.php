@@ -112,11 +112,21 @@ final class StudentRecordsPresenter
             ->orderBy('first_name')
             ->get();
 
+        $enrollmentCounts = Student::query()
+            ->countsAsEnrolled()
+            ->selectRaw('enrollment_status, count(*) as aggregate')
+            ->groupBy('enrollment_status')
+            ->pluck('aggregate', 'enrollment_status');
+
         return array_merge(self::blank(), [
             'rows' => $students->map(fn (Student $s) => self::row($s))->all(),
             'grades' => self::grades($students),
             'sections' => self::sections($students),
             'total' => $students->count(),
+            'enrollment_counts' => [
+                'enrolled' => (int) $enrollmentCounts->sum(),
+                'temporary' => (int) ($enrollmentCounts[Student::TEMPORARILY_ENROLLED] ?? 0),
+            ],
         ]);
     }
 
@@ -148,6 +158,7 @@ final class StudentRecordsPresenter
             'post_school_statuses' => Student::POST_SCHOOL_LABELS,
             'sf10_statuses' => Student::SF10_LABELS,
             'total' => 0,
+            'enrollment_counts' => ['enrolled' => 0, 'temporary' => 0],
         ];
     }
 

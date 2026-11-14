@@ -4,62 +4,69 @@ namespace App\Http\Controllers\SchoolHead;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Student;
+use App\Models\User;
+use App\Support\EnrollmentReporter;
+use App\Support\EnrollmentReportExcelExporter;
 use App\Support\PdfRenderer;
+use App\Support\SchoolCalendar;
 use App\Support\SchoolHeadReporter;
+use App\Support\SchoolHeadScope;
+use App\Support\Strand;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/**
- * The School Head's four reports, as real PDFs.
- *
- * Rendered through headless Chromium via {@see PdfRenderer}, the same stack the
- * admission E-Application sheet uses, and for the same reason: the layout is CSS
- * that dompdf and mPDF do not support, and a PHP renderer would mean maintaining
- * a second, visually degraded copy of every template. `render()` returns null
- * whenever Node or Chromium is missing, and this controller then hands back the
- * printable page instead — the feature degrades rather than failing.
- *
- * **A REPORT WITH NOTHING IN IT IS SAID, NOT DRAWN.** The school is not running
- * yet: no clearances signed, no withdrawals filed, no exceptions raised. An
- * export of headers over an empty table looks like a broken feature, and a
- * School Head would reasonably file a bug about it. So every dataset carries an
- * `empty` flag and a message naming what is missing and which office produces
- * it, and the endpoints return that message rather than a hollow document.
- */
 class SchoolHeadReportController extends Controller
 {
-    /**
-     * Whether a report has anything to say yet — asked by the portal before it
-     * offers a download, so the button explains itself instead of failing.
-     */
-    public function preview(Request $request, string $report): JsonResponse
+    public function metadata(Request $request): JsonResponse
     {
-        $data = self::dataset($request, $report);
+        $head = $request->user();
+        $year = SchoolCalendar::activeAcademicYear();
+        $enrollment = EnrollmentReporter::metadata($head, $year);
+        $clearanceReports = collect(SchoolHeadReporter::keys())->map(fn (string $key) => [
+            'key' => $key,
+            'label' => SchoolHeadReporter::label($key),
+            'note' => (string) config('mmsc.school_head.reports.'.$key.'.note', ''),
+        ])->values()->all();
 
         return response()->json([
-            'ok' => true,
-            'key' => $data['key'],
-            'title' => $data['title'],
-            'empty' => $data['empty'],
-            'message' => $data['empty'] ? $data['empty_message'] : null,
-            'row_count' => count($data['rows']),
-            'summary' => $data['summary'],
+            'academic_year' => $year,
+            'scope_label' => SchoolHeadScope::describe($head),
+            'groups' => [
+                ['label' => 'Enrollment', 'reports' => $enrollment['reports']],
+                ['label' => 'Clearance & School Head', 'reports' => $clearanceReports],
+            ],
+            'grade_levels' => $enrollment['grade_levels'],
+            'strands' => $enrollment['strands'],
+            'sections' => $enrollment['sections'],
         ]);
     }
 
-    /**
-     * The PDF.
-     *
-     * Falls back to the printable page — never a broken download — when
-     * Chromium is unavailable, and to a plain explanation when there is nothing
-     * to report.
-     */
+    public function preview(Request $request, string $report): JsonResponse
+    {
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if (! $data['empty']) {
+            $this->audit($data);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'empty' => $data['empty'],
+            'message' => $data['empty'] ? $data['empty_message'] : null,
+            'report' => $data,
+        ]);
+    }
+
     public function download(Request $request, string $report): Response|JsonResponse
     {
-        $data = self::dataset($request, $report);
-
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
         if ($data['empty']) {
             return response()->json([
                 'ok' => false,
@@ -71,69 +78,174 @@ class SchoolHeadReportController extends Controller
 
         $html = view('reports.school-head.report', ['r' => $data])->render();
         $pdf = app(PdfRenderer::class)->render($html);
-
         if ($pdf === null) {
-            // Chromium is not usable here. Send them to the printable page,
-            // which their browser can save as a PDF itself.
             return response()->json([
                 'ok' => false,
                 'empty' => false,
                 'fallback' => route('schoolhead.reports.print', [
                     'report' => $data['key'],
-                    ...$request->only(['grade_level', 'strand', 'section']),
+                    ...$request->only(['grade_level', 'strand', 'section', 'hide_empty_grades']),
                 ]),
                 'message' => 'PDF rendering is not available on this server. Opening the printable version — '
                     .'use your browser\'s Print dialog to save it as a PDF.',
             ], 422);
         }
 
-        AuditLog::record(
-            'School Head report generated — '.$data['title'].' ('.count($data['rows']).' rows)',
-            $data['scope_label'].' · S.Y. '.$data['academic_year'],
-            'reports',
-        );
+        $this->audit($data);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.self::filename($data).'"',
+            'Content-Disposition' => 'attachment; filename="'.$this->filename($data).'"',
         ]);
+    }
+
+    public function print(Request $request, string $report): View|JsonResponse
+    {
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if ($data['empty']) {
+            return response()->json([
+                'ok' => false,
+                'empty' => true,
+                'title' => $data['title'],
+                'message' => $data['empty_message'],
+            ], 422);
+        }
+
+        $this->audit($data);
+
+        return view('reports.school-head.report', ['r' => $data, 'standalone' => true]);
+    }
+
+    public function excel(Request $request, string $report): BinaryFileResponse|JsonResponse
+    {
+        abort_unless(in_array($report, [EnrollmentReporter::SUMMARY, EnrollmentReporter::REQUIREMENTS], true), 404);
+        $data = $this->dataset($request, $report);
+        $this->auditReconciliation($data);
+        if ($data['empty']) {
+            return response()->json([
+                'ok' => false,
+                'empty' => true,
+                'title' => $data['title'],
+                'message' => $data['empty_message'],
+            ], 422);
+        }
+
+        $this->audit($data);
+        $path = EnrollmentReportExcelExporter::make($data);
+
+        return response()->download(
+            $path,
+            $this->filename($data, 'xlsx'),
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        )->deleteFileAfterSend(true);
+    }
+
+    public function learners(Request $request, string $report): JsonResponse
+    {
+        abort_unless($report === EnrollmentReporter::SUMMARY, 404);
+        $head = $request->user();
+        $metadata = EnrollmentReporter::metadata($head, SchoolCalendar::activeAcademicYear());
+        $filters = $this->validatedFilters($request, $metadata, $head);
+        $cell = Validator::make($request->only([
+            'grade_level', 'strand_key', 'enrollment_status', 'student_status', 'gender', 'enrollment_type', 'band', 'population',
+        ]), [
+            'strand_key' => ['nullable', Rule::in(['__not_recorded', ...$metadata['strands']])],
+            'enrollment_status' => ['nullable', Rule::in([Student::OFFICIALLY_ENROLLED, Student::TEMPORARILY_ENROLLED])],
+            'student_status' => ['nullable', Rule::in(array_keys(Student::STUDENT_STATUS_LABELS))],
+            'gender' => ['nullable', Rule::in(['male', 'female', 'unrecorded'])],
+            'enrollment_type' => ['nullable', Rule::in(['__not_classified', ...array_keys(Student::ENROLLMENT_TYPE_LABELS)])],
+            'band' => ['nullable', Rule::in(array_keys((array) config('mmsc.school_head.scopes', [])))],
+            'population' => ['nullable', Rule::in(['left'])],
+        ])->validate();
+        if (filled($cell['band'] ?? null)) {
+            abort_unless(in_array($cell['band'], SchoolHeadScope::scopesFor($head), true), 404);
+        }
+        $combined = [...$filters, ...array_filter($cell, fn (mixed $value) => $value !== null && $value !== '')];
+
+        return response()->json(EnrollmentReporter::drilldown($head, SchoolCalendar::activeAcademicYear(), $combined));
+    }
+
+    /** @return array<string, mixed> */
+    private function dataset(Request $request, string $report): array
+    {
+        $enrollmentReport = array_key_exists($report, EnrollmentReporter::definitions());
+        abort_unless($enrollmentReport || in_array($report, SchoolHeadReporter::keys(), true), 404);
+
+        $head = $request->user();
+        $year = SchoolCalendar::activeAcademicYear();
+        $metadata = EnrollmentReporter::metadata($head, $year);
+        $filters = $this->validatedFilters($request, $metadata, $head);
+
+        return $enrollmentReport
+            ? EnrollmentReporter::build($head, $report, $year, $filters)
+            : SchoolHeadReporter::build($head, $report, $year, $filters);
     }
 
     /**
-     * The same document as a printable web page.
-     *
-     * Where the download route redirects when Chromium is missing, and a
-     * legitimate destination in its own right — a School Head who wants to read
-     * it on screen should not have to download a file first. It does **not**
-     * auto-open the print dialog: a native dialog renders its own preview, and
-     * firing `window.print()` on load stacks two previews on top of each other.
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>
      */
-    public function print(Request $request, string $report): View
+    private function validatedFilters(Request $request, array $metadata, User $head): array
     {
-        return view('reports.school-head.report', [
-            'r' => self::dataset($request, $report),
-            'standalone' => true,
+        $levels = SchoolHeadScope::levelsFor($head);
+        $grade = $request->input('grade_level');
+        if (filled($grade)) {
+            abort_unless(in_array($grade, $levels, true), 404);
+        }
+
+        $validator = Validator::make($request->only(['grade_level', 'strand', 'section', 'hide_empty_grades']), [
+            'grade_level' => ['nullable', 'string', Rule::in($metadata['grade_levels'])],
+            'strand' => ['nullable', 'string', Rule::in($metadata['strands'])],
+            'section' => ['nullable', 'integer', Rule::exists('sections', 'id')->where('academic_year', $metadata['academic_year'])],
+            'hide_empty_grades' => ['nullable', 'boolean'],
         ]);
+        $filters = $validator->validate();
+
+        if (filled($filters['section'] ?? null)) {
+            abort_unless(collect($metadata['sections'])->contains(
+                fn (array $section) => (string) $section['id'] === (string) $filters['section']
+            ), 404);
+        }
+        if (filled($filters['grade_level'] ?? null) && filled($filters['strand'] ?? null)
+            && ! in_array($filters['grade_level'], ['Grade 11', 'Grade 12'], true)) {
+            abort(422, 'A strand filter applies only to Senior High.');
+        }
+        if (filled($filters['strand'] ?? null) && Strand::normalise($filters['strand']) !== $filters['strand']) {
+            abort(422, 'Choose a recognized Senior High strand.');
+        }
+
+        return array_filter($filters, fn (mixed $value) => $value !== null && $value !== '');
     }
 
-    /* ------------------------------------------------------------------ */
-
-    /** @return array<string, mixed> */
-    private static function dataset(Request $request, string $report): array
+    /** @param  array<string, mixed>  $data */
+    private function audit(array $data): void
     {
-        abort_unless(in_array($report, SchoolHeadReporter::keys(), true), 404);
-
-        return SchoolHeadReporter::build(
-            $request->user(),
-            $report,
-            SchoolHeadPortalController::academicYear(),
-            $request->only(['grade_level', 'strand', 'section']),
+        AuditLog::record(
+            'School Head report generated — '.$data['title'].' ('.count($data['rows']).' rows)',
+            $data['scope_label'].' · S.Y. '.$data['academic_year'].' · Filters: '.$data['filters'],
+            'reports',
         );
     }
 
     /** @param  array<string, mixed>  $data */
-    private static function filename(array $data): string
+    private function auditReconciliation(array $data): void
     {
-        return 'MMSC-'.str_replace(' ', '-', $data['title']).'-'.$data['academic_year'].'.pdf';
+        if (($data['key'] ?? null) !== EnrollmentReporter::SUMMARY || ($data['reconciliation']['ok'] ?? true)) {
+            return;
+        }
+
+        AuditLog::record(
+            'Enrollment Summary reconciliation failed',
+            $data['scope_label'].' · S.Y. '.$data['academic_year'].' · '.implode(' ', $data['reconciliation']['errors'] ?? []),
+            'reports',
+            'warning',
+        );
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function filename(array $data, string $extension = 'pdf'): string
+    {
+        return 'MMSC-'.str_replace(' ', '-', $data['title']).'-'.$data['academic_year'].'.'.$extension;
     }
 }

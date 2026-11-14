@@ -26,6 +26,7 @@ $navGroups = [
         ['tab' => 'requests', 'icon' => 'solar:printer-bold', 'label' => 'Document Requests', 'expr' => 'docQueue.count'],
         ['tab' => 'clearance', 'icon' => 'solar:clipboard-check-bold', 'label' => 'Clearance Sign-Off', 'expr' => 'clearanceData.stats.on_hold'],
         ['tab' => 'eosy', 'icon' => 'solar:restart-square-bold', 'label' => 'Year-End & Rollover', 'expr' => 'ye.stats.ready_to_enrol'],
+        ['tab' => 'reports', 'icon' => 'solar:chart-square-bold', 'label' => 'Reports', 'expr' => 'reportMetaLoaded ? reportMeta.groups.reduce((n, g) => n + g.reports.length, 0) : 0'],
     ]],
     ['title' => 'System', 'items' => [
         ['tab' => 'announcements', 'icon' => 'solar:notification-unread-lines-bold', 'label' => 'Announcements', 'count' => 2],
@@ -384,6 +385,164 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 clearTimeout(this.sidebarHoverTimer);
                 this.sidebarHoverTimer = setTimeout(() => { this.sidebarHover = true; }, 150);
             },
+            reportMeta: { academic_year: '', scope_label: '', groups: [], grade_levels: [], strands: [], sections: [], statuses: [], status_options: { student: [], section: [], application: [] } },
+            reportMetaLoaded: false, reportMetaBusy: false, reportMetaError: false,
+            reportChoice: '', reportPreview: null, reportPreviewBusy: false, reportPreviewError: false,
+            reportGrade: 'All', reportSection: 'All', reportStrand: 'All', reportStatusFilter: 'All',
+            reportHideEmpty: true, reportDrawerOpen: false, reportDrawerBusy: false, reportDrawerFailed: false,
+            reportDrawerCount: 0, reportDrawerRows: [], reportDrawerFilter: {},
+            get selectedReport() {
+                return this.reportMeta.groups.flatMap(group => group.reports).find(report => report.key === this.reportChoice) || null;
+            },
+            get canOpenPrintable() {
+                return Boolean(this.selectedReport && this.reportPreview && !this.reportPreview.empty && !this.reportPreviewBusy);
+            },
+            get canDownloadExcel() {
+                return Boolean(this.canOpenPrintable && ['enrollment-summary', 'outstanding-requirements'].includes(this.reportChoice));
+            },
+            reportCellFilter(row, key, value) {
+                return { ...(row.filter || {}), [key]: value };
+            },
+            reportGradeMax() {
+                return Math.max(1, ...(this.reportPreview?.charts?.grades || []).map(row => Number(row.count) || 0));
+            },
+            reportColumnIsNumeric(index) {
+                return (this.reportPreview?.rows || []).some(row => row[index] !== '' && Number.isFinite(Number(row[index])));
+            },
+            get reportStatusOptions() {
+                const group = this.reportChoice === 'admission-pipeline' ? 'application' : (this.reportChoice === 'section-occupancy' ? 'section' : 'student');
+                return this.reportMeta.status_options[group] || [];
+            },
+            async syncReports() {
+                const data = await this.syncGet('{{ route('registrar.reports.metadata') }}');
+                if (!data) return false;
+                this.reportMeta = data;
+                this.reportMetaLoaded = true;
+                this.reportMetaError = false;
+                if (!this.reportChoice && data.groups.length && data.groups[0].reports.length) {
+                    this.reportChoice = data.groups[0].reports[0].key;
+                }
+                return true;
+            },
+            reportQuery() {
+                const params = new URLSearchParams();
+                if (this.reportGrade !== 'All') params.set('grade_level', this.reportGrade);
+                if (this.reportChoice !== 'admission-pipeline' && this.reportSection !== 'All') params.set('section', this.reportSection);
+                if (this.reportStrand !== 'All') params.set('strand', this.reportStrand);
+                if (this.reportStatusFilter !== 'All') params.set('status', this.reportStatusFilter);
+                if (this.reportChoice === 'enrollment-summary') params.set('hide_empty_grades', this.reportHideEmpty ? '1' : '0');
+                return params.toString() ? '?' + params.toString() : '';
+            },
+            async previewReport() {
+                if (!this.selectedReport) return;
+                this.reportPreviewBusy = true;
+                this.reportPreviewError = false;
+                this.reportPreview = null;
+                try {
+                    const res = await fetch('{{ url('registrar/reports') }}/' + this.selectedReport.key + '/data' + this.reportQuery(), {
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    if (!res.ok) throw new Error('Report preview request failed.');
+                    this.reportPreview = (await res.json()).report;
+                } catch (e) {
+                    this.reportPreviewError = true;
+                } finally {
+                    this.reportPreviewBusy = false;
+                }
+            },
+            reportPdfUrl() {
+                return this.selectedReport ? '{{ url('registrar/reports') }}/' + this.selectedReport.key + '/pdf' + this.reportQuery() : '#';
+            },
+            reportPrintUrl() {
+                return this.selectedReport ? '{{ url('registrar/reports') }}/' + this.selectedReport.key + '/print' + this.reportQuery() : '#';
+            },
+            reportExcelUrl() {
+                return this.selectedReport ? '{{ url('registrar/reports') }}/' + this.selectedReport.key + '/excel' + this.reportQuery() : '#';
+            },
+            async openReportLearners(cellFilter) {
+                this.reportDrawerOpen = true;
+                this.reportDrawerBusy = true;
+                this.reportDrawerFailed = false;
+                this.reportDrawerRows = [];
+                this.reportDrawerFilter = cellFilter || {};
+                const params = new URLSearchParams(this.reportQuery().replace(/^\?/, ''));
+                Object.entries(this.reportDrawerFilter).forEach(([key, value]) => params.set(key, value));
+                try {
+                    const res = await fetch('{{ url('registrar/reports') }}/enrollment-summary/learners?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    if (!res.ok) throw new Error('Learner list request failed.');
+                    const data = await res.json();
+                    this.reportDrawerCount = data.count;
+                    this.reportDrawerRows = data.learners;
+                } catch (e) {
+                    this.reportDrawerFailed = true;
+                } finally {
+                    this.reportDrawerBusy = false;
+                }
+            },
+            async retryReportLearners() {
+                this.reportDrawerBusy = true;
+                this.reportDrawerFailed = false;
+                const params = new URLSearchParams(this.reportQuery().replace(/^\?/, ''));
+                Object.entries(this.reportDrawerFilter).forEach(([key, value]) => params.set(key, value));
+                try {
+                    const res = await fetch('{{ url('registrar/reports') }}/enrollment-summary/learners?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    if (!res.ok) throw new Error('Learner list request failed.');
+                    const data = await res.json();
+                    this.reportDrawerCount = data.count;
+                    this.reportDrawerRows = data.learners;
+                } catch (e) {
+                    this.reportDrawerFailed = true;
+                } finally {
+                    this.reportDrawerBusy = false;
+                }
+            },
+            openInStudentRecords() {
+                const filter = this.reportDrawerFilter || {};
+                const labelFor = key => (this.reportMeta.statuses || []).find(status => status.key === key)?.label || 'All';
+                this.recordsGrade = filter.grade_level || (this.reportGrade !== 'All' ? this.reportGrade : 'All grade levels');
+                const sectionId = this.reportSection !== 'All' ? this.reportSection : null;
+                const section = sectionId && this.reportMeta.sections.find(item => String(item.id) === String(sectionId));
+                this.recordsSection = section ? section.label : 'All sections';
+                this.recordsEnrollment = filter.enrollment_status === 'officially_enrolled'
+                    ? 'Officially Enrolled'
+                    : (filter.enrollment_status === 'temporarily_enrolled' ? 'Temporarily Enrolled' : 'All');
+                this.recordsStudentStatus = filter.student_status ? labelFor(filter.student_status) : 'All';
+                this.recordsQuery = '';
+                this.recordsPage = 1;
+                this.reportDrawerOpen = false;
+                this.activeTab = 'records';
+            },
+            reportActionMessage: '',
+            async generateReport() {
+                if (!this.selectedReport) return;
+                this.reportActionMessage = 'Generating live PDF…';
+                try {
+                    const res = await fetch(this.reportPdfUrl(), { headers: { 'Accept': 'application/pdf, application/json' } });
+                    if (res.ok) {
+                        const blob = await res.blob();
+                        const link = document.createElement('a');
+                        link.href = URL.createObjectURL(blob);
+                        link.download = this.selectedReport.label.replaceAll(' ', '-') + '-' + this.reportMeta.academic_year + '.pdf';
+                        link.click();
+                        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+                        this.reportActionMessage = 'PDF downloaded.';
+                        return;
+                    }
+                    const data = await res.json();
+                    if (data.fallback) {
+                        window.open(data.fallback, '_blank');
+                        this.reportActionMessage = data.message;
+                    } else {
+                        this.reportActionMessage = data.message || 'There is no data to report.';
+                    }
+                } catch (e) {
+                    this.reportActionMessage = 'Could not generate the report. Try again.';
+                }
+            },
             sidebarMouseLeave() {
                 clearTimeout(this.sidebarHoverTimer);
                 this.sidebarHover = false;
@@ -684,6 +843,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 this.recordsRows = data.rows;
                 this.recordsGrades = data.grades;
                 this.recordsSections = data.sections;
+                this.recordsEnrollmentCounts = data.enrollment_counts;
                 this.recordsEnrollmentStatuses = data.enrollment_statuses;
                 this.recordsStudentStatuses = data.student_statuses;
                 this.recordsEosyStatuses = data.eosy_statuses;
@@ -805,6 +965,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                 records: ['syncRecords'],
                 sectioning: ['syncSectioning', 'syncTransfers'],
                 enrollment: ['syncEnrollment'],
+                reports: ['syncReports'],
                 requests: ['syncDocRequests', 'syncRecordTransfers'],
                 clearance: ['syncClearance'],
                 settings: ['syncSettings'],
@@ -2855,6 +3016,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
             recordsRows: {{ Illuminate\Support\Js::from($recordsRaw['rows']) }},
             recordsGrades: {{ Illuminate\Support\Js::from($recordsRaw['grades']) }},
             recordsSections: {{ Illuminate\Support\Js::from($recordsRaw['sections']) }},
+            recordsEnrollmentCounts: {{ Illuminate\Support\Js::from($recordsRaw['enrollment_counts']) }},
             recordsEnrollmentStatuses: {{ Illuminate\Support\Js::from($recordsRaw['enrollment_statuses']) }},
             recordsStudentStatuses: {{ Illuminate\Support\Js::from($recordsRaw['student_statuses']) }},
             recordsEosyStatuses: {{ Illuminate\Support\Js::from($recordsRaw['eosy_statuses']) }},
@@ -2876,10 +3038,8 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
              * count; the old server-rendered stat only counted admission
              * applications and silently missed every batch-imported learner.
              */
-            get totalEnrolledCount() { return this.recordsRows.length; },
-            get temporarilyEnrolledCount() {
-                return this.recordsRows.filter(r => r.enrollment_status === 'Temporarily Enrolled').length;
-            },
+            get totalEnrolledCount() { return this.recordsEnrollmentCounts.enrolled; },
+            get temporarilyEnrolledCount() { return this.recordsEnrollmentCounts.temporary; },
 
             /**
              * A conic-gradient donut's cumulative percentage stops, computed
@@ -4287,7 +4447,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         dashboard: 'Registrar Dashboard', review: 'Admission Review', enrollment: 'Enrollment Status',
                         sectioning: 'Sectioning', records: 'Student Records', clearance: 'Clearance Sign-Off',
                         requests: 'Document Requests', eosy: 'Year-End & Rollover', announcements: 'Announcements & School Calendar',
-                        settings: 'Settings'
+                        reports: 'Reports', settings: 'Settings'
                     }[activeTab]"></h1>
                     <p class="mt-0.5 text-xs text-blue-200" x-text="{
                         dashboard: 'Admissions and records overview', review: 'Verify scans, then approve, flag, or reject',
@@ -4295,6 +4455,7 @@ $setTabs = ['School Year & Terms', 'Onsite Scheduling', 'Enrollment Periods', 'R
                         records: 'Master registry — Student No. is the school key, LRN is the DepEd key', clearance: 'Six preceding offices · consolidated by the Registrar',
                         requests: 'Records we are chasing, and records other schools want from us', eosy: 'Close S.Y. 2026–2027 and open S.Y. 2027–2028',
                         announcements: 'Write notices, curate the calendar, publish to the online portals',
+                        reports: 'Live enrollment, clearance and completion reports for the active school year',
                         settings: 'School year, enrollment periods, requirements, notifications, and your profile'
                     }[activeTab]"></p>
                 </div>
@@ -9501,6 +9662,200 @@ dsdasda                                    </div>
                         </div>
                         </template>
                     </div>
+                </div>
+
+                {{-- ================= REPORTS ================= --}}
+                <x-panel-loader
+                    when="activeTab === 'reports' && loadingTab('reports')"
+                    failed="activeTab === 'reports' && failedTab('reports')"
+                    retry="retryTab('reports')"
+                    label="Loading report options…"
+                    note="The active-year reports and filter choices are fetched when first opened."
+                    :rows="5"
+                />
+                <div x-show="activeTab === 'reports' && !loadingTab('reports') && !failedTab('reports')" class="flex flex-col gap-3.5">
+                    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-4 py-3.5">
+                        <iconify-icon icon="solar:chart-square-bold" width="20" class="flex-none text-mmsc-blue"></iconify-icon>
+                        <div class="min-w-60 flex-1 text-[11.5px] leading-relaxed text-[#1e3a5f]">
+                            Enrollment and Registrar reports for S.Y. <strong x-text="reportMeta.academic_year"></strong> · Whole school.
+                            <span x-text="reportMeta.groups.reduce((n, group) => n + group.reports.length, 0)"></span> reports are available; applicants and next-year intent are separate from enrolled learners.
+                        </div>
+                        <select x-model="reportGrade" @change="reportStrand = 'All'; reportPreview = null" class="h-8.5 rounded-lg border border-[#bfdbfe] bg-white px-2.5 text-xs font-semibold text-slate-600">
+                            <option value="All">All grades</option>
+                            <template x-for="grade in reportMeta.grade_levels" :key="grade"><option :value="grade" x-text="grade"></option></template>
+                        </select>
+                        <select x-show="reportChoice !== 'admission-pipeline'" x-model="reportSection" @change="reportPreview = null" class="h-8.5 max-w-52 rounded-lg border border-[#bfdbfe] bg-white px-2.5 text-xs font-semibold text-slate-600">
+                            <option value="All">All sections</option>
+                            <template x-for="section in reportMeta.sections" :key="section.id"><option :value="section.id" x-text="section.label"></option></template>
+                        </select>
+                        <select x-show="reportGrade === 'All' || ['Grade 11', 'Grade 12'].includes(reportGrade)" x-model="reportStrand" @change="reportPreview = null" class="h-8.5 rounded-lg border border-[#bfdbfe] bg-white px-2.5 text-xs font-semibold text-slate-600">
+                            <option value="All">All strands</option>
+                            <template x-for="strand in reportMeta.strands" :key="strand"><option :value="strand" x-text="strand"></option></template>
+                        </select>
+                        <select x-model="reportStatusFilter" @change="reportPreview = null" class="h-8.5 max-w-60 rounded-lg border border-[#bfdbfe] bg-white px-2.5 text-xs font-semibold text-slate-600">
+                            <option value="All">All statuses</option>
+                            <template x-for="status in reportStatusOptions" :key="status.key"><option :value="status.key" x-text="status.label"></option></template>
+                        </select>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                        <label class="flex max-w-3xl flex-col gap-1.5">
+                            <span class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Choose a report</span>
+                            <select x-model="reportChoice" @change="reportPreview = null; reportStatusFilter = 'All'" class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                                <template x-for="group in reportMeta.groups" :key="group.label">
+                                    <optgroup :label="group.label">
+                                        <template x-for="report in group.reports" :key="report.key"><option :value="report.key" x-text="report.label"></option></template>
+                                    </optgroup>
+                                </template>
+                            </select>
+                        </label>
+                        <div x-show="selectedReport" class="mt-2 text-[11.5px] text-slate-400" x-text="selectedReport ? selectedReport.note : ''"></div>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <button @click="previewReport()" :disabled="reportPreviewBusy || !selectedReport" class="flex h-9 items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                <iconify-icon icon="solar:eye-bold" width="15"></iconify-icon>Preview
+                            </button>
+                            <button @click="generateReport()" :disabled="!selectedReport" class="flex h-9 items-center gap-1.75 rounded-lg border-none bg-mmsc-blue px-3.5 text-xs font-semibold text-white disabled:opacity-60">
+                                <iconify-icon icon="solar:file-download-bold" width="15"></iconify-icon>Download PDF
+                            </button>
+                            <a :href="canOpenPrintable ? reportPrintUrl() : '#'" :aria-disabled="!canOpenPrintable" :tabindex="canOpenPrintable ? 0 : -1" @click="if (!canOpenPrintable) $event.preventDefault()" :class="{ 'pointer-events-none cursor-not-allowed opacity-50': !canOpenPrintable }" target="_blank" class="flex h-9 items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 no-underline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                <iconify-icon icon="solar:printer-minimalistic-bold" width="15"></iconify-icon>Open printable
+                            </a>
+                            <a x-show="['enrollment-summary', 'outstanding-requirements'].includes(reportChoice)" :href="canDownloadExcel ? reportExcelUrl() : '#'" :aria-disabled="!canDownloadExcel" :tabindex="canDownloadExcel ? 0 : -1" @click="if (!canDownloadExcel) $event.preventDefault()" :class="{ 'pointer-events-none cursor-not-allowed opacity-50': !canDownloadExcel }" class="flex h-9 items-center gap-1.75 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 no-underline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                <iconify-icon icon="solar:file-download-bold" width="15"></iconify-icon>Download Excel
+                            </a>
+                        </div>
+                        <div x-show="reportPreviewBusy" class="mt-4 rounded-lg bg-slate-50 p-4 text-xs text-slate-500 dark:bg-slate-900">Loading live preview…</div>
+                        <div x-show="reportPreviewError" class="mt-4 rounded-lg bg-red-50 p-3 text-xs text-red-700">Could not load the report preview.</div>
+                        <div x-show="reportActionMessage" class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900" x-text="reportActionMessage"></div>
+                        <template x-if="reportPreview">
+                            <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                                <div class="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900" x-text="reportPreview.empty ? reportPreview.empty_message : reportPreview.title + ' · S.Y. ' + reportPreview.academic_year"></div>
+                                <template x-if="!reportPreview.empty">
+                                    <div class="p-3">
+                                        <div class="mb-3 flex flex-wrap gap-2">
+                                            <template x-for="(stat, index) in reportPreview.summary" :key="index"><div class="rounded-md bg-blue-50 px-2.5 py-1.5 text-[11px] dark:bg-slate-900"><span class="text-slate-500" x-text="stat.label + ': '"></span><strong x-text="stat.value"></strong></div></template>
+                                        </div>
+                                        <template x-if="reportPreview.key === 'enrollment-summary'">
+                                            <div>
+                                                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[10.5px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                                                    <span>Counted live at <strong x-text="reportPreview.counted_at"></strong> · <span x-text="reportPreview.scope_label"></span> · Filters: <span x-text="reportPreview.filters"></span></span>
+                                                    <button @click="previewReport()" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-semibold dark:border-slate-700 dark:bg-slate-800">Refresh</button>
+                                                </div>
+                                                <label class="mb-3 inline-flex items-center gap-2 text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
+                                                    <input type="checkbox" x-model="reportHideEmpty" @change="previewReport()" class="rounded border-slate-300">
+                                                    Hide empty grades
+                                                </label>
+                                                <div x-show="reportPreview.reconciliation && !reportPreview.reconciliation.ok" class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+                                                    Reconciliation warning: <span x-text="(reportPreview.reconciliation.errors || []).join(' ')"></span>
+                                                </div>
+                                                <div x-show="reportPreview.reconciliation && reportPreview.reconciliation.ok" class="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[11px] font-semibold text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200">
+                                                    <span x-text="reportPreview.reconciliation.message"></span> ✓
+                                                </div>
+                                                <div class="mb-3 grid gap-2 lg:grid-cols-3">
+                                                    <div class="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                                                        <div class="mb-1 text-[10px] font-bold text-slate-600 dark:text-slate-200">Officially vs temporarily enrolled</div>
+                                                        <svg viewBox="0 0 220 34" class="h-10 w-full" role="img" aria-label="Enrollment status counts">
+                                                            <rect x="0" y="3" :width="220 * (reportPreview.totals.enrolled ? reportPreview.totals.official / reportPreview.totals.enrolled : 0)" height="13" fill="#0d4c8f"></rect>
+                                                            <rect :x="220 * (reportPreview.totals.enrolled ? reportPreview.totals.official / reportPreview.totals.enrolled : 0)" y="3" :width="220 * (reportPreview.totals.enrolled ? reportPreview.totals.temporary / reportPreview.totals.enrolled : 0)" height="13" fill="#f59e0b"></rect>
+                                                            <text x="0" y="31" class="fill-slate-700 dark:fill-slate-200" font-size="9" x-text="'Official: ' + reportPreview.totals.official + ' · Temporary: ' + reportPreview.totals.temporary"></text>
+                                                        </svg>
+                                                    </div>
+                                                    <div class="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                                                        <div class="mb-1 text-[10px] font-bold text-slate-600 dark:text-slate-200">Enrollment by sex</div>
+                                                        <svg viewBox="0 0 220 40" class="h-10 w-full" role="img" aria-label="Enrollment by sex">
+                                                            <text x="0" y="13" class="fill-slate-700 dark:fill-slate-200" font-size="9">Male</text>
+                                                            <rect x="48" y="4" :width="150 * (reportPreview.totals.enrolled ? reportPreview.totals.male / reportPreview.totals.enrolled : 0)" height="11" fill="#2563eb"></rect>
+                                                            <text x="202" y="13" class="fill-slate-700 dark:fill-slate-200" font-size="9" text-anchor="end" x-text="reportPreview.totals.male"></text>
+                                                            <text x="0" y="33" class="fill-slate-700 dark:fill-slate-200" font-size="9">Female</text>
+                                                            <rect x="48" y="24" :width="150 * (reportPreview.totals.enrolled ? reportPreview.totals.female / reportPreview.totals.enrolled : 0)" height="11" fill="#14b8a6"></rect>
+                                                            <text x="202" y="33" class="fill-slate-700 dark:fill-slate-200" font-size="9" text-anchor="end" x-text="reportPreview.totals.female"></text>
+                                                        </svg>
+                                                    </div>
+                                                    <div class="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                                                        <div class="mb-1 text-[10px] font-bold text-slate-600 dark:text-slate-200">Enrollment by grade</div>
+                                                        <div class="max-h-24 overflow-y-auto">
+                                                            <template x-for="grade in reportPreview.charts.grades" :key="grade.label">
+                                                                <div class="grid grid-cols-[52px_1fr_24px] items-center gap-1 text-[9px] text-slate-600 dark:text-slate-300">
+                                                                    <span x-text="grade.label.replace('Grade ', 'G')"></span>
+                                                                    <svg viewBox="0 0 150 10" class="h-2.5 w-full"><rect x="0" y="1" :width="150 * grade.count / reportGradeMax()" height="8" fill="#0d4c8f"></rect></svg>
+                                                                    <strong class="text-right tabular-nums" x-text="grade.count"></strong>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <template x-if="reportPreview.sex_recorded"><div class="mb-2 text-[10px] text-slate-500 dark:text-slate-400">Sex recorded for all learners.</div></template>
+                                                <div class="max-h-[28rem] overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                                                    <table class="w-full border-collapse text-[10px]">
+                                                        <thead class="sticky top-0 z-10 bg-slate-100 dark:bg-slate-900"><tr><template x-for="column in reportPreview.columns" :key="column"><th class="whitespace-nowrap border-b border-slate-200 px-2 py-1.5 font-bold text-slate-600 dark:border-slate-700 dark:text-slate-200" :class="column === 'Grade / strand' ? 'w-[30%] text-left' : 'w-[10%] text-right tabular-nums'" x-text="column"></th></template></tr></thead>
+                                                        <tbody>
+                                                            <template x-for="(row, rowIndex) in reportPreview.summary_rows" :key="rowIndex">
+                                                                <tr :class="row.kind === 'grand_total' ? 'bg-blue-100 font-bold dark:bg-blue-950' : (row.kind === 'band_total' ? 'bg-slate-100 font-bold dark:bg-slate-700' : '')">
+                                                                    <td x-show="row.kind === 'band_header'" :colspan="reportPreview.columns.length" class="border-b border-slate-200 bg-blue-50 px-2 py-1.5 font-bold text-blue-900 dark:border-slate-600 dark:bg-slate-700 dark:text-sky-200" x-text="row.label"></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="whitespace-nowrap border-b border-slate-100 px-2 py-1.5 dark:border-slate-800" :class="row.kind === 'strand' ? 'pl-6 text-slate-500 dark:text-slate-400' : ''" x-text="row.kind === 'strand' ? '↳ ' + row.label : row.label"></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(reportCellFilter(row, 'enrollment_status', 'officially_enrolled'))" class="font-semibold" :class="row.official ? 'text-blue-700 dark:text-sky-300' : 'text-slate-400'" x-text="row.official || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(reportCellFilter(row, 'enrollment_status', 'temporarily_enrolled'))" class="font-semibold" :class="row.temporary ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'" x-text="row.temporary || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(row.filter || {})" class="font-semibold" :class="row.enrolled ? 'text-slate-800 dark:text-white' : 'text-slate-400'" x-text="row.enrolled || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(reportCellFilter(row, 'gender', 'male'))" class="font-semibold" :class="row.male ? 'text-slate-800 dark:text-white' : 'text-slate-400'" x-text="row.male || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(reportCellFilter(row, 'gender', 'female'))" class="font-semibold" :class="row.female ? 'text-slate-800 dark:text-white' : 'text-slate-400'" x-text="row.female || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header' && !reportPreview.sex_recorded" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(reportCellFilter(row, 'gender', 'unrecorded'))" class="font-semibold" :class="row.unrecorded ? 'text-slate-800 dark:text-white' : 'text-slate-400'" x-text="row.unrecorded || '—'"></button></td>
+                                                                    <td x-show="row.kind !== 'band_header'" class="border-b border-slate-100 px-2 py-1.5 text-right tabular-nums dark:border-slate-800" :class="row.kind === 'band_total' || row.kind === 'grand_total' ? 'font-bold' : ''" x-text="Number(row.percent).toFixed(1) + '%'"></td>
+                                                                </tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div class="mt-3 grid gap-3 md:grid-cols-2">
+                                                    <template x-for="panel in reportPreview.summary_panels" :key="panel.key">
+                                                        <div class="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                                                            <div class="bg-slate-50 px-3 py-2 text-[10.5px] font-bold dark:bg-slate-900" x-text="panel.title"></div>
+                                                            <table class="w-full text-[10px]"><thead><tr class="text-slate-500"><th class="px-3 py-1 text-left">Category</th><th class="px-3 py-1 text-right">Count</th><th class="px-3 py-1 text-right" x-text="panel.share_label"></th></tr></thead>
+                                                                <tbody><template x-for="item in panel.rows" :key="item.key"><tr :class="item.total ? 'bg-slate-100 font-bold dark:bg-slate-700' : ''"><td class="border-t border-slate-100 px-3 py-1.5 dark:border-slate-800" x-text="item.label"></td><td class="border-t border-slate-100 px-3 py-1.5 text-right tabular-nums dark:border-slate-800"><button @click="openReportLearners(item.filter || {})" class="font-semibold" :class="item.count ? 'text-blue-700 dark:text-sky-300' : 'text-slate-400'" x-text="item.count || '—'"></button></td><td class="border-t border-slate-100 px-3 py-1.5 text-right tabular-nums dark:border-slate-800" x-text="Number(item.percent).toFixed(1) + '%'"></td></tr></template></tbody>
+                                                            </table>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <template x-if="reportPreview.key !== 'enrollment-summary'">
+                                        <table class="w-full border-collapse text-left text-[10.5px]">
+                                            <thead><tr><template x-for="(column, index) in reportPreview.columns" :key="index"><th class="border-b border-slate-200 px-2 py-1.5 font-bold dark:border-slate-700" :class="reportColumnIsNumeric(index) ? 'text-right tabular-nums' : 'text-left'" x-text="column"></th></template></tr></thead>
+                                            <tbody><template x-for="(row, rowIndex) in reportPreview.rows" :key="rowIndex"><tr><template x-for="(cell, cellIndex) in row" :key="cellIndex"><td class="border-b border-slate-100 px-2 py-1.5 dark:border-slate-800" :class="reportColumnIsNumeric(cellIndex) ? 'text-right tabular-nums' : 'text-left'" x-text="cell"></td></template></tr></template></tbody>
+                                        </table>
+                                        </template>
+                                        <template x-if="reportPreview.breakdown && reportPreview.breakdown.rows.length"><div class="mt-3"><div class="mb-1 text-[10.5px] font-bold" x-text="reportPreview.breakdown.title"></div><table class="w-full text-[10px]"><thead><tr><template x-for="(column, index) in reportPreview.breakdown.columns" :key="index"><th class="border-b border-slate-200 px-2 py-1 text-slate-500" :class="index ? 'text-right' : 'text-left'" x-text="column"></th></template></tr></thead><tbody><template x-for="(row, rowIndex) in reportPreview.breakdown.rows" :key="rowIndex"><tr><template x-for="(cell, cellIndex) in row" :key="cellIndex"><td class="border-b border-slate-100 px-2 py-1.5 dark:border-slate-800" :class="cellIndex ? 'text-right tabular-nums' : 'text-left'" x-text="cell"></td></template></tr></template></tbody></table></div></template>
+                                        <template x-for="(panel, panelIndex) in (reportPreview.key === 'enrollment-summary' ? (reportPreview.panels || []).slice(2) : (reportPreview.panels || []))" :key="panelIndex"><div class="mt-3 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"><div class="bg-slate-50 px-3 py-2 text-[10.5px] font-bold dark:bg-slate-900" x-text="panel.title"></div><table class="w-full text-[10px]"><thead><tr><template x-for="(column, index) in panel.columns" :key="index"><th class="px-3 py-1 font-semibold text-slate-500" :class="index ? 'text-right' : 'text-left'" x-text="column"></th></template></tr></thead><tbody><template x-for="(row, rowIndex) in panel.rows" :key="rowIndex"><tr><template x-for="(cell, cellIndex) in row" :key="cellIndex"><td class="border-t border-slate-100 px-3 py-1.5 dark:border-slate-800" :class="cellIndex ? 'text-right tabular-nums' : 'text-left'" x-text="cell"></td></template></tr></template></tbody></table></div></template>
+                                        <div x-show="reportPreview.note_line" class="mt-3 text-[10.5px] text-slate-500" x-text="reportPreview.note_line"></div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="reportDrawerOpen" x-cloak class="fixed inset-0 z-[260] flex justify-end bg-slate-950/40" @click.self="reportDrawerOpen = false">
+                    <section class="flex h-full w-full max-w-3xl flex-col bg-white shadow-2xl dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="Enrollment Summary learner list">
+                        <div class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900 dark:text-white">Learners in this count</div>
+                                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400"><strong x-text="reportDrawerCount"></strong> record(s) · Read-only audit list</div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button @click="openInStudentRecords()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300">Open in Student Records</button>
+                                <button @click="reportDrawerOpen = false" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold dark:border-slate-700 dark:text-slate-200">Close</button>
+                            </div>
+                        </div>
+                        <div class="nsb flex-1 overflow-auto p-4">
+                            <x-panel-loader when="reportDrawerBusy" failed="reportDrawerFailed" retry="retryReportLearners()" label="Loading the counted learners…" note="Names and enrollment states are re-read live for this exact cell." :rows="5" />
+                            <div x-show="!reportDrawerBusy && !reportDrawerFailed" class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                                <table class="w-full border-collapse text-[10.5px]">
+                                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800"><tr><th class="px-2.5 py-2 text-left">Learner</th><th class="px-2.5 py-2 text-left">Student No.</th><th class="px-2.5 py-2 text-left">Grade</th><th class="px-2.5 py-2 text-left">Section</th><th class="px-2.5 py-2 text-left">Enrollment</th><th class="px-2.5 py-2 text-left">Student status</th><th class="px-2.5 py-2 text-left">Source</th></tr></thead>
+                                    <tbody><template x-for="learner in reportDrawerRows" :key="learner.student_no"><tr class="border-t border-slate-100 dark:border-slate-800"><td class="px-2.5 py-2 font-semibold" x-text="learner.name"></td><td class="px-2.5 py-2 font-mono" x-text="learner.student_no"></td><td class="px-2.5 py-2" x-text="learner.grade_level"></td><td class="px-2.5 py-2" x-text="learner.section || '—'"></td><td class="px-2.5 py-2" x-text="learner.enrollment_status"></td><td class="px-2.5 py-2" x-text="learner.student_status"></td><td class="px-2.5 py-2" x-text="learner.source"></td></tr></template></tbody>
+                                </table>
+                            </div>
+                            <div x-show="!reportDrawerBusy && reportDrawerRows.length === 0" class="mt-3 rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-700">No learners match this cell.</div>
+                        </div>
+                    </section>
                 </div>
 
                 {{-- ================= SETTINGS =================

@@ -1,16 +1,16 @@
 {{--
- | A School Head report, as one template for all four.
+ | A school report, shared by the School Head and Registrar.
  |
- | Deliberately standalone — no <x-layout>, no Vite, no Tailwind. The site
+ | Deliberately standalone — no shared layout component, no Vite, no Tailwind. The site
  | stylesheet's reset and dark-mode variables fight a millimetre-sized print
  | layout, exactly as they do on the admission E-Application sheet, so this
  | carries its own CSS and nothing else. Everything is inline and self-contained
  | because headless Chromium loads it from a temp file with no access to the
  | app's asset host.
  |
- | A4 portrait, except the two wide reports which print landscape — the
- | exception/approval and academic-completion tables carry seven and nine
- | columns and would otherwise wrap into unreadability.
+ | A4 portrait, except wide reports which print landscape — the enrollment
+ | summary, section occupancy, exception/approval and academic-completion
+ | tables carry enough columns to need the wider page.
  |
  | `$standalone` is set only by the print route and adds the on-page Print
  | button. It deliberately does NOT call window.print() on load: a native print
@@ -156,6 +156,17 @@
             color: #475569;
             font-size: 9.5pt;
         }
+        .right { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .band-row td { background: #eaf2fb !important; color: #0d4c8f; font-weight: 700; }
+        .subtotal-row td { background: #f1f5f9 !important; font-weight: 700; border-top: 1.5px solid #94a3b8 !important; }
+        .strand-row td:first-child { padding-left: 18px !important; color: #475569; }
+        .grand-row td { background: #dbeafe !important; font-weight: 700; border-top: 2px solid #0d4c8f !important; }
+        .charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+        .chart { border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px; min-width: 0; }
+        .chart-title { font-size: 7.5pt; font-weight: 700; color: #334155; margin-bottom: 4px; }
+        .reconcile { margin-top: 10px; padding: 6px 8px; border-radius: 3px; font-weight: 700; color: #166534; background: #f0fdf4; }
+        .reconcile.bad { color: #b91c1c; background: #fef2f2; }
+        .sex-note { margin: 0 0 4px; color: #64748b; font-size: 7.5pt; }
 
         /* ---- the print button, screen only ---- */
         .toolbar {
@@ -189,7 +200,7 @@
 
     <div class="head">
         <div class="school">{{ $r['school'] }}</div>
-        <div class="office">Office of the School Head</div>
+        <div class="office">{{ $r['office_label'] ?? 'Office of the School Head' }}</div>
 
         <div class="title">{{ $r['title'] }}</div>
         <div class="note">{{ $r['note'] }}</div>
@@ -204,8 +215,8 @@
             <tr>
                 <td class="k">Responsibility</td>
                 <td class="v">{{ $r['scope_label'] }}</td>
-                <td class="k">Generated</td>
-                <td class="v">{{ $r['prepared_at'] }}</td>
+                <td class="k">Counted live</td>
+                <td class="v">{{ $r['counted_at'] ?? $r['prepared_at'] }}</td>
             </tr>
             <tr>
                 <td class="k">Filters</td>
@@ -228,6 +239,95 @@
             @endforeach
         </div>
 
+        @if (($r['key'] ?? null) === \App\Support\EnrollmentReporter::SUMMARY)
+            @php
+                $chartEnrollment = $r['charts']['enrollment'] ?? [];
+                $chartSex = $r['charts']['sex'] ?? [];
+                $chartGrades = $r['charts']['grades'] ?? [];
+                $enrollmentTotal = max(1, array_sum(array_column($chartEnrollment, 'count')));
+                $sexMax = max(1, ...array_column($chartSex, 'count'));
+                $gradeMax = max(1, ...array_column($chartGrades, 'count'));
+            @endphp
+            <div class="charts">
+                <div class="chart">
+                    <div class="chart-title">Officially vs temporarily enrolled</div>
+                    <svg viewBox="0 0 240 34" width="100%" role="img" aria-label="Enrollment status counts">
+                        @php $x = 0; @endphp
+                        @foreach ($chartEnrollment as $item)
+                            @php $width = 220 * $item['count'] / $enrollmentTotal; @endphp
+                            <rect x="{{ $x }}" y="3" width="{{ $width }}" height="16" fill="{{ $loop->first ? '#0d4c8f' : '#f59e0b' }}"></rect>
+                            @php $x += $width; @endphp
+                        @endforeach
+                        <text x="0" y="31" font-size="9" fill="#334155">{{ $chartEnrollment[0]['label'] ?? 'Officially enrolled' }}: {{ $chartEnrollment[0]['count'] ?? 0 }}</text>
+                        <text x="125" y="31" font-size="9" fill="#334155">{{ $chartEnrollment[1]['label'] ?? 'Temporarily enrolled' }}: {{ $chartEnrollment[1]['count'] ?? 0 }}</text>
+                    </svg>
+                </div>
+                <div class="chart">
+                    <div class="chart-title">Enrollment by sex</div>
+                    <svg viewBox="0 0 240 44" width="100%" role="img" aria-label="Enrollment by sex">
+                        @foreach ($chartSex as $index => $item)
+                            @php $width = 155 * $item['count'] / $sexMax; @endphp
+                            <text x="0" y="{{ 14 + ($index * 19) }}" font-size="9" fill="#334155">{{ $item['label'] }}</text>
+                            <rect x="76" y="{{ 5 + ($index * 19) }}" width="{{ $width }}" height="11" fill="{{ $index === 0 ? '#2563eb' : '#14b8a6' }}"></rect>
+                            <text x="{{ 82 + $width }}" y="{{ 14 + ($index * 19) }}" font-size="9" fill="#334155">{{ $item['count'] }}</text>
+                        @endforeach
+                    </svg>
+                </div>
+                <div class="chart">
+                    <div class="chart-title">Enrollment by grade</div>
+                    <svg viewBox="0 0 240 {{ max(40, count($chartGrades) * 15) }}" width="100%" role="img" aria-label="Enrollment by grade">
+                        @foreach ($chartGrades as $index => $item)
+                            @php $width = 140 * $item['count'] / $gradeMax; @endphp
+                            <text x="0" y="{{ 12 + ($index * 15) }}" font-size="8" fill="#334155">{{ $item['label'] }}</text>
+                            <rect x="53" y="{{ 3 + ($index * 15) }}" width="{{ $width }}" height="10" fill="#0d4c8f"></rect>
+                            <text x="{{ 58 + $width }}" y="{{ 12 + ($index * 15) }}" font-size="8" fill="#334155">{{ $item['count'] }}</text>
+                        @endforeach
+                    </svg>
+                </div>
+            </div>
+
+            @if (! ($r['reconciliation']['ok'] ?? true))
+                <div class="reconcile bad">Reconciliation warning: {{ implode(' ', $r['reconciliation']['errors'] ?? []) }}</div>
+            @else
+                <div class="reconcile">{{ $r['reconciliation']['message'] ?? '' }} ✓</div>
+            @endif
+
+            @if (($r['sex_recorded'] ?? false))
+                <div class="sex-note">Sex recorded for all learners.</div>
+            @endif
+
+            <table class="data">
+                <thead><tr>@foreach ($r['columns'] as $c)<th>{{ $c }}</th>@endforeach</tr></thead>
+                <tbody>
+                    @foreach ($r['summary_rows'] as $row)
+                        @if ($row['kind'] === 'band_header')
+                            <tr class="band-row"><td colspan="{{ count($r['columns']) }}">{{ $row['label'] }}</td></tr>
+                        @else
+                            @php
+                                $cells = [
+                                    $row['kind'] === 'strand' ? $row['grade_level'].' — '.$row['label'] : $row['label'],
+                                    $row['official'], $row['temporary'], $row['enrolled'],
+                                    $row['male'], $row['female'],
+                                ];
+                                if (! ($r['sex_recorded'] ?? true)) $cells[] = $row['unrecorded'];
+                                $cells[] = number_format($row['percent'], 1).'%';
+                                $rowClass = match ($row['kind']) {
+                                    'band_total' => 'subtotal-row',
+                                    'grand_total' => 'grand-row',
+                                    'strand' => 'strand-row',
+                                    default => '',
+                                };
+                            @endphp
+                            <tr class="{{ $rowClass }}">
+                                @foreach ($cells as $index => $cell)
+                                    <td class="{{ $index > 0 ? 'right' : '' }}">{{ $index > 0 && $cell === 0 ? '—' : $cell }}</td>
+                                @endforeach
+                            </tr>
+                        @endif
+                    @endforeach
+                </tbody>
+            </table>
+        @else
         <table class="data">
             <thead>
                 <tr>
@@ -239,13 +339,17 @@
             <tbody>
                 @foreach ($r['rows'] as $row)
                     <tr>
-                        @foreach ($row as $cell)
-                            <td>{{ $cell === null || $cell === '' ? '—' : $cell }}</td>
+                        @foreach ($row as $index => $cell)
+                            @php
+                                $numericColumn = preg_match('/(?:count|capacity|assigned|seats|age|applications|online|walk-in|male|female|total)/i', $r['columns'][$index] ?? '') === 1;
+                            @endphp
+                            <td class="{{ $numericColumn ? 'right' : '' }}">{{ $cell === null || $cell === '' || ($numericColumn && is_numeric($cell) && (float) $cell === 0.0) ? '—' : $cell }}</td>
                         @endforeach
                     </tr>
                 @endforeach
             </tbody>
         </table>
+        @endif
 
         @if (! empty($r['breakdown']) && ! empty($r['breakdown']['rows']))
             <h2 class="section">{{ $r['breakdown']['title'] }}</h2>
@@ -260,8 +364,8 @@
                 <tbody>
                     @foreach ($r['breakdown']['rows'] as $row)
                         <tr>
-                            @foreach ($row as $cell)
-                                <td>{{ $cell === null || $cell === '' ? '—' : $cell }}</td>
+                            @foreach ($row as $index => $cell)
+                                <td class="{{ $index > 0 ? 'right' : '' }}">{{ $cell === null || $cell === '' || ($index > 0 && is_numeric($cell) && (float) $cell === 0.0) ? '—' : $cell }}</td>
                             @endforeach
                         </tr>
                     @endforeach
@@ -269,16 +373,54 @@
             </table>
         @endif
 
-        <div class="sign">
-            {{ $r['prepared_by'] }}
-            <span>School Head</span>
+        @foreach (($r['panels'] ?? []) as $panel)
+            <h2 class="section">{{ $panel['title'] }}</h2>
+            <table class="data">
+                <thead>
+                    <tr>
+                        @foreach ($panel['columns'] as $c)
+                            <th>{{ $c }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($panel['rows'] as $row)
+                        <tr>
+                            @foreach ($row as $index => $cell)
+                                <td class="{{ $index > 0 ? 'right' : '' }}">{{ $cell === null || $cell === '' || ($index > 0 && is_numeric($cell) && (float) $cell === 0.0) ? '—' : $cell }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endforeach
+
+        @if (! empty($r['note_line']))
+            <div class="note">{{ $r['note_line'] }}</div>
+        @endif
+
+        <div style="display:flex;gap:24mm;flex-wrap:wrap">
+            <div class="sign">
+                {{ filled($r['registrar_name'] ?? null) ? $r['registrar_name'] : 'REGISTRAR NAME' }}
+                <span>Registrar</span>
+            </div>
+            <div class="sign">
+                {{ filled($r['principal_name'] ?? null) ? $r['principal_name'] : 'PRINCIPAL NAME' }}
+                <span>School Head</span>
+            </div>
         </div>
     @endif
 
     <div class="foot">
         Generated by SISAM — {{ $r['school'] }} student information and academic management system.
-        This report reflects clearance and academic records as at {{ $r['prepared_at'] }} and is
-        superseded by any later sign-off.
+        This report reflects records counted live at {{ $r['counted_at'] ?? $r['prepared_at'] }}; figures may change when records are updated.
+        @if (($r['key'] ?? null) === \App\Support\EnrollmentReporter::SUMMARY)
+            <div class="{{ ($r['reconciliation']['ok'] ?? true) ? '' : 'reconcile bad' }}">
+                {{ ($r['reconciliation']['ok'] ?? true)
+                    ? ($r['reconciliation']['message'] ?? '').' ✓'
+                    : 'Reconciliation warning: '.implode(' ', $r['reconciliation']['errors'] ?? []) }}
+            </div>
+        @endif
     </div>
 </div>
 </body>

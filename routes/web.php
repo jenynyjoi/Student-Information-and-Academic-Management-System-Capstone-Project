@@ -71,6 +71,7 @@ use App\Http\Controllers\Registrar\LearnerImportController;
 use App\Http\Controllers\Registrar\RecordTransferController;
 use App\Http\Controllers\Registrar\RegistrarNotificationController;
 use App\Http\Controllers\Registrar\RegistrarPortalController;
+use App\Http\Controllers\Registrar\RegistrarReportController;
 use App\Http\Controllers\Registrar\RegistrarSyncController;
 use App\Http\Controllers\Registrar\ReportCardReviewController;
 use App\Http\Controllers\Registrar\SchoolCalendarController;
@@ -313,6 +314,15 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
         // The consolidated clearance matrix. Read-only — there is deliberately
         // no Registrar endpoint that writes another office's clearance row.
         Route::get('/clearance', [RegistrarSyncController::class, 'clearance'])->name('clearance');
+    });
+
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/metadata', [RegistrarReportController::class, 'metadata'])->name('metadata');
+        Route::get('/{report}/data', [RegistrarReportController::class, 'preview'])->name('data');
+        Route::get('/{report}/learners', [RegistrarReportController::class, 'learners'])->name('learners');
+        Route::get('/{report}/pdf', [RegistrarReportController::class, 'download'])->name('pdf');
+        Route::get('/{report}/excel', [RegistrarReportController::class, 'excel'])->name('excel');
+        Route::get('/{report}/print', [RegistrarReportController::class, 'print'])->name('print');
     });
 
     /*
@@ -988,7 +998,17 @@ Route::middleware(['auth', 'role:school_head'])->prefix('school-head')->name('sc
     Route::prefix('reports/{report}')->name('reports.')->group(function () {
         Route::get('/preview', [SchoolHeadReportController::class, 'preview'])->name('preview');
         Route::get('/pdf', [SchoolHeadReportController::class, 'download'])->name('pdf');
+        Route::get('/excel', [SchoolHeadReportController::class, 'excel'])->name('excel');
+        Route::get('/learners', [SchoolHeadReportController::class, 'learners'])->name('learners');
         Route::get('/print', [SchoolHeadReportController::class, 'print'])->name('print');
+    });
+    Route::get('/reports/metadata', [SchoolHeadReportController::class, 'metadata'])->name('reports.metadata');
+    /*
+     * The School Head reports only read live records. Report metadata and
+     * previews are GETs; generation does not mutate school records.
+     */
+    Route::prefix('reports/{report}')->name('reports.')->group(function () {
+        Route::get('/data', [SchoolHeadReportController::class, 'preview'])->name('data');
     });
 
     /*

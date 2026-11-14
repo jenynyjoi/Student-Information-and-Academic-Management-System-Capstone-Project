@@ -72,13 +72,6 @@ final class SchoolHeadPortalPresenter
                 'terms' => collect(config('mmsc.academic_terms.terms', []))
                     ->map(fn (array $t) => ['key' => $t['key'], 'label' => $t['label']])
                     ->values()->all(),
-                'reports' => collect(config('mmsc.school_head.reports', []))
-                    ->map(fn (array $r, string $key) => [
-                        'key' => $key,
-                        'label' => $r['label'],
-                        'note' => $r['note'],
-                    ])
-                    ->values()->all(),
             ],
 
             // Shown once at the top of the portal when the school has not told
