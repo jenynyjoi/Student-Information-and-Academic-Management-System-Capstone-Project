@@ -80,7 +80,7 @@ final class SchoolHeadPortalPresenter
             // than quietly assuming Term 1 everywhere.
             'calendar_notice' => AcademicTerm::currentTerm() === null
                 ? 'The school has not set its term dates. Senior High runs three terms a school year, and '
-                    .'cycles are shown as Term 1 until MMSC_TERM_1_ENDS_AT and MMSC_TERM_2_ENDS_AT are configured.'
+                    .'cycles are shown as Term 1 until the Registrar sets the term dates in Settings.'
                 : null,
         ];
     }

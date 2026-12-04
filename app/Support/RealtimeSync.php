@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Events\SyncBroadcast;
+use App\Models\DocumentRequest;
 use App\Models\Section;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
@@ -165,6 +166,18 @@ class RealtimeSync
 
     public const FAMILY_TRANSFER = 'family:transfer';
 
+    public const ADVISER_DOCUMENT_REQUESTS = 'adviser:document-requests';
+
+    public const GUIDANCE_DOCUMENT_REQUESTS = 'guidance:document-requests';
+
+    public const LIBRARY_DOCUMENT_REQUESTS = 'library:document-requests';
+
+    public const CANTEEN_DOCUMENT_REQUESTS = 'canteen:document-requests';
+
+    public const ACCOUNTING_DOCUMENT_REQUESTS = 'accounting:document-requests';
+
+    public const SCHOOL_HEAD_DOCUMENT_REQUESTS = 'school-head:document-requests';
+
     /** @param  array<int, string>  $topics */
     public static function registrar(array $topics): void
     {
@@ -267,6 +280,52 @@ class RealtimeSync
     {
         self::student($student, $topics);
         self::parent($parent, $topics);
+    }
+
+    /**
+     * Refetch every affected office inbox plus the Registrar and family.
+     * Fan-out follows the request's catalog, so one request reaches no more
+     * than the seven offices that can actually act on it.
+     */
+    public static function documentRequest(DocumentRequest $request): void
+    {
+        $request->loadMissing(['student.section.adviser', 'clearances']);
+        $student = $request->student;
+
+        self::registrar([self::DOCUMENT_REQUESTS]);
+        self::family($student->user, $student->parentUser, [self::FAMILY_RECORD]);
+
+        foreach (DocumentClearance::requiredOffices($request->document_key) as $department) {
+            self::documentOffice($department, $request);
+        }
+    }
+
+    public static function documentOffice(string $department, DocumentRequest $request): void
+    {
+        $request->loadMissing('student.section.adviser');
+        $student = $request->student;
+
+        switch ($department) {
+            case 'adviser':
+                self::adviser($student->officialSection()?->adviser, [self::ADVISER_DOCUMENT_REQUESTS]);
+                break;
+            case 'guidance':
+                User::query()->where('role', 'guidance')->pluck('id')
+                    ->each(fn (int $id) => self::fire("guidance.{$id}", [self::GUIDANCE_DOCUMENT_REQUESTS]));
+                break;
+            case 'library':
+                self::library([self::LIBRARY_DOCUMENT_REQUESTS]);
+                break;
+            case 'canteen':
+                self::canteen([self::CANTEEN_DOCUMENT_REQUESTS]);
+                break;
+            case 'accounting':
+                self::accounting([self::ACCOUNTING_DOCUMENT_REQUESTS]);
+                break;
+            case 'school_head':
+                self::schoolHead([self::SCHOOL_HEAD_DOCUMENT_REQUESTS]);
+                break;
+        }
     }
 
     /**

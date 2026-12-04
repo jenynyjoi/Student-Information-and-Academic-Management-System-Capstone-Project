@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Mail\AdmissionNotice;
 use App\Models\DocumentRequest;
+use App\Models\DocumentRequestClearance;
 use App\Models\SchoolRecordRequest;
 use App\Models\Student;
 use App\Models\StudentClearance;
 use App\Models\User;
 use App\Support\DocumentClearance;
+use App\Support\DocumentOfficeInbox;
+use App\Support\DocumentTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -49,6 +53,7 @@ class DocumentRequestTest extends TestCase
 
         return Student::create(array_merge([
             'student_no' => '2026-00001',
+            'lrn' => '123456789012',
             'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
             'date_of_birth' => '2013-05-04', 'gender' => 'Male',
             'grade_level' => 'Grade 8',
@@ -69,12 +74,25 @@ class DocumentRequestTest extends TestCase
         );
     }
 
-    /** Signs off every office a document needs, so it lands genuinely clear. */
-    private function clearFor(Student $student, string $documentKey): void
+    private function setRequestClearance(DocumentRequest $request, string $department, string $status, ?string $reason = null): void
     {
-        foreach (DocumentClearance::requiredOffices($documentKey) as $office) {
-            $this->setClearance($student, $office, StudentClearance::CLEARED);
-        }
+        $request->clearances()->where('department', $department)->firstOrFail()->forceFill([
+            'status' => $status,
+            'reason' => $reason,
+        ])->save();
+        $request->unsetRelation('clearances');
+        $request->refreshClearance();
+    }
+
+    private function clearRequest(DocumentRequest $request): void
+    {
+        $request->clearances()->update([
+            'status' => DocumentRequestClearance::CLEARED,
+            'reason' => null,
+            'acted_at' => now(),
+        ]);
+        $request->unsetRelation('clearances');
+        $request->refreshClearance();
     }
 
     /* ------------------------------------------------------------------
@@ -85,17 +103,16 @@ class DocumentRequestTest extends TestCase
     {
         $student = $this->learner();
 
-        // Unpaid, and holding a library book. Neither has anything to do with
-        // whether the learner is enrolled.
-        $this->setClearance($student, 'accounting', StudentClearance::UNCLEARED, '₱2,400 balance');
-        $this->setClearance($student, 'library', StudentClearance::UNCLEARED, '1 unreturned book');
-
         $this->assertFalse(DocumentClearance::isGated('enrollment_cert'));
         $this->assertSame([], DocumentClearance::requiredOffices('enrollment_cert'));
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'enrollment_cert', 'purpose' => 'Scholarship application',
+        ])->assertOk();
 
-        $evaluation = DocumentClearance::evaluate($student->fresh('clearances'), 'enrollment_cert');
-        $this->assertSame(DocumentClearance::CLEAR, $evaluation['outcome']);
-        $this->assertSame([], $evaluation['holds']);
+        $request = DocumentRequest::firstOrFail();
+        $this->assertSame(DocumentRequest::PROCESSING, $request->status);
+        $this->assertSame(0, $request->clearances()->count());
+        $this->assertNotNull($request->clearance_complete_at);
     }
 
     public function test_good_moral_is_not_gated_by_the_money_offices(): void
@@ -120,9 +137,10 @@ class DocumentRequestTest extends TestCase
     public function test_an_office_that_is_not_required_is_not_reported_as_cleared(): void
     {
         $student = $this->learner();
-        $this->clearFor($student, 'good_moral');
-
-        $offices = DocumentClearance::offices($student->fresh('clearances'), 'good_moral');
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $offices = DocumentClearance::offices(DocumentRequest::firstOrFail());
 
         $accounting = collect($offices)->firstWhere('key', 'accounting');
         $this->assertSame(DocumentClearance::NOT_REQUIRED, $accounting['state']);
@@ -130,7 +148,7 @@ class DocumentRequestTest extends TestCase
         $this->assertFalse($accounting['required']);
 
         $guidance = collect($offices)->firstWhere('key', 'guidance');
-        $this->assertSame(DocumentClearance::CLEARED, $guidance['state']);
+        $this->assertSame(DocumentClearance::PENDING, $guidance['state']);
         $this->assertTrue($guidance['required']);
     }
 
@@ -138,9 +156,10 @@ class DocumentRequestTest extends TestCase
     {
         $student = $this->learner();
 
-        // Nothing recorded at all — which is where every learner sits until the
-        // clearance module exists. That is not a hold against the family.
-        $evaluation = DocumentClearance::evaluate($student, 'good_moral');
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $evaluation = DocumentClearance::evaluate(DocumentRequest::firstOrFail());
 
         $this->assertSame(DocumentClearance::WAITING, $evaluation['outcome']);
         $this->assertSame([], $evaluation['holds']);
@@ -150,15 +169,12 @@ class DocumentRequestTest extends TestCase
     public function test_a_hold_on_a_required_office_blocks_but_an_unrelated_one_does_not(): void
     {
         $student = $this->learner();
-        $this->clearFor($student, 'good_moral');
-
-        // Canteen has no say over Good Moral.
-        $this->setClearance($student, 'canteen', StudentClearance::UNCLEARED, '₱350 balance');
-        $this->assertSame(DocumentClearance::CLEAR, DocumentClearance::evaluate($student->fresh('clearances'), 'good_moral')['outcome']);
-
-        // Guidance does.
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
-        $evaluation = DocumentClearance::evaluate($student->fresh('clearances'), 'good_moral');
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $request = DocumentRequest::firstOrFail();
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
+        $evaluation = DocumentClearance::evaluate($request->fresh('clearances'));
 
         $this->assertSame(DocumentClearance::BLOCKED, $evaluation['outcome']);
         $this->assertCount(1, $evaluation['holds']);
@@ -172,7 +188,6 @@ class DocumentRequestTest extends TestCase
     public function test_a_student_files_a_request_and_it_is_logged_before_it_is_gated(): void
     {
         $student = $this->learner();
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
 
         $response = $this->actingAs($student->user)
             ->postJson('/my/document-requests', [
@@ -184,15 +199,122 @@ class DocumentRequestTest extends TestCase
 
         $request = DocumentRequest::first();
 
-        // Logged, not refused — the hold stops release, not the asking.
+        // Logged, not refused — office review follows filing, never a learner's
+        // year/term clearance row.
         $this->assertNotNull($request);
-        $this->assertSame(DocumentRequest::ON_HOLD, $request->status);
+        $this->assertSame(DocumentRequest::SUBMITTED, $request->status);
+        $this->assertEqualsCanonicalizing(
+            DocumentClearance::requiredOffices('good_moral'),
+            $request->clearances()->pluck('department')->all()
+        );
         $this->assertSame(2, $request->copies);
         $this->assertStringStartsWith('REQ-', $request->reference);
         $response->assertJsonPath('reference', $request->reference);
 
-        // And the family can read why.
+        // And the family can see the live stage.
         $this->assertGreaterThanOrEqual(2, $request->events()->count());
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $student->user->id,
+            'type' => \App\Notifications\DocumentRequestNotification::class,
+        ]);
+    }
+
+    public function test_office_hold_reason_minimum_is_exposed_and_enforced(): void
+    {
+        $student = $this->learner();
+        $guidance = User::create([
+            'name' => 'Guidance Officer', 'email' => 'guidance@mmsc.edu.ph',
+            'password' => 'password', 'role' => 'guidance', 'status' => 'active',
+        ]);
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $row = DocumentRequest::firstOrFail()->clearances()->where('department', 'guidance')->firstOrFail();
+
+        $inbox = $this->actingAs($guidance)
+            ->getJson('/guidance/document-requests')
+            ->assertOk()
+            ->assertJsonPath('reason_min_lengths.hold', DocumentOfficeInbox::reasonMinimums()['hold']);
+
+        $this->actingAs($guidance)
+            ->postJson("/guidance/document-requests/{$row->id}/hold", ['reason' => 'x'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['reason']);
+
+        $this->assertSame(5, $inbox->json('reason_min_lengths.hold'));
+    }
+
+    public function test_school_head_inbox_names_preceding_offices_and_sign_refuses_a_client_override(): void
+    {
+        $student = $this->learner();
+        $schoolHead = User::create([
+            'name' => 'School Head', 'email' => 'head@mmsc.edu.ph',
+            'password' => 'password', 'role' => 'school_head', 'status' => 'active',
+        ]);
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $request = DocumentRequest::firstOrFail();
+        $headRow = $request->clearances()->where('department', 'school_head')->firstOrFail();
+
+        $payload = $this->actingAs($schoolHead)
+            ->getJson('/school-head/document-requests')
+            ->assertOk()
+            ->json();
+        $presented = collect($payload['rows'])->firstWhere('id', $headRow->id);
+
+        $this->assertFalse($presented['preceding_cleared']);
+        $this->assertEqualsCanonicalizing(['Guidance', 'Class Adviser', 'Registrar'], $presented['waiting_on']);
+
+        $this->actingAs($schoolHead)
+            ->postJson("/school-head/document-requests/{$headRow->id}/sign", ['preceding_cleared' => true])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['clearance']);
+    }
+
+    public function test_office_due_chip_shows_the_timeline_date_across_a_weekend(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-13 08:00:00', 'Asia/Manila'));
+        $student = $this->learner();
+        $guidance = User::create([
+            'name' => 'Guidance Officer', 'email' => 'guidance@mmsc.edu.ph',
+            'password' => 'password', 'role' => 'guidance', 'status' => 'active',
+        ]);
+        $this->actingAs($student->user)->postJson('/my/document-requests', [
+            'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
+        ])->assertOk();
+        $row = DocumentRequest::firstOrFail()->clearances()->where('department', 'guidance')->firstOrFail();
+        $this->assertSame('2026-11-17', $row->due_at->timezone('Asia/Manila')->toDateString());
+
+        Carbon::setTestNow(Carbon::parse('2026-11-16 08:00:00', 'Asia/Manila'));
+        $dueSoon = $this->actingAs($guidance)->getJson('/guidance/document-requests')->assertOk()->json('rows.0');
+        $this->assertSame('due_soon', $dueSoon['due_state']);
+        $this->assertStringContainsString('due tomorrow', $dueSoon['due_chip_text']);
+        $this->assertStringContainsString('Tue 17 Nov', $dueSoon['due_chip_text']);
+        $this->assertSame(
+            DocumentTimeline::forOffice($row)['due_at_label'],
+            $dueSoon['due_at']
+        );
+
+        Carbon::setTestNow(Carbon::parse('2026-11-19 08:00:00', 'Asia/Manila'));
+        $overdue = $this->actingAs($guidance)->getJson('/guidance/document-requests')->assertOk()->json('rows.0');
+        $this->assertSame('overdue', $overdue['due_state']);
+        $this->assertStringContainsString('2 working days late', $overdue['due_chip_text']);
+        $this->assertStringContainsString('due Tue 17 Nov', $overdue['due_chip_text']);
+    }
+
+    public function test_document_request_views_and_scripts_do_not_use_native_prompts_or_confirms(): void
+    {
+        $sources = [
+            resource_path('js/app.js'),
+            resource_path('views/components/document-office-inbox.blade.php'),
+            resource_path('views/components/document-hold-modal.blade.php'),
+            resource_path('views/portal/registrar.blade.php'),
+        ];
+
+        foreach ($sources as $source) {
+            $this->assertDoesNotMatchRegularExpression('/window\\.(prompt|confirm)|\\b(prompt|confirm)\\s*\\(/i', file_get_contents($source), $source);
+        }
     }
 
     public function test_a_request_with_no_clearance_gate_goes_straight_to_processing(): void
@@ -224,6 +346,7 @@ class DocumentRequestTest extends TestCase
 
         $stranger = Student::create([
             'student_no' => '2026-00099', 'first_name' => 'Other', 'last_name' => 'Learner',
+            'lrn' => '123456789013',
             'date_of_birth' => '2012-01-01', 'gender' => 'Female', 'grade_level' => 'Grade 9',
             'academic_year' => config('mmsc.academic_year', '2026-2027'),
             'enrollment_status' => Student::OFFICIALLY_ENROLLED, 'student_status' => Student::ACTIVE,
@@ -338,13 +461,12 @@ class DocumentRequestTest extends TestCase
         $student = $this->learner();
         $registrar = $this->registrar();
 
-        $this->clearFor($student, 'good_moral');
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        $this->clearRequest($request);
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
 
         $this->actingAs($registrar)
             ->postJson("/registrar/document-requests/{$request->id}/release", ['released_to' => 'Student'])
@@ -360,15 +482,13 @@ class DocumentRequestTest extends TestCase
         $student = $this->learner();
         $registrar = $this->registrar();
 
-        // Three of the four sign; School Head never answers.
-        foreach (['guidance', 'adviser', 'registrar'] as $office) {
-            $this->setClearance($student, $office, StudentClearance::CLEARED);
-        }
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        foreach (['guidance', 'adviser', 'registrar'] as $office) {
+            $this->setRequestClearance($request, $office, DocumentRequestClearance::CLEARED);
+        }
         $this->assertSame(DocumentRequest::SUBMITTED, $request->status);
 
         $this->actingAs($registrar)
@@ -382,12 +502,11 @@ class DocumentRequestTest extends TestCase
         $student = $this->learner();
         $registrar = $this->registrar();
 
-        $this->clearFor($student, 'good_moral');
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        $this->clearRequest($request);
         $this->assertSame(DocumentRequest::PROCESSING, $request->status);
 
         $this->actingAs($registrar)
@@ -408,13 +527,12 @@ class DocumentRequestTest extends TestCase
         $student = $this->learner();
         $registrar = $this->registrar();
 
-        $this->clearFor($student, 'good_moral');
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        $this->clearRequest($request);
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
 
         $this->actingAs($registrar)
             ->postJson("/registrar/document-requests/{$request->id}/override", ['reason' => 'x'])
@@ -445,12 +563,12 @@ class DocumentRequestTest extends TestCase
         $student = $this->learner();
         $registrar = $this->registrar();
 
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        $this->clearRequest($request);
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
 
         $this->actingAs($registrar)
             ->postJson("/registrar/document-requests/{$request->id}/override", [
@@ -497,20 +615,16 @@ class DocumentRequestTest extends TestCase
     {
         $student = $this->learner();
 
-        $this->clearFor($student, 'good_moral');
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
-
         $this->actingAs($student->user)
             ->postJson('/my/document-requests', ['document_key' => 'good_moral', 'purpose' => 'Scholarship application']);
 
         $request = DocumentRequest::first();
+        $this->clearRequest($request);
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
         $this->assertSame(DocumentRequest::ON_HOLD, $request->status);
 
         // Guidance signs.
-        $this->setClearance($student, 'guidance', StudentClearance::CLEARED);
-
-        $request = DocumentRequest::with('student.clearances')->first();
-        $request->refreshClearance();
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::CLEARED);
 
         $this->assertSame(DocumentRequest::PROCESSING, $request->fresh()->status);
     }
@@ -847,11 +961,12 @@ class DocumentRequestTest extends TestCase
             'document_key' => 'completion_cert', 'purpose' => 'Personal file / requirement',
         ]);
 
-        // 3: gated with a real hold -> on hold.
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
+        // 3: gated with a real request-specific hold -> on hold.
         $this->actingAs($student->user)->postJson('/my/document-requests', [
             'document_key' => 'good_moral', 'purpose' => 'Transferring to another school',
         ]);
+        $heldRequest = DocumentRequest::where('document_key', 'good_moral')->firstOrFail();
+        $this->setRequestClearance($heldRequest, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
 
         $queue = $this->actingAs($registrar)
             ->getJson('/registrar/sync/document-requests')
@@ -881,39 +996,39 @@ class DocumentRequestTest extends TestCase
 
         $card = $payload['active'][0];
 
-        $this->assertSame([], $card['blockers']);
+        $this->assertCount(4, $card['blockers']);
 
-        // It must say plainly that the document is not coming out yet — that
-        // is the question the family is actually asking.
-        $this->assertStringContainsString('cannot be released yet', $card['explanation']);
+        // It must say that offices are still reviewing the request, without
+        // implying that the family owes something.
+        $this->assertStringContainsString('waiting for', $card['explanation']);
 
         // But it must not send them to go and pay something. No office has
         // said anything is owed; they simply have not signed. Telling a parent
         // to "settle" an unsigned form puts them in a queue at the cashier
         // over a bill that does not exist.
         $this->assertStringNotContainsString('Settle', $card['explanation']);
-        $this->assertStringContainsString('Nothing is needed from you', $card['explanation']);
     }
 
-    public function test_a_real_hold_does_tell_the_family_to_settle_it(): void
+    public function test_guidance_holds_are_named_but_their_reason_is_never_shared_with_the_family(): void
     {
         $student = $this->learner();
-        $this->setClearance($student, 'guidance', StudentClearance::UNCLEARED, 'Pending case');
 
         $this->actingAs($student->user)->postJson('/my/document-requests', [
             'document_key' => 'good_moral', 'purpose' => 'Scholarship application',
         ]);
+        $request = DocumentRequest::firstOrFail();
+        $this->setRequestClearance($request, 'guidance', DocumentRequestClearance::UNCLEARED, 'Administrative follow-up');
 
         $card = $this->actingAs($student->user)
             ->getJson('/my/sync/record')
             ->assertOk()
             ->json('record.documents.active.0');
 
-        // The mirror image of the test above: here something genuinely is
-        // owed, so the copy names the office and asks them to settle it.
-        $this->assertStringContainsString('cannot be released yet', $card['explanation']);
-        $this->assertStringContainsString('Settle', $card['explanation']);
+        // The family only sees the office name and never an internal
+        // administrative reason, especially for Guidance.
+        $this->assertStringContainsString('on hold with Guidance', $card['explanation']);
         $this->assertStringContainsString('Guidance', $card['explanation']);
         $this->assertNotSame([], $card['blockers']);
+        $this->assertStringNotContainsString('Administrative follow-up', json_encode($card));
     }
 }

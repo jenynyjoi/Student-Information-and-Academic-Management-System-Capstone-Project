@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Mail\AdmissionNotice;
 use App\Mail\AdminPasswordReset;
 use App\Mail\AdminSystemNotification;
+use App\Mail\AdmissionNotice;
 use App\Models\AccountingCharge;
 use App\Models\AuditLog;
 use App\Models\Capability;

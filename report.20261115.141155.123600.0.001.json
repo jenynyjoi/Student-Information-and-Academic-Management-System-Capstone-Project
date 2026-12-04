@@ -1,0 +1,942 @@
+
+{
+  "header": {
+    "reportVersion": 5,
+    "event": "Allocation failed - process out of memory",
+    "trigger": "OOMError",
+    "filename": "report.20261115.141155.123600.0.001.json",
+    "dumpEventTime": "2026-11-15T14:11:55Z",
+    "dumpEventTimeStamp": "1794723115621",
+    "processId": 123600,
+    "threadId": 0,
+    "cwd": "C:\\Users\\orqui\\SISAM-MMSC_Project",
+    "commandLine": [
+      "C:\\Users\\orqui\\AppData\\Roaming\\npm\\node_modules\\@github\\copilot\\node_modules\\@github\\copilot-win32-x64\\copilot.exe",
+      "--no-warnings",
+      "--report-on-fatalerror",
+      "--max-semi-space-size=4",
+      "--heap-growing-percent=15",
+      "--expose-gc",
+      "--no-concurrent-recompilation",
+      "--no-concurrent-sparkplug",
+      "--no-maglev",
+      "--no-sparkplug",
+      "C:\\Users\\orqui\\AppData\\Roaming\\npm\\node_modules\\@github\\copilot\\node_modules\\@github\\copilot-win32-x64\\copilot.exe"
+    ],
+    "nodejsVersion": "v24.22.1",
+    "wordSize": 64,
+    "arch": "x64",
+    "platform": "win32",
+    "componentVersions": {
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.9",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.3",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "137",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "node": "24.22.1",
+      "openssl": "3.5.9",
+      "simdjson": "4.6.11",
+      "simdutf": "6.4.0",
+      "sqlite": "3.53.4",
+      "tz": "2026e",
+      "undici": "7.30.1",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "13.6.233.17-node.58",
+      "zlib": "1.3.2.1-motley-285e94b",
+      "zstd": "1.5.7"
+    },
+    "release": {
+      "name": "node",
+      "lts": "Krypton",
+      "headersUrl": "https://nodejs.org/download/release/v24.22.1/node-v24.22.1-headers.tar.gz",
+      "sourceUrl": "https://nodejs.org/download/release/v24.22.1/node-v24.22.1.tar.gz",
+      "libUrl": "https://nodejs.org/download/release/v24.22.1/win-x64/node.lib"
+    },
+    "osName": "Windows_NT",
+    "osRelease": "10.0.26200",
+    "osVersion": "Windows 11 Home Single Language",
+    "osMachine": "x86_64",
+    "cpus": [
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 402546,
+        "nice": 0,
+        "sys": 1011015,
+        "idle": 2415593,
+        "irq": 56968
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 393890,
+        "nice": 0,
+        "sys": 908062,
+        "idle": 2527140,
+        "irq": 36906
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 422171,
+        "nice": 0,
+        "sys": 874453,
+        "idle": 2532468,
+        "irq": 32640
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 400031,
+        "nice": 0,
+        "sys": 827562,
+        "idle": 2601500,
+        "irq": 30812
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 440000,
+        "nice": 0,
+        "sys": 1401453,
+        "idle": 1987640,
+        "irq": 37343
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 455328,
+        "nice": 0,
+        "sys": 1271296,
+        "idle": 2102468,
+        "irq": 34437
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 500859,
+        "nice": 0,
+        "sys": 1366375,
+        "idle": 1961859,
+        "irq": 35515
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 516593,
+        "nice": 0,
+        "sys": 1257375,
+        "idle": 2055125,
+        "irq": 32562
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 339140,
+        "nice": 0,
+        "sys": 879000,
+        "idle": 2610953,
+        "irq": 33984
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 348265,
+        "nice": 0,
+        "sys": 815187,
+        "idle": 2665640,
+        "irq": 29500
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 547000,
+        "nice": 0,
+        "sys": 1083671,
+        "idle": 2198421,
+        "irq": 27515
+      },
+      {
+        "model": "AMD Ryzen 5 6600H with Radeon Graphics         ",
+        "speed": 3294,
+        "user": 563640,
+        "nice": 0,
+        "sys": 965765,
+        "idle": 2299687,
+        "irq": 24234
+      }
+    ],
+    "networkInterfaces": [
+      {
+        "name": "Wi-Fi",
+        "internal": false,
+        "mac": "a8:e2:91:4e:e4:af",
+        "address": "fe80::7b7a:da38:197a:5e4",
+        "netmask": "ffff:ffff:ffff:ffff::",
+        "family": "IPv6",
+        "scopeid": 5
+      },
+      {
+        "name": "Wi-Fi",
+        "internal": false,
+        "mac": "a8:e2:91:4e:e4:af",
+        "address": "192.168.100.19",
+        "netmask": "255.255.255.0",
+        "family": "IPv4"
+      },
+      {
+        "name": "Loopback Pseudo-Interface 1",
+        "internal": true,
+        "mac": "00:00:00:00:00:00",
+        "address": "::1",
+        "netmask": "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+        "family": "IPv6",
+        "scopeid": 0
+      },
+      {
+        "name": "Loopback Pseudo-Interface 1",
+        "internal": true,
+        "mac": "00:00:00:00:00:00",
+        "address": "127.0.0.1",
+        "netmask": "255.0.0.0",
+        "family": "IPv4"
+      },
+      {
+        "name": "vEthernet (WSL (Hyper-V firewall))",
+        "internal": false,
+        "mac": "00:15:5d:0e:84:84",
+        "address": "fe80::d34e:8197:d457:ba67",
+        "netmask": "ffff:ffff:ffff:ffff::",
+        "family": "IPv6",
+        "scopeid": 38
+      },
+      {
+        "name": "vEthernet (WSL (Hyper-V firewall))",
+        "internal": false,
+        "mac": "00:15:5d:0e:84:84",
+        "address": "172.23.16.1",
+        "netmask": "255.255.240.0",
+        "family": "IPv4"
+      }
+    ],
+    "host": "JennyNitroV15"
+  },
+  "javascriptStack": {
+    "message": "No stack.",
+    "stack": [
+      "Unavailable."
+    ],
+    "errorProperties": {
+    }
+  },
+  "javascriptHeap": {
+    "totalMemory": 78974976,
+    "executableMemory": 3407872,
+    "totalCommittedMemory": 78974976,
+    "availableMemory": 2103493584,
+    "totalGlobalHandlesMemory": 159816,
+    "usedGlobalHandlesMemory": 116064,
+    "usedMemory": 59537184,
+    "memoryLimit": 2160066560,
+    "mallocedMemory": 3977976,
+    "externalMemory": 39814758,
+    "peakMallocedMemory": 15533264,
+    "nativeContextCount": 2,
+    "detachedContextCount": 0,
+    "doesZapGarbage": 0,
+    "heapSpaces": {
+      "read_only_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "new_space": {
+        "memorySize": 8388608,
+        "committedMemory": 8388608,
+        "capacity": 4194048,
+        "used": 2648104,
+        "available": 1545944
+      },
+      "old_space": {
+        "memorySize": 59420672,
+        "committedMemory": 59420672,
+        "capacity": 59279968,
+        "used": 48424088,
+        "available": 10855880
+      },
+      "code_space": {
+        "memorySize": 3407872,
+        "committedMemory": 3407872,
+        "capacity": 3407456,
+        "used": 2524160,
+        "available": 883296
+      },
+      "shared_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "trusted_space": {
+        "memorySize": 6160384,
+        "committedMemory": 6160384,
+        "capacity": 6150216,
+        "used": 4361048,
+        "available": 1789168
+      },
+      "shared_trusted_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "new_large_object_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 7327712,
+        "used": 0,
+        "available": 7327712
+      },
+      "large_object_space": {
+        "memorySize": 1105920,
+        "committedMemory": 1105920,
+        "capacity": 1093152,
+        "used": 1093152,
+        "available": 0
+      },
+      "code_large_object_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "shared_large_object_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "shared_trusted_large_object_space": {
+        "memorySize": 0,
+        "committedMemory": 0,
+        "capacity": 0,
+        "used": 0,
+        "available": 0
+      },
+      "trusted_large_object_space": {
+        "memorySize": 491520,
+        "committedMemory": 491520,
+        "capacity": 486632,
+        "used": 486632,
+        "available": 0
+      }
+    }
+  },
+  "nativeStack": [
+    {
+      "pc": "0x00007ff6a4ddab57",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4dd6ffc",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ddcec8",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4eb69b4",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a3aa2387",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a341b4d6",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a2fcfd0a",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a41cc0b6",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ababc7",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4aba8a2",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ab92e3",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ab7d36",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ab7328",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a4ab6713",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a482a640",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a482a4ee",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a44ca956",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a44c1a6b",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a44c0ed0",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a3a1efbf",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a3a207aa",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a34a2781",
+      "symbol": ""
+    },
+    {
+      "pc": "0x00007ff6a34a09cf",
+      "symbol": ""
+    },
+    {
+      "pc": "0x0000021d1fe775fa",
+      "symbol": ""
+    }
+  ],
+  "resourceUsage": {
+    "free_memory": 226856960,
+    "total_memory": 7848378368,
+    "rss": 185606144,
+    "available_memory": 227024896,
+    "userCpuSeconds": 98.562,
+    "kernelCpuSeconds": 39.265,
+    "cpuConsumptionPercent": 40.5374,
+    "userCpuConsumptionPercent": 28.9888,
+    "kernelCpuConsumptionPercent": 11.5485,
+    "maxRss": 312143872,
+    "pageFaults": {
+      "IORequired": 1412379,
+      "IONotRequired": 0
+    },
+    "fsActivity": {
+      "reads": 71381,
+      "writes": 1083
+    }
+  },
+  "uvthreadResourceUsage": {
+    "userCpuSeconds": 61.39,
+    "kernelCpuSeconds": 6.296,
+    "cpuConsumptionPercent": 19.9076,
+    "userCpuConsumptionPercent": 18.0559,
+    "kernelCpuConsumptionPercent": 1.85176,
+    "fsActivity": {
+      "reads": 0,
+      "writes": 0
+    }
+  },
+  "libuv": [
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d50dc4bf0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d50dc5370"
+    },
+    {
+      "type": "timer",
+      "is_active": false,
+      "is_referenced": true,
+      "address": "0x0000021d6b114190",
+      "repeat": 0,
+      "firesInMsFromNow": -13,
+      "expired": true
+    },
+    {
+      "type": "check",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b114230"
+    },
+    {
+      "type": "idle",
+      "is_active": false,
+      "is_referenced": true,
+      "address": "0x0000021d6b1142a8"
+    },
+    {
+      "type": "prepare",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b114320"
+    },
+    {
+      "type": "check",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b114398"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b114410"
+    },
+    {
+      "type": "tty",
+      "is_active": false,
+      "is_referenced": true,
+      "address": "0x0000021d6b19a648",
+      "width": 128,
+      "height": 15,
+      "writeQueueSize": 0,
+      "readable": false,
+      "writable": true
+    },
+    {
+      "type": "signal",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b3904b8",
+      "signum": 28,
+      "signal": "SIGWINCH"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b3a42b0"
+    },
+    {
+      "type": "tty",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6b2dbb88",
+      "writeQueueSize": 0,
+      "readable": true,
+      "writable": false
+    },
+    {
+      "type": "tty",
+      "is_active": false,
+      "is_referenced": true,
+      "address": "0x0000021d6b2493b8",
+      "width": 128,
+      "height": 15,
+      "writeQueueSize": 0,
+      "readable": false,
+      "writable": true
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b500dc0"
+    },
+    {
+      "type": "signal",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b4c8078",
+      "signum": 15,
+      "signal": "SIGTERM"
+    },
+    {
+      "type": "signal",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b4c72f8",
+      "signum": 2,
+      "signal": "SIGINT"
+    },
+    {
+      "type": "signal",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b4c75f8",
+      "signum": 1,
+      "signal": "SIGHUP"
+    },
+    {
+      "type": "signal",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6b4c8378",
+      "signum": 3,
+      "signal": "SIGQUIT"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bb09ca0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bc30b90"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bc309c0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bc31f80"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6bc32150"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6d9a06d0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d99fbf0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d9a0160"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d9c4510"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d9c1990"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d9c15f0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6db368f0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6db37030"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6db373d0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d796e10"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d7997c0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf716c0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf6f7f0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf731f0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf704a0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf70db0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6bf72370"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d7983d0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d79a0d0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d799990"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d797e60"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d797720"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d796a70"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d79abb0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d798940"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d797ac0"
+    },
+    {
+      "type": "timer",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6bf0d590",
+      "repeat": 0,
+      "firesInMsFromNow": 804,
+      "expired": false
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d799b60"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d7966d0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d799420"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d7995f0"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d797550"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": true,
+      "address": "0x0000021d6d79a470"
+    },
+    {
+      "type": "async",
+      "is_active": true,
+      "is_referenced": false,
+      "address": "0x0000021d6d798770"
+    },
+    {
+      "type": "loop",
+      "is_active": true,
+      "address": "0x00007ff6a8805298",
+      "loopIdleTimeSeconds": 250.164
+    }
+  ],
+  "workers": [
+  ],
+  "sharedObjects": [
+    "C:\\Users\\orqui\\AppData\\Roaming\\npm\\node_modules\\@github\\copilot\\node_modules\\@github\\copilot-win32-x64\\copilot.exe",
+    "C:\\WINDOWS\\SYSTEM32\\ntdll.dll",
+    "C:\\WINDOWS\\System32\\KERNEL32.DLL",
+    "C:\\WINDOWS\\System32\\KERNELBASE.dll",
+    "C:\\WINDOWS\\System32\\CRYPT32.dll",
+    "C:\\WINDOWS\\System32\\ucrtbase.dll",
+    "C:\\WINDOWS\\System32\\WS2_32.dll",
+    "C:\\WINDOWS\\System32\\RPCRT4.dll",
+    "C:\\WINDOWS\\System32\\USER32.dll",
+    "C:\\WINDOWS\\System32\\win32u.dll",
+    "C:\\WINDOWS\\System32\\GDI32.dll",
+    "C:\\WINDOWS\\System32\\gdi32full.dll",
+    "C:\\WINDOWS\\System32\\msvcp_win.dll",
+    "C:\\WINDOWS\\System32\\ADVAPI32.dll",
+    "C:\\WINDOWS\\System32\\msvcrt.dll",
+    "C:\\WINDOWS\\System32\\sechost.dll",
+    "C:\\WINDOWS\\SYSTEM32\\dbghelp.dll",
+    "C:\\WINDOWS\\System32\\SHELL32.dll",
+    "C:\\WINDOWS\\System32\\combase.dll",
+    "C:\\WINDOWS\\System32\\OLEAUT32.dll",
+    "C:\\WINDOWS\\System32\\ole32.dll",
+    "C:\\WINDOWS\\SYSTEM32\\IPHLPAPI.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\USERENV.dll",
+    "C:\\WINDOWS\\SYSTEM32\\WINMM.dll",
+    "C:\\WINDOWS\\SYSTEM32\\dbgcore.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\CRYPTBASE.DLL",
+    "C:\\WINDOWS\\System32\\IMM32.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\powrprof.dll",
+    "C:\\WINDOWS\\SYSTEM32\\UMPDC.dll",
+    "C:\\WINDOWS\\System32\\bcryptprimitives.dll",
+    "C:\\WINDOWS\\system32\\uxtheme.dll",
+    "C:\\WINDOWS\\system32\\mswsock.dll",
+    "C:\\WINDOWS\\SYSTEM32\\CRYPTSP.dll",
+    "C:\\WINDOWS\\system32\\rsaenh.dll",
+    "C:\\WINDOWS\\SYSTEM32\\kernel.appcore.dll",
+    "\\\\?\\C:\\Users\\orqui\\AppData\\Local\\copilot\\pkg\\win32-x64\\1.0.112\\prebuilds\\win32-x64\\cli-native.node",
+    "C:\\WINDOWS\\System32\\NSI.dll",
+    "C:\\WINDOWS\\SYSTEM32\\dhcpcsvc6.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\dhcpcsvc.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\DNSAPI.dll",
+    "C:\\WINDOWS\\SYSTEM32\\DSPARSE.dll",
+    "C:\\WINDOWS\\system32\\napinsp.dll",
+    "C:\\WINDOWS\\System32\\winrnr.dll",
+    "C:\\WINDOWS\\system32\\nlansp_c.dll",
+    "C:\\WINDOWS\\system32\\wshbth.dll",
+    "\\\\?\\C:\\Users\\orqui\\AppData\\Local\\copilot\\pkg\\win32-x64\\1.0.112\\prebuilds\\win32-x64\\runtime.node",
+    "C:\\WINDOWS\\System32\\psapi.dll",
+    "C:\\WINDOWS\\SYSTEM32\\version.dll",
+    "C:\\WINDOWS\\SYSTEM32\\secur32.dll",
+    "C:\\WINDOWS\\SYSTEM32\\ncrypt.dll",
+    "C:\\WINDOWS\\SYSTEM32\\tdh.dll",
+    "C:\\WINDOWS\\SYSTEM32\\bcrypt.dll",
+    "C:\\WINDOWS\\SYSTEM32\\dxgi.dll",
+    "C:\\WINDOWS\\SYSTEM32\\winhttp.dll",
+    "C:\\WINDOWS\\SYSTEM32\\d3d12.dll",
+    "C:\\WINDOWS\\SYSTEM32\\SSPICLI.DLL",
+    "C:\\WINDOWS\\SYSTEM32\\NTASN1.dll",
+    "C:\\WINDOWS\\SYSTEM32\\windows.storage.dll",
+    "C:\\WINDOWS\\System32\\SHCORE.dll",
+    "C:\\WINDOWS\\System32\\shlwapi.dll",
+    "C:\\Windows\\System32\\rasadhlp.dll",
+    "C:\\WINDOWS\\System32\\fwpuclnt.dll",
+    "C:\\WINDOWS\\System32\\clbcatq.dll",
+    "C:\\Windows\\System32\\Windows.ApplicationModel.dll",
+    "C:\\WINDOWS\\SYSTEM32\\wintypes.dll",
+    "C:\\WINDOWS\\SYSTEM32\\processmodel.dll",
+    "C:\\WINDOWS\\SYSTEM32\\ntmarta.dll",
+    "C:\\WINDOWS\\SYSTEM32\\MPR.dll",
+    "C:\\WINDOWS\\SYSTEM32\\FLTLIB.DLL",
+    "C:\\WINDOWS\\system32\\schannel.DLL",
+    "C:\\WINDOWS\\system32\\ncryptsslp.dll",
+    "C:\\WINDOWS\\SYSTEM32\\MSASN1.dll",
+    "C:\\WINDOWS\\SYSTEM32\\CldApi.dll",
+    "C:\\Windows\\System32\\cryptnet.dll",
+    "C:\\WINDOWS\\SYSTEM32\\profapi.dll",
+    "C:\\WINDOWS\\SYSTEM32\\gpapi.dll"
+  ]
+}

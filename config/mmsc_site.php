@@ -14,19 +14,19 @@ $address = ['NHA Compound, Brgy. Poblacion 4117', 'General Mariano Alvarez, Cavi
 return [
 
     'contact' => [
-        'email'      => $email,
-        'inbox'      => env('MMSC_INBOX_EMAIL', $email),
-        'phone'      => $phone,
-        'phone_href' => 'tel:' . env('MMSC_CONTACT_PHONE_E164', '+639462269257'),
-        'address'    => $address,
-        'map_query'  => env('MMSC_MAP_QUERY', 'My Messiah School of Cavite, General Mariano Alvarez, Cavite'),
-        'hours'      => env('MMSC_OFFICE_HOURS'),
+        'email' => $email,
+        'inbox' => env('MMSC_INBOX_EMAIL', $email),
+        'phone' => $phone,
+        'phone_href' => 'tel:'.env('MMSC_CONTACT_PHONE_E164', '+639462269257'),
+        'address' => $address,
+        'map_query' => env('MMSC_MAP_QUERY', 'My Messiah School of Cavite, General Mariano Alvarez, Cavite'),
+        'hours' => env('MMSC_OFFICE_HOURS'),
         // Facebook page taken from the school's own flyer (fb.com/mymessiahschoolofcavite).
         // Override with MMSC_FACEBOOK_URL in .env. Leave empty to hide the buttons.
-        'social'     => [
-            'facebook'  => env('MMSC_FACEBOOK_URL', 'https://www.facebook.com/mymessiahschoolofcavite'),
+        'social' => [
+            'facebook' => env('MMSC_FACEBOOK_URL', 'https://www.facebook.com/mymessiahschoolofcavite'),
             'instagram' => env('MMSC_INSTAGRAM_URL'),
-            'youtube'   => env('MMSC_YOUTUBE_URL'),
+            'youtube' => env('MMSC_YOUTUBE_URL'),
         ],
     ],
 
@@ -36,17 +36,17 @@ return [
      */
     'programs' => [
         ['title' => 'Preschool', 'ages' => 'Nursery – Kindergarten', 'image' => 'hero-photo.jpg',
-         'desc' => 'Play-based learning that builds curiosity, language, and social skills.',
-         'highlights' => ['Play-based learning', 'Language and early literacy', 'Social and emotional growth']],
+            'desc' => 'Play-based learning that builds curiosity, language, and social skills.',
+            'highlights' => ['Play-based learning', 'Language and early literacy', 'Social and emotional growth']],
         ['title' => 'Elementary', 'ages' => 'Grades 1 – 6', 'image' => 'img6-ms0h608q-ummb.jpg',
-         'desc' => 'A strong academic core paired with values formation, grades 1–6.',
-         'highlights' => ['Strong academic core', 'Values formation', 'Campus journalism and school events']],
+            'desc' => 'A strong academic core paired with values formation, grades 1–6.',
+            'highlights' => ['Strong academic core', 'Values formation', 'Campus journalism and school events']],
         ['title' => 'Junior High School', 'ages' => 'Grades 7 – 10', 'image' => 'img8-ms0j5mv7-iyk9.jpg',
-         'desc' => 'Deepening subject mastery and leadership through grades 7–10.',
-         'highlights' => ['Deeper subject mastery', 'Student leadership', 'ESC Grant available']],
+            'desc' => 'Deepening subject mastery and leadership through grades 7–10.',
+            'highlights' => ['Deeper subject mastery', 'Student leadership', 'ESC Grant available']],
         ['title' => 'Senior High School', 'ages' => 'Grades 11 – 12', 'image' => 'hero-photo.jpg',
-         'desc' => 'Track specialization preparing students for college and career.',
-         'highlights' => ['Academic: ASSH, STEM, BE', 'Technical Professional: HE, ICT', 'SHS Voucher Program']],
+            'desc' => 'Track specialization preparing students for college and career.',
+            'highlights' => ['Academic: ASSH, STEM, BE', 'Technical Professional: HE, ICT', 'SHS Voucher Program']],
     ],
 
     // Senior High clusters and strands — from the school's "We Offer" flyer.
@@ -83,7 +83,7 @@ return [
         ['q' => 'What documents are required?', 'a' => 'A completed application form, PSA birth certificate, report card or school records (if transferring), and 2x2 photos. Our admissions office will confirm the full checklist once you submit your inquiry.'],
         ['q' => 'Is there an entrance exam or interview?', 'a' => 'Yes, applicants take a short grade-appropriate assessment and join a family interview as part of the admissions process.'],
         ['q' => "How will I know if I've been accepted?", 'a' => 'Admission results are released through your applicant portal and by email, followed by a confirmation period to secure your slot.'],
-        ['q' => 'Who can I contact for help?', 'a' => "Reach our admissions office at {$email} or {$phone}, or visit us at " . implode(', ', $address) . '.'],
+        ['q' => 'Who can I contact for help?', 'a' => "Reach our admissions office at {$email} or {$phone}, or visit us at ".implode(', ', $address).'.'],
     ],
 
     // MMSC Life — shown on the landing page and the MMSC Life page.
@@ -99,17 +99,17 @@ return [
      */
     'athletics' => [
         ['slug' => 'basketball', 'tag' => 'Team Sport', 'title' => 'Basketball', 'image' => 'img8-ms0j5mv7-iyk9.jpg',
-         'blurb' => 'From the Municipal Meet to the ECSU Meet.',
-         'detail' => 'Our basketball athletes took the court from the Municipal Meet all the way to the ECSU Meet, representing MMSC with heart.'],
+            'blurb' => 'From the Municipal Meet to the ECSU Meet.',
+            'detail' => 'Our basketball athletes took the court from the Municipal Meet all the way to the ECSU Meet, representing MMSC with heart.'],
         ['slug' => 'volleyball', 'tag' => 'Team Sport', 'title' => 'Volleyball', 'image' => 'img6-ms0h608q-ummb.jpg',
-         'blurb' => 'From the Municipal Meet to the ECSU Meet.',
-         'detail' => 'Our volleyball athletes competed from the Municipal Meet through the ECSU Meet, building teamwork and discipline along the way.'],
+            'blurb' => 'From the Municipal Meet to the ECSU Meet.',
+            'detail' => 'Our volleyball athletes competed from the Municipal Meet through the ECSU Meet, building teamwork and discipline along the way.'],
         ['slug' => 'football', 'tag' => 'Tournament', 'title' => 'Football', 'image' => 'hero-photo.jpg',
-         'blurb' => 'Biñan City Football Tournament.',
-         'detail' => 'A remarkable achievement built on teamwork, discipline, determination, and passion for the game — played with pride and integrity.'],
+            'blurb' => 'Biñan City Football Tournament.',
+            'detail' => 'A remarkable achievement built on teamwork, discipline, determination, and passion for the game — played with pride and integrity.'],
         ['slug' => 'sportsfest', 'tag' => 'School Event', 'title' => 'Sportsfest Day 2026', 'image' => 'img8-ms0j5mv7-iyk9.jpg',
-         'blurb' => 'One project down, more to come!',
-         'detail' => 'The Artisan Family thanks everyone who gave their time, effort, ideas, and support. It may be their first project, but it is a memory they will carry with them.'],
+            'blurb' => 'One project down, more to come!',
+            'detail' => 'The Artisan Family thanks everyone who gave their time, effort, ideas, and support. It may be their first project, but it is a memory they will carry with them.'],
     ],
 
     /*
@@ -119,25 +119,25 @@ return [
      */
     'stories' => [
         ['group' => 'life', 'tag' => 'Campus Press', 'year' => '2026', 'title' => 'Campus Journalism 2026',
-         'summary' => 'From the Elementary and Junior High School to the Senior High School department, our young journalists continue to write, capture, and tell stories that matter.',
-         'image' => 'img6-ms0h608q-ummb.jpg'],
+            'summary' => 'From the Elementary and Junior High School to the Senior High School department, our young journalists continue to write, capture, and tell stories that matter.',
+            'image' => 'img6-ms0h608q-ummb.jpg'],
         ['group' => 'athletics', 'tag' => 'Athletics', 'year' => null, 'title' => 'Basketball and Volleyball Athletes',
-         'summary' => 'From the Municipal Meet to the ECSU Meet, our basketball and volleyball athletes took the court and represented MMSC.',
-         'image' => 'img8-ms0j5mv7-iyk9.jpg'],
+            'summary' => 'From the Municipal Meet to the ECSU Meet, our basketball and volleyball athletes took the court and represented MMSC.',
+            'image' => 'img8-ms0j5mv7-iyk9.jpg'],
         ['group' => 'life', 'tag' => 'Student Leadership', 'year' => '2026', 'title' => 'Lead with Purpose: Direction, Connection, and Action',
-         'summary' => 'The Supreme Pupil Council from the Main and Delas Alas Campus, together with their advisers, took part in the Young Leaders’ Convention 2026 at Magdiwang Hall, GMA Municipal.',
-         'image' => 'hero-photo.jpg'],
+            'summary' => 'The Supreme Pupil Council from the Main and Delas Alas Campus, together with their advisers, took part in the Young Leaders’ Convention 2026 at Magdiwang Hall, GMA Municipal.',
+            'image' => 'hero-photo.jpg'],
         ['group' => 'athletics', 'tag' => 'Sportsfest', 'year' => '2026', 'title' => 'Sportsfest Day 2026: One Project Down, More to Come!',
-         'summary' => 'As the Artisan Family, we are truly grateful to everyone who gave their time, effort, ideas, and support. It may be our first project, but it is a memory we will carry with us.',
-         'image' => 'img8-ms0j5mv7-iyk9.jpg'],
+            'summary' => 'As the Artisan Family, we are truly grateful to everyone who gave their time, effort, ideas, and support. It may be our first project, but it is a memory we will carry with us.',
+            'image' => 'img8-ms0j5mv7-iyk9.jpg'],
         ['group' => 'life', 'tag' => 'Student Life', 'year' => '2026', 'title' => 'Cook-Out and Traveloza Day 2026',
-         'summary' => 'A day filled with delicious creations, exciting activities, creativity, teamwork, and unforgettable moments.',
-         'image' => 'img6-ms0h608q-ummb.jpg'],
+            'summary' => 'A day filled with delicious creations, exciting activities, creativity, teamwork, and unforgettable moments.',
+            'image' => 'img6-ms0h608q-ummb.jpg'],
         ['group' => 'life', 'tag' => 'Student Life', 'year' => '2026', 'title' => 'BizFest 2026',
-         'summary' => 'Exciting challenges, engaging activities, teamwork, creativity, and friendly competition made BizFest 2026 one to remember.',
-         'image' => 'hero-photo.jpg'],
+            'summary' => 'Exciting challenges, engaging activities, teamwork, creativity, and friendly competition made BizFest 2026 one to remember.',
+            'image' => 'hero-photo.jpg'],
         ['group' => 'athletics', 'tag' => 'Athletics', 'year' => null, 'title' => 'Biñan City Football Tournament',
-         'summary' => 'A remarkable achievement built on teamwork, discipline, determination, and passion for the game. Our players fought hard, played with heart, and represented MMSC with pride and integrity.',
-         'image' => 'img8-ms0j5mv7-iyk9.jpg'],
+            'summary' => 'A remarkable achievement built on teamwork, discipline, determination, and passion for the game. Our players fought hard, played with heart, and represented MMSC with pride and integrity.',
+            'image' => 'img8-ms0j5mv7-iyk9.jpg'],
     ],
 ];

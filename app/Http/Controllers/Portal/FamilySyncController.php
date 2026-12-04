@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Support\FamilyNotificationFeed;
 use App\Support\FamilyPortalPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class FamilySyncController extends Controller
     {
         if ($request->user()->role === 'parent') {
             return response()->json(
-                ParentPortalController::payload(ParentPortalController::childrenFor($request))
+                ParentPortalController::payload(ParentPortalController::childrenFor($request), $request->user())
             );
         }
 
@@ -32,6 +33,8 @@ class FamilySyncController extends Controller
 
         return response()->json([
             'record' => $student ? FamilyPortalPresenter::payload($student, 'student') : null,
+            'notifications' => FamilyNotificationFeed::for($request->user()),
+            'notification_count' => FamilyNotificationFeed::count($request->user()),
         ]);
     }
 }

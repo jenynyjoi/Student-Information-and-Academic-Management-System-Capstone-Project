@@ -28,10 +28,15 @@ final class FamilyPortalPresenter
     /**
      * @return array<string, mixed>
      */
-    public static function payload(Student $student, string $viewer): array
+    public static function payload(
+        Student $student,
+        string $viewer,
+        ?array $notifications = null,
+        ?int $notificationCount = null
+    ): array
     {
         $student->loadMissing([
-            'section', 'clearances', 'academicRecords', 'correctionRequests',
+            'user', 'parentUser', 'section', 'clearances', 'academicRecords', 'correctionRequests',
             'transferRequests', 'documentRequests.events', 'reportCards',
             'libraryLoans.material', 'libraryAccountabilities.loan.material',
             'libraryAccountabilities.assessment.payments',
@@ -45,6 +50,11 @@ final class FamilyPortalPresenter
             'profile_cards' => self::profileCards($student),
             'stats' => self::stats($student),
             'todo' => self::todo($student),
+            'portal_notifications' => $notifications ?? FamilyNotificationFeed::for(
+                $viewer === 'parent' ? $student->parentUser : $student->user
+            ),
+            'portal_notification_count' => $notificationCount
+                ?? FamilyNotificationFeed::count($viewer === 'parent' ? $student->parentUser : $student->user),
             'clearance' => self::clearance($student),
             'correction' => self::correction($student),
             'transfer' => self::transfer($student),

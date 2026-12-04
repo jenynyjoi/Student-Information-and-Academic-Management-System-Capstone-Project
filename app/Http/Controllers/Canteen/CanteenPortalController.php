@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Support\CanteenPortalPresenter;
+use App\Support\DocumentOfficeInbox;
 use App\Support\RealtimeSync;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -22,10 +23,11 @@ use Illuminate\Http\Request;
  */
 class CanteenPortalController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('portal.canteen', [
             'portal' => CanteenPortalPresenter::payload(self::academicYear()),
+            'documentRequestSummary' => DocumentOfficeInbox::badgeSummary('canteen', $request->user()),
         ]);
     }
 

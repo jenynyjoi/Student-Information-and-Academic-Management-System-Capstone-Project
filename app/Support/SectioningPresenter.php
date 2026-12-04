@@ -225,6 +225,11 @@ final class SectioningPresenter
      * @param  Collection<int, Section>  $sections
      * @return array<string, mixed>
      */
+    public static function placementForStudent(Student $student, Collection $sections): array
+    {
+        return self::placement($student, $sections);
+    }
+
     private static function placement(Student $student, Collection $sections): array
     {
         $strand = Strand::normalise($student->strand);

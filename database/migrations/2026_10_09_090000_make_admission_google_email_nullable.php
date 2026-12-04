@@ -17,7 +17,7 @@ return new class extends Migration
     public function down(): void
     {
         if (DB::table('admission_applications')->whereNull('google_email')->exists()) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Cannot make admission_applications.google_email non-nullable while NULL values exist. Correct those rows before rolling back this migration.'
             );
         }

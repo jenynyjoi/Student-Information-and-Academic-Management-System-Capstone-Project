@@ -12,3 +12,4 @@ Artisan::command('inspire', function () {
 // is measured in days (see config/mmsc.php), and the command is idempotent, so
 // a missed run catches up on the next one rather than double-sending.
 Schedule::command('admission:lifecycle')->dailyAt('07:00');
+Schedule::command('documents:notify-overdue')->dailyAt('07:05');

@@ -7,6 +7,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Support\AdviserPortalPresenter;
 use App\Support\ClassRosterPresenter;
+use App\Support\DocumentOfficeInbox;
 use App\Support\MasterListExporter;
 use App\Support\Sf1Exporter;
 use Illuminate\Contracts\View\View;
@@ -32,6 +33,7 @@ class AdviserPortalController extends Controller
     {
         return view('portal.adviser', [
             'portal' => AdviserPortalPresenter::payload($request->user(), self::academicYear()),
+            'documentRequestSummary' => DocumentOfficeInbox::badgeSummary('adviser', $request->user()),
         ]);
     }
 

@@ -32,6 +32,8 @@ $navGroups = [
             // property Alpine actually tracks (`this._rec` below) triggers a
             // re-render when that happens — a closed-over variable doesn't.
             const REC = @json($record);
+            const NOTIFICATIONS = REC?.portal_notifications || [];
+            const NOTIFICATION_COUNT = REC?.portal_notification_count || 0;
 
             const STUDENT = REC ? {
                 name: REC.identity.name, first: REC.identity.first_name, ini: REC.identity.initials,
@@ -130,6 +132,8 @@ $navGroups = [
 
                 student: STUDENT,
                 _rec: REC,
+                _portalNotifications: NOTIFICATIONS,
+                _portalNotificationCount: NOTIFICATION_COUNT,
 
                 get navExpanded() { return !this.collapsed || this.sidebarHover; },
                 sidebarMouseEnter() {
@@ -161,10 +165,33 @@ $navGroups = [
                         if (!res.ok) return;
                         const data = await res.json();
                         this._rec = data.record;
+                        this._portalNotifications = data.notifications || data.record?.portal_notifications || [];
+                        this._portalNotificationCount = data.notification_count ?? data.record?.portal_notification_count ?? this._portalNotifications.length;
                     } catch (e) {
                         // A missed background refresh is not worth surfacing —
                         // the next successful one, or the next page load,
                         // still shows the true server state.
+                    }
+                },
+                get portalNotifications() { return this._portalNotifications; },
+                get portalNotificationCount() { return this._portalNotificationCount; },
+                async openPortalNotification(item) {
+                    try {
+                        const url = @json(route('portal.notifications.read', ['notification' => '__notification__']));
+                        const res = await fetch(url.replace('__notification__', encodeURIComponent(item.key)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            },
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            this._portalNotifications = data.notifications || [];
+                            this._portalNotificationCount = data.notification_count || 0;
+                        }
+                    } finally {
+                        this.go(item.screen || 'documents');
                     }
                 },
 
@@ -572,18 +599,6 @@ $navGroups = [
                 // Only real items. An empty list is a common and legitimate
                 // answer, and the card says so rather than inventing chores.
                 get todo() { return this._rec ? this._rec.todo : []; },
-                get portalNotifications() {
-                    return this.todo.map((item, index) => ({
-                        key: `todo-${index}`,
-                        title: item.text,
-                        detail: item.meta,
-                        count: 1,
-                        screen: item.screen || 'announcements',
-                        icon: item.icon,
-                    }));
-                },
-                get portalNotificationCount() { return this.portalNotifications.length; },
-
                 quickActions: [
                     { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents' },
                     { label: 'View my clearance', icon: 'solar:clipboard-check-bold', border: '#fdba74', fg: '#ea580c', screen: 'clearance' },
@@ -628,7 +643,7 @@ $navGroups = [
             :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
             @mouseenter="sidebarMouseEnter()"
             @mouseleave="sidebarMouseLeave()"
-            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-auto lg:overflow-visible"
+            class="fixed inset-y-0 left-0 z-50 w-64 flex-none transition-[width,transform] duration-200 ease-out lg:relative lg:inset-auto lg:z-50 lg:overflow-visible"
         >
             {{-- Inner panel: normally fills the outer box exactly. While collapsed+hovered, it detaches into an absolutely-positioned overlay wider than the icon rail, so content underneath never shifts. --}}
             <div

@@ -37,6 +37,7 @@ $navGroups = [
                child's record rather than a fixed one. */
             const CHILDREN = @json($children);
             const RECORDS = @json($records);
+            const NOTIFICATIONS = @json($notifications);
 
             const KIDS = CHILDREN.map(c => {
                 const rec = RECORDS[c.id];
@@ -145,6 +146,8 @@ $navGroups = [
                 // a background refetch reassigns this whole map, and every
                 // getter below reads it live rather than a snapshot.
                 _records: RECORDS,
+                _portalNotifications: NOTIFICATIONS,
+                _portalNotificationCount: @json($notification_count),
 
                 // The active child's real record — the single thing every
                 // screen below reads. Switching child switches this, so no
@@ -233,10 +236,33 @@ $navGroups = [
                         if (!res.ok) return;
                         const data = await res.json();
                         this._records = data.records;
+                        this._portalNotifications = data.notifications || [];
+                        this._portalNotificationCount = data.notification_count ?? this._portalNotifications.length;
                     } catch (e) {
                         // A missed background refresh is not worth surfacing —
                         // the next successful one, or the next page load,
                         // still shows the true server state.
+                    }
+                },
+                get portalNotifications() { return this._portalNotifications; },
+                get portalNotificationCount() { return this._portalNotificationCount; },
+                async openPortalNotification(item) {
+                    try {
+                        const url = @json(route('portal.notifications.read', ['notification' => '__notification__']));
+                        const res = await fetch(url.replace('__notification__', encodeURIComponent(item.key)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            },
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            this._portalNotifications = data.notifications || [];
+                            this._portalNotificationCount = data.notification_count || 0;
+                        }
+                    } finally {
+                        this.go(item.screen || 'documents');
                     }
                 },
 
@@ -484,18 +510,6 @@ $navGroups = [
 
                 get stats() { return this.rec ? this.rec.stats : []; },
                 get todo() { return this.rec ? this.rec.todo : []; },
-                get portalNotifications() {
-                    return this.todo.map((item, index) => ({
-                        key: `todo-${index}`,
-                        title: item.text,
-                        detail: item.meta,
-                        count: 1,
-                        screen: item.screen || 'announcements',
-                        icon: item.icon,
-                    }));
-                },
-                get portalNotificationCount() { return this.portalNotifications.length; },
-
                 quickActions: [
                     { label: 'Request a document', icon: 'solar:printer-bold', border: '#bfdbfe', fg: '#2563eb', screen: 'documents' },
                     { label: 'View clearance', icon: 'solar:clipboard-check-bold', border: '#fdba74', fg: '#ea580c', screen: 'clearance' },

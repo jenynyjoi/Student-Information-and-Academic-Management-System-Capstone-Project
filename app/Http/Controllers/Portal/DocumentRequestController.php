@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
+use App\Models\DocumentRequestClearance;
 use App\Models\Student;
 use App\Support\DocumentClearance;
 use App\Support\DocumentRequestPresenter;
+use App\Support\DocumentTimeline;
+use App\Support\PortalNotifier;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -127,26 +131,34 @@ class DocumentRequestController extends Controller
     {
         $student = $this->ownedRequest($request, $documentRequest);
 
-        if (! in_array($documentRequest->status, [DocumentRequest::SUBMITTED, DocumentRequest::ON_HOLD, DocumentRequest::PROCESSING], true)) {
-            throw ValidationException::withMessages([
-                'request' => 'This request can no longer be cancelled — please speak to the Registrar\'s Office.',
-            ]);
-        }
+        $documentRequest = DB::transaction(function () use ($documentRequest, $request, $student) {
+            $locked = DocumentRequest::query()->whereKey($documentRequest->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->student_id === $student->id, 404);
+            if (! in_array($locked->status, [DocumentRequest::SUBMITTED, DocumentRequest::ON_HOLD, DocumentRequest::PROCESSING], true)
+                || $locked->released_at !== null) {
+                throw ValidationException::withMessages([
+                    'request' => 'This request can no longer be cancelled — please speak to the Registrar\'s Office.',
+                ]);
+            }
 
-        $documentRequest->forceFill([
-            'status' => DocumentRequest::CANCELLED,
-            'cancelled_at' => now(),
-            'cancel_reason' => $request->string('reason')->toString() ?: null,
-        ])->save();
+            $locked->forceFill([
+                'status' => DocumentRequest::CANCELLED,
+                'cancelled_at' => now(),
+                'cancel_reason' => $request->string('reason')->toString() ?: null,
+            ])->save();
 
-        $documentRequest->log('cancelled', 'Cancelled by '.$request->user()->name.'.', $request->user());
+            $locked->clearances()->whereNull('closed_at')->update(['closed_at' => now()]);
+            $locked->log('cancelled', 'Cancelled by '.$request->user()->name.'.', $request->user());
 
-        AuditLog::record(
-            'Document request cancelled by the family — '.$documentRequest->reference.' ('.$documentRequest->document_label.')',
-            $student->student_no,
-            'records',
-            'info'
-        );
+            AuditLog::record(
+                'Document request cancelled by the family — '.$documentRequest->reference.' ('.$documentRequest->document_label.')',
+                $student->student_no,
+                'documents',
+                'info'
+            );
+
+            return $locked;
+        });
 
         return $this->responseFor($student, $documentRequest, 'Request cancelled.');
     }
@@ -161,37 +173,47 @@ class DocumentRequestController extends Controller
      */
     private function create(Student $student, Request $request, string $key, array $entry, array $attributes): DocumentRequest
     {
-        $documentRequest = DocumentRequest::create(array_merge([
-            'reference' => DocumentRequest::generateReference(),
-            'student_id' => $student->id,
-            'requested_by' => $request->user()->id,
-            'requester_role' => $request->user()->role,
-            'requester_name' => $request->user()->name,
-            'document_key' => $key,
-            // Snapshotted: renaming a catalog entry must not silently retitle
-            // a request already sitting in the Registrar's queue.
-            'document_label' => $entry['label'],
-            'status' => DocumentRequest::SUBMITTED,
-        ], $attributes));
+        return DB::transaction(function () use ($student, $request, $key, $entry, $attributes) {
+            $documentRequest = DocumentRequest::create(array_merge([
+                'reference' => DocumentRequest::generateReference(),
+                'student_id' => $student->id,
+                'requested_by' => $request->user()->id,
+                'requester_role' => $request->user()->role,
+                'requester_name' => $request->user()->name,
+                'document_key' => $key,
+                'document_label' => $entry['label'],
+                'status' => DocumentRequest::SUBMITTED,
+            ], $attributes));
 
-        $documentRequest->setRelation('student', $student);
+            $documentRequest->setRelation('student', $student);
+            foreach (DocumentClearance::requiredOffices($key) as $department) {
+                $documentRequest->clearances()->create([
+                    'department' => $department,
+                    'status' => DocumentRequestClearance::PENDING,
+                    'due_at' => DocumentTimeline::dueAt($key),
+                ]);
+            }
 
-        $documentRequest->log(
-            'filed',
-            'Request received by the Registrar\'s Office — logged as '.$documentRequest->reference.'.',
-            $request->user()
-        );
+            $documentRequest->load('clearances');
+            $documentRequest->log(
+                'filed',
+                'Request received by the Registrar\'s Office — logged as '.$documentRequest->reference.'.',
+                $request->user()
+            );
 
-        $this->recordClearanceOutcome($documentRequest);
+            $this->recordClearanceOutcome($documentRequest);
 
-        AuditLog::record(
-            'Document requested — '.$entry['label'].' for '.$student->fullName().' ('.$documentRequest->reference.')',
-            $student->student_no,
-            'records',
-            'info'
-        );
+            AuditLog::record(
+                'Document requested — '.$entry['label'].' for '.$student->fullName().' ('.$documentRequest->reference.')',
+                $student->student_no,
+                'documents',
+                'info'
+            );
 
-        return $documentRequest->fresh(['events', 'student']);
+            PortalNotifier::documentRequestFiled($documentRequest);
+
+            return $documentRequest->fresh(['events', 'student', 'clearances']);
+        });
     }
 
     /**
@@ -218,7 +240,7 @@ class DocumentRequestController extends Controller
             return;
         }
 
-        $evaluation = DocumentClearance::evaluate($documentRequest->student, $documentRequest->document_key);
+        $evaluation = DocumentClearance::evaluate($documentRequest);
         $documentRequest->refreshClearance();
 
         $documentRequest->log('clearance', match ($evaluation['outcome']) {
@@ -232,8 +254,7 @@ class DocumentRequestController extends Controller
 
     private function responseFor(Student $student, DocumentRequest $documentRequest, string $message): JsonResponse
     {
-        RealtimeSync::registrar([RealtimeSync::DOCUMENT_REQUESTS]);
-        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
+        RealtimeSync::documentRequest($documentRequest);
 
         return response()->json([
             'ok' => true,

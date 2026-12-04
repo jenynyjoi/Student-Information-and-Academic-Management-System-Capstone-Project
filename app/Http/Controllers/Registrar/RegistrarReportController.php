@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Support\EnrollmentReporter;
 use App\Support\EnrollmentReportExcelExporter;
 use App\Support\PdfRenderer;
+use App\Support\ReportTimezone;
 use App\Support\SchoolCalendar;
 use App\Support\SchoolHeadReporter;
 use App\Support\Strand;
@@ -37,6 +38,17 @@ class RegistrarReportController extends Controller
             'key' => $key,
             'label' => SchoolHeadReporter::label($key),
             'note' => (string) config('mmsc.school_head.reports.'.$key.'.note', ''),
+            'filters' => SchoolHeadReporter::filtersFor($key),
+            'status_label' => match ($key) {
+                SchoolHeadReporter::CLEARANCE => 'All clearance states',
+                SchoolHeadReporter::WITHDRAWAL => 'All record statuses',
+                default => null,
+            },
+            'status_options_key' => match ($key) {
+                SchoolHeadReporter::CLEARANCE => 'clearance',
+                SchoolHeadReporter::WITHDRAWAL => 'withdrawal',
+                default => null,
+            },
         ])->all();
 
         return response()->json([
@@ -51,6 +63,13 @@ class RegistrarReportController extends Controller
             'sections' => $enrollment['sections'],
             'statuses' => $enrollment['statuses'],
             'status_options' => $enrollment['status_options'],
+            'school_head_status_options' => [
+                'withdrawal' => [
+                    ['key' => Student::TRANSFERRED_OUT, 'label' => Student::STUDENT_STATUS_LABELS[Student::TRANSFERRED_OUT]],
+                    ['key' => Student::WITHDRAWN, 'label' => Student::STUDENT_STATUS_LABELS[Student::WITHDRAWN]],
+                ],
+            ],
+            'pdf_available' => $enrollment['pdf_available'],
         ]);
     }
 
@@ -83,17 +102,24 @@ class RegistrarReportController extends Controller
             ], 422);
         }
 
-        $pdf = app(PdfRenderer::class)->render(view('reports.school-head.report', ['r' => $data])->render());
+        $renderer = app(PdfRenderer::class);
+        $pdfAvailable = $renderer->available();
+        $pdf = $pdfAvailable
+            ? $renderer->render(view('reports.school-head.report', ['r' => $data])->render())
+            : null;
         if ($pdf === null) {
             return response()->json([
                 'ok' => false,
                 'empty' => false,
                 'fallback' => route('registrar.reports.print', [
                     'report' => $data['key'],
-                    ...$request->only(['grade_level', 'strand', 'section', 'status', 'hide_empty_grades']),
+                    ...$request->only(['grade_level', 'strand', 'section', 'status', 'hide_empty_grades', 'only_holds', 'show_all']),
                 ]),
-                'message' => 'PDF rendering is not available on this server. Opening the printable version — '
-                    .'use your browser\'s Print dialog to save it as a PDF.',
+                'message' => $pdfAvailable
+                    ? 'PDF generation failed after the capability check. Opening the printable version — '
+                        .'use your browser\'s Print dialog to save it as a PDF.'
+                    : 'Chromium is unavailable on this server. Opening the printable version — '
+                        .'use your browser\'s Print dialog to save it as a PDF.',
             ], 422);
         }
 
@@ -125,7 +151,8 @@ class RegistrarReportController extends Controller
 
     public function excel(Request $request, string $report): BinaryFileResponse|JsonResponse
     {
-        abort_unless(in_array($report, [EnrollmentReporter::SUMMARY, EnrollmentReporter::REQUIREMENTS], true), 404);
+        abort_unless(array_key_exists($report, EnrollmentReporter::definitions())
+            || in_array($report, self::CLEARANCE_REPORTS, true), 404);
         $data = $this->dataset($request, $report);
         $this->auditReconciliation($data);
         if ($data['empty']) {
@@ -138,7 +165,7 @@ class RegistrarReportController extends Controller
         }
 
         $this->audit($request, $data);
-        $path = EnrollmentReportExcelExporter::make($data);
+        $path = EnrollmentReportExcelExporter::make($data, null);
 
         return response()->download(
             $path,
@@ -150,8 +177,8 @@ class RegistrarReportController extends Controller
     public function learners(Request $request, string $report): JsonResponse
     {
         abort_unless($report === EnrollmentReporter::SUMMARY, 404);
-        $metadata = EnrollmentReporter::metadata(null, SchoolCalendar::activeAcademicYear());
-        $filters = $this->validatedFilters($request, $metadata);
+        $metadata = EnrollmentReporter::metadata(null, SchoolCalendar::activeAcademicYear(), false);
+        $filters = $this->validatedFilters($request, $metadata, EnrollmentReporter::SUMMARY);
         $cell = Validator::make($request->only([
             'grade_level', 'strand_key', 'enrollment_status', 'student_status', 'gender', 'enrollment_type', 'band', 'population',
         ]), [
@@ -175,8 +202,8 @@ class RegistrarReportController extends Controller
         abort_unless($enrollmentReport || in_array($report, self::CLEARANCE_REPORTS, true), 404);
 
         $year = SchoolCalendar::activeAcademicYear();
-        $metadata = EnrollmentReporter::metadata(null, $year);
-        $filters = $this->validatedFilters($request, $metadata);
+        $metadata = EnrollmentReporter::metadata(null, $year, false);
+        $filters = $this->validatedFilters($request, $metadata, $report);
 
         if ($enrollmentReport) {
             return EnrollmentReporter::build(null, $report, $year, $filters);
@@ -189,21 +216,37 @@ class RegistrarReportController extends Controller
      * @param  array<string, mixed>  $metadata
      * @return array<string, mixed>
      */
-    private function validatedFilters(Request $request, array $metadata): array
+    private function validatedFilters(Request $request, array $metadata, string $report): array
     {
-        $allowedStatuses = array_merge(
-            array_keys(Student::STUDENT_STATUS_LABELS),
-            [Section::DRAFT, Section::FINALIZED],
-            array_keys(AdmissionApplication::REVIEW_STATUSES),
-        );
-        $validator = Validator::make($request->only(['grade_level', 'strand', 'section', 'status', 'hide_empty_grades']), [
-            'grade_level' => ['nullable', 'string', Rule::in($metadata['grade_levels'])],
-            'strand' => ['nullable', 'string', Rule::in($metadata['strands'])],
-            'section' => ['nullable', 'integer', Rule::exists('sections', 'id')->where('academic_year', $metadata['academic_year'])],
-            'status' => ['nullable', 'string', Rule::in(array_unique($allowedStatuses))],
-            'hide_empty_grades' => ['nullable', 'boolean'],
-        ]);
-        $filters = $validator->validate();
+        $definition = collect(EnrollmentReporter::definitions())->get($report);
+        $supported = $definition['filters'] ?? SchoolHeadReporter::filtersFor($report);
+        $rules = [];
+        if (in_array('grade_level', $supported, true)) {
+            $rules['grade_level'] = ['nullable', 'string', Rule::in($metadata['grade_levels'])];
+        }
+        if (in_array('strand', $supported, true)) {
+            $rules['strand'] = ['nullable', 'string', Rule::in($metadata['strands'])];
+        }
+        if (in_array('section', $supported, true)) {
+            $rules['section'] = ['nullable', 'integer', Rule::exists('sections', 'id')->where('academic_year', $metadata['academic_year'])];
+        }
+        if (in_array('status', $supported, true)) {
+            $options = match ($report) {
+                EnrollmentReporter::OCCUPANCY => [Section::DRAFT, Section::FINALIZED],
+                EnrollmentReporter::PIPELINE => array_keys(AdmissionApplication::REVIEW_STATUSES),
+                SchoolHeadReporter::WITHDRAWAL => [Student::TRANSFERRED_OUT, Student::WITHDRAWN],
+                SchoolHeadReporter::CLEARANCE => ['on_hold', 'ready', 'awaiting', 'cleared'],
+                EnrollmentReporter::SUMMARY => array_keys(Student::STATUS_LABELS),
+                default => array_keys(Student::STUDENT_STATUS_LABELS),
+            };
+            $rules['status'] = ['nullable', 'string', Rule::in($options)];
+        }
+        foreach (['hide_empty_grades', 'only_holds', 'show_all'] as $booleanFilter) {
+            if (in_array($booleanFilter, $supported, true)) {
+                $rules[$booleanFilter] = ['nullable', 'boolean'];
+            }
+        }
+        $filters = Validator::make($request->only($supported), $rules)->validate();
 
         if (filled($filters['grade_level'] ?? null) && filled($filters['strand'] ?? null)
             && ! in_array($filters['grade_level'], ['Grade 11', 'Grade 12'], true)) {
@@ -221,7 +264,7 @@ class RegistrarReportController extends Controller
     {
         AuditLog::record(
             'Registrar report generated — '.$data['title'].' ('.count($data['rows']).' rows)',
-            'Whole school · S.Y. '.$data['academic_year'].' · Filters: '.$data['filters'],
+            'Whole school · S.Y. '.$data['academic_year'].' · Filters: '.$data['filters'].' · Counted live at '.$data['counted_at'],
             'reports',
         );
     }
@@ -229,13 +272,14 @@ class RegistrarReportController extends Controller
     /** @param  array<string, mixed>  $data */
     private function auditReconciliation(array $data): void
     {
-        if (($data['key'] ?? null) !== EnrollmentReporter::SUMMARY || ($data['reconciliation']['ok'] ?? true)) {
+        if (($data['reconciliation']['ok'] ?? true)) {
             return;
         }
 
         AuditLog::record(
-            'Enrollment Summary reconciliation failed',
-            'Whole school · S.Y. '.$data['academic_year'].' · '.implode(' ', $data['reconciliation']['errors'] ?? []),
+            $data['title'].' reconciliation failed',
+            'Whole school · S.Y. '.$data['academic_year'].' · Counted live at '.$data['counted_at'].' · '
+                .implode(' ', $data['reconciliation']['errors'] ?? []),
             'reports',
             'warning',
         );
@@ -244,6 +288,12 @@ class RegistrarReportController extends Controller
     /** @param  array<string, mixed>  $data */
     private function filename(array $data, string $extension = 'pdf'): string
     {
-        return 'MMSC-'.str_replace(' ', '-', $data['title']).'-'.$data['academic_year'].'.'.$extension;
+        return ReportTimezone::filename(
+            $data['title'],
+            $data['academic_year'],
+            $data['scope_key'],
+            $extension,
+            $data['created_at_timestamp'],
+        );
     }
 }

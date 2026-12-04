@@ -28,6 +28,18 @@ const { chromium } = require('playwright');
         // file:// so relative assets and data: URIs both resolve.
         await page.goto('file:///' + input.replace(/\\/g, '/'), { waitUntil: 'load' });
 
+        const countedAt = await page.locator('meta[name="mmsc-report-footer"]')
+            .getAttribute('content')
+            .catch(() => null);
+        const escapeHtml = (value) => String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const footerTemplate = countedAt
+            ? `<div style="width:100%;font-family:Arial,sans-serif;font-size:7px;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between"><span>Counted live ${escapeHtml(countedAt)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`
+            : '<div></div>';
+
         await page.pdf({
             path: output,
             // preferCSSPageSize keeps the sheet's own `@page { size; margin }`
@@ -36,6 +48,9 @@ const { chromium } = require('playwright');
             format: 'A4',
             landscape: true,
             printBackground: true,
+            displayHeaderFooter: Boolean(countedAt),
+            headerTemplate: '<div></div>',
+            footerTemplate,
         });
     } finally {
         await browser.close();

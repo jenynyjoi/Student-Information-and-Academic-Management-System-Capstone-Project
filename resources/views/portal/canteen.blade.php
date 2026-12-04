@@ -29,6 +29,9 @@ $navGroups = [
     ['title' => 'Sign-off', 'items' => [
         ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Canteen Clearance'],
     ]],
+    ['title' => 'Requests', 'items' => [
+        ['tab' => 'document-requests', 'icon' => 'solar:document-text-bold', 'label' => 'Document Requests'],
+    ]],
 ];
 @endphp
 <x-layout title="Canteen — myMMSC" body-class="font-poppins">
@@ -54,6 +57,7 @@ $navGroups = [
 
             return {
                 _data: PORTAL,
+                documentRequestsBadge: @json($documentRequestSummary['count']),
 
                 screen: 'dashboard',
                 collapsed: true,
@@ -102,15 +106,17 @@ $navGroups = [
                     return {
                         accounts: this.stats.accounts_with_balance,
                         clearance: this.stats.pending_clearance,
+                        'document-requests': this.documentRequestsBadge,
                     };
                 },
 
                 init() {
+                    window.addEventListener('document-request-badge-updated', event => { this.documentRequestsBadge = event.detail.count; });
                     if (this.learners.length) this.postSid = this.learners[0].id;
                     if (!window.MMSCRealtime) return;
                     const sync = window.MMSCRealtime.sync;
                     window.MMSCRealtime.onSync('canteen.workspace');
-                    ['canteen:accounts', 'canteen:clearance']
+                    ['canteen:accounts', 'canteen:clearance', 'canteen:document-requests']
                         .forEach(t => sync.register(t, () => this.syncPortal()));
                 },
                 async syncPortal() {
@@ -158,7 +164,7 @@ $navGroups = [
                         { label: "Today's collections", value: s.collections_today_label, sub: 'Payments and top-ups taken today', icon: 'solar:card-recive-bold', bg: '#f0fdf4', fg: '#15803d' },
                         { label: 'Outstanding balance', value: s.outstanding_label, sub: 'Across all charge accounts', icon: 'solar:wallet-money-bold', bg: '#fef2f2', fg: '#b91c1c' },
                         { label: 'Accounts with balance', value: String(s.accounts_with_balance), sub: s.awaiting_accounting + ' escalated to Accounting', icon: 'solar:bill-list-bold', bg: '#fff7ed', fg: '#c2410c' },
-                        { label: 'Pending clearance', value: String(s.pending_clearance), sub: s.cleared + ' signed off this year', icon: 'solar:hourglass-line-bold', bg: '#fffbeb', fg: '#a16207' },
+                        { label: 'Pending year clearance', value: String(s.pending_clearance), sub: 'Year-end sign-off, separate from document requests', icon: 'solar:hourglass-line-bold', bg: '#fffbeb', fg: '#a16207' },
                     ];
                 },
 
@@ -489,6 +495,14 @@ $navGroups = [
             </header>
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
+                <button x-show="screen === 'dashboard'" @click="go('document-requests')" class="mb-4 flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 p-4 text-left dark:border-blue-900 dark:bg-blue-950/30">
+                    <span><strong>Document Requests</strong><span class="ml-2 text-sm text-slate-600 dark:text-slate-300">{{ $documentRequestSummary['waiting'] }} waiting · {{ $documentRequestSummary['due_soon'] }} due soon · {{ $documentRequestSummary['overdue'] }} overdue</span></span>
+                    <span class="rounded-full bg-white px-2 py-1 text-sm font-bold">{{ $documentRequestSummary['count'] }}</span>
+                </button>
+                <div x-show="screen === 'document-requests'" x-cloak class="mb-6">
+                    <h2 class="mb-4 text-xl font-bold">Document Requests</h2>
+                    <x-document-office-inbox :url="route('canteen.document-requests')" topic="canteen:document-requests" department="canteen" />
+                </div>
 
                 {{-- ============ DASHBOARD ============ --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">

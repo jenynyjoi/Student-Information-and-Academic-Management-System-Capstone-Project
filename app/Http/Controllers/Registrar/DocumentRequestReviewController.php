@@ -5,20 +5,23 @@ namespace App\Http\Controllers\Registrar;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
+use App\Models\DocumentRequestClearance;
 use App\Models\SchoolRecordRequest;
 use App\Support\DocumentClearance;
 use App\Support\DocumentRequestPresenter;
+use App\Support\DocumentTimeline;
 use App\Support\PortalNotifier;
 use App\Support\RealtimeSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * The Registrar working the Learner Requests queue.
  *
- * Every action re-derives clearance from `student_clearances` rather than
+ * Every action re-derives clearance from per-request office rows rather than
  * trusting the status stored on the row. The screen decides which buttons to
  * offer, but a replayed request — a stale tab, a double submit — must not be
  * able to release a document whose clearance position has changed since the
@@ -51,7 +54,7 @@ class DocumentRequestReviewController extends Controller
         // releasable; that was a rendering decision made at some earlier
         // moment, and this is the one that counts.
         if ($documentRequest->overridden_at === null && $documentRequest->isGated()) {
-            $evaluation = DocumentClearance::evaluate($documentRequest->student, $documentRequest->document_key);
+            $evaluation = DocumentClearance::evaluate($documentRequest);
 
             if ($evaluation['outcome'] !== DocumentClearance::CLEAR) {
                 throw ValidationException::withMessages([
@@ -79,7 +82,7 @@ class DocumentRequestReviewController extends Controller
             'Document released — '.$documentRequest->document_label.' for '.$documentRequest->student->fullName()
                 .' ('.$documentRequest->reference.') to '.$validated['released_to'],
             $documentRequest->student->student_no,
-            'records',
+            'documents',
             'info'
         );
 
@@ -107,7 +110,7 @@ class DocumentRequestReviewController extends Controller
         AuditLog::record(
             'Document claimed — '.$documentRequest->reference.' ('.$documentRequest->document_label.')',
             $documentRequest->student->student_no,
-            'records',
+            'documents',
             'info'
         );
 
@@ -135,7 +138,7 @@ class DocumentRequestReviewController extends Controller
         ]);
 
         $evaluation = $documentRequest->isGated()
-            ? DocumentClearance::evaluate($documentRequest->student, $documentRequest->document_key)
+            ? DocumentClearance::evaluate($documentRequest)
             : null;
 
         $holds = array_map(fn (array $o) => [
@@ -166,7 +169,7 @@ class DocumentRequestReviewController extends Controller
             'Clearance overridden — '.$documentRequest->document_label.' for '.$documentRequest->student->fullName()
                 .' ('.$documentRequest->reference.'): '.$validated['reason'],
             $documentRequest->student->student_no,
-            'records',
+            'documents',
             'warning'
         );
 
@@ -196,11 +199,116 @@ class DocumentRequestReviewController extends Controller
         AuditLog::record(
             'Family notified about document request '.$documentRequest->reference,
             $documentRequest->student->student_no,
-            'records',
+            'documents',
             'info'
         );
 
         return $this->fresh($documentRequest, 'The family has been notified.');
+    }
+
+    /**
+     * Start the Registrar's preparation stage after every required office has
+     * signed. Both the request and its current office rows are locked and
+     * checked again, so a stale page cannot send a false "ready" notification.
+     */
+    public function ready(Request $request, DocumentRequest $documentRequest): JsonResponse
+    {
+        $documentRequest = DB::transaction(function () use ($request, $documentRequest) {
+            $locked = DocumentRequest::query()
+                ->whereKey($documentRequest->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $locked->setRelation('clearances', $locked->clearances()->lockForUpdate()->get());
+            $locked->load('student');
+
+            $this->assertOpen($locked);
+
+            if ($locked->school_to_school) {
+                throw ValidationException::withMessages([
+                    'request' => 'School-to-school records follow the transfer workflow, not this preparation step.',
+                ]);
+            }
+
+            if ($locked->ready_at !== null || $locked->status !== DocumentRequest::PROCESSING) {
+                throw ValidationException::withMessages([
+                    'request' => 'This request is not ready to enter the Registrar preparation stage.',
+                ]);
+            }
+
+            $evaluation = DocumentClearance::evaluate($locked);
+            if ($evaluation['outcome'] !== DocumentClearance::CLEAR) {
+                throw ValidationException::withMessages([
+                    'clearance' => 'Every required office must sign this request before preparation can begin.',
+                ]);
+            }
+
+            $clearanceCompleteAt = $locked->clearance_complete_at ?? now();
+            $locked->forceFill([
+                'clearance_complete_at' => $clearanceCompleteAt,
+                'prepare_due_at' => $locked->prepare_due_at
+                    ?? DocumentTimeline::prepareDueAt($locked->document_key, $clearanceCompleteAt),
+                'ready_at' => now(),
+                'ready_by' => $request->user()->id,
+            ])->save();
+            $locked->log('ready', 'All required offices signed; the Registrar began preparing the document.', $request->user());
+
+            AuditLog::record(
+                'Document request ready for preparation — '.$locked->document_label.' ('.$locked->reference.')',
+                $locked->reference,
+                'documents',
+                'info'
+            );
+
+            return $locked;
+        });
+
+        PortalNotifier::documentRequestReady($documentRequest->fresh('student'));
+
+        return $this->fresh($documentRequest, 'All required offices have signed. The family has been notified.');
+    }
+
+    /** Remind a single office without changing its sign-off. */
+    public function remindOffice(Request $request, DocumentRequestClearance $clearance): JsonResponse
+    {
+        [$documentRequest, $department] = DB::transaction(function () use ($request, $clearance) {
+            $row = DocumentRequestClearance::query()
+                ->whereKey($clearance->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $documentRequest = DocumentRequest::query()
+                ->whereKey($row->document_request_id)
+                ->lockForUpdate()
+                ->with('student')
+                ->firstOrFail();
+
+            if (! $documentRequest->isOpen() || $row->closed_at !== null
+                || $row->status === DocumentRequestClearance::CLEARED) {
+                throw ValidationException::withMessages([
+                    'clearance' => 'Only an open, unsigned office row can be reminded.',
+                ]);
+            }
+
+            $row->forceFill(['last_reminded_at' => now()])->save();
+            $departmentLabel = config('mmsc.clearance.departments.'.$row->department, $row->department);
+            $documentRequest->log(
+                'office_reminded',
+                'The Registrar reminded '.$departmentLabel.'.',
+                $request->user(),
+                visibleToFamily: false
+            );
+            AuditLog::record(
+                'Document request office reminded — '.$documentRequest->reference.' / '.$row->department,
+                $documentRequest->reference,
+                'documents',
+                'info'
+            );
+
+            return [$documentRequest, $row->department];
+        });
+
+        RealtimeSync::documentOffice($department, $documentRequest);
+
+        return $this->fresh($documentRequest, 'The office inbox has been refreshed.');
     }
 
     /**
@@ -260,7 +368,7 @@ class DocumentRequestReviewController extends Controller
         AuditLog::record(
             'Inbound record transfer opened from portal request '.$documentRequest->reference.' — '.$transfer->reference,
             $student->student_no,
-            'records',
+            'documents',
             'info'
         );
 
@@ -285,10 +393,7 @@ class DocumentRequestReviewController extends Controller
      */
     private function fresh(DocumentRequest $documentRequest, string $message): JsonResponse
     {
-        $student = $documentRequest->student;
-
-        RealtimeSync::registrar([RealtimeSync::DOCUMENT_REQUESTS]);
-        RealtimeSync::family($student->user, $student->parentUser, [RealtimeSync::FAMILY_RECORD]);
+        RealtimeSync::documentRequest($documentRequest);
 
         return response()->json([
             'ok' => true,

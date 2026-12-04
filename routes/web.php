@@ -37,6 +37,7 @@ use App\Http\Controllers\Canteen\CanteenClearanceController;
 use App\Http\Controllers\Canteen\CanteenPortalController;
 use App\Http\Controllers\Canteen\CanteenSyncController;
 use App\Http\Controllers\Canteen\CanteenTransactionController;
+use App\Http\Controllers\DocumentOfficeController;
 use App\Http\Controllers\Escalations\EscalationRequestController;
 use App\Http\Controllers\Guidance\GuidanceCaseController;
 use App\Http\Controllers\Guidance\GuidanceClearanceController;
@@ -53,6 +54,7 @@ use App\Http\Controllers\Library\LibrarySyncController;
 use App\Http\Controllers\Portal\CorrectionRequestController;
 use App\Http\Controllers\Portal\DocumentRequestController;
 use App\Http\Controllers\Portal\FamilySyncController;
+use App\Http\Controllers\Portal\PortalNotificationController;
 use App\Http\Controllers\Portal\ParentPortalController;
 use App\Http\Controllers\Portal\PortalPreferenceController;
 use App\Http\Controllers\Portal\ReenrollmentController;
@@ -538,6 +540,8 @@ Route::middleware(['auth', 'role:registrar'])->prefix('registrar')->name('regist
     | outgoing *request* — the records travel back the other way.
     */
     Route::prefix('document-requests')->name('document-requests.')->group(function () {
+        Route::post('/{documentRequest}/ready', [DocumentRequestReviewController::class, 'ready'])->name('ready');
+        Route::post('/clearances/{clearance}/remind', [DocumentRequestReviewController::class, 'remindOffice'])->name('remind');
         Route::post('/{documentRequest}/release', [DocumentRequestReviewController::class, 'release'])->name('release');
         Route::post('/{documentRequest}/claim', [DocumentRequestReviewController::class, 'claim'])->name('claim');
         Route::post('/{documentRequest}/override', [DocumentRequestReviewController::class, 'override'])->name('override');
@@ -602,10 +606,16 @@ Route::middleware(['auth', 'role:student,parent'])->prefix('my')->name('portal.'
     Route::post('/reenrollment/confirm', [ReenrollmentController::class, 'confirm'])->name('reenrollment.confirm');
     Route::post('/reenrollment/decline', [ReenrollmentController::class, 'decline'])->name('reenrollment.decline');
     Route::get('/sync/record', [FamilySyncController::class, 'record'])->name('sync.record');
+    Route::post('/notifications/{notification}/read', [PortalNotificationController::class, 'read'])->name('notifications.read');
 });
 
 Route::middleware(['auth', 'role:accounting'])->prefix('accounting')->name('accounting.')->group(function () {
     Route::get('/', [AccountingPortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
 
     // The Cashier's admission window. Only these endpoints can set
     // `payment_cleared`, which is what the Registrar's final step waits on.
@@ -728,6 +738,11 @@ Route::middleware(['auth', 'role:parent'])->group(function () {
  */
 Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')->group(function () {
     Route::get('/', [AdviserPortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
 
     Route::get('/sync', [AdviserSyncController::class, 'portal'])->name('sync');
 
@@ -800,6 +815,11 @@ Route::middleware(['auth', 'role:adviser'])->prefix('adviser')->name('adviser.')
  */
 Route::middleware(['auth', 'role:guidance'])->prefix('guidance')->name('guidance.')->group(function () {
     Route::get('/', [GuidancePortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
     Route::get('/sync', [GuidanceSyncController::class, 'portal'])->name('sync');
 
     Route::prefix('learners/{student}')->name('learners.')->group(function () {
@@ -841,6 +861,11 @@ Route::middleware(['auth', 'role:guidance'])->prefix('guidance')->name('guidance
  */
 Route::middleware(['auth', 'role:library'])->prefix('library')->name('library.')->group(function () {
     Route::get('/', [LibraryPortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
     Route::get('/sync', [LibrarySyncController::class, 'portal'])->name('sync');
 
     Route::prefix('materials')->name('materials.')->group(function () {
@@ -885,6 +910,11 @@ Route::middleware(['auth', 'role:library'])->prefix('library')->name('library.')
  */
 Route::middleware(['auth', 'role:canteen'])->prefix('canteen')->name('canteen.')->group(function () {
     Route::get('/', [CanteenPortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
     Route::get('/sync', [CanteenSyncController::class, 'portal'])->name('sync');
 
     Route::prefix('transactions')->name('transactions.')->group(function () {
@@ -974,6 +1004,11 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
  */
 Route::middleware(['auth', 'role:school_head'])->prefix('school-head')->name('schoolhead.')->group(function () {
     Route::get('/', [SchoolHeadPortalController::class, 'index'])->name('portal');
+    Route::get('/document-requests/badge', [DocumentOfficeController::class, 'badge'])->name('document-requests.badge');
+    Route::get('/document-requests', [DocumentOfficeController::class, 'index'])->name('document-requests');
+    Route::post('/document-requests/{clearance}/sign', [DocumentOfficeController::class, 'sign'])->name('document-requests.sign');
+    Route::post('/document-requests/{clearance}/hold', [DocumentOfficeController::class, 'hold'])->name('document-requests.hold');
+    Route::post('/document-requests/{clearance}/withdraw', [DocumentOfficeController::class, 'withdraw'])->name('document-requests.withdraw');
     Route::get('/sync', [SchoolHeadSyncController::class, 'portal'])->name('sync');
 
     Route::prefix('learners/{student}')->name('learners.')->group(function () {

@@ -28,6 +28,9 @@ $navGroups = [
         ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Guidance Clearance'],
         ['tab' => 'moral', 'icon' => 'solar:medal-star-bold', 'label' => 'Good Moral Review'],
     ]],
+    ['title' => 'Requests', 'items' => [
+        ['tab' => 'document-requests', 'icon' => 'solar:document-text-bold', 'label' => 'Document Requests'],
+    ]],
 ];
 @endphp
 <x-layout title="Guidance — myMMSC" body-class="font-poppins">
@@ -50,6 +53,7 @@ $navGroups = [
 
             return {
                 _data: PORTAL,
+                documentRequestsBadge: @json($documentRequestSummary['count']),
 
                 screen: 'dashboard',
                 collapsed: true,
@@ -100,14 +104,16 @@ $navGroups = [
                         cases: this.openCases.length,
                         clearance: this.stats.pending_clearance,
                         moral: this.goodMoral.length,
+                        'document-requests': this.documentRequestsBadge,
                     };
                 },
 
                 init() {
+                    window.addEventListener('document-request-badge-updated', event => { this.documentRequestsBadge = event.detail.count; });
                     if (!window.MMSCRealtime) return;
                     const sync = window.MMSCRealtime.sync;
                     window.MMSCRealtime.onSync('guidance.{{ auth()->id() }}');
-                    ['guidance:cases', 'guidance:clearance']
+                    ['guidance:cases', 'guidance:clearance', 'guidance:document-requests']
                         .forEach(t => sync.register(t, () => this.syncPortal()));
                 },
                 async syncPortal() {
@@ -441,6 +447,14 @@ $navGroups = [
             </header>
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
+                <button x-show="screen === 'dashboard'" @click="go('document-requests')" class="mb-4 flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 p-4 text-left dark:border-blue-900 dark:bg-blue-950/30">
+                    <span><strong>Document Requests</strong><span class="ml-2 text-sm text-slate-600 dark:text-slate-300">{{ $documentRequestSummary['waiting'] }} waiting · {{ $documentRequestSummary['due_soon'] }} due soon · {{ $documentRequestSummary['overdue'] }} overdue</span></span>
+                    <span class="rounded-full bg-white px-2 py-1 text-sm font-bold">{{ $documentRequestSummary['count'] }}</span>
+                </button>
+                <div x-show="screen === 'document-requests'" x-cloak class="mb-6">
+                    <h2 class="mb-4 text-xl font-bold">Document Requests</h2>
+                    <x-document-office-inbox :url="route('guidance.document-requests')" topic="guidance:document-requests" department="guidance" />
+                </div>
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">
@@ -453,7 +467,7 @@ $navGroups = [
                  <div class="order-first grid grid-cols-5 gap-4">
                     <template x-for="s in [
                         { label: 'Open cases', value: stats.open_cases, sub: 'Awaiting resolution', icon: 'solar:folder-with-files-bold', bg: '#fff7ed', fg: '#c2410c' },
-                        { label: 'Pending clearance', value: stats.pending_clearance, sub: 'Awaiting Guidance sign-off', icon: 'solar:verified-check-bold', bg: '#eff6ff', fg: '#0d4c8f' },
+                        { label: 'Pending year clearance', value: stats.pending_clearance, sub: 'Year-end sign-off, separate from document requests', icon: 'solar:verified-check-bold', bg: '#eff6ff', fg: '#0d4c8f' },
                         { label: 'Exit interviews due', value: stats.exit_interviews_due, sub: 'Routed by the Registrar', icon: 'solar:import-bold', bg: '#fffbeb', fg: '#d97706' },
                         { label: 'Active interventions', value: stats.active_interventions, sub: 'Assigned and outstanding', icon: 'solar:hand-heart-bold', bg: '#faf5ff', fg: '#7e22ce' },
                         { label: 'On Guidance hold', value: stats.on_hold, sub: 'Placed by this office', icon: 'solar:lock-keyhole-minimalistic-bold', bg: '#fef2f2', fg: '#b91c1c' },

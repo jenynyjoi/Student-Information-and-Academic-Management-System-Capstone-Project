@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\OnsiteScheduler;
 use App\Support\PromotionRollover;
 use App\Support\SchoolCalendar;
-use App\Support\OnsiteScheduler;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;

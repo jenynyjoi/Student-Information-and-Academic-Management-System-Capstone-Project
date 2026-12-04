@@ -55,10 +55,10 @@ class SiteController extends Controller
         }
 
         $data = $request->validate([
-            'name'    => ['required', 'string', 'max:120'],
-            'email'   => ['required', 'email:rfc', 'max:160'],
-            'phone'   => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{7,30}$/'],
-            'topic'   => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email:rfc', 'max:160'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{7,30}$/'],
+            'topic' => ['required', 'string', 'max:80'],
             'message' => ['required', 'string', 'min:10', 'max:3000'],
         ], [
             'name.required' => 'Full name is required.',
@@ -96,8 +96,8 @@ class SiteController extends Controller
     {
         return $this->publicDates()->map(fn (array $d) => [
             'event' => $d['title'],
-            'date'  => $d['range'],
-            'desc'  => $d['desc'],
+            'date' => $d['range'],
+            'desc' => $d['desc'],
         ])->values();
     }
 
@@ -108,10 +108,10 @@ class SiteController extends Controller
     private function calendarEvents(): array
     {
         return $this->publicDates()->map(fn (array $d) => [
-            'date'        => $d['start'],
-            'end'         => $d['end'] !== $d['start'] ? $d['end'] : null,
-            'title'       => $d['title'],
-            'category'    => $d['category'],
+            'date' => $d['start'],
+            'end' => $d['end'] !== $d['start'] ? $d['end'] : null,
+            'title' => $d['title'],
+            'category' => $d['category'],
             'description' => $d['desc'],
         ])->values()->all();
     }
@@ -143,12 +143,12 @@ class SiteController extends Controller
                 $end = $d->end_date ? Carbon::parse($d->end_date)->toDateString() : $start;
 
                 return [
-                    'title'    => $d->label,
-                    'range'    => $d->rangeLabel(),
-                    'start'    => $start,
-                    'end'      => $end,
+                    'title' => $d->label,
+                    'range' => $d->rangeLabel(),
+                    'start' => $start,
+                    'end' => $end,
                     'category' => $d->typeLabel(),
-                    'desc'     => $linked->has($d->id)
+                    'desc' => $linked->has($d->id)
                         ? $linked->get($d->id)->excerpt(140)
                         : ($d->note ?: $d->typeLabel()),
                 ];

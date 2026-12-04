@@ -29,7 +29,7 @@ final class DocumentRequestPresenter
      */
     public static function family(Student $student): array
     {
-        $student->loadMissing(['documentRequests.events', 'clearances']);
+        $student->loadMissing(['documentRequests.events', 'documentRequests.clearances']);
 
         $requests = $student->documentRequests->sortByDesc('created_at');
 
@@ -46,9 +46,9 @@ final class DocumentRequestPresenter
                 ->map(fn (DocumentRequest $r) => [
                     'reference' => $r->reference,
                     'item' => $r->document_label,
-                    'filed' => $r->created_at->format('d M Y'),
-                    'closed' => $r->claimed_at?->format('d M Y')
-                        ?? $r->cancelled_at?->format('d M Y')
+                    'filed' => ReportTimezone::format($r->created_at, 'd M Y'),
+                    'closed' => ReportTimezone::format($r->claimed_at, 'd M Y')
+                        ?? ReportTimezone::format($r->cancelled_at, 'd M Y')
                         ?? '—',
                     'outcome' => $r->statusLabel(),
                     'chipBg' => $r->statusColor()['bg'],
@@ -69,16 +69,14 @@ final class DocumentRequestPresenter
     private static function catalogFor(Student $student): array
     {
         return collect(DocumentRequest::catalog())
-            ->map(function (array $entry) use ($student) {
+            ->map(function (array $entry) {
                 if ($entry['gate'] !== 'clearance') {
                     return $entry + ['holds' => [], 'outcome' => DocumentClearance::CLEAR];
                 }
 
-                $evaluation = DocumentClearance::evaluate($student, $entry['key']);
-
                 return $entry + [
-                    'outcome' => $evaluation['outcome'],
-                    'holds' => array_map(fn (array $o) => $o['label'], $evaluation['holds']),
+                    'outcome' => DocumentClearance::WAITING,
+                    'holds' => [],
                 ];
             })
             ->values()
@@ -92,9 +90,8 @@ final class DocumentRequestPresenter
      */
     public static function familyCard(DocumentRequest $request): array
     {
-        $evaluation = $request->isGated()
-            ? DocumentClearance::evaluate($request->student, $request->document_key)
-            : null;
+        $evaluation = DocumentClearance::evaluate($request);
+        $timeline = DocumentTimeline::forRequest($request);
 
         return [
             'id' => $request->id,
@@ -104,7 +101,7 @@ final class DocumentRequestPresenter
                 ? 'School-to-school'
                 : $request->copies.($request->copies === 1 ? ' copy' : ' copies'),
             'purpose' => $request->purpose,
-            'filed' => $request->created_at->format('d M Y'),
+            'filed' => ReportTimezone::format($request->created_at, 'd M Y'),
             'status' => $request->status,
             'status_label' => $request->statusLabel(),
             'chipBg' => $request->statusColor()['bg'],
@@ -113,20 +110,25 @@ final class DocumentRequestPresenter
             'school_to_school' => $request->school_to_school,
             'receiving_school' => $request->receiving_school,
             'track' => self::track($request),
+            'timeline' => $timeline,
+            'typically' => 'Typically '.DocumentTimeline::prepareTargetDays($request->document_key)
+                .' working days after clearance',
             'blockers' => $evaluation
-                ? array_map(fn (array $o) => [
-                    'label' => $o['label'],
-                    'text' => $o['label'].($o['reason'] ? ' — '.$o['reason'] : ' — on hold'),
-                ], $evaluation['holds'])
+                ? array_map(fn (array $office) => [
+                    'label' => $office['label'],
+                    'text' => $office['label'].($office['state'] === DocumentClearance::ON_HOLD
+                        ? (DocumentClearance::familyReason($office) ? ' — '.DocumentClearance::familyReason($office) : '')
+                        : ' — awaiting sign-off'),
+                ], array_merge($evaluation['holds'], $evaluation['waiting']))
                 : [],
             // Says what is actually true rather than defaulting to the
             // alarming reading: offices that simply have not answered are
             // described as awaiting sign-off, not as a hold against the family.
-            'explanation' => $evaluation ? DocumentClearance::explain($evaluation) : null,
+            'explanation' => DocumentClearance::explain($evaluation),
             'log' => $request->events
                 ->where('visible_to_family', true)
                 ->map(fn (DocumentRequestEvent $e) => [
-                    'date' => $e->created_at->format('d M'),
+                    'date' => ReportTimezone::format($e->created_at, 'd M'),
                     'text' => $e->description,
                 ])
                 ->values()
@@ -148,29 +150,41 @@ final class DocumentRequestPresenter
         $done = fn (string $label, ?string $when) => ['label' => $label, 'when' => $when ?? '—', 'state' => 'done'];
         $todo = fn (string $label, string $when = '—') => ['label' => $label, 'when' => $when, 'state' => 'todo'];
 
-        $filed = $request->created_at->format('d M');
+        $filed = ReportTimezone::format($request->created_at, 'd M');
 
-        // Clearance check: blocked, in progress, satisfied, or never applicable.
+        $evaluation = DocumentClearance::evaluate($request);
+        $waiting = collect($evaluation['waiting'])->pluck('label')->all();
         $clearance = match (true) {
-            $status === DocumentRequest::ON_HOLD => ['label' => 'Clearance check', 'when' => 'Blocked', 'state' => 'block'],
-            $status === DocumentRequest::SUBMITTED => ['label' => 'Clearance check', 'when' => 'In progress', 'state' => 'now'],
-            ! $request->isGated() => $done('Clearance check', 'Not required'),
-            default => $done('Clearance check', $request->overridden_at ? 'Overridden' : 'Cleared'),
+            $evaluation['outcome'] === DocumentClearance::BLOCKED => [
+                'label' => 'Clearance',
+                'when' => 'On hold',
+                'state' => 'block',
+            ],
+            $evaluation['outcome'] === DocumentClearance::WAITING => [
+                'label' => $waiting === [] ? 'Waiting on offices' : 'Waiting on '.implode(', ', $waiting),
+                'when' => 'In progress',
+                'state' => 'now',
+            ],
+            default => $done('Clearance', $request->clearance_complete_at
+                ? ReportTimezone::format($request->clearance_complete_at, 'd M')
+                : 'No offices required'),
         };
 
         $processing = match (true) {
-            in_array($status, [DocumentRequest::READY, DocumentRequest::CLAIMED], true) => $done('Processing', $request->released_at?->format('d M')),
-            $status === DocumentRequest::PROCESSING => ['label' => 'Processing', 'when' => 'In progress', 'state' => 'now'],
+            in_array($status, [DocumentRequest::READY, DocumentRequest::CLAIMED], true) => $done('Processing', ReportTimezone::format($request->released_at, 'd M')),
+            $status === DocumentRequest::PROCESSING && $request->clearance_complete_at !== null => ['label' => 'Being prepared', 'when' => 'In progress', 'state' => 'now'],
+            $status === DocumentRequest::PROCESSING => $done('Being prepared', 'No clearance required'),
             default => $todo('Processing', 'Waiting'),
         };
 
         $ready = match (true) {
-            $status === DocumentRequest::CLAIMED => $done('Claimed', $request->claimed_at?->format('d M')),
-            $status === DocumentRequest::READY => $done('Ready to claim', $request->released_at?->format('d M')),
+            $status === DocumentRequest::CLAIMED => $done('Claimed', ReportTimezone::format($request->claimed_at, 'd M')),
+            $status === DocumentRequest::READY => $done('Ready', ReportTimezone::format($request->ready_at ?? $request->released_at, 'd M')),
+            $request->ready_at !== null => $done('Ready', ReportTimezone::format($request->ready_at, 'd M')),
             default => $todo('Ready to claim'),
         };
 
-        return [$done('Submitted', $filed), $clearance, $processing, $ready];
+        return [$done('Filed', $filed), $clearance, $processing, $ready];
     }
 
     /**
@@ -205,7 +219,7 @@ final class DocumentRequestPresenter
     public static function registrarQueue(): array
     {
         $requests = DocumentRequest::query()
-            ->with(['student.clearances', 'requester'])
+            ->with(['student.section', 'requester', 'clearances'])
             ->orderByDesc('created_at')
             ->get();
 
@@ -234,16 +248,15 @@ final class DocumentRequestPresenter
     {
         $student = $request->student;
 
-        $evaluation = $request->isGated()
-            ? DocumentClearance::evaluate($student, $request->document_key)
-            : null;
+        $evaluation = DocumentClearance::evaluate($request);
+        $timeline = DocumentTimeline::forRequest($request);
 
         // An override settles the clearance question for good — the exception
         // was authorised and logged, so the row stops reporting holds it is no
         // longer waiting on. A non-gated document has no evaluation at all and
         // is therefore neither blocked nor waiting.
         $overridden = $request->overridden_at !== null;
-        $outcome = $overridden ? DocumentClearance::CLEAR : ($evaluation['outcome'] ?? DocumentClearance::CLEAR);
+        $outcome = $overridden ? DocumentClearance::CLEAR : $evaluation['outcome'];
 
         $blocked = $outcome === DocumentClearance::BLOCKED;
         $waiting = $outcome === DocumentClearance::WAITING;
@@ -256,12 +269,14 @@ final class DocumentRequestPresenter
             'student_id' => $student->id,
             'learner' => $student->fullName(),
             'sub' => trim($student->student_no.' · '.($student->grade_level ?: '—')),
+            'grade' => $student->grade_level,
+            'section' => $student->officialSection()?->displayName(),
             'doc' => $request->document_label,
             'doc_key' => $request->document_key,
             'copies' => $request->copies,
             'purpose' => $request->purpose,
             'note' => $request->note,
-            'date_req' => $request->created_at->format('d M Y'),
+            'date_req' => ReportTimezone::format($request->created_at, 'd M Y'),
             'requester' => $request->requester_name,
             'requester_role' => ucfirst($request->requester_role),
             'status' => $request->status,
@@ -294,10 +309,14 @@ final class DocumentRequestPresenter
                 'detail' => $o['reason'] ?: 'No reason recorded by the office.',
             ], $evaluation['holds'] ?? []),
             'waiting_on' => array_map(fn (array $o) => $o['label'], $evaluation['waiting'] ?? []),
-            'clearance_note' => $evaluation ? DocumentClearance::explain($evaluation) : 'No clearance required for this document.',
+            'clearance_note' => DocumentClearance::explain($evaluation),
+            'due_state' => $timeline['state'],
+            'prepare_due_at' => $timeline['prepare_due_at_label'],
+            'clearance_complete_at' => ReportTimezone::format($request->clearance_complete_at, 'd M Y'),
+            'ready_at' => ReportTimezone::format($request->ready_at, 'd M Y'),
 
             'released_to' => $request->released_to,
-            'released_on' => $request->released_at?->format('d M Y'),
+            'released_on' => ReportTimezone::format($request->released_at, 'd M Y'),
             'guardian_email' => $student->parentUser?->email ?? $student->guardian_email,
         ];
     }

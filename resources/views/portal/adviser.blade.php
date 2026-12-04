@@ -30,6 +30,9 @@ $navGroups = [
         ['tab' => 'clearance', 'icon' => 'solar:clipboard-check-bold', 'label' => 'Clearance Tasks'],
         ['tab' => 'transferee', 'icon' => 'solar:document-add-bold', 'label' => 'Transferee Check'],
     ]],
+    ['title' => 'Requests', 'items' => [
+        ['tab' => 'document-requests', 'icon' => 'solar:document-text-bold', 'label' => 'Document Requests'],
+    ]],
 ];
 @endphp
 <x-layout title="Class Adviser — myMMSC" body-class="font-poppins">
@@ -61,6 +64,7 @@ $navGroups = [
                 _data: PORTAL,
 
                 screen: 'dashboard',
+                documentRequestsBadge: @json($documentRequestSummary['count']),
                 collapsed: true,
                 mobileSidebarOpen: false,
                 sidebarHover: false,
@@ -154,19 +158,21 @@ $navGroups = [
                         eosy: this.activeRoster.filter(r => !r.report_card.exists || r.report_card.status === 'draft').length,
                         clearance: this.openTaskCount,
                         transferee: this.transferees.filter(t => t.can_record && !t.sighting).length,
+                        'document-requests': this.documentRequestsBadge,
                     };
                 },
 
                 /* ---------------- real-time sync ---------------- */
 
                 init() {
+                    window.addEventListener('document-request-badge-updated', event => { this.documentRequestsBadge = event.detail.count; });
                     if (!window.MMSCRealtime) return;
                     const sync = window.MMSCRealtime.sync;
                     window.MMSCRealtime.onSync('adviser.{{ auth()->id() }}');
                     // Three topics, one refetch: the presenter derives roster,
                     // clearance and academics from a single pass, so splitting
                     // the fetch would be three round-trips for one query.
-                    ['adviser:roster', 'adviser:clearance', 'adviser:academics']
+                    ['adviser:roster', 'adviser:clearance', 'adviser:academics', 'adviser:document-requests']
                         .forEach(t => sync.register(t, () => this.syncPortal()));
                 },
                 async syncPortal() {
@@ -824,6 +830,14 @@ $navGroups = [
             </header>
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
+                <button x-show="screen === 'dashboard'" @click="go('document-requests')" class="mb-4 flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 p-4 text-left dark:border-blue-900 dark:bg-blue-950/30">
+                    <span><strong>Document Requests</strong><span class="ml-2 text-sm text-slate-600 dark:text-slate-300">{{ $documentRequestSummary['waiting'] }} waiting · {{ $documentRequestSummary['due_soon'] }} due soon · {{ $documentRequestSummary['overdue'] }} overdue</span></span>
+                    <span class="rounded-full bg-white px-2 py-1 text-sm font-bold">{{ $documentRequestSummary['count'] }}</span>
+                </button>
+                <div x-show="screen === 'document-requests'" x-cloak class="mb-6">
+                    <h2 class="mb-4 text-xl font-bold">Document Requests</h2>
+                    <x-document-office-inbox :url="route('adviser.document-requests')" topic="adviser:document-requests" department="adviser" />
+                </div>
 
                 {{-- No finalized section yet. An empty portal with no explanation
                      reads as a fault rather than a stage in the Registrar's work. --}}

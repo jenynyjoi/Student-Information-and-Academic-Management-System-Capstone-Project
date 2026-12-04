@@ -2,13 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Models\AccessRequest;
 use App\Models\AuditLog;
 use App\Models\Capability;
 use App\Models\RolePermission;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
-use App\Models\AccessRequest;
 
 class AdminPortalSeeder extends Seeder
 {

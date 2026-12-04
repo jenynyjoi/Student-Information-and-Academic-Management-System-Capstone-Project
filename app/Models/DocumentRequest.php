@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\DocumentClearance;
+use App\Support\DocumentTimeline;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -69,6 +70,9 @@ class DocumentRequest extends Model
             'override_holds' => 'array',
             'school_to_school' => 'boolean',
             'overridden_at' => 'datetime',
+            'clearance_complete_at' => 'datetime',
+            'prepare_due_at' => 'datetime',
+            'ready_at' => 'datetime',
             'released_at' => 'datetime',
             'claimed_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -93,6 +97,11 @@ class DocumentRequest extends Model
     public function events(): HasMany
     {
         return $this->hasMany(DocumentRequestEvent::class)->orderByDesc('created_at');
+    }
+
+    public function clearances(): HasMany
+    {
+        return $this->hasMany(DocumentRequestClearance::class);
     }
 
     public function isOpen(): bool
@@ -138,20 +147,11 @@ class DocumentRequest extends Model
      */
     public function refreshClearance(): self
     {
-        if (! $this->isOpen() || $this->status === self::READY || $this->overridden_at !== null) {
+        if (! $this->isOpen() || $this->ready_at !== null || $this->overridden_at !== null) {
             return $this;
         }
 
-        // Not gated: there is nothing to check, and nothing that can hold it.
-        if (! $this->isGated()) {
-            if ($this->status === self::SUBMITTED) {
-                $this->forceFill(['status' => self::PROCESSING])->save();
-            }
-
-            return $this;
-        }
-
-        $evaluation = DocumentClearance::evaluate($this->student, $this->document_key);
+        $evaluation = DocumentClearance::evaluate($this);
 
         $status = match ($evaluation['outcome']) {
             DocumentClearance::BLOCKED => self::ON_HOLD,
@@ -159,10 +159,17 @@ class DocumentRequest extends Model
             default => self::SUBMITTED,
         };
 
-        $this->forceFill([
+        $values = [
             'status' => $status,
-            'clearance_snapshot' => DocumentClearance::snapshot($this->student, $this->document_key),
-        ])->save();
+        ];
+
+        if ($evaluation['outcome'] === DocumentClearance::CLEAR && $this->clearance_complete_at === null) {
+            $completedAt = now();
+            $values['clearance_complete_at'] = $completedAt;
+            $values['prepare_due_at'] = DocumentTimeline::prepareDueAt($this->document_key, $completedAt);
+        }
+
+        $this->forceFill($values)->save();
 
         return $this;
     }
@@ -217,7 +224,8 @@ class DocumentRequest extends Model
                 'key' => $key,
                 'label' => $meta['label'],
                 'note' => $meta['note'],
-                'turnaround' => $meta['turnaround'],
+                'turnaround' => 'Typically '.DocumentTimeline::prepareTargetDays($key).' working days after clearance',
+                'typically_working_days' => DocumentTimeline::prepareTargetDays($key),
                 'gate' => $meta['gate'],
                 'gated' => $meta['gate'] === 'clearance',
                 'school_to_school' => $meta['gate'] === 'school_to_school',

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
+use App\Models\User;
+use App\Support\FamilyNotificationFeed;
 use App\Support\FamilyPortalPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -27,7 +29,7 @@ class ParentPortalController extends Controller
     {
         $children = self::childrenFor($request);
 
-        return view('portal.parent', array_merge(self::payload($children), [
+        return view('portal.parent', array_merge(self::payload($children, $request->user()), [
             'activeChildId' => $children->first()?->id,
         ]));
     }
@@ -42,9 +44,14 @@ class ParentPortalController extends Controller
      * @param  Collection<int, Student>  $children
      * @return array<string, mixed>
      */
-    public static function payload(Collection $children): array
+    public static function payload(Collection $children, ?User $viewer = null): array
     {
+        $notifications = $viewer ? FamilyNotificationFeed::for($viewer) : [];
+        $notificationCount = $viewer ? FamilyNotificationFeed::count($viewer) : 0;
+
         return [
+            'notifications' => $notifications,
+            'notification_count' => $notificationCount,
             'children' => $children->map(fn (Student $s) => [
                 'id' => $s->id,
                 'name' => trim($s->first_name.' '.$s->last_name),
@@ -57,7 +64,9 @@ class ParentPortalController extends Controller
             ])->values()->all(),
 
             'records' => $children
-                ->mapWithKeys(fn (Student $s) => [$s->id => FamilyPortalPresenter::payload($s, 'parent')])
+                ->mapWithKeys(fn (Student $s) => [
+                    $s->id => FamilyPortalPresenter::payload($s, 'parent', $notifications, $notificationCount),
+                ])
                 ->all(),
         ];
     }

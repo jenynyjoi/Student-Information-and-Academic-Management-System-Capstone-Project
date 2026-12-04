@@ -19,7 +19,7 @@
             No outstanding items.
         </div>
         <template x-for="(item, index) in {{ $items }}" :key="item.key || index">
-            <button @click="notificationMenuOpen = false; go(item.screen)" class="flex w-full items-center gap-3 border-0 border-b border-slate-100 bg-white px-4 py-3 text-left last:border-b-0 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700">
+            <button @click="notificationMenuOpen = false; openPortalNotification(item)" class="flex w-full items-center gap-3 border-0 border-b border-slate-100 bg-white px-4 py-3 text-left last:border-b-0 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700">
                 <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-blue-50 text-mmsc-blue dark:bg-blue-950 dark:text-blue-200">
                     <iconify-icon :icon="item.icon || 'solar:bell-linear'" width="16"></iconify-icon>
                 </span>

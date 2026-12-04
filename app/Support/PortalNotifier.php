@@ -6,10 +6,13 @@ use App\Mail\AdminPasswordReset;
 use App\Mail\AdmissionNotice;
 use App\Models\DataCorrectionRequest;
 use App\Models\DocumentRequest;
+use App\Models\DocumentRequestClearance;
 use App\Models\NotificationSetting;
 use App\Models\SectionTransferRequest;
 use App\Models\Student;
 use App\Models\User;
+use App\Notifications\DocumentRequestNotification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -173,6 +176,173 @@ final class PortalNotifier
             action: ['label' => 'Open myMMSC', 'url' => route('portal.login')],
             tone: 'success',
         ), 'record_request');
+
+        self::notifyFamily($student, [
+            'kind' => 'document_request_ready_for_pickup',
+            'title' => 'Document ready for pickup',
+            'body' => $documentRequest->document_label.' is ready to claim at the Registrar.',
+            'reference' => $documentRequest->reference,
+            'request_id' => $documentRequest->id,
+            'student_id' => $student->id,
+            'screen' => 'documents',
+        ]);
+    }
+
+    public static function documentRequestReady(DocumentRequest $documentRequest): void
+    {
+        $student = $documentRequest->student;
+
+        self::send($student, new AdmissionNotice(
+            subjectLine: 'MMSC: clearance completed for your '.$documentRequest->document_label,
+            heading: 'Your request is moving forward',
+            greeting: self::greeting($student),
+            paragraphs: [
+                'Every required office has signed for your <strong>'.e($documentRequest->document_label)
+                    .'</strong> request ('.e($documentRequest->reference).'). The Registrar is preparing it now.',
+                'The preparation target is typically '.DocumentTimeline::prepareTargetDays($documentRequest->document_key)
+                    .' working days after clearance. The Registrar will notify you when it is ready to claim.',
+            ],
+            details: [
+                'Reference' => $documentRequest->reference,
+                'Document' => $documentRequest->document_label,
+                'Learner' => $student->fullName(),
+            ],
+            action: ['label' => 'Open myMMSC', 'url' => route('portal.login')],
+            tone: 'success',
+        ), 'record_request');
+
+        self::notifyFamily($student, [
+            'kind' => 'document_request_ready',
+            'title' => 'Clearance completed',
+            'body' => $documentRequest->document_label.' is being prepared by the Registrar.',
+            'reference' => $documentRequest->reference,
+            'request_id' => $documentRequest->id,
+            'student_id' => $student->id,
+            'screen' => 'documents',
+        ]);
+    }
+
+    public static function documentRequestFiled(DocumentRequest $documentRequest): void
+    {
+        $student = $documentRequest->student;
+
+        self::notifyFamily($student, [
+            'kind' => 'document_request_filed',
+            'title' => 'Document request filed',
+            'body' => $documentRequest->document_label.' request '.$documentRequest->reference.' was received.',
+            'reference' => $documentRequest->reference,
+            'request_id' => $documentRequest->id,
+            'student_id' => $student->id,
+            'screen' => 'documents',
+        ]);
+
+        foreach (DocumentClearance::requiredOffices($documentRequest->document_key) as $department) {
+            $users = self::officeRecipients($department, $student);
+            foreach ($users as $user) {
+                $user->notify(new DocumentRequestNotification([
+                    'kind' => 'document_request_filed',
+                    'title' => 'Document request needs your sign-off',
+                    'body' => $documentRequest->document_label.' for '.$student->fullName()
+                        .' ('.$documentRequest->reference.').',
+                    'reference' => $documentRequest->reference,
+                    'clearance_id' => $documentRequest->clearances->firstWhere('department', $department)?->id,
+                    'student_id' => $student->id,
+                    'screen' => 'document_requests',
+                ]));
+            }
+        }
+    }
+
+    public static function documentRequestOfficeSigned(DocumentRequest $documentRequest, string $department): void
+    {
+        self::notifyFamily($documentRequest->student, [
+            'kind' => 'document_request_office_signed',
+            'title' => 'Office sign-off recorded',
+            'body' => StudentOfficeLabel::for($department).' signed your '.$documentRequest->document_label.' request.',
+            'reference' => $documentRequest->reference,
+            'request_id' => $documentRequest->id,
+            'student_id' => $documentRequest->student_id,
+            'screen' => 'documents',
+        ]);
+    }
+
+    public static function documentRequestOverdue(DocumentRequestClearance $clearance): void
+    {
+        $clearance->loadMissing('documentRequest.student.section.adviser');
+        $request = $clearance->documentRequest;
+        $student = $request->student;
+        $familyNotice = [
+            'kind' => 'document_request_overdue',
+            'title' => 'Document request taking longer than usual',
+            'body' => 'Your '.$request->document_label.' request is taking longer than the typical office target. Check its status in your portal.',
+            'reference' => $request->reference,
+            'request_id' => $request->id,
+            'student_id' => $student->id,
+            'screen' => 'documents',
+        ];
+
+        foreach (collect([$student->user, $student->parentUser])->filter()->unique('id') as $user) {
+            self::notifyOnce($user, $familyNotice, 'document_request_overdue', 'request_id', $request->id);
+        }
+
+        $department = $clearance->department;
+        $officeNotice = [
+            'kind' => 'document_request_overdue',
+            'title' => 'Document request overdue',
+            'body' => $request->document_label.' for '.$student->fullName().' ('.$request->reference.') is overdue.',
+            'reference' => $request->reference,
+            'request_id' => $request->id,
+            'clearance_id' => $clearance->id,
+            'student_id' => $student->id,
+            'screen' => 'document-requests',
+        ];
+
+        foreach (self::officeRecipients($department, $student) as $user) {
+            self::notifyOnce($user, $officeNotice, 'document_request_overdue', 'clearance_id', $clearance->id);
+        }
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public static function notifyFamily(Student $student, array $data): void
+    {
+        collect([$student->user, $student->parentUser])
+            ->filter()
+            ->unique('id')
+            ->each(fn (User $user) => $user->notify(new DocumentRequestNotification($data)));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function notifyOnce(User $user, array $data, string $kind, string $key, int $value): void
+    {
+        $exists = $user->notifications()
+            ->where('type', DocumentRequestNotification::class)
+            ->where('data->kind', $kind)
+            ->where('data->'.$key, $value)
+            ->exists();
+
+        if (! $exists) {
+            $user->notify(new DocumentRequestNotification($data));
+        }
+    }
+
+    /** @return Collection<int, User> */
+    private static function officeRecipients(string $department, Student $student): Collection
+    {
+        if ($department === 'adviser') {
+            $adviser = $student->officialSection()?->adviser;
+
+            return $adviser ? collect([$adviser]) : collect();
+        }
+
+        $users = User::query()->where('role', $department)->where('status', 'active')->get();
+
+        if ($department !== 'school_head') {
+            return $users;
+        }
+
+        return $users->filter(fn (User $user) => SchoolHeadScope::covers($user, $student));
     }
 
     /**
@@ -186,11 +356,13 @@ final class PortalNotifier
     {
         $student = $documentRequest->student;
 
-        $evaluation = $documentRequest->isGated()
-            ? DocumentClearance::evaluate($student, $documentRequest->document_key)
-            : null;
+        $evaluation = DocumentClearance::evaluate($documentRequest);
 
-        $holds = array_map(fn (array $o) => $o['label'].($o['reason'] ? ' — '.$o['reason'] : ''), $evaluation['holds'] ?? []);
+        $holds = array_map(fn (array $office) => $office['label'].(
+            DocumentClearance::familyReason($office)
+                ? ' — '.DocumentClearance::familyReason($office)
+                : ''
+        ), $evaluation['holds']);
 
         self::send($student, new AdmissionNotice(
             subjectLine: 'MMSC: an update on your '.$documentRequest->document_label.' request',

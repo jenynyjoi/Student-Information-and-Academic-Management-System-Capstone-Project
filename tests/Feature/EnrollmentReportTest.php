@@ -7,19 +7,23 @@ use App\Models\AdmissionDocument;
 use App\Models\EnrollmentCandidate;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\StudentClearance;
 use App\Models\User;
 use App\Support\AdmissionEnroller;
 use App\Support\EnrollmentReporter;
 use App\Support\EnrollmentReportExcelExporter;
 use App\Support\PdfRenderer;
 use App\Support\SchoolCalendar;
+use App\Support\SchoolHeadClearance;
 use App\Support\SchoolHeadReporter;
 use App\Support\SchoolHeadScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Mockery;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
@@ -225,11 +229,15 @@ class EnrollmentReportTest extends TestCase
 
         $report = EnrollmentReporter::build($head, EnrollmentReporter::OCCUPANCY, SchoolCalendar::activeAcademicYear());
         $this->assertCount(1, $report['rows']);
-        $this->assertSame('1 enrolled learner(s) are unassigned or in draft sections; School Head reports list finalized sections only.', $report['note_line']);
+        $this->assertSame('School Head reports list finalized sections only.', $report['note_line']);
+        $this->assertSame(1, $report['totals']['in_draft']);
+        $this->assertSame(0, $report['totals']['unassigned']);
+        $this->assertSame(0, $report['totals']['in_finalized']);
 
         $registrarReport = EnrollmentReporter::build(null, EnrollmentReporter::OCCUPANCY, SchoolCalendar::activeAcademicYear());
         $this->assertCount(2, $registrarReport['rows']);
-        $this->assertNotFalse(collect($registrarReport['rows'])->first(fn (array $row) => str_contains($row[2], '(Draft)')));
+        $this->assertSame('Draft', collect($registrarReport['rows'])->firstWhere(10, 'Draft')[10]);
+        $this->assertSame('Draft', collect($registrarReport['section_rows'])->firstWhere('state', 'Draft')['state']);
     }
 
     public function test_unassigned_school_head_sees_the_whole_school_and_report_names_the_band_scope(): void
@@ -253,15 +261,151 @@ class EnrollmentReportTest extends TestCase
     {
         $registrar = $this->user('registrar');
         $this->learner(['grade_level' => 'Grade 2']);
+        Section::create([
+            'academic_year' => SchoolCalendar::activeAcademicYear(),
+            'grade_level' => 'Grade 2',
+            'name' => 'Empty QA Section',
+            'capacity' => 30,
+            'is_finalized' => false,
+        ]);
 
         $report = EnrollmentReporter::build(null, EnrollmentReporter::OCCUPANCY, SchoolCalendar::activeAcademicYear());
 
         $this->assertFalse($report['empty']);
         $this->assertSame('1', $report['summary'][1]['value']);
+        $emptySection = collect($report['section_rows'])->firstWhere('section', 'Empty QA Section');
+        $this->assertContains('Empty section', $emptySection['flags']);
+        $this->assertNotContains('Below finalize minimum', $emptySection['flags']);
         $this->actingAs($registrar)->getJson('/registrar/reports/section-occupancy/data')
             ->assertOk()
             ->assertJsonPath('report.empty', false)
             ->assertJsonPath('report.summary.1.value', '1');
+        $this->actingAs($registrar)->get('/registrar/reports/section-occupancy/print')
+            ->assertOk()
+            ->assertSee('Empty section')
+            ->assertSee('Empty QA Section')
+            ->assertSee('needs 20 more');
+    }
+
+    public function test_report_datasets_keep_natural_grade_order(): void
+    {
+        $grade12 = $this->learner([
+            'grade_level' => 'Grade 12',
+            'strand' => 'STEM',
+            'enrollment_status' => Student::TEMPORARILY_ENROLLED,
+            'source' => Student::SOURCE_IMPORT,
+        ]);
+        $grade11 = $this->learner([
+            'grade_level' => 'Grade 11',
+            'strand' => 'HUMSS',
+            'enrollment_status' => Student::TEMPORARILY_ENROLLED,
+            'source' => Student::SOURCE_IMPORT,
+        ]);
+        $grade7 = $this->learner([
+            'grade_level' => 'Grade 7',
+            'enrollment_status' => Student::TEMPORARILY_ENROLLED,
+            'source' => Student::SOURCE_IMPORT,
+        ]);
+
+        foreach ([$grade12, $grade11, $grade7] as $student) {
+            AdmissionDocument::create([
+                'student_id' => $student->id,
+                'doc_key' => 'psa',
+                'status' => AdmissionDocument::PENDING,
+                'source' => AdmissionDocument::SOURCE_IMPORT,
+            ]);
+        }
+        foreach ([
+            ['Grade 12', 'Twelve'],
+            ['Grade 11', 'Eleven'],
+            ['Grade 7', 'Seven'],
+        ] as [$grade, $name]) {
+            $section = Section::create([
+                'academic_year' => SchoolCalendar::activeAcademicYear(),
+                'grade_level' => $grade,
+                'name' => $name,
+                'capacity' => 30,
+                'is_finalized' => true,
+            ]);
+            Student::where('grade_level', $grade)->update(['section_id' => $section->id]);
+        }
+
+        $year = SchoolCalendar::activeAcademicYear();
+        $occupancy = EnrollmentReporter::build(null, EnrollmentReporter::OCCUPANCY, $year);
+        $requirements = EnrollmentReporter::build(null, EnrollmentReporter::REQUIREMENTS, $year);
+        $clearance = SchoolHeadReporter::build(null, SchoolHeadReporter::CLEARANCE, $year);
+        $academic = SchoolHeadReporter::build(null, SchoolHeadReporter::ACADEMIC, $year);
+
+        $this->assertSame(
+            ['Grade 7', 'Grade 11', 'Grade 12'],
+            array_column($occupancy['section_rows'], 'grade'),
+        );
+        $this->assertSame(
+            ['Grade 7', 'Grade 11', 'Grade 12'],
+            array_column($requirements['rows'], 2),
+        );
+        $this->assertSame(
+            ['Grade 7', 'Grade 11', 'Grade 12'],
+            array_column($clearance['learner_rows_all'], 'grade'),
+        );
+        $this->assertSame(
+            ['Grade 7', 'Grade 11', 'Grade 12'],
+            collect($academic['learner_rows'])->pluck('grade')->unique()->values()->all(),
+        );
+    }
+
+    public function test_clearance_buckets_distinguish_holds_from_pending_and_reconcile_by_office(): void
+    {
+        $held = $this->learner(['grade_level' => 'Grade 7']);
+        $awaiting = $this->learner(['grade_level' => 'Grade 11', 'strand' => 'STEM']);
+        $dropped = $this->learner([
+            'grade_level' => 'Grade 9',
+            'student_status' => Student::DROPPED,
+        ]);
+
+        foreach (SchoolHeadClearance::precedingOffices() as $office => $label) {
+            StudentClearance::create([
+                'student_id' => $held->id,
+                'academic_year' => $held->academic_year,
+                'department' => $office,
+                'status' => StudentClearance::CLEARED,
+            ]);
+        }
+        StudentClearance::create([
+            'student_id' => $held->id,
+            'academic_year' => $held->academic_year,
+            'department' => SchoolHeadClearance::DEPARTMENT,
+            'status' => StudentClearance::UNCLEARED,
+            'reason' => 'Manual sign-off hold',
+        ]);
+
+        $report = SchoolHeadReporter::build(null, SchoolHeadReporter::CLEARANCE, SchoolCalendar::activeAcademicYear());
+
+        $this->assertSame(2, $report['totals']['learners']);
+        $this->assertSame(1, $report['totals']['on_hold']);
+        $this->assertSame(1, $report['totals']['awaiting']);
+        $this->assertSame(0, $report['totals']['ready']);
+        $this->assertSame(0, $report['totals']['cleared']);
+        $this->assertSame(1, $report['by_office']['final']['on_hold']);
+        $this->assertSame(1, $report['by_office']['final']['pending']);
+        $this->assertSame(2, $report['by_office']['final']['cleared']
+            + $report['by_office']['final']['on_hold']
+            + $report['by_office']['final']['pending']);
+        $heldRow = collect($report['learner_rows_all'])->firstWhere('student_no', $held->student_no);
+        $awaitingRow = collect($report['learner_rows_all'])->firstWhere('student_no', $awaiting->student_no);
+        $this->assertStringContainsString('On hold: School Head - Manual sign-off hold', $heldRow['outstanding']);
+        $this->assertSame(1, substr_count($awaitingRow['outstanding'], 'All 6 offices pending'));
+        $this->assertSame('Term 1 (assumed: term dates not set)', $awaitingRow['cycle']);
+        $this->assertNotContains($dropped->student_no, array_column($report['learner_rows_all'], 'student_no'));
+        $this->assertTrue($report['reconciliation']['ok']);
+        $this->assertArrayNotHasKey('confidential_notes', $report);
+        $this->assertArrayNotHasKey('sessions', $report['learner_rows_all'][0]);
+
+        $this->actingAs($this->user('registrar'))->get('/registrar/reports/clearance/print')
+            ->assertOk()
+            ->assertSee('Term 1 (assumed: term dates not set)')
+            ->assertSee('All 6 offices pending');
+        $this->get('/registrar/reports/clearance/excel')->assertOk();
     }
 
     public function test_empty_report_returns_a_422_and_names_its_producer(): void
@@ -279,13 +423,15 @@ class EnrollmentReportTest extends TestCase
         $registrar = $this->user('registrar');
         $student = $this->learner();
         $this->instance(PdfRenderer::class, Mockery::mock(PdfRenderer::class, function ($mock) {
-            $mock->shouldReceive('render')->once()->andReturn(null);
+            $mock->shouldReceive('available')->once()->andReturn(false);
+            $mock->shouldReceive('render')->never();
         }));
 
         $response = $this->actingAs($registrar)
             ->getJson('/registrar/reports/enrollment-summary/pdf?grade_level=Grade%204')
             ->assertStatus(422)
-            ->assertJsonPath('empty', false);
+            ->assertJsonPath('empty', false)
+            ->assertJsonPath('message', 'Chromium is unavailable on this server. Opening the printable version — use your browser\'s Print dialog to save it as a PDF.');
         $this->assertStringContainsString('/registrar/reports/enrollment-summary/print', $response->json('fallback'));
 
         $fallback = $response->json('fallback');
@@ -490,23 +636,223 @@ class EnrollmentReportTest extends TestCase
 
         $this->assertGreaterThan(count($hiddenEmpty['summary_rows']), count($visibleEmpty['summary_rows']));
         $this->assertSame($visibleEmpty['totals'], $hiddenEmpty['totals']);
+        $this->assertNotContains('Senior High', array_column($hiddenEmpty['summary_rows'], 'label'));
+        $this->assertContains('Elementary', array_column($visibleEmpty['summary_rows'], 'label'));
 
         $path = EnrollmentReportExcelExporter::make($hiddenEmpty);
         try {
-            $sheet = IOFactory::load($path)->getActiveSheet();
+            $book = IOFactory::load($path);
+            $sheet = $book->getSheetByName('Summary');
             $totalRow = null;
+            $gradeRows = [];
             for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+                if (preg_match('/^Grade (?:[1-9]|1[0-2])$/', (string) $sheet->getCell('A'.$row)->getValue())) {
+                    $gradeRows[] = (string) $sheet->getCell('A'.$row)->getValue();
+                }
                 if ($sheet->getCell('A'.$row)->getValue() === 'Grand Total') {
                     $totalRow = $row;
                     break;
                 }
             }
             $this->assertNotNull($totalRow);
-            $this->assertSame(1, $sheet->getCell('D'.$totalRow)->getValue());
-            $this->assertIsInt($sheet->getCell('D'.$totalRow)->getValue());
+            $this->assertStringStartsWith('=SUM(', $sheet->getCell('D'.$totalRow)->getValue());
+            $this->assertEquals(1, $sheet->getCell('D'.$totalRow)->getCalculatedValue());
+            $this->assertCount(12, $gradeRows);
+            $this->assertSame('1', $this->cachedCellValue($path, 1, 'D'.$totalRow));
         } finally {
             @unlink($path);
         }
+    }
+
+    public function test_report_timestamps_and_filenames_use_manila_display_time(): void
+    {
+        $this->travelTo(Carbon::create(2026, 11, 14, 3, 0, 5, 'UTC'));
+        $registrar = $this->user('registrar', 'Ana Reyes');
+        $this->actingAs($registrar);
+        $this->learner();
+
+        $expected = 'Nov 14, 2026 - 11:00:05 AM PHT';
+        $report = EnrollmentReporter::build(null, EnrollmentReporter::SUMMARY, SchoolCalendar::activeAcademicYear());
+        $this->assertSame($expected, $report['counted_at']);
+
+        $this->getJson('/registrar/reports/enrollment-summary/data')
+            ->assertOk()
+            ->assertJsonPath('report.counted_at', $expected);
+        $this->get('/registrar/reports/enrollment-summary/print')
+            ->assertOk()
+            ->assertSee($expected);
+
+        $path = EnrollmentReportExcelExporter::make($report);
+        try {
+            $book = IOFactory::load($path);
+            $this->assertSame($expected, $book->getSheetByName('Summary')->getCell('B5')->getValue());
+            $this->assertSame('Ana Reyes', $book->getProperties()->getCreator());
+            $archive = new \ZipArchive;
+            $this->assertTrue($archive->open($path));
+            $properties = $archive->getFromName('docProps/core.xml');
+            $archive->close();
+            $this->assertStringContainsString('2026-11-14T11:00:05+08:00', $properties);
+        } finally {
+            @unlink($path);
+        }
+
+        $response = $this->get('/registrar/reports/enrollment-summary/excel');
+        $response->assertOk();
+        $this->assertStringContainsString(
+            'MMSC-Enrollment-Summary-2026-2027-whole-school-2026-11-14.xlsx',
+            $response->headers->get('content-disposition'),
+        );
+        $this->travelBack();
+    }
+
+    public function test_summary_uses_dashes_for_zero_denominator_percentages_and_blank_signatures(): void
+    {
+        config([
+            'mmsc.school.registrar_name' => '',
+            'mmsc.school.principal_name' => '',
+        ]);
+        $registrar = $this->user('registrar', 'Ana Reyes');
+        $this->actingAs($registrar);
+        $this->learner(['grade_level' => 'Grade 8']);
+
+        $report = EnrollmentReporter::build(null, EnrollmentReporter::SUMMARY, SchoolCalendar::activeAcademicYear(), [
+            'hide_empty_grades' => false,
+        ]);
+        $elementary = collect($report['summary_rows'])->firstWhere('kind', 'band_total');
+        $left = collect($report['summary_panels'])->firstWhere('key', 'left');
+        $this->assertNull($elementary['percent']);
+        $this->assertNull($left['rows'][0]['percent']);
+        $this->assertSame('1 learners have no enrollment type on record.', $report['not_classified_note']);
+
+        $this->get('/registrar/reports/enrollment-summary/print?hide_empty_grades=0')
+            ->assertOk()
+            ->assertSee('—')
+            ->assertSee('1 learners have no enrollment type on record.')
+            ->assertSee('Ana Reyes')
+            ->assertDontSee('REGISTRAR NAME')
+            ->assertDontSee('PRINCIPAL NAME')
+            ->assertSee('Noted by · School Head');
+    }
+
+    public function test_summary_workbook_has_numeric_zeros_formulas_cached_values_and_checks(): void
+    {
+        $this->learner(['grade_level' => 'Grade 4', 'gender' => 'Male', 'enrollment_type' => null]);
+        $this->learner(['grade_level' => 'Grade 12', 'gender' => 'Male']);
+        $report = EnrollmentReporter::build(null, EnrollmentReporter::SUMMARY, SchoolCalendar::activeAcademicYear(), [
+            'hide_empty_grades' => true,
+        ]);
+
+        $path = EnrollmentReportExcelExporter::make($report);
+        try {
+            $formulaBook = IOFactory::load($path);
+            $summary = $formulaBook->getSheetByName('Summary');
+            $gradeRows = [];
+            $bandRows = [];
+            $grandRow = null;
+            for ($row = 9; $row <= $summary->getHighestRow(); $row++) {
+                $label = (string) $summary->getCell('A'.$row)->getValue();
+                if (preg_match('/^Grade (?:[1-9]|1[0-2])$/', $label)) {
+                    $gradeRows[$label] = $row;
+                } elseif (str_ends_with($label, 'subtotal')) {
+                    $bandRows[$label] = $row;
+                } elseif ($label === 'Grand Total') {
+                    $grandRow = $row;
+                }
+            }
+            $this->assertCount(12, $gradeRows);
+            $this->assertStringStartsWith('=SUM(', $summary->getCell('D'.$bandRows['Elementary subtotal'])->getValue());
+            $this->assertStringStartsWith('=SUM(', $summary->getCell('D'.$grandRow)->getValue());
+            $this->assertStringStartsWith('=COUNTIFS(', $summary->getCell('E'.$gradeRows['Grade 4'])->getValue());
+            $this->assertStringStartsWith('=COUNTIFS(', $summary->getCell('F'.$gradeRows['Grade 12'])->getValue());
+
+            $this->assertSame('1', $this->cachedCellValue($path, 1, 'D'.$bandRows['Elementary subtotal']));
+            $this->assertSame('0', $this->cachedCellValue($path, 1, 'C'.$gradeRows['Grade 7']));
+            $this->assertSame('0', $this->cachedCellValue($path, 1, 'F'.$gradeRows['Grade 12']));
+            $this->assertSame((string) $report['totals']['enrolled'], $this->cachedCellValue($path, 1, 'D'.$grandRow));
+
+            $learners = $formulaBook->getSheetByName('Learners');
+            $this->assertSame($report['totals']['enrolled'], $learners->getHighestRow() - 8);
+            $this->assertNotContains('LRN', $learners->rangeToArray('A8:J8')[0]);
+            $checks = $formulaBook->getSheetByName('Checks');
+            for ($row = 9; $row <= $checks->getHighestRow(); $row++) {
+                $this->assertSame('OK', $checks->getCell('D'.$row)->getCalculatedValue());
+                $this->assertSame('OK', $this->cachedCellValue($path, 4, 'D'.$row));
+            }
+        } finally {
+            @unlink($path);
+        }
+
+        $report['totals']['enrolled']++;
+        $mismatchPath = EnrollmentReportExcelExporter::make($report);
+        try {
+            $checks = IOFactory::load($mismatchPath)->getSheetByName('Checks');
+            $this->assertSame('MISMATCH', $checks->getCell('D9')->getCalculatedValue());
+            $this->assertSame('MISMATCH', $this->cachedCellValue($mismatchPath, 4, 'D9'));
+        } finally {
+            @unlink($mismatchPath);
+        }
+    }
+
+    public function test_school_head_workbook_contains_only_scoped_finalized_learners(): void
+    {
+        $head = $this->user('school_head', 'Scoped Principal');
+        SchoolHeadScope::assign($head, 'jhs');
+        $final = Section::create([
+            'academic_year' => SchoolCalendar::activeAcademicYear(),
+            'grade_level' => 'Grade 8',
+            'name' => 'Final',
+            'capacity' => 30,
+            'is_finalized' => true,
+        ]);
+        $draft = Section::create([
+            'academic_year' => SchoolCalendar::activeAcademicYear(),
+            'grade_level' => 'Grade 8',
+            'name' => 'Draft',
+            'capacity' => 30,
+            'is_finalized' => false,
+        ]);
+        $this->learner(['grade_level' => 'Grade 8', 'section_id' => $final->id]);
+        $this->learner(['grade_level' => 'Grade 8', 'section_id' => $draft->id]);
+        $this->learner(['grade_level' => 'Grade 3']);
+
+        $report = EnrollmentReporter::build($head, EnrollmentReporter::SUMMARY, SchoolCalendar::activeAcademicYear());
+        $path = EnrollmentReportExcelExporter::make($report, $head);
+        try {
+            $book = IOFactory::load($path);
+            $learners = $book->getSheetByName('Learners');
+            $this->assertSame(1, $learners->getHighestRow() - 8);
+            $this->assertSame('RPT-00001', $learners->getCell('A9')->getValue());
+            $grandRow = $this->findLabelRow($book->getSheetByName('Summary'), 'Grand Total');
+            $this->assertSame(1, $book->getSheetByName('Summary')->getCell('D'.$grandRow)->getCalculatedValue());
+            $this->assertStringContainsString('Finalized sections only', (string) $book->getSheetByName('Summary')->getCell('B6')->getValue());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    private function findLabelRow(Worksheet $sheet, string $label): int
+    {
+        for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+            if ($sheet->getCell('A'.$row)->getValue() === $label) {
+                return $row;
+            }
+        }
+
+        $this->fail('Missing row '.$label);
+    }
+
+    private function cachedCellValue(string $path, int $worksheetNumber, string $coordinate): string
+    {
+        $archive = new \ZipArchive;
+        $this->assertTrue($archive->open($path));
+        $xml = $archive->getFromName('xl/worksheets/sheet'.$worksheetNumber.'.xml');
+        $archive->close();
+        $this->assertIsString($xml);
+        $cellPattern = '/<c\b[^>]*\br="'.preg_quote($coordinate, '/').'"[^>]*>(.*?)<\/c>/s';
+        $this->assertSame(1, preg_match($cellPattern, $xml, $cell));
+        $this->assertSame(1, preg_match('/<v>(.*?)<\/v>/s', $cell[1], $value));
+
+        return html_entity_decode($value[1], ENT_QUOTES | ENT_XML1);
     }
 
     public function test_excel_download_returns_a_binary_file_response_for_both_report_portals(): void
@@ -557,8 +903,11 @@ class EnrollmentReportTest extends TestCase
                         }
                         $this->assertNotNull($gradeRow);
                         $this->assertNotNull($totalRow);
-                        $this->assertSame(2, $sheet->getCell('D'.$gradeRow)->getValue());
-                        $this->assertSame(2, $sheet->getCell('D'.$totalRow)->getValue());
+                        $this->assertStringStartsWith('=SUM(', $sheet->getCell('D'.$gradeRow)->getValue());
+                        $this->assertStringStartsWith('=SUM(', $sheet->getCell('D'.$totalRow)->getValue());
+                        $expectedEnrolled = $portal['role'] === 'school_head' ? 0 : 2;
+                        $this->assertSame((string) $expectedEnrolled, $this->cachedCellValue($path, 1, 'D'.$gradeRow));
+                        $this->assertSame((string) $expectedEnrolled, $this->cachedCellValue($path, 1, 'D'.$totalRow));
                     }
                 } finally {
                     @unlink($path);
@@ -619,6 +968,63 @@ class EnrollmentReportTest extends TestCase
         $this->assertContains(SchoolHeadReporter::WITHDRAWAL, $keys);
         $this->assertContains(SchoolHeadReporter::ACADEMIC, $keys);
         $this->assertNotContains(SchoolHeadReporter::EXCEPTION, $keys);
+    }
+
+    public function test_report_metadata_limits_filters_and_describes_the_pdf_fallback(): void
+    {
+        $this->instance(PdfRenderer::class, Mockery::mock(PdfRenderer::class, function ($mock) {
+            $mock->shouldReceive('available')->twice()->andReturn(false);
+            $mock->shouldReceive('render')->never();
+        }));
+
+        $registrarMetadata = $this->actingAs($this->user('registrar'))
+            ->getJson('/registrar/reports/metadata')
+            ->assertOk()
+            ->assertJsonPath('pdf_available', false);
+        $schoolHeadMetadata = $this->actingAs($this->user('school_head'))
+            ->getJson('/school-head/reports/metadata')
+            ->assertOk()
+            ->assertJsonPath('pdf_available', false);
+
+        $expectedFilters = [
+            'enrollment-summary' => ['grade_level', 'strand', 'section', 'status', 'hide_empty_grades'],
+            'section-occupancy' => ['grade_level', 'strand', 'section', 'status'],
+            'outstanding-requirements' => ['grade_level', 'strand', 'section'],
+            'admission-pipeline' => ['grade_level', 'strand', 'status'],
+            'clearance' => ['grade_level', 'strand', 'section', 'status', 'only_holds', 'show_all'],
+            'withdrawal' => ['grade_level', 'strand', 'section', 'status'],
+            'academic' => ['grade_level', 'strand', 'section', 'show_all'],
+            'exception' => ['grade_level', 'strand'],
+        ];
+        $registrarReports = collect($registrarMetadata->json('groups'))
+            ->flatMap(fn (array $group) => $group['reports'])
+            ->keyBy('key');
+        $schoolHeadReports = collect($schoolHeadMetadata->json('groups'))
+            ->flatMap(fn (array $group) => $group['reports'])
+            ->keyBy('key');
+
+        foreach (array_diff_key($expectedFilters, ['exception' => true]) as $key => $filters) {
+            $this->assertSame($filters, $registrarReports[$key]['filters']);
+        }
+        foreach ($expectedFilters as $key => $filters) {
+            $this->assertSame($filters, $schoolHeadReports[$key]['filters']);
+        }
+        $this->assertSame('All clearance states', $registrarReports['clearance']['status_label']);
+        $this->assertSame('All record statuses', $registrarReports['withdrawal']['status_label']);
+
+        $this->actingAs($this->user('registrar'))->get('/registrar')
+            ->assertOk()
+            ->assertSee('Open printable')
+            ->assertSee('use Print / Save as PDF')
+            ->assertSee("reportPreview.key === '".SchoolHeadReporter::ACADEMIC."'", false)
+            ->assertDontSee('PDF rendering is not available');
+        $this->actingAs($this->user('school_head'))->get('/school-head')
+            ->assertOk()
+            ->assertSee('Open printable')
+            ->assertSee('use Print / Save as PDF')
+            ->assertSee("reportPreview.key === '".SchoolHeadReporter::ACADEMIC."'", false)
+            ->assertSee("this.reportChoice === '".SchoolHeadReporter::ACADEMIC."'", false)
+            ->assertDontSee('PDF rendering is not available');
     }
 
     public function test_enrollment_report_content_omits_marks_money_and_quarter_vocabulary(): void

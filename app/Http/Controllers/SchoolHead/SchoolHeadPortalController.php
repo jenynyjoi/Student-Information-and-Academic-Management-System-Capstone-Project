@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SchoolHead;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Student;
+use App\Support\DocumentOfficeInbox;
 use App\Support\RealtimeSync;
 use App\Support\SchoolCalendar;
 use App\Support\SchoolHeadPortalPresenter;
@@ -33,6 +34,7 @@ class SchoolHeadPortalController extends Controller
     {
         return view('portal.school-head', [
             'portal' => SchoolHeadPortalPresenter::payload($request->user(), self::academicYear()),
+            'documentRequestSummary' => DocumentOfficeInbox::badgeSummary('school_head', $request->user()),
         ]);
     }
 

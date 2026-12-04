@@ -24,6 +24,9 @@ $navGroups = [
     ['title' => 'Sign-off', 'items' => [
         ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Library Clearance'],
     ]],
+    ['title' => 'Requests', 'items' => [
+        ['tab' => 'document-requests', 'icon' => 'solar:document-text-bold', 'label' => 'Document Requests'],
+    ]],
 ];
 @endphp
 <x-layout title="Library — myMMSC" body-class="font-poppins">
@@ -53,6 +56,7 @@ $navGroups = [
 
             return {
                 _data: PORTAL,
+                documentRequestsBadge: @json($documentRequestSummary['count']),
 
                 screen: 'dashboard',
                 collapsed: true,
@@ -107,15 +111,17 @@ $navGroups = [
                     return {
                         loans: this.stats.overdue,
                         clearance: this.stats.pending_clearance,
+                        'document-requests': this.documentRequestsBadge,
                     };
                 },
 
                 init() {
+                    window.addEventListener('document-request-badge-updated', event => { this.documentRequestsBadge = event.detail.count; });
                     if (this.learners.length) this.deskSid = this.learners[0].id;
                     if (!window.MMSCRealtime) return;
                     const sync = window.MMSCRealtime.sync;
                     window.MMSCRealtime.onSync('library.workspace');
-                    ['library:circulation', 'library:clearance']
+                    ['library:circulation', 'library:clearance', 'library:document-requests']
                         .forEach(t => sync.register(t, () => this.syncPortal()));
                 },
                 async syncPortal() {
@@ -165,7 +171,7 @@ $navGroups = [
                         { label: 'Overdue', value: s.overdue, sub: 'Past the due date', icon: 'solar:danger-triangle-bold', bg: '#fef2f2', fg: '#b91c1c' },
                         { label: 'Lost / damaged', value: s.lost_damaged, sub: 'Unresolved materials', icon: 'solar:bookmark-square-minimalistic-bold', bg: '#fff7ed', fg: '#c2410c' },
                         { label: 'Open accountabilities', value: s.outstanding_accountabilities, sub: s.awaiting_accounting + ' awaiting Accounting', icon: 'solar:clipboard-list-bold', bg: '#fdf4ff', fg: '#a21caf' },
-                        { label: 'Pending clearance', value: s.pending_clearance, sub: 'Awaiting the Library sign-off', icon: 'solar:hourglass-line-bold', bg: '#fffbeb', fg: '#a16207' },
+                        { label: 'Pending year clearance', value: s.pending_clearance, sub: 'Year-end sign-off, separate from document requests', icon: 'solar:hourglass-line-bold', bg: '#fffbeb', fg: '#a16207' },
                         { label: 'Cleared', value: s.cleared, sub: 'Signed off this school year', icon: 'solar:verified-check-bold', bg: '#f0fdf4', fg: '#15803d' },
                     ];
                 },
@@ -503,6 +509,14 @@ $navGroups = [
             </header>
 
             <main class="nsb flex-1 overflow-y-auto p-3 sm:p-6">
+                <button x-show="screen === 'dashboard'" @click="go('document-requests')" class="mb-4 flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 p-4 text-left dark:border-blue-900 dark:bg-blue-950/30">
+                    <span><strong>Document Requests</strong><span class="ml-2 text-sm text-slate-600 dark:text-slate-300">{{ $documentRequestSummary['waiting'] }} waiting · {{ $documentRequestSummary['due_soon'] }} due soon · {{ $documentRequestSummary['overdue'] }} overdue</span></span>
+                    <span class="rounded-full bg-white px-2 py-1 text-sm font-bold">{{ $documentRequestSummary['count'] }}</span>
+                </button>
+                <div x-show="screen === 'document-requests'" x-cloak class="mb-6">
+                    <h2 class="mb-4 text-xl font-bold">Document Requests</h2>
+                    <x-document-office-inbox :url="route('library.document-requests')" topic="library:document-requests" department="library" />
+                </div>
 
                 {{-- ============ DASHBOARD ============ --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">

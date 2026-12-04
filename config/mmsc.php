@@ -47,6 +47,7 @@ return [
         // than hardcoded in the email template so a change of office hours or
         // number is a config edit, not a template edit.
         'address' => env('MMSC_SCHOOL_ADDRESS', ''),
+        'timezone' => env('MMSC_TIMEZONE', 'Asia/Manila'),
         /*
         | Who signs the school's own printed forms — the Prepared by / Noted by
         | block on the Class Master List. Left blank by default: a name invented
@@ -580,7 +581,7 @@ return [
             'registrar' => 'Registrar',
             'canteen' => 'Canteen',
             'guidance' => 'Guidance',
-            'library' => 'Librarian',
+            'library' => 'Library',
             'adviser' => 'Class Adviser',
             'school_head' => 'School Head',
         ],
@@ -1295,7 +1296,9 @@ return [
             'enrollment_cert' => [
                 'label' => 'Certificate of Enrollment',
                 'note' => 'Proof that the learner is currently enrolled this school year',
-                'turnaround' => '2–3 days',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 2,
+                'final_signatory_last' => false,
                 'gate' => 'none',
                 'clearance' => [],
                 'copies' => true,
@@ -1304,7 +1307,9 @@ return [
             'good_moral' => [
                 'label' => 'Certificate of Good Moral Character',
                 'note' => 'Signed by Guidance and the Principal',
-                'turnaround' => '3–5 days',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 3,
+                'final_signatory_last' => true,
                 'gate' => 'clearance',
                 // Conduct and class record, certified by the Registrar and
                 // signed by the School Head. Money and property offices are
@@ -1317,7 +1322,9 @@ return [
             'sf9_ctc' => [
                 'label' => 'Certified Copy of SF9 (Report Card)',
                 'note' => 'Certified true copy of the learner\'s latest report card',
-                'turnaround' => '3–5 days',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 3,
+                'final_signatory_last' => false,
                 'gate' => 'clearance',
                 // An academic record: the adviser confirms the marks, the
                 // Registrar certifies the copy. Nothing else gates it.
@@ -1328,7 +1335,9 @@ return [
             'good_standing' => [
                 'label' => 'Certificate of Good Standing',
                 'note' => 'States the learner has no outstanding obligation',
-                'turnaround' => '3–5 days',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 3,
+                'final_signatory_last' => true,
                 'gate' => 'clearance',
                 // The one document whose entire meaning *is* the clearance
                 // sweep, so here the long list is the point rather than an
@@ -1340,7 +1349,9 @@ return [
             'completion_cert' => [
                 'label' => 'Certification of Grade Level Completion',
                 'note' => 'For learners who finished the previous grade level',
-                'turnaround' => '3–5 days',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 3,
+                'final_signatory_last' => true,
                 'gate' => 'clearance',
                 'clearance' => ['adviser', 'registrar', 'school_head'],
                 'copies' => true,
@@ -1349,7 +1360,9 @@ return [
             'sf10' => [
                 'label' => 'SF10 / Form 137 (Permanent Record)',
                 'note' => 'The learner\'s permanent academic record. Transferred school-to-school under DepEd Order No. 54 s. 2016 — the receiving school requests it officially.',
-                'turnaround' => 'School-to-school',
+                'office_target_working_days' => 2,
+                'prepare_target_working_days' => 3,
+                'final_signatory_last' => false,
                 'gate' => 'school_to_school',
                 // Release is still subject to MMSC's own hold policy — see
                 // `mmsc.sf10.release_hold_departments`, which is a separate
@@ -1370,6 +1383,18 @@ return [
         ],
 
         'max_copies' => 10,
+
+        'default_office_target_working_days' => 2,
+        'default_prepare_target_working_days' => 3,
+        'office_clearance' => [
+            'accounting' => ['force_clear_reasons' => ['approved_arrangement', 'authorised_exception']],
+            'adviser' => ['force_clear_reasons' => ['verified_record', 'authorised_exception']],
+            'canteen' => ['force_clear_reasons' => []],
+            'guidance' => ['force_clear_reasons' => ['approved_arrangement', 'authorised_exception']],
+            'library' => ['force_clear_reasons' => ['approved_arrangement', 'authorised_exception']],
+            'registrar' => ['force_clear_reasons' => ['verified_record', 'authorised_exception']],
+            'school_head' => ['force_clear_reasons' => []],
+        ],
 
         // What MMSC may ask another school for, and what another school may
         // ask MMSC for. Same list both directions — a record transfer is the

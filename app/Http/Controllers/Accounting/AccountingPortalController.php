@@ -9,6 +9,7 @@ use App\Support\AccountingPortalPresenter;
 use App\Support\AdmissionPaymentPresenter;
 use App\Support\CanteenPortalPresenter;
 use App\Support\ChargeLedgerPresenter;
+use App\Support\DocumentOfficeInbox;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -71,6 +72,7 @@ class AccountingPortalController extends Controller
             // and the drawer — one payload out of one roster query, so no two
             // of those screens can disagree about a learner's balance.
             'accountingRaw' => AccountingPortalPresenter::payload($year, $request->user()),
+            'documentRequestSummary' => DocumentOfficeInbox::badgeSummary('accounting', $request->user()),
         ]);
     }
 

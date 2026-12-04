@@ -10,7 +10,6 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
-use App\Support\Lrn;
 use Illuminate\Support\Facades\DB;
 
 /**

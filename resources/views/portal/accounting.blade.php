@@ -15,6 +15,9 @@ $navGroups = [
     ['title' => 'Sign-off', 'items' => [
         ['tab' => 'clearance', 'icon' => 'solar:verified-check-bold', 'label' => 'Financial Clearance', 'count' => null],
     ]],
+    ['title' => 'Requests', 'items' => [
+        ['tab' => 'document-requests', 'icon' => 'solar:document-text-bold', 'label' => 'Document Requests', 'count' => null],
+    ]],
 ];
 @endphp
 <x-layout title="Accounting Portal — myMMSC" body-class="font-poppins">
@@ -83,6 +86,7 @@ $navGroups = [
 
             return {
                 screen: 'dashboard', collapsed: true, mobileSidebarOpen: false, sidebarHover: false, sidebarHoverTimer: null,
+                documentRequestsBadge: @json($documentRequestSummary['count']),
                 userMenuOpen: false, notificationOpen: false,
                 toast: '', toastTimer: null,
                 profile: { name: @json(auth()->user()?->name ?? 'Accounting'), email: @json(auth()->user()?->email ?? ''), ini: 'AC' },
@@ -132,6 +136,7 @@ $navGroups = [
                 adjId: null, adjAction: null, adjForm: { authority: '', authority_reference: '', note: '' },
 
                 init() {
+                    window.addEventListener('document-request-badge-updated', event => { this.documentRequestsBadge = event.detail.count; });
                     ['query', 'gradeFilter', 'sectionFilter', 'clearanceFilter'].forEach(key => {
                         this.$watch(key, () => { this.clearancePage = 1; });
                     });
@@ -170,6 +175,7 @@ $navGroups = [
                         admission: this.admWaiting.length,
                         charges: this.chargeQueueCount,
                         clearance: this.clearancePending,
+                        'document-requests': this.documentRequestsBadge,
                     };
                 },
 
@@ -969,6 +975,14 @@ $navGroups = [
             </header>
 
             <main class="nsb flex-1 overflow-y-auto bg-gray-50 p-3 sm:p-6 dark:bg-slate-900">
+                <button x-show="screen === 'dashboard'" @click="go('document-requests')" class="mb-4 flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 p-4 text-left dark:border-blue-900 dark:bg-blue-950/30">
+                    <span><strong>Document Requests</strong><span class="ml-2 text-sm text-slate-600 dark:text-slate-300">{{ $documentRequestSummary['waiting'] }} waiting · {{ $documentRequestSummary['due_soon'] }} due soon · {{ $documentRequestSummary['overdue'] }} overdue</span></span>
+                    <span class="rounded-full bg-white px-2 py-1 text-sm font-bold">{{ $documentRequestSummary['count'] }}</span>
+                </button>
+                <div x-show="screen === 'document-requests'" x-cloak class="mb-6">
+                    <h2 class="mb-4 text-xl font-bold">Document Requests</h2>
+                    <x-document-office-inbox :url="route('accounting.document-requests')" topic="accounting:document-requests" department="accounting" />
+                </div>
 
                 {{-- ================= DASHBOARD ================= --}}
                 <div x-show="screen === 'dashboard'" class="flex flex-col gap-4">

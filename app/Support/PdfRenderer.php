@@ -22,6 +22,31 @@ class PdfRenderer
 {
     private const TIMEOUT_SECONDS = 60;
 
+    private static ?bool $available = null;
+
+    /**
+     * Cheap capability probe for report-page buttons. It checks the configured
+     * Node/Playwright Chromium executable once per request without rendering.
+     */
+    public function available(): bool
+    {
+        if (self::$available !== null) {
+            return self::$available;
+        }
+
+        try {
+            $result = Process::path(base_path())->timeout(5)->run([
+                config('mmsc.pdf.node_binary', 'node'),
+                '-e',
+                "const fs=require('fs');const {chromium}=require('playwright');process.exit(fs.existsSync(chromium.executablePath())?0:1)",
+            ]);
+
+            return self::$available = $result->successful();
+        } catch (\Throwable) {
+            return self::$available = false;
+        }
+    }
+
     /**
      * Render HTML to raw PDF bytes, or null when Chromium isn't usable here.
      */
@@ -33,7 +58,7 @@ class PdfRenderer
         try {
             file_put_contents($htmlPath, $html);
 
-            $result = Process::timeout(self::TIMEOUT_SECONDS)->run([
+            $result = Process::path(base_path())->timeout(self::TIMEOUT_SECONDS)->run([
                 config('mmsc.pdf.node_binary', 'node'),
                 base_path('scripts/render-pdf.cjs'),
                 $htmlPath,
